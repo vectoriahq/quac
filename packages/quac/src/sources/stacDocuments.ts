@@ -1,3 +1,5 @@
+import { QUAC_STYLE_OVERRIDES } from '../model/stacStyles.ts'
+
 import type { StacCatalog, StacCollection } from '../model/Stac.ts'
 
 /**
@@ -20,7 +22,10 @@ export function collectAllCollections(root: StacCatalog): StacCollection[] {
 
 /**
  * Rewrites a fetched document's asset and link hrefs to absolute addresses,
- * against the URL the document itself came from.
+ * against the URL the document itself came from, and with them each address a
+ * style asset's `quac:style_overrides` lists: an override written by address
+ * is a file beside the catalogue as much as an asset is. An override written in
+ * place, as an object, is kept as it is.
  *
  * A published catalogue gives each Collection its own document and addresses
  * that Collection's files relative to it — `./roads.parquet` beside
@@ -58,7 +63,16 @@ export function resolveDocumentHrefs<T extends StacCatalog | StacCollection>(doc
     ...(assets
       ? {
         assets: Object.fromEntries(
-          Object.entries(assets).map(([key, asset]) => [key, { ...asset, href: absolute(asset.href) }])
+          Object.entries(assets).map(([key, asset]) => {
+            const overrides = (asset as Record<string, unknown>)[QUAC_STYLE_OVERRIDES]
+            return [key, {
+              ...asset,
+              href: absolute(asset.href),
+              ...(Array.isArray(overrides)
+                ? { [QUAC_STYLE_OVERRIDES]: overrides.map((entry: unknown) => (typeof entry === 'string' ? absolute(entry) : entry)) }
+                : {})
+            }]
+          })
         )
       }
       : {}),
