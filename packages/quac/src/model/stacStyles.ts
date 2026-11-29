@@ -52,7 +52,7 @@ export type StyleOverrideReference = string | Record<string, unknown>
 const QUAC_CATEGORISED_FIELD = 'quac:categorised_field'
 
 /** The key a style asset stores its style overrides under. */
-const QUAC_STYLE_OVERRIDES = 'quac:style_overrides'
+export const QUAC_STYLE_OVERRIDES = 'quac:style_overrides'
 
 function readStyleOverrides(value: unknown): StyleOverrideReference[] {
   if (!Array.isArray(value)) return []

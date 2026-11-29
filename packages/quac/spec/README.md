@@ -409,9 +409,9 @@ Written by: QGIS project. Stable. Example: `"park_type"`.
 
 ### `quac:style_overrides`
 
-On a style asset of type `application/vnd.mapbox.style+json`: overrides to merge into the style document before it is drawn, in order. Each entry is the address of a JSON document or the document itself. An override has the shape of the style document and holds only the values that differ. It merges as JSON Merge Patch ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)), except that `layers` merges by each layer's `id`: an override layer is merged into the style layer with the same `id`, and one whose `id` the style lacks is ignored. A layer is hidden by setting `layout.visibility` to `"none"`. An override names layers by `id`, so it belongs to the style it was written for.
+On a style asset of type `application/vnd.mapbox.style+json`: overrides to merge into the style document before it is drawn, in order. Each entry is the address of a JSON document or the document itself. An address is a URI reference, as an asset's href is: a relative one starts from the same document a relative href in that asset starts from. An override has the shape of the style document and holds only the values that differ. It merges as JSON Merge Patch ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)), except that `layers` merges by each layer's `id`: an override layer is merged into the style layer with the same `id`, and one whose `id` the style lacks is ignored. A layer is hidden by setting `layout.visibility` to `"none"`. An override names layers by `id`, so it belongs to the style it was written for.
 
-Written by: hand-written only. Experimental. Example: `["basemap-overrides/openfreemap-bright.streets-cleanup.json"]`.
+Written by: hand-written only. Experimental. Example: `["./overrides/bright.streets-cleanup.json"]`.
 
 ### `quac:geometry_filter`
 
