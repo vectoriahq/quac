@@ -1,7 +1,8 @@
 import { readCustomPropertyList } from './customProperties.ts'
 import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
-import { parseQfieldSyncLocks } from './parseQfieldSync.ts'
+import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin.ts'
+import { parseQfieldSyncAttachmentNaming, parseQfieldSyncLocks, parseQfieldSyncMaxImageSize } from './parseQfieldSync.ts'
 import { parseLayerStyles } from './parseStyle.ts'
 import { readQgisExpression, unescapeStringLiteral } from './qgisExpression.ts'
 import { resolveFieldIconAddress } from '../model/fieldIconAddress.ts'
@@ -58,11 +59,16 @@ export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [])
   const projectLayers = qgisRoot.querySelector('projectlayers')
   if (!projectLayers) return []
 
+  const photoSettings: ProjectPhotoSettings = {
+    merginNaming: parseMerginPhotoNaming(qgisRoot),
+    maxLongSide: parseQfieldSyncMaxImageSize(qgisRoot),
+    maxShortSide: parseMerginPhotoShortSide(qgisRoot)
+  }
   const layers: LayerEntry[] = []
   for (const node of Array.from(projectLayers.children)) {
     if (node.tagName !== 'maplayer') continue
     try {
-      const layer = parseMapLayer(node, notes)
+      const layer = parseMapLayer(node, notes, photoSettings)
       if (layer) layers.push(layer)
     } catch (err) {
       notes.push({
@@ -81,7 +87,17 @@ export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [])
   return layers
 }
 
-function parseMapLayer(maplayer: Element, notes: ProjectNote[]): LayerEntry | null {
+/** What a project's field-app settings say about new files, for every layer. */
+interface ProjectPhotoSettings {
+  /** The Mergin Maps plugin's naming expressions, by layer id and field name (`parseMerginPhotoNaming`). */
+  merginNaming: Record<string, Record<string, string>>
+  /** QFieldSync's longest side for a photo (`parseQfieldSyncMaxImageSize`). */
+  maxLongSide: number | null
+  /** The Mergin Maps plugin's shortest side for a photo (`parseMerginPhotoShortSide`). */
+  maxShortSide: number | null
+}
+
+function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: ProjectPhotoSettings): LayerEntry | null {
   const id = maplayer.querySelector('id')?.textContent?.trim()
   const name = maplayer.querySelector('layername')?.textContent?.trim() ?? ''
   if (!id) return null
@@ -104,7 +120,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[]): LayerEntry | nu
   const fieldAliases = parseFieldAliases(maplayer)
   const { styles, activeIndex } = parseLayerStyles(maplayer)
   const fieldValueRelations = parseFieldValueRelations(maplayer)
-  const fieldAttachments = parseFieldAttachments(maplayer)
+  const fieldAttachments = parseFieldAttachments(maplayer, photoSettings.merginNaming[id] ?? nameRecord<string>(), photoSettings)
 
   if (dataSource.kind === 'unsupported') note('source', null, dataSource.hint)
   noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments }, note)
@@ -479,10 +495,20 @@ const SINGLE_FILE_STORAGE_MODES = new Set([0, 3])
  * A widget whose `StorageMode` picks a directory or several files is not an
  * attachment here.
  *
+ * The field apps' settings for a new file are added: the naming expression
+ * QFieldSync sets for the field (`parseQfieldSyncAttachmentNaming`), else the
+ * one the Mergin Maps plugin sets (`merginNaming`), and for an image the
+ * project's size limits (`sizes`).
+ *
  * A field with no ExternalResource widget is absent from the returned map.
  */
-function parseFieldAttachments(maplayer: Element): Record<string, FieldAttachment> {
+function parseFieldAttachments(
+  maplayer: Element,
+  merginNaming: Record<string, string>,
+  sizes: Pick<ProjectPhotoSettings, 'maxLongSide' | 'maxShortSide'>
+): Record<string, FieldAttachment> {
   const result = nameRecord<FieldAttachment>()
+  const qfieldNaming = parseQfieldSyncAttachmentNaming(maplayer)
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
     if (result[name]) continue
 
@@ -493,11 +519,17 @@ function parseFieldAttachments(maplayer: Element): Record<string, FieldAttachmen
     const storageMode = options.get('StorageMode')
     if (storageMode !== undefined && !SINGLE_FILE_STORAGE_MODES.has(Number(storageMode))) continue
 
+    const viewer = DOCUMENT_VIEWERS[Number(options.get('DocumentViewer'))] ?? null
     result[name] = {
-      viewer: DOCUMENT_VIEWERS[Number(options.get('DocumentViewer'))] ?? null,
+      viewer,
       filter: readTrimmedOption(options, 'FileWidgetFilter'),
       defaultRoot: readTrimmedOption(options, 'DefaultRoot'),
-      relativeStorage: RELATIVE_STORAGE[Number(options.get('RelativeStorage'))] ?? 'absolute'
+      relativeStorage: RELATIVE_STORAGE[Number(options.get('RelativeStorage'))] ?? 'absolute',
+      // QFieldSync's first where a project sets both.
+      naming: qfieldNaming[name] ?? merginNaming[name] ?? null,
+      // Both apps shrink only a photo.
+      maxLongSide: viewer === 'image' ? sizes.maxLongSide : null,
+      maxShortSide: viewer === 'image' ? sizes.maxShortSide : null
     }
   }
   return result

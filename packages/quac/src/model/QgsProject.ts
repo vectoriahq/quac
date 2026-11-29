@@ -484,6 +484,17 @@ export interface FieldAttachment {
   defaultRoot: string | null
   /** What a stored path is relative to. */
   relativeStorage: 'absolute' | 'project' | 'default-root'
+  /**
+   * The QGIS expression a field app names a new file by: its result is the
+   * file's path, with `{extension}` standing for the file's extension and
+   * `{filename}` for its own name. From QFieldSync, else from the Mergin Maps
+   * plugin. Null where neither sets one.
+   */
+  naming: string | null
+  /** For an image: the longest side, in pixels, a new photo is shrunk to (QFieldSync). Null for none. */
+  maxLongSide: number | null
+  /** For an image: the shortest side, in pixels, a new photo is shrunk to (the Mergin Maps plugin). Null for none. */
+  maxShortSide: number | null
 }
 
 /** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order. */

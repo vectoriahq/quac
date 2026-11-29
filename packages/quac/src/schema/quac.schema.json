@@ -1017,6 +1017,20 @@
             "default-root"
           ],
           "description": "What a stored path is relative to."
+        },
+        "naming": {
+          "type": "string",
+          "description": "The QGIS expression a field app names a new file by. Its result is the file's path, relative as relative_storage says, with {extension} standing for the file's extension and {filename} for its own name."
+        },
+        "max_long_side": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "For an image: the longest side, in pixels, a new photo is shrunk to."
+        },
+        "max_short_side": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "For an image: the shortest side, in pixels, a new photo is shrunk to."
         }
       },
       "additionalProperties": false

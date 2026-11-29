@@ -131,13 +131,18 @@ class FieldAttachment:
     A field's Attachment widget, which QGIS calls `ExternalResource`: what its
     document viewer shows (`image`, `web`, `audio` or `video`, None for none),
     its file filter and default root folder as written (None where unset), and
-    what a stored path is relative to (`absolute`, `project` or `default-root`).
+    what a stored path is relative to (`absolute`, `project` or `default-root`),
+    and the field apps' settings for a new file: its naming expression and,
+    for an image, the longest and shortest side it is shrunk to (None where unset).
     """
 
     viewer: Optional[str]
     filter: Optional[str]
     default_root: Optional[str]
     relative_storage: str
+    naming: Optional[str] = None
+    max_long_side: Optional[int] = None
+    max_short_side: Optional[int] = None
 
 
 @dataclass

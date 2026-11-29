@@ -127,7 +127,7 @@
         },
         {
           "name": "photo",
-          "quac:attachment": { "viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project" }
+          "quac:attachment": { "viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension }'", "max_long_side": 2000, "max_short_side": 1500 }
         }
       ]
     },

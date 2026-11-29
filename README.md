@@ -183,6 +183,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | QFieldSync: Initial active layer | `quac:active_collection` | [active-collection](packages/quac/spec/examples/active-collection/) |
 | QFieldSync: Disable feature addition, attribute editing, geometry editing or deletion | `quac:locks` | [locks](packages/quac/spec/examples/locks/) |
 | Mergin Maps: filters | `quac:filters` | [filters](packages/quac/spec/examples/filters/) |
+| QFieldSync: attachment naming and Maximum image width/height; Mergin Maps: photo naming and Photo quality | `quac:attachment` | [attachment-naming](packages/quac/spec/examples/attachment-naming/) |
 
 **QUAC's own layer variables**, for what QGIS has no setting for:
 

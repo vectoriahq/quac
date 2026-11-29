@@ -168,7 +168,10 @@ describe('readCollectionFieldAttachments', () => {
         viewer: 'image',
         filter: 'Images (*.jpg *.jpeg *.png)',
         defaultRoot: 'photos',
-        relativeStorage: 'project'
+        relativeStorage: 'project',
+        naming: null,
+        maxLongSide: null,
+        maxShortSide: null
       }
     })
   })
@@ -191,7 +194,16 @@ describe('readCollectionFieldAttachments', () => {
       ]
     } as never
     expect(readCollectionFieldAttachments(collection)).toEqual({
-      photo: { viewer: null, filter: null, defaultRoot: null, relativeStorage: 'absolute' }
+      photo: { viewer: null, filter: null, defaultRoot: null, relativeStorage: 'absolute', naming: null, maxLongSide: null, maxShortSide: null }
     })
+  })
+
+  it('reads a naming expression and photo sizes, and drops a size that is not a whole number above 0', () => {
+    const collection = {
+      'table:columns': [
+        { name: 'photo', 'quac:attachment': { viewer: 'image', relative_storage: 'project', naming: "'DCIM/a.{extension}'", max_long_side: 2000, max_short_side: 1.5 } }
+      ]
+    } as never
+    expect(readCollectionFieldAttachments(collection).photo).toMatchObject({ naming: "'DCIM/a.{extension}'", maxLongSide: 2000, maxShortSide: null })
   })
 })

@@ -837,13 +837,19 @@ export function readCollectionPrivate(collection: StacCollection): boolean {
   return collection[QUAC_PRIVATE_FIELD] === true
 }
 
+/** A side length in pixels: a whole number above 0, or null. */
+function readImageSide(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+}
+
 /**
  * The fields a Collection declares as holding a file, keyed by field name —
  * the counterpart of the `quac:attachment` write in `stacCatalogue.ts`.
  * A column declaring none is absent from the result.
  *
- * An omitted `viewer`, `filter` or `default_root` reads as null, and an
- * omitted or unrecognised `relative_storage` as absolute.
+ * An omitted `viewer`, `filter`, `default_root` or `naming` reads as null, an
+ * omitted or unrecognised `relative_storage` as absolute, and a
+ * `max_long_side` or `max_short_side` that is not a whole number above 0 as null.
  */
 export function readCollectionFieldAttachments(collection: StacCollection): Record<string, FieldAttachment> {
   const attachments = nameRecord<FieldAttachment>()
@@ -858,7 +864,10 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
       defaultRoot: readNonBlank(fields.default_root),
       relativeStorage: ATTACHMENT_RELATIVE_STORAGE.includes(fields.relative_storage as never)
         ? fields.relative_storage ?? 'absolute'
-        : 'absolute'
+        : 'absolute',
+      naming: readNonBlank(fields.naming),
+      maxLongSide: readImageSide(fields.max_long_side),
+      maxShortSide: readImageSide(fields.max_short_side)
     }
   }
   return attachments

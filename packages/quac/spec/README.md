@@ -609,7 +609,7 @@ Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "co
 
 ### `quac:attachment`
 
-The column holds a path to a file rather than a value of its own: `{ viewer?, filter?, default_root?, relative_storage }`.
+The column holds a path to a file rather than a value of its own: `{ viewer?, filter?, default_root?, relative_storage, naming?, max_long_side?, max_short_side? }`.
 
 | Key | Meaning |
 |---|---|
@@ -617,7 +617,12 @@ The column holds a path to a file rather than a value of its own: `{ viewer?, fi
 | `filter` | the file types the source offers, in the source's own wording |
 | `default_root` | the folder the source declares the files live in, relative to the project; a folder given as a path on the computer, such as `C:\Survey\sketches` or `/srv/photos`, a network share or an address is not written |
 | `relative_storage` | what a stored path is relative to: `absolute`, `project` or `default-root`. Always written. `absolute` names a path on the author's own machine |
+| `naming` | the QGIS expression a field app names a new file by, evaluated for the record. Its result is the file's path, relative as `relative_storage` says, with `{extension}` standing for the file's extension and `{filename}` for the file's own name. A reader that cannot evaluate it, or gets a blank result or one with no name before the extension, names the file its own way |
+| `max_long_side` | for an image: the longest side, in pixels, a new photo is shrunk to; a photo already that small is kept as it is |
+| `max_short_side` | for an image: the shortest side, in pixels, a new photo is shrunk to; a photo already that small is kept as it is. Where both are written, a reader shrinks a photo to fit both |
 
 From a QGIS **Attachment** widget, which QGIS registers as `ExternalResource`: its `DocumentViewer`, `FileWidgetFilter`, `DefaultRoot` and `RelativeStorage`. The widget's other keys are not read.
 
-Written by: QGIS project. Stable. Example: `{"viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project"}`.
+`naming` and the two sizes come from the project's settings for the field apps. `naming` is the expression QFieldSync sets for the field, the layer custom property `QFieldSync/attachment_naming` (or `QFieldSync/photo_naming`, from QFieldSync before 4.3), else the one the Mergin Maps plugin sets, the project entry `Mergin/PhotoNaming/<layer id>/<field name>`. The Mergin Maps app adds the file's extension to its expression's result, so that expression is written followed by `|| '.{extension}'`. `max_long_side` is QFieldSync's **Maximum image width/height**, `maximumImageWidthHeight` in the project's `qfieldsync` properties. `max_short_side` is the Mergin Maps plugin's **Photo quality**, the project entry `Mergin/PhotoQuality`: High, Medium and Low are 3000, 1500 and 1000 pixels, and Original writes none. Both sizes are written only for an image.
+
+Written by: QGIS project. Stable. Example: `{"viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension}'", "max_long_side": 2000, "max_short_side": 1500}`.
