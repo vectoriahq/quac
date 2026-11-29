@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 from xml.etree.ElementTree import Element  # nosec B405
 
-from ..js_compat import js_trim
+from ..js_compat import js_json_parse, js_number, js_trim
 from ..model.qgs_project import EditLock, WfsTransactionLayers
 from .custom_properties import is_true_value, read_custom_property
 from .project_properties import property_child, property_list, property_text, read_property_block
@@ -100,3 +101,46 @@ def parse_wfs_transaction_layers(qgis_root: Element) -> Optional[WfsTransactionL
         update=list_of('Update'),
         delete=list_of('Delete'),
     )
+
+
+def parse_qfield_sync_attachment_naming(maplayer: Element) -> dict[str, str]:
+    """
+    The naming expression QFieldSync sets for each attachment field of a layer,
+    keyed by field name: the layer custom property `QFieldSync/attachment_naming`,
+    a JSON object of field name to QGIS expression. A layer saved by
+    QFieldSync before 4.3 holds `QFieldSync/photo_naming` instead, which is
+    read only where the newer key is absent, as QField reads it. A blank
+    expression, or a key that does not read as a JSON object, gives none.
+    """
+    naming: dict[str, str] = {}
+    properties = next((child for child in maplayer if child.tag == 'customproperties'), None)
+    if properties is None:
+        return naming
+    saved = read_custom_property(properties, 'QFieldSync/attachment_naming')
+    if saved is None:
+        saved = read_custom_property(properties, 'QFieldSync/photo_naming')
+    if not saved:
+        return naming
+    try:
+        parsed = js_json_parse(saved)
+    except ValueError:
+        return naming
+    if not isinstance(parsed, dict):
+        return naming
+    for field, expression in parsed.items():
+        if isinstance(expression, str) and js_trim(expression) != '':
+            naming[field] = expression
+    return naming
+
+
+def parse_qfield_sync_max_image_size(qgis_root: Element) -> Optional[int]:
+    """
+    The longest side, in pixels, QFieldSync has QField shrink a photo to:
+    **Maximum image width/height** on the QField tab of Project Properties,
+    saved as `<properties><qfieldsync><maximumImageWidthHeight>`, 0 for no
+    limit. None where the project sets none.
+    """
+    block = read_property_block(qgis_root, 'qfieldsync')
+    size = js_number(property_text(block, 'maximumImageWidthHeight') if block is not None else None)
+    return int(size) if math.isfinite(size) and size == int(size) and size > 0 else None
+

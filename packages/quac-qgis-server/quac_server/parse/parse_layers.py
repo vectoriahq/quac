@@ -13,6 +13,7 @@ not carry, and reads none of the layer's other metadata.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any, Iterator, Optional
 from xml.etree.ElementTree import Element  # nosec B405
 
@@ -40,7 +41,8 @@ from ..model.qgs_project import (
 from .custom_properties import read_custom_property_list
 from .parse_data_source import parse_data_source
 from .parse_form_layout import parse_form_layout
-from .parse_qfield_sync import parse_qfield_sync_locks
+from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
+from .parse_qfield_sync import parse_qfield_sync_attachment_naming, parse_qfield_sync_locks, parse_qfield_sync_max_image_size
 from .parse_style import parse_layer_styles
 from .qgis_expression import read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
@@ -51,12 +53,17 @@ def parse_project_layers(qgis_root: Element) -> list[LayerEntry]:
     project_layers = first_descendant(qgis_root, 'projectlayers')
     if project_layers is None:
         return []
+    photo_settings = _ProjectPhotoSettings(
+        mergin_naming=parse_mergin_photo_naming(qgis_root),
+        max_long_side=parse_qfield_sync_max_image_size(qgis_root),
+        max_short_side=parse_mergin_photo_short_side(qgis_root),
+    )
     layers: list[LayerEntry] = []
     for node in project_layers:
         if node.tag != 'maplayer':
             continue
         try:
-            layer = _parse_map_layer(node)
+            layer = _parse_map_layer(node, photo_settings)
         except Exception:  # noqa: BLE001 - as the JavaScript, one bad layer does not take down the project
             layer = None
         if layer is not None:
@@ -64,7 +71,16 @@ def parse_project_layers(qgis_root: Element) -> list[LayerEntry]:
     return layers
 
 
-def _parse_map_layer(maplayer: Element) -> Optional[LayerEntry]:
+@dataclass(frozen=True)
+class _ProjectPhotoSettings:
+    """What a project's field-app settings say about new files, for every layer."""
+
+    mergin_naming: dict[str, dict[str, str]]
+    max_long_side: Optional[int]
+    max_short_side: Optional[int]
+
+
+def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -> Optional[LayerEntry]:
     id_element = first_descendant(maplayer, 'id')
     layer_id = js_trim(text_content(id_element)) if id_element is not None else ''
     name_element = first_descendant(maplayer, 'layername')
@@ -98,7 +114,7 @@ def _parse_map_layer(maplayer: Element) -> Optional[LayerEntry]:
         is_private=_parse_private(maplayer),
         legend_image=_parse_legend_image(maplayer),
         field_value_relations=_parse_field_value_relations(maplayer),
-        field_attachments=_parse_field_attachments(maplayer),
+        field_attachments=_parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings),
         field_edit_rules=_parse_field_edit_rules(maplayer),
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
@@ -385,15 +401,23 @@ _RELATIVE_STORAGE = ['absolute', 'project', 'default-root']
 _SINGLE_FILE_STORAGE_MODES = (0, 3)
 
 
-def _parse_field_attachments(maplayer: Element) -> dict[str, FieldAttachment]:
+def _parse_field_attachments(
+    maplayer: Element,
+    mergin_naming: dict[str, str],
+    sizes: _ProjectPhotoSettings,
+) -> dict[str, FieldAttachment]:
     """
     Each field's Attachment widget, which QGIS registers as `ExternalResource`,
     keyed by field name: its `DocumentViewer`, `FileWidgetFilter`,
     `DefaultRoot`, written as it is, and `RelativeStorage`. A widget whose
     `StorageMode` picks a directory or several files is not an attachment.
     Where `<field>`s share a name, the first that gives a widget decides it.
+    The field apps' settings for a new file are added: QFieldSync's naming
+    expression for the field, else the Mergin Maps plugin's, and for an image
+    the project's size limits.
     """
     result: dict[str, FieldAttachment] = {}
+    qfield_naming = parse_qfield_sync_attachment_naming(maplayer)
     for name, field in _layer_fields(maplayer):
         if name in result:
             continue
@@ -405,11 +429,17 @@ def _parse_field_attachments(maplayer: Element) -> dict[str, FieldAttachment]:
         if storage_mode is not None and js_number(storage_mode) not in _SINGLE_FILE_STORAGE_MODES:
             continue
         relative_storage = _js_index(_RELATIVE_STORAGE, options.get('RelativeStorage'))
+        viewer = _js_index(_DOCUMENT_VIEWERS, options.get('DocumentViewer'))
         result[name] = FieldAttachment(
-            viewer=_js_index(_DOCUMENT_VIEWERS, options.get('DocumentViewer')),
+            viewer=viewer,
             filter=_read_trimmed_option(options, 'FileWidgetFilter'),
             default_root=_read_trimmed_option(options, 'DefaultRoot'),
             relative_storage=relative_storage or 'absolute',
+            # QFieldSync's first where a project sets both.
+            naming=qfield_naming.get(name, mergin_naming.get(name)),
+            # Both apps shrink only a photo.
+            max_long_side=sizes.max_long_side if viewer == 'image' else None,
+            max_short_side=sizes.max_short_side if viewer == 'image' else None,
         )
     return result
 

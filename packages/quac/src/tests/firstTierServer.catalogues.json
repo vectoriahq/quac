@@ -73,6 +73,54 @@
       }
     ]
   },
+  "attachment-naming": {
+    "type": "Catalog",
+    "id": "attachment-naming",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "photo",
+            "quac:attachment": {
+              "viewer": "image",
+              "relative_storage": "project",
+              "naming": "'DCIM/trees_' || \"tree_id\" || '_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension}'",
+              "max_long_side": 2000,
+              "max_short_side": 1500
+            }
+          },
+          {
+            "name": "photo_after",
+            "quac:attachment": {
+              "viewer": "image",
+              "relative_storage": "project",
+              "naming": "('DCIM/after_' || \"tree_id\") || '.{extension}'",
+              "max_long_side": 2000,
+              "max_short_side": 1500
+            }
+          }
+        ]
+      }
+    ]
+  },
   "attachment": {
     "type": "Catalog",
     "id": "attachment-widget",

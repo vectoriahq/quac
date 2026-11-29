@@ -276,3 +276,12 @@ def _percent_encode(text: str, also: str) -> str:
         ''.join(f'%{byte:02X}' for byte in char.encode('utf-8')) if ord(char) < 0x20 or ord(char) > 0x7E or char in also else char
         for char in text
     )
+
+
+def _refuse_constant(name: str) -> Any:
+    raise ValueError(f'{name} is not JSON')
+
+
+def js_json_parse(text: str) -> Any:
+    """`JSON.parse`: Python's reader, less the `NaN` and `Infinity` it accepts and JSON does not. Raises ValueError where JSON.parse throws."""
+    return json.loads(text, parse_constant=_refuse_constant)

@@ -696,4 +696,10 @@ def _attachment_to_json(attachment: FieldAttachment) -> dict[str, Any]:
     if attachment.default_root and is_project_relative_folder(attachment.default_root):
         out['default_root'] = attachment.default_root
     out['relative_storage'] = attachment.relative_storage
+    if attachment.naming:
+        out['naming'] = attachment.naming
+    if attachment.max_long_side:
+        out['max_long_side'] = attachment.max_long_side
+    if attachment.max_short_side:
+        out['max_short_side'] = attachment.max_short_side
     return out

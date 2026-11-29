@@ -318,6 +318,12 @@ export interface TableColumnValue {
 
 /** A column whose value is a path to a file. An absent member means the source declared nothing. */
 export interface TableColumnAttachment {
+  /** The QGIS expression a field app names a new file by, in QField's form. */
+  naming?: string
+  /** For an image: the longest side, in pixels, a new photo is shrunk to. */
+  max_long_side?: number
+  /** For an image: the shortest side, in pixels, a new photo is shrunk to. */
+  max_short_side?: number
   /** How the file is meant to be shown. Absent where the source specifies no viewer. */
   viewer?: 'image' | 'web' | 'audio' | 'video'
   /** The file types the source supports, in the source's own wording. */

@@ -1,5 +1,6 @@
 import { isTrueValue, readCustomProperty } from './customProperties.ts'
 import { propertyChild, propertyList, propertyText, readPropertyBlock } from './projectProperties.ts'
+import { nameRecord } from '../util/nameRecord.ts'
 
 import type { EditLock, LayerLocks, LockedEdit, WfsTransactionLayers } from '../model/QgsProject.ts'
 
@@ -93,4 +94,53 @@ export function parseWfsTransactionLayers(qgisRoot: Element): WfsTransactionLaye
     update: listOf('Update'),
     delete: listOf('Delete')
   }
+}
+
+/**
+ * The naming expression QFieldSync sets for each attachment field of a layer,
+ * keyed by field name: the layer custom property `QFieldSync/attachment_naming`,
+ * a JSON object of field name to QGIS expression (`LayerSource`,
+ * `libqfieldsync/layer.py`, `opengisch/libqfieldsync@aad2ea6`). A layer saved
+ * by QFieldSync before 4.3 holds `QFieldSync/photo_naming` instead, which is
+ * read only where the newer key is absent, as QField reads it
+ * (`getAttachmentNaming`, `src/gui/qml/editorwidgets/ExternalResourceUtils.js`,
+ * `opengisch/QField@2cd8695`).
+ *
+ * The expression's result is the file's path, with `{extension}` standing for
+ * the file's extension and `{filename}` for its own name. A blank expression,
+ * or a key that does not read as a JSON object, gives none.
+ */
+export function parseQfieldSyncAttachmentNaming(maplayer: Element): Record<string, string> {
+  const naming = nameRecord<string>()
+  const properties = Array.from(maplayer.children).find((child) => child.tagName === 'customproperties')
+  if (!properties) return naming
+  const saved = readCustomProperty(properties, 'QFieldSync/attachment_naming') ?? readCustomProperty(properties, 'QFieldSync/photo_naming')
+  if (!saved) return naming
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(saved)
+  } catch {
+    return naming
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return naming
+  for (const [field, expression] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof expression === 'string' && expression.trim() !== '') naming[field] = expression
+  }
+  return naming
+}
+
+/**
+ * The longest side, in pixels, QFieldSync has QField shrink a photo to:
+ * **Maximum image width/height** on the QField tab of Project Properties,
+ * saved as `<properties><qfieldsync><maximumImageWidthHeight>`, 0 for no limit
+ * (`ProjectConfiguration`, `libqfieldsync/project.py`,
+ * `opengisch/libqfieldsync@aad2ea6`). QField shrinks a photo whose width or
+ * height is over it so that the longer side is that size
+ * (`QfFileUtils::restrictImageSize`, `src/core/utils/qffileutils.cpp`,
+ * `opengisch/QField@2cd8695`). Null where the project sets none.
+ */
+export function parseQfieldSyncMaxImageSize(qgisRoot: Element): number | null {
+  const block = readPropertyBlock(qgisRoot, 'qfieldsync')
+  const size = Number(block ? propertyText(block, 'maximumImageWidthHeight') : null)
+  return Number.isInteger(size) && size > 0 ? size : null
 }

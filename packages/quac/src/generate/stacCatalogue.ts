@@ -1072,7 +1072,10 @@ function attachmentToJson(attachment: FieldAttachment): TableColumnAttachment {
     ...(attachment.viewer ? { viewer: attachment.viewer } : {}),
     ...(attachment.filter ? { filter: attachment.filter } : {}),
     ...(attachment.defaultRoot && isProjectRelativeFolder(attachment.defaultRoot) ? { default_root: attachment.defaultRoot } : {}),
-    relative_storage: attachment.relativeStorage
+    relative_storage: attachment.relativeStorage,
+    ...(attachment.naming ? { naming: attachment.naming } : {}),
+    ...(attachment.maxLongSide ? { max_long_side: attachment.maxLongSide } : {}),
+    ...(attachment.maxShortSide ? { max_short_side: attachment.maxShortSide } : {})
   }
 }
 

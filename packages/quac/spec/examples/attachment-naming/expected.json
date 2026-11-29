@@ -1,0 +1,42 @@
+{
+  "type": "Catalog",
+  "id": "attachment-naming",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "photo",
+          "quac:attachment": {
+            "viewer": "image",
+            "relative_storage": "project",
+            "naming": "'DCIM/trees_' || \"tree_id\" || '_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension}'",
+            "max_long_side": 2000,
+            "max_short_side": 1500
+          }
+        },
+        {
+          "name": "photo_after",
+          "quac:attachment": {
+            "viewer": "image",
+            "relative_storage": "project",
+            "naming": "('DCIM/after_' || \"tree_id\") || '.{extension}'",
+            "max_long_side": 2000,
+            "max_short_side": 1500
+          }
+        }
+      ]
+    }
+  ]
+}
