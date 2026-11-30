@@ -86,6 +86,15 @@ class PluginZipTest(unittest.TestCase):
         self.assertIsNotNone(reported)
         self.assertEqual(reported.group(1), read_metadata()['version'])
 
+    def test_metadata_reads_as_the_plugin_manager_shows_it(self) -> None:
+        # QGIS's Plugin Manager shows `description` in bold as the plugin's subheading, then `about`, then a
+        # table of the other fields, ending with `changelog`. It reads the text as HTML, so a `<project>` vanishes.
+        metadata = {key.lower(): value for key, value in read_metadata().items()}
+        self.assertLessEqual(len(metadata['description']), 120, 'the description is one short line')
+        self.assertLessEqual(len(metadata['about'].split()), 200, 'about is a few short paragraphs; the README holds the detail')
+        self.assertEqual([key for key, value in metadata.items() if '<' in value or '>' in value], [], 'no field holds an angle bracket')
+        self.assertTrue(metadata.get('changelog', '').startswith(f"{metadata['version']} ("), 'the changelog starts with this version')
+
     def test_holds_no_compiled_python(self) -> None:
         self.assertEqual([name for name in self.names if re.search(r'__pycache__|\.pyc$', name)], [])
 

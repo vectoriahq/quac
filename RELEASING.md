@@ -20,7 +20,7 @@ npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac`
 
 ## The QGIS plugin
 
-1. Set the new version in `packages/quac-qgis-server/quac/metadata.txt` and in the service's `version()` in `quac/service.py`, which `tests/test_plugin_zip.py` checks agree, and merge it to `main`.
+1. Set the new version in `packages/quac-qgis-server/quac/metadata.txt` and in the service's `version()` in `quac/service.py`, which `tests/test_plugin_zip.py` checks agree. Add the version to the top of `changelog` in `metadata.txt`, as `0.9.0 (30 Nov 2026)` with the release notes under it as plain lines starting `- `, without the pull request numbers, `<` or `>`; QGIS's Plugin Manager shows the changelog under the plugin's other details. The test checks the changelog starts with the version. Merge it to `main`.
 2. Publish a GitHub release from `main` whose tag is the plugin's folder name and that version, such as `quac@0.1.0`.
 3. Download the zip the [Build the QGIS plugin](.github/workflows/plugin-release.yml) workflow attaches to the release, and upload it at [plugins.qgis.org](https://plugins.qgis.org/plugins/add/).
 
