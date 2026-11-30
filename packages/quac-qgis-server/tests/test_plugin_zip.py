@@ -39,7 +39,7 @@ class PluginZipTest(unittest.TestCase):
             self.assertIn(f'quac/{name}', self.names)
 
     def test_holds_the_server_and_desktop_parts(self) -> None:
-        for name in ('service.py', 'catalogue.py', 'access.py', 'qgis_inputs.py', 'desktop.py', 'publish.py', 'quac_server/model/stac_styles.py'):
+        for name in ('service.py', 'catalogue.py', 'access.py', 'qgis_inputs.py', 'desktop.py', 'publish.py', 'viewers.py', 'viewer_check.py', 'quac_server/model/stac_styles.py'):
             self.assertIn(f'quac/{name}', self.names)
 
     def test_holds_the_settings_page_logos_as_the_repository_keeps_them(self) -> None:
