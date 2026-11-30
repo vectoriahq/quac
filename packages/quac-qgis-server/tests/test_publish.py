@@ -908,10 +908,10 @@ class AnExport(unittest.TestCase):
         self.assertNotIn('example-secret', json.dumps(documents(publication)))
 
     def test_records_how_each_copy_was_made(self) -> None:
-        made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:lineage': 'Copied.'}
+        made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied.'}
         copies = {layer_id: [publish.CopiedData(f'Parks.stac/data/{layer_id}.parquet', 4096, '1220' + 'ab' * 32, '2026-11-20T01:02:03Z', made)] for layer_id in PARKS_LAYERS}
         parks = collection(copy_plan(parks_project(), copies=copies), 'parks_1')[1]
-        self.assertEqual({key: parks['assets']['data'][key] for key in ('updated', 'processing:software', 'processing:lineage')}, {'updated': '2026-11-20T01:02:03Z', **made})
+        self.assertEqual({key: parks['assets']['data'][key] for key in ('updated', 'processing:software', 'processing:version', 'processing:lineage')}, {'updated': '2026-11-20T01:02:03Z', **made})
         self.assertIn(publish.PROCESSING_EXTENSION, parks['stac_extensions'])
 
     def test_gives_a_copied_layer_its_feature_count(self) -> None:
@@ -1021,7 +1021,7 @@ class NoPathOrPasswordIsWritten(unittest.TestCase):
 
 
 
-MADE = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:lineage': 'Copied with the fields `id`, `name`.'}
+MADE = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied with the fields `id`, `name`.'}
 EDITED = '2026-11-20T01:02:03Z'
 
 
@@ -1056,6 +1056,20 @@ class KeepingUnchangedCopies(unittest.TestCase):
             publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'cd' * 32, EDITED, MADE),
         ])
 
+    def test_keeps_the_copies_made_by_other_versions_of_the_software_with_the_versions_that_made_them(self) -> None:
+        previous, sizes = self.exported()
+        expected = ['Parks.stac/data/parks_1.parquet', 'Parks.stac/data/parks_1.pmtiles']
+        cases = {
+            'another version of the plugin': {'QUAC plugin for QGIS': '0.12.0'},
+            'another version of QGIS': {'QGIS': '4.0.1'},
+            'another bug-fix release of GDAL': {'GDAL': '3.13.4'},
+        }
+        for case, changed in cases.items():
+            with self.subTest(case):
+                now = {**MADE, 'processing:software': {**MADE['processing:software'], **changed}}
+                kept = publish.unchanged_copies(previous['parks_1'], expected, EDITED, now, sizes.get)
+                self.assertEqual([copied.processing for copied in kept or []], [MADE, MADE])
+
     def test_copies_again_where_anything_that_makes_the_copy_has_changed(self) -> None:
         previous, sizes = self.exported()
         earlier = previous['parks_1']
@@ -1065,7 +1079,8 @@ class KeepingUnchangedCopies(unittest.TestCase):
             'the data changed since': (expected, '2026-11-21T00:00:00Z', MADE, sizes.get),
             'another format is ticked': ([*expected, 'Parks.stac/data/parks_1.fgb'], EDITED, MADE, sizes.get),
             'a format is no longer ticked': (expected[:1], EDITED, MADE, sizes.get),
-            'another version of the plugin': (expected, EDITED, {**MADE, 'processing:software': {**MADE['processing:software'], 'QUAC plugin for QGIS': '0.7.0'}}, sizes.get),
+            'another copy format version': (expected, EDITED, {**MADE, 'processing:version': '2'}, sizes.get),
+            'another feature release of GDAL': (expected, EDITED, {**MADE, 'processing:software': {**MADE['processing:software'], 'GDAL': '3.14.0'}}, sizes.get),
             'another filter or other fields': (expected, EDITED, {**MADE, 'processing:lineage': 'Copied with the fields `id`.'}, sizes.get),
             'a copy is missing': (expected, EDITED, MADE, lambda path: None if path.endswith('.pmtiles') else sizes.get(path)),
             'a copy is another size': (expected, EDITED, MADE, lambda path: 1 if path.endswith('.pmtiles') else sizes.get(path)),
@@ -1073,6 +1088,11 @@ class KeepingUnchangedCopies(unittest.TestCase):
         for case, (paths, last_edit, processing, size_of) in cases.items():
             with self.subTest(case):
                 self.assertIsNone(publish.unchanged_copies(earlier, paths, last_edit, processing, size_of))
+
+    def test_copies_again_what_a_plugin_that_wrote_no_copy_format_version_made(self) -> None:
+        previous, sizes = self.exported()
+        earlier = {path: {key: value for key, value in asset.items() if key != 'processing:version'} for path, asset in previous['parks_1'].items()}
+        self.assertIsNone(publish.unchanged_copies(earlier, sorted(earlier), EDITED, MADE, sizes.get))
 
 
 class SameStyleDocument(unittest.TestCase):

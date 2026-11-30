@@ -242,7 +242,7 @@ class CopiedData:
     folder, joined by `/` (`copy_path`), its size in bytes, its checksum as a
     multihash in hex, when its source's data last changed where that is known,
     and the Processing extension's fields saying how it was made
-    (`processing:software` and `processing:lineage`).
+    (`processing:software`, `processing:version` and `processing:lineage`).
     """
 
     path: str
@@ -762,8 +762,11 @@ def _place_data(layer: Optional[LayerEntry], collection: dict[str, Any], project
     return None
 
 
-# The Processing extension, whose `processing:software` and `processing:lineage` say how a copy was made.
+# The Processing extension, whose `processing:software`, `processing:version` and `processing:lineage` say how a copy was made.
 PROCESSING_EXTENSION = 'https://stac-extensions.github.io/processing/v1.3.0/schema.json'
+# The Processing fields that say what a copy holds, which an earlier copy must share to be kept: the copy format
+# version and the lineage, naming the fields copied and the filter. `processing:software` is not among them.
+_WHAT_A_COPY_HOLDS = ('processing:version', 'processing:lineage')
 
 
 def previous_copies(root_file_name: str, children_folder: str, read_existing: Callable[[str], Optional[bytes]]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -799,21 +802,43 @@ def unchanged_copies(previous: dict[str, dict[str, Any]], expected: list[str], l
     `last_edit`, is known and is each copy's `updated`; the copies are the
     files `expected`, the paths this export would write, each still the size
     its asset gives (`size_of` gives a file's size by its path from the chosen
-    folder); and each copy was made the same way, its Processing fields equal
-    to `processing`.
+    folder); and each copy would hold the same as a copy made now
+    (`_holds_the_same`). A kept copy keeps the Processing fields it was made
+    with, so its `processing:software` still names the versions that made it.
     """
     if last_edit is None or sorted(previous) != sorted(expected):
         return None
     kept = []
     for path in expected:
         asset = previous[path]
-        if asset.get('updated') != last_edit or any(asset.get(key) != value for key, value in processing.items()):
+        if asset.get('updated') != last_edit or not _holds_the_same(asset, processing):
             return None
         size = size_of(path)
         if size is None or size != asset.get(FILE_SIZE_FIELD, 0) or not isinstance(asset.get(FILE_CHECKSUM_FIELD), str):
             return None
-        kept.append(CopiedData(path, size, asset[FILE_CHECKSUM_FIELD], last_edit, processing))
+        kept.append(CopiedData(path, size, asset[FILE_CHECKSUM_FIELD], last_edit, {key: asset[key] for key in processing if key in asset}))
     return kept
+
+
+def _holds_the_same(asset: dict[str, Any], processing: dict[str, Any]) -> bool:
+    """
+    Whether an earlier copy, by its asset, holds what a copy made now with
+    `processing` would: the same copy format version and lineage, so the same
+    fields and filter, and the same GDAL feature release, as a feature release
+    can change what a driver writes, as GDAL 3.9 added GeoParquet's
+    bounding-box column. Another version of the plugin or QGIS, or another
+    GDAL bug-fix release, keeps it. A copy whose asset gives no copy format
+    version, made before the plugin wrote one, is made again.
+    """
+    if any(not isinstance(processing.get(key), str) or asset.get(key) != processing[key] for key in _WHAT_A_COPY_HOLDS):
+        return False
+    return _gdal_release(asset.get('processing:software')) == _gdal_release(processing.get('processing:software'))
+
+
+def _gdal_release(software: Any) -> Optional[str]:
+    """GDAL's feature release, its major and minor version such as `3.9`, from a `processing:software`; None where it names no GDAL."""
+    version = software.get('GDAL') if isinstance(software, dict) else None
+    return '.'.join(version.split('.')[:2]) if isinstance(version, str) else None
 
 
 # PMTiles, per Portolan's media-type registry, as `PMTILES_MEDIA_TYPE` in the JavaScript's `stacPmtiles.ts` names it.
