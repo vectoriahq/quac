@@ -726,8 +726,14 @@ WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
 # page keeps its own distance from the list of pages and the dialog's edges.
 PAGE_MARGIN = 12
 BOX_MARGIN = 10
-WEB_ADDRESS_HINT = "The folder's address on the web, to open it in a viewer"
-WEB_ADDRESS_PURPOSE = 'Where this folder can be read on the web, such as https://parks-catalogue.s3.amazonaws.com/catalogues/parks after an upload. A viewer opens the catalogue from there, so the web server or bucket must let other websites read it (CORS).'
+WEB_ADDRESS_HINT = 'Optional. Only for opening it in a viewer'
+# Rich text, so that Qt wraps the tooltip rather than showing it on one long line.
+WEB_ADDRESS_PURPOSE = (
+    '<p>Optional. Writing, exporting and uploading the catalogue work without it.</p>'
+    "<p>It's only needed for Open in STAC Browser: a viewer is a web app, so it opens the catalogue from the web, not from this computer. "
+    "Give the folder's address on the web, such as https://parks-catalogue.s3.amazonaws.com/catalogues/parks after an upload. "
+    'The web server or bucket must let other websites read the catalogue (CORS).</p>'
+)
 NO_WEB_ADDRESS = "Give the folder's web address under Where to open the catalogue in a viewer. A viewer is a web app, so it can't open the catalogue from this computer's disk."
 COPY_ADDRESS_LABEL = "Copy the catalogue's address"
 MAKER = 'Vectoria'
@@ -774,9 +780,9 @@ def status_text(exporting: bool, write_on_save: bool, bucket: Optional[str], cha
     """
     if exporting:
         upload = '' if bucket is None else f' and uploads it to {bucket or "an S3 bucket"}'
-        when = f'The export last changed files {changed}.' if changed else 'Nothing is exported to this folder yet.'
+        when = f'Last changed {changed}.' if changed else 'Not exported yet.'
         return 'Exports when you ask.', f'{WRITE_NOW_PATH} exports a copy{upload}. {when}'
-    when = f'The catalogue last changed {changed}.' if changed else 'Nothing is written to this folder yet.'
+    when = f'Last changed {changed}.' if changed else 'Not written yet.'
     if write_on_save:
         return 'Writes on each save.', when
     return 'Writes when you ask.', f'Choose {WRITE_NOW_PATH}. {when}'
@@ -993,6 +999,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self.web_address.setToolTip(WEB_ADDRESS_PURPOSE)
         self.web_address.setCursorPosition(0)
         where_form.addRow('Web address', self.web_address)
+        where_form.labelForField(self.web_address).setToolTip(WEB_ADDRESS_PURPOSE)
 
         # The plugin's version, its links, and who made it.
         metadata = plugin_metadata()
