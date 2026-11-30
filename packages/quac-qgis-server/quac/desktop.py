@@ -59,7 +59,7 @@ from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFe
 from qgis.gui import QgsAuthConfigSelect, QgsFileWidget, QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt.QtCore import QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
-from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QStyle, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QStyle, QVBoxLayout, QWidget
 from qgis.PyQt.QtXml import QDomDocument
 
 try:
@@ -721,6 +721,10 @@ EXPORT_PURPOSE = "For web storage. Copies each layer's data into the folder, rea
 NOT_SAVED_NOTE = 'Save the project as a .qgz or .qgs file to choose where its catalogue goes. QUAC writes a catalogue only for a project saved as a file.'
 UNSAVED_CATALOGUE = 'Named after the project once it is saved.'
 WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
+# QGIS puts a plugin's page in a scroll area without a frame or a margin, so the
+# page keeps its own distance from the list of pages and the dialog's edges.
+PAGE_MARGIN = 12
+BOX_MARGIN = 10
 MAKER = 'Vectoria'
 MAKER_ADDRESS = 'https://vectoria.com.au'
 
@@ -794,13 +798,13 @@ class SettingsPage(QgsOptionsPageWidget):
       and when the catalogue in the folder last changed, with a button that
       opens the folder. For a project not saved as a file, a note to save it
       first takes its place, and every control is off.
-    - How the project publishes: linking its data where it is, with writing
-      on save, or exporting a copy of every layer, in the formats ticked, and
-      uploading the export to an S3 bucket: its name, the folder in it, an
-      S3-compatible store's endpoint, and an "AWS S3" configuration from
-      QGIS's Authentication Manager, saved by its id. Each way says when to
+    - How the project publishes, in a box of its own: linking its data where
+      it is, with writing on save, or exporting a copy of every layer, in the
+      formats ticked, and uploading the export to an S3 bucket: its name, the
+      folder in it, an S3-compatible store's endpoint, and an "AWS S3"
+      configuration from QGIS's Authentication Manager, saved by its id. Each way says when to
       choose it, and only the chosen way's settings show.
-    - Where: the folder, and the root document's name.
+    - Where, in a box of its own: the folder, and the root document's name.
     - The plugin's version, links to its documentation and its issues, and
       who made it.
 
@@ -936,15 +940,16 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
-        how = QVBoxLayout()
+        self.how_box = QGroupBox('How to publish')
+        how = QVBoxLayout(self.how_box)
+        how.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         how.setSpacing(0)
-        how.addWidget(self._heading('How to publish'))
-        how.addSpacing(6)
-        for radio, note, settings in ((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings)):
+        for index, (radio, note, settings) in enumerate(((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings))):
+            if index:
+                how.addSpacing(10)
             how.addWidget(radio)
             how.addWidget(note)
             how.addWidget(settings)
-            how.addSpacing(8)
 
         # Where.
         self.folder = QgsFileWidget()
@@ -952,13 +957,11 @@ class SettingsPage(QgsOptionsPageWidget):
         self.folder.setDialogTitle('Folder for the STAC catalogue')
         catalogue = f'{root_file_name}, with the other documents in {children_folder}/' if self._saved_as_file else UNSAVED_CATALOGUE
         self.root_file = self._label(escape(catalogue), muted=True)
-        where_form = QFormLayout()
+        self.where_box = QGroupBox('Where')
+        where_form = QFormLayout(self.where_box)
+        where_form.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         where_form.addRow('Folder', self.folder)
         where_form.addRow('Catalogue', self.root_file)
-        where = QVBoxLayout()
-        where.setSpacing(6)
-        where.addWidget(self._heading('Where'))
-        where.addLayout(where_form)
 
         # The plugin's version, its links, and who made it.
         metadata = plugin_metadata()
@@ -991,12 +994,13 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addLayout(header)
         layout.addWidget(self.status_panel)
         layout.addWidget(self.not_saved)
-        layout.addLayout(how)
-        layout.addLayout(where)
+        layout.addWidget(self.how_box)
+        layout.addWidget(self.where_box)
         layout.addStretch(1)
         layout.addWidget(rule)
         layout.addLayout(footer)
         page = QHBoxLayout(self)
+        page.setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
         page.addWidget(body, 1)
         page.addStretch(0)
 
@@ -1038,14 +1042,6 @@ class SettingsPage(QgsOptionsPageWidget):
                 font.setPointSizeF(font.pointSizeF() * 0.92)
             label.setFont(font)
         return label
-
-    @staticmethod
-    def _heading(text: str) -> QLabel:
-        heading = QLabel(text)
-        font = heading.font()
-        font.setBold(True)
-        heading.setFont(font)
-        return heading
 
     @staticmethod
     def _panel(name: str, background: QColor, border: QColor) -> QFrame:
