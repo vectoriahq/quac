@@ -50,7 +50,8 @@
       "readCollectionOpacity": "A reader of a catalogue, for an application, not a producer.",
       "statedOpacity": "Used by a reader of a catalogue, for an application, not a producer.",
       "readCollectionRelatedTo": "A reader of a catalogue, for an application, not a producer.",
-      "readCatalogueLogos": "A reader of a catalogue, for an application, not a producer."
+      "readCatalogueLogos": "A reader of a catalogue, for an application, not a producer.",
+      "readCatalogueLeftOut": "A reader of a catalogue, for an application, not a producer."
     },
     "generate/stacCatalogue.ts": {
       "readCollectionGeometryFilter": "A reader of a catalogue, for an application, not a producer.",

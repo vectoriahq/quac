@@ -1,0 +1,58 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "id": "parks",
+  "title": "Parks",
+  "description": "STAC catalogue generated from QGIS project \"Parks\".",
+  "links": [
+    {
+      "rel": "self",
+      "href": "./Parks.stac.json"
+    },
+    {
+      "rel": "root",
+      "href": "./Parks.stac.json"
+    },
+    {
+      "rel": "child",
+      "href": "./Parks.stac/collections/trees_1.json",
+      "type": "application/json",
+      "title": "Trees"
+    }
+  ],
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          115.8,
+          -32,
+          115.9,
+          -31.9
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          null,
+          null
+        ]
+      ]
+    }
+  },
+  "quac:left_out": [
+    {
+      "id": "assets_2",
+      "title": "Assets",
+      "reason": "not_a_file"
+    },
+    {
+      "id": "paths_3",
+      "title": "Paths",
+      "reason": "outside_folder"
+    }
+  ],
+  "stac_extensions": [
+    "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+  ]
+}

@@ -117,6 +117,8 @@ export const QUAC_ACTIVE_COLLECTION_FIELD = 'quac:active_collection'
 export const QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
 /** The colour the source names as its brand, on the top-level Catalog, as `#rrggbb`. */
 export const QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
+/** The key a top-level Catalog lists the source's layers left out of it under, each with its id, title and reason. */
+export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
 /** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
 export const QUAC_THEME_FIELD = 'quac:theme'
 
@@ -650,6 +652,35 @@ export function readCatalogueLogos(catalog: StacCatalog): { light: CatalogueLogo
     light: logo(icons.find((link) => link[QUAC_THEME_FIELD] === undefined)),
     dark: logo(icons.find((link) => link[QUAC_THEME_FIELD] === 'dark'))
   }
+}
+
+/** Why a source's layer was left out of its catalogue, as `quac:left_out` gives it. */
+export type LeftOutReason = 'outside_folder' | 'not_a_file' | 'holds_credentials' | 'not_opened' | 'not_copied' | 'copy_failed'
+
+const LEFT_OUT_REASONS: ReadonlySet<string> = new Set<LeftOutReason>(['outside_folder', 'not_a_file', 'holds_credentials', 'not_opened', 'not_copied', 'copy_failed'])
+
+/** A layer `quac:left_out` names: the id its Collection would have had, its title, and why it was left out. */
+export interface LeftOutLayer {
+  id: string
+  title: string
+  reason: LeftOutReason
+}
+
+/**
+ * The layers a top-level Catalog lists in `quac:left_out`, in its order. An
+ * entry without a string id and title, or with a reason this package does
+ * not know, is not read. Empty where the Catalog lists none.
+ */
+export function readCatalogueLeftOut(catalog: StacCatalog): LeftOutLayer[] {
+  const value: unknown = catalog[QUAC_LEFT_OUT_FIELD]
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return []
+    const { id, title, reason } = entry as Record<string, unknown>
+    return typeof id === 'string' && id !== '' && typeof title === 'string' && typeof reason === 'string' && LEFT_OUT_REASONS.has(reason)
+      ? [{ id, title, reason: reason as LeftOutReason }]
+      : []
+  })
 }
 
 export function readCatalogueInitialView(catalog: StacCatalog): NormalizedBbox | null {

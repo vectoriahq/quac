@@ -1,0 +1,16 @@
+{
+  "type": "Catalog",
+  "id": "parks",
+  "quac:left_out": [
+    {
+      "id": "assets_2",
+      "title": "Assets",
+      "reason": "not_a_file"
+    },
+    {
+      "id": "paths_3",
+      "title": "Paths",
+      "reason": "outside_folder"
+    }
+  ]
+}

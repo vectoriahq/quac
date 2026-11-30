@@ -3,7 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
-  readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
+  readCatalogueLeftOut, readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
 import { QUAC_FEATURE_FILTER, readCollectionFeatureFilter } from '../model/featureFilter.ts'
@@ -20,7 +20,7 @@ import publishingXml from '../tests/fixtures/qgis/server-publishing/publishing.q
 import { annotationsProjectWith } from '../tests/geometrySublayersFixture.ts'
 
 import type { LayerEntry, QgsProject } from '../model/QgsProject.ts'
-import type { StacCollection, TableColumn } from '../model/Stac.ts'
+import type { StacCatalog, StacCollection, TableColumn } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 const project = parseQgsXml(fixtureXml)
@@ -1203,5 +1203,25 @@ describe('generateStacCatalogue — the logo', () => {
 
   it('reads none from a catalogue that links none', () => {
     expect(readCatalogueLogos(generateStacCatalogue(project({})))).toEqual({ light: null, dark: null })
+  })
+})
+
+describe('readCatalogueLeftOut', () => {
+  const catalog = (value: unknown) => ({ type: 'Catalog', stac_version: '1.1.0', id: 'parks', description: '', links: [], 'quac:left_out': value }) as unknown as StacCatalog
+
+  it('reads each layer left out, in order', () => {
+    expect(readCatalogueLeftOut(catalog([{ id: 'assets_2', title: 'Assets', reason: 'not_a_file' }, { id: 'paths_3', title: 'Paths', reason: 'outside_folder' }]))).toEqual([
+      { id: 'assets_2', title: 'Assets', reason: 'not_a_file' },
+      { id: 'paths_3', title: 'Paths', reason: 'outside_folder' }
+    ])
+  })
+
+  it('reads none from a catalogue that lists none, and skips an entry it cannot read', () => {
+    expect(readCatalogueLeftOut(catalog(undefined))).toEqual([])
+    expect(readCatalogueLeftOut(catalog([{ id: 'a', title: 'A', reason: 'lost' }, { id: '', title: 'B', reason: 'not_opened' }, { title: 'C', reason: 'not_opened' }, 'D']))).toEqual([])
+  })
+
+  it('reads none from a project\'s catalogue, which leaves no layer out', () => {
+    expect(readCatalogueLeftOut(generateStacCatalogue(parseQgsXml(fixtureXml)))).toEqual([])
   })
 })

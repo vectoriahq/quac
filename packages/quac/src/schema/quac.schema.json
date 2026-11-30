@@ -98,6 +98,21 @@
           "type": "string",
           "pattern": "^#[0-9a-f]{6}$"
         },
+        "quac:left_out": {
+          "description": "On the top-level Catalog: the source's layers that the catalogue leaves out, in the source's order, each with the id its Collection would have had, its title and why it was left out. Written by the QUAC plugin for QGIS.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "reason"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "title": { "type": "string" },
+              "reason": { "enum": ["outside_folder", "not_a_file", "holds_credentials", "not_opened", "not_copied", "copy_failed"] }
+            },
+            "additionalProperties": false
+          }
+        },
         "quac:visibility_checked": {
           "description": "On a group: whether the group opens switched on. In a catalogue of basemaps, true marks the basemap that is shown first, and false keeps a group hidden.",
           "type": "boolean"

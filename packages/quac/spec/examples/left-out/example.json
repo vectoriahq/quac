@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:left_out"
+  ],
+  "source": "hand-written",
+  "input": "catalogue.json"
+}

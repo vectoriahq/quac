@@ -133,6 +133,23 @@ From a QGIS project's variables (**Project Properties → Variables**): `quac_lo
 
 Written by: QGIS project. Experimental: the variables are QUAC's own. Example: `{ "rel": "icon", "href": "./images/logo.svg", "type": "image/svg+xml", "title": "Logo" }`, and `{ "rel": "icon", "href": "./images/logo-dark.svg", "type": "image/svg+xml", "title": "Logo for a dark theme", "quac:theme": "dark" }`.
 
+### `quac:left_out`
+
+The source's layers the catalogue leaves out, in the source's order, so a reader can name them and say why they are missing. Each is an object: `id`, the id the layer's Collection would have had (§ Collection ids); `title`, the layer's name; and `reason`, why it was left out:
+
+| `reason` | The layer was left out because |
+|---|---|
+| `outside_folder` | its data file is outside the folder the catalogue was written to |
+| `not_a_file` | its data is not in a file or at a web address, such as a table in a database |
+| `holds_credentials` | its web address or data source holds a user name, a password or an `authcfg` |
+| `not_opened` | QGIS could not open its data |
+| `not_copied` | an export did not copy its data |
+| `copy_failed` | an export tried to copy its data and failed |
+
+Absent where nothing was left out. A layer the source leaves out of its WMS under **Exclude layers** is never listed, since its author kept it out of what the project publishes (§ The document). The QGIS project producer writes no `quac:left_out`: it leaves no layer out, and a layer whose data it cannot address, such as a table in a database, is a Collection with no data asset.
+
+Written by: the QUAC plugin for QGIS. Experimental. Example: `[{ "id": "assets_2", "title": "Assets", "reason": "not_a_file" }]`.
+
 ### `quac:wfs_endpoint`, `quac:wfs_version` and `quac:wfs_output_formats`
 
 On a Catalog made from a WFS service: the service's address with no query, the WFS version it answered in, and the formats it can send features in.

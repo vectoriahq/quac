@@ -10,6 +10,7 @@
   "quac:active_collection": "trees",
   "quac:initial_view": [144.9, -37.9, 145.0, -37.8],
   "quac:brand_color": "#077a7d",
+  "quac:left_out": [{ "id": "assets", "title": "Assets", "reason": "not_a_file" }],
   "quac:wfs_endpoint": "https://example.com/wfs",
   "quac:wfs_version": "2.0.0",
   "quac:wfs_output_formats": ["application/gml+xml; version=3.2", "application/json"],
