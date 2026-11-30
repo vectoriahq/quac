@@ -20,7 +20,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    are removed;
 4. after a layer's data file is deleted and the project read again, and checks
    that layer is left out with its own warning;
-5. with the option off, through Project ▸ Write STAC catalogue now: saved, with
+5. with the option off, through Project ▸ Write STAC: saved, with
    changes not yet saved, and for a project not saved as a file;
 6. through the Processing algorithm, on two made-up project files one after
    the other, as batch mode runs them, and on a file that is not a project,
@@ -29,7 +29,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    key, its feature id filled by the data, and a text field's length;
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
-   through Project ▸ Write STAC catalogue now, in QGIS's task manager, and
+   through Project ▸ Write STAC, in QGIS's task manager, and
    the Processing algorithm, checking each layer is copied in each format
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
@@ -47,7 +47,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    Processing provider are gone.
 
 It also draws the QUAC page of Project Properties and, given a path, saves it
-as a PNG, the page for a project not saved as a file beside it as
+as a PNG, with a web address given, its menu of viewers as
+`<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
 `<name>-upload.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
@@ -111,6 +112,17 @@ except ImportError:
     from qgis.PyQt.QtWidgets import QAction  # noqa: E402
 
 FAILURES: list[str] = []
+
+
+def show_whole(page: Any, width: int = 640) -> None:
+    """
+    Shows `page` `width` pixels wide and as tall as its contents at that
+    width, as QGIS's scroll area for a plugin's page lets it be, so that a
+    drawing of it shows the whole page as it scrolls in Project Properties.
+    """
+    page.resize(width, max(page.heightForWidth(width), page.minimumSizeHint().height()))
+    page.show()
+    QgsApplication.processEvents()
 
 
 def check(condition: bool, what: str) -> None:
@@ -366,7 +378,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(bool(iface.bar.messages) and iface.bar.messages[-1][1] == expected, f'the message bar says what was exported: {expected}')
     check_unchanged(home, processing, publish, roads_file)
     page = iface.factories[0].createWidget(None)
-    check(page.status.isVisibleTo(page) and 'Exports when you ask.' in page.status.text() and 'The export last changed files today at ' in page.status.text(), f'the page says it exports when asked, and when the export last changed files: {page.status.text()}')
+    check(page.status.isVisibleTo(page) and 'Exports when you ask.' in page.status.text() and 'Last changed today at ' in page.status.text(), f'the page says it exports when asked, and when the export last changed files: {page.status.text()}')
     check(not page.link_settings.isVisibleTo(page) and page.export_settings.isVisibleTo(page), "while exporting, the page shows the export's settings and hides linking's")
     page.close()
 
@@ -493,8 +505,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(page.upload.isChecked() and page.bucket.text() == S3_BUCKET and page.bucket_folder.text() == S3_FOLDER and page.endpoint.text() == endpoint and page.credentials.configId() == authcfg, 'the page shows the upload\'s settings')
     check(page.bucket.isEnabled() and page.credentials.isEnabled(), 'the upload\'s settings can be changed while exporting with the upload on')
     check(f'uploads it to {S3_BUCKET}.' in page.status.text(), f'the status line names the bucket the export uploads to: {page.status.text()}')
-    page.resize(640, 720)
-    page.show()
+    show_whole(page)
     QgsApplication.processEvents()
     if screenshot:
         upload_screenshot = str(Path(screenshot).with_name(f'{Path(screenshot).stem}-upload.png'))
@@ -776,7 +787,7 @@ def main() -> int:
         plugin.initGui()
         check(len(iface.factories) == 1, 'initGui registers the QUAC page of Project Properties')
         labels = [action.text() for action in iface.project_menu.actions()]
-        check(labels == ['Save', 'Save As…', 'Write STAC catalogue now', 'Close'], f'the Project menu has Write STAC catalogue now after Save As: {labels}')
+        check(labels == ['Save', 'Save As…', 'Write STAC', 'Close'], f'the Project menu has Write STAC after Save As: {labels}')
         write_now = iface.project_menu.actions()[2]
         provider = QgsApplication.processingRegistry().providerById('quac')
         algorithm = QgsApplication.processingRegistry().algorithmById('quac:writequaccatalogue')
@@ -916,21 +927,41 @@ def main() -> int:
         page = iface.factories[0].createWidget(None)
         check(page.write_on_save.isChecked() and Path(page.folder.filePath()).resolve() == publish.resolve(), 'the page shows the option on and publish/ chosen')
         check(page.root_file.text() == 'Parks.stac.json, with the other documents in Parks.stac/', f'the page names the root file and the folder beside it: {page.root_file.text()}')
-        check('Writes on each save.' in page.status.text() and 'The catalogue last changed today at ' in page.status.text() and page.open_folder.isEnabled(), f'the page says it writes on each save, and when the catalogue last changed: {page.status.text()}')
+        check('Writes on each save.' in page.status.text() and 'Last changed today at ' in page.status.text() and page.open_folder.isEnabled(), f'the page says it writes on each save, and when the catalogue last changed: {page.status.text()}')
         check(page.link_settings.isVisibleTo(page) and not page.export_settings.isVisibleTo(page), "while linking, the page shows linking's settings and hides the export's")
         check('Publishes this project' in page.purpose.text() and 'href="https://stacspec.org/"' in page.purpose.text(), 'the page says what QUAC does, with a link to what STAC is')
         check(page.about.text().startswith(f"QUAC {read_metadata()['version']}") and 'href="https://github.com/vectoriahq/quac/issues"' in page.about.text(), f'the page gives the version and where to report a problem: {page.about.text()}')
         check('href="https://vectoria.com.au"' in page.maker.text(), 'the page says who made it, with a link')
+        margins = page.layout().contentsMargins()
+        check(min(margins.left(), margins.top(), margins.right(), margins.bottom()) >= 12, 'the page keeps 12 pixels from the edges of the scroll area QGIS puts it in')
+        check((page.how_box.title(), page.where_box.title()) == ('How to publish', 'Where') and page.link.parent() is page.how_box and page.folder.parent() is page.where_box, 'How to publish and Where are each in a box, as on QGIS\'s own pages')
         page.write_on_save.setChecked(False)
         check('Writes when you ask.' in page.status.text(), f'with writing on save off, the status line says it writes when asked: {page.status.text()}')
         page.write_on_save.setChecked(True)
-        page.resize(640, 620)
-        page.show()
-        app.processEvents()
+        check(not page.open_in.isEnabled() and 'web address' in page.open_in.toolTip() and page.viewer_link(page._viewer) is None, f'without a web address the viewer button is off and says why: {page.open_in.toolTip()}')
+        check(page.web_address.placeholderText().startswith('Optional.') and 'work without it' in page.web_address.toolTip(), f'the web address says it is optional, and its tooltip what it is for: {page.web_address.toolTip()}')
+        page.web_address.setText('example.test/parks')
+        check(not page.open_in.isEnabled(), 'an address without http or https leaves the viewer button off')
+        page.web_address.setText('https://parks-catalogue.s3.amazonaws.com/catalogues/parks/')
+        from quac.viewers import find_viewer
+
+        stac_browser = find_viewer('stac-browser')
+        check(page.open_in.isEnabled() and page.open_in.text() == 'Open in STAC Browser', f'with a web address the button opens the catalogue in STAC Browser: {page.open_in.text()}')
+        check(page.catalogue_address() == 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac.json', f'the catalogue is the root under the web address: {page.catalogue_address()}')
+        check(page.viewer_link(stac_browser) == 'https://browser.moregeo.it/external/parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac.json', f'the STAC Browser link opens it as an external catalogue: {page.viewer_link(stac_browser)}')
+        check([action.text() for action in page.viewer_menu.actions() if not action.isSeparator()] == ['Open in STAC Browser', "Copy the catalogue's address"], 'the menu lists the viewers and copying the address')
+        page.copy_address.trigger()
+        check(QgsApplication.clipboard().text() == page.catalogue_address(), 'Copy the catalogue\'s address puts it on the clipboard')
+        page.web_address.setCursorPosition(0)
+        show_whole(page)
         if screenshot:
             image = page.grab()
             print(f'      device pixel ratio {image.devicePixelRatio()}, {image.width()} x {image.height()} pixels')
             check(image.save(screenshot), f'the page is saved as {screenshot}')
+            page.viewer_menu.popup(page.open_in.mapToGlobal(page.open_in.rect().bottomLeft()))
+            app.processEvents()
+            check(page.viewer_menu.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-viewers.png'))), 'the viewer menu is saved beside it')
+            page.viewer_menu.hide()
         from quac.copy_data import GEOPARQUET, writable_formats
 
         page.export.setChecked(True)
@@ -951,6 +982,7 @@ def main() -> int:
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")
+        check(project.readEntry('quac', 'catalogue/web_address', '')[0] == 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/', 'the web address is saved in the project')
         page.close()
 
         unsaved_project = home / 'unsaved'
@@ -958,9 +990,7 @@ def main() -> int:
         unsaved = iface.factories[0].createWidget(None)
         check(not unsaved.write_on_save.isEnabled() and not unsaved.folder.isEnabled() and not unsaved.not_saved.isHidden() and unsaved.status_panel.isHidden(), 'for a project not saved as a file the controls are off and the page says to save it first in place of the status line')
         if screenshot:
-            unsaved.resize(640, 620)
-            unsaved.show()
-            app.processEvents()
+            show_whole(unsaved)
             check(unsaved.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-unsaved.png'))), 'the page for a project not saved as a file is saved beside it')
         unsaved.close()
         iface.bar.messages.clear()
@@ -968,7 +998,7 @@ def main() -> int:
         check([text for _title, text, _level in iface.bar.messages] == ['Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'], 'for a project not saved as a file the menu action says to save it first')
         check(not unsaved_project.exists(), 'nothing is written for a project not saved as a file')
 
-        # 5. Project ▸ Write STAC catalogue now, with the option off.
+        # 5. Project ▸ Write STAC, with the option off.
         check(project.read(str(project_file)), 'the project reads again')
         project.writeEntry('quac', 'catalogue/write_on_save', False)
         project.writeEntry('quac', 'catalogue/folder', 'publish')
@@ -1054,7 +1084,7 @@ def main() -> int:
         project.writeEntry('quac', 'catalogue/write_on_save', True)
         plugin.unload()
         check(iface.factories == [], 'unload unregisters the page')
-        check([action.text() for action in iface.project_menu.actions()] == ['Save', 'Save As…', 'Close'], 'unload takes Write STAC catalogue now out of the Project menu')
+        check([action.text() for action in iface.project_menu.actions()] == ['Save', 'Save As…', 'Close'], 'unload takes Write STAC out of the Project menu')
         check(QgsApplication.processingRegistry().providerById('quac') is None, 'unload removes the QUAC Processing provider')
         shutil.rmtree(publish / 'Parks.stac')
         (publish / 'Parks.stac.json').unlink()
