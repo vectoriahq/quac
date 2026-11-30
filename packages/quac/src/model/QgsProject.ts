@@ -319,6 +319,11 @@ export interface LayerEntry {
    */
   addedMessage?: string | null
   /**
+   * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
+   * or absent where Enable Map Tips is off or the template is blank.
+   */
+  mapTip?: string | null
+  /**
    * The address of each field's icon, from the layer's `quac_icon_<field>`
    * variables. Fields with none are absent.
    */

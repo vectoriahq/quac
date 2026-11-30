@@ -164,6 +164,7 @@ export {
   readCollectionOpacity,
   readCollectionIcon,
   readCollectionAddedMessage,
+  readCollectionMapTip,
   readCollectionLegendImage,
   readCollectionFilters,
   readCollectionLocks,

@@ -296,6 +296,8 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
+    map_tip: Optional[str] = None
     # The address of the icon each field's `quac_icon_<field>` variable names, by field name.
     field_icons: dict[str, str] = field(default_factory=dict)
     field_edit_rules: dict[str, FieldEditRule] = field(default_factory=dict)

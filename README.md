@@ -146,6 +146,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 |---|---|---|
 | Fields tab: Not searchable | `quac:searchable` | [searchable](packages/quac/spec/examples/searchable/) |
 | Display tab: Display Name | `quac:display_field` | [display-field](packages/quac/spec/examples/display-field/) |
+| Display tab: HTML Map Tip, with Enable Map Tips | `quac:map_tip` | [map-tip](packages/quac/spec/examples/map-tip/) |
 | Symbology tab: a Categorized style | `quac:categorised_field` | [categorised-field](packages/quac/spec/examples/categorised-field/) |
 | Symbology tab: Opacity | `quac:opacity` | [opacity](packages/quac/spec/examples/opacity/) |
 | Rendering tab: Scale Dependent Visibility | `quac:min_scale` and `quac:max_scale` | [scale-range](packages/quac/spec/examples/scale-range/) |

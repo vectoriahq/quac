@@ -380,6 +380,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         legend_image=layer.legend_image,
         icon=layer.icon,
         added_message=layer.added_message,
+        map_tip=layer.map_tip,
         locks=_combine_locks(layer.locks, _wfs_transaction_locks(layer.id, context.wfs_transaction_layers)),
         filters=context.filters_by_collection_id.get(layer.id, []),
         vendor_fields=_build_vendor_fields(layer, context.measurement),

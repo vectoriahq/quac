@@ -35,6 +35,8 @@ QUAC_ICON_FIELD = 'quac:icon'
 
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
+QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+
 QUAC_MUTUALLY_EXCLUSIVE_FIELD = 'quac:mutually_exclusive'
 
 # The units a Collection's expressions measure `$area`, `$length` and `$perimeter` in: `{area_unit, distance_unit}`, each the name QGIS saves.
@@ -113,6 +115,8 @@ class NormalizedLayer:
     legend_image: Optional[str] = None
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
+    map_tip: Optional[str] = None
     filters: list[CollectionFilter] = field(default_factory=list)
     # The fields the layer's form places, in its order, written as `quac:form_order`; None for a layer with no form layout.
     form_order: Optional[list[str]] = None
@@ -289,6 +293,8 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
         collection[QUAC_ICON_FIELD] = layer.icon
     if layer.added_message:
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
+    if layer.map_tip:
+        collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
     if layer.form_order is not None:
         collection[QUAC_FORM_ORDER_FIELD] = layer.form_order
     for key, value in layer.vendor_fields.items():
