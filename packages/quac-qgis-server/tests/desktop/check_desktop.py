@@ -47,7 +47,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    Processing provider are gone.
 
 It also draws the QUAC page of Project Properties and, given a path, saves it
-as a PNG, the page for a project not saved as a file beside it as
+as a PNG, with a web address given, its menu of viewers as
+`<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
 `<name>-upload.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
@@ -927,13 +928,30 @@ def main() -> int:
         page.write_on_save.setChecked(False)
         check('Writes when you ask.' in page.status.text(), f'with writing on save off, the status line says it writes when asked: {page.status.text()}')
         page.write_on_save.setChecked(True)
-        page.resize(640, 620)
+        check(not page.open_in.isEnabled() and 'web address' in page.open_in.toolTip() and page.viewer_link(page._viewer) is None, f'without a web address the viewer button is off and says why: {page.open_in.toolTip()}')
+        page.web_address.setText('example.test/parks')
+        check(not page.open_in.isEnabled(), 'an address without http or https leaves the viewer button off')
+        page.web_address.setText('https://parks-catalogue.s3.amazonaws.com/catalogues/parks/')
+        from quac.viewers import find_viewer
+
+        stac_browser = find_viewer('stac-browser')
+        check(page.open_in.isEnabled() and page.open_in.text() == 'Open in STAC Browser', f'with a web address the button opens the catalogue in STAC Browser: {page.open_in.text()}')
+        check(page.catalogue_address() == 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac.json', f'the catalogue is the root under the web address: {page.catalogue_address()}')
+        check(page.viewer_link(stac_browser) == 'https://browser.moregeo.it/external/parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac.json', f'the STAC Browser link opens it as an external catalogue: {page.viewer_link(stac_browser)}')
+        check([action.text() for action in page.viewer_menu.actions() if not action.isSeparator()] == ['Open in STAC Browser', "Copy the catalogue's address"], 'the menu lists the viewers and copying the address')
+        page.copy_address.trigger()
+        check(QgsApplication.clipboard().text() == page.catalogue_address(), 'Copy the catalogue\'s address puts it on the clipboard')
+        page.resize(640, 660)
         page.show()
         app.processEvents()
         if screenshot:
             image = page.grab()
             print(f'      device pixel ratio {image.devicePixelRatio()}, {image.width()} x {image.height()} pixels')
             check(image.save(screenshot), f'the page is saved as {screenshot}')
+            page.viewer_menu.popup(page.open_in.mapToGlobal(page.open_in.rect().bottomLeft()))
+            app.processEvents()
+            check(page.viewer_menu.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-viewers.png'))), 'the viewer menu is saved beside it')
+            page.viewer_menu.hide()
         from quac.copy_data import GEOPARQUET, writable_formats
 
         page.export.setChecked(True)
@@ -954,6 +972,7 @@ def main() -> int:
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")
+        check(project.readEntry('quac', 'catalogue/web_address', '')[0] == 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/', 'the web address is saved in the project')
         page.close()
 
         unsaved_project = home / 'unsaved'
