@@ -111,7 +111,12 @@
           "name": "parcel_id"
         },
         {
-          "name": "zone_code"
+          "name": "zone_code",
+          "quac:rules_left_out": [
+            {
+              "rule": "value_relation"
+            }
+          ]
         }
       ],
       "quac:wfs_endpoint": "https://qgis.example.com/ows?MAP=/projects/fixture.qgs",

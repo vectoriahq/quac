@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import replace
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 
 from ..js_compat import js_trim
@@ -29,6 +29,7 @@ from ..model.qgs_project import (
     FieldDefaultValue,
     FieldEditRule,
     FieldFixedValue,
+    FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
     LayerEntry,
@@ -39,6 +40,7 @@ from ..model.qgs_project import (
     ProjectMeasurement,
     QgsProject,
     QgsRelation,
+    ServerHiddenFields,
     WfsTransactionLayers,
     WmsPublishing,
 )
@@ -81,6 +83,8 @@ QUAC_THEME_FIELD = 'quac:theme'
 # The project variables naming the map's logo, and the logo shown in a dark theme.
 LOGO_VARIABLE = 'quac_logo'
 LOGO_DARK_VARIABLE = 'quac_logo_dark'
+# The top-level Catalog's field listing the logo variables that write no `icon` link, and why.
+QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
 # The logo files a catalogue links, by extension, with the media type of each.
 LOGO_MEDIA_TYPES = {'svg': 'image/svg+xml', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp'}
 
@@ -150,6 +154,7 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         if node is not None:
             nodes.append(node)
 
+    logo_links, logos_left_out = _project_logos(project.variables)
     title = project.title
     return NormalizedProject(
         id=slugify(title or 'qgs-project') or 'qgs-project',
@@ -163,19 +168,21 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         if project.initial_active_layer_id and project.initial_active_layer_id in layers_by_id
         else None,
         nodes=nodes,
-        vendor_fields=_project_vendor_fields(project),
-        links=_project_logo_links(project.variables),
+        vendor_fields=_project_vendor_fields(project, logos_left_out),
+        links=logo_links,
     )
 
 
-def _project_vendor_fields(project: QgsProject) -> dict[str, Any]:
-    """The top-level Catalog's fields the project sets: its print layouts and its Brand colour."""
+def _project_vendor_fields(project: QgsProject, logos_left_out: list[dict[str, str]]) -> dict[str, Any]:
+    """The top-level Catalog's fields the project sets: its print layouts, its Brand colour and the logos it leaves out."""
     fields: dict[str, Any] = {}
     if project.print_layouts:
         fields[QUAC_PRINT_LAYOUTS_FIELD] = [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]
     brand_color = brand_color_of(project.brand_colour)
     if brand_color:
         fields[QUAC_BRAND_COLOR_FIELD] = brand_color
+    if logos_left_out:
+        fields[QUAC_LOGO_LEFT_OUT_FIELD] = logos_left_out
     return fields
 
 
@@ -391,6 +398,8 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.field_icons,
             layer.field_controls,
             layer.field_comments,
+            layer.server_hidden_fields,
+            _field_rules_left_out_of(layer, context.value_relations_by_layer_id.get(layer.id, {})),
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
         license=metadata.license,
@@ -583,6 +592,8 @@ def _derive_table_columns(
     field_icons: dict[str, str],
     field_controls: dict[str, str],
     field_comments: dict[str, str],
+    server_hidden_fields: Optional[ServerHiddenFields] = None,
+    field_rules_left_out: Optional[dict[str, list[FieldRuleLeftOut]]] = None,
 ) -> list[dict[str, Any]]:
     """
     `table:columns` from the fields QGIS declares in `<fieldConfiguration>`,
@@ -597,7 +608,9 @@ def _derive_table_columns(
     `quac:range`, `quac:date_format`, `quac:color` and `quac:label_on_top`,
     the icon and control its layer variables name as `quac:icon` and
     `quac:control`, and where the layer has a Drag and Drop Designer form,
-    `quac:in_form`, `quac:visible_when` and `quac:editable_when`.
+    `quac:in_form`, `quac:visible_when` and `quac:editable_when`, then the
+    QGIS Server services that hide it as `quac:qgis_server_hidden` and the
+    rules the Collection leaves out as `quac:rules_left_out`.
     """
     ordered = list(dict.fromkeys([*field_names, *field_aliases]))
     placed_fields = {field.name: field for field in form_layout.fields} if form_layout is not None else {}
@@ -638,8 +651,32 @@ def _derive_table_columns(
                 column['quac:visible_when'] = list(placed.visible_when)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
+        hidden_from = [service for service, names in (('wms', server_hidden_fields.wms), ('wfs', server_hidden_fields.wfs)) if name in names] if server_hidden_fields is not None else []
+        if hidden_from:
+            column['quac:qgis_server_hidden'] = hidden_from
+        left_out = (field_rules_left_out or {}).get(name)
+        if left_out:
+            column['quac:rules_left_out'] = [_rule_left_out_to_json(rule) for rule in left_out]
         columns.append(column)
     return columns
+
+
+def _field_rules_left_out_of(layer: LayerEntry, value_relations: dict[str, dict[str, Any]]) -> dict[str, list[FieldRuleLeftOut]]:
+    """
+    A layer's field rules its Collection leaves out: those its parsing left
+    out, then each Value Relation whose lookup layer is not in the catalogue,
+    unnamed, as the JavaScript's `fieldRulesLeftOutOf` gives them.
+    """
+    left_out = {field: list(rules) for field, rules in layer.field_rules_left_out.items()}
+    for field in layer.field_value_relations:
+        if field not in value_relations:
+            left_out.setdefault(field, []).append(FieldRuleLeftOut(rule='value_relation'))
+    return left_out
+
+
+def _rule_left_out_to_json(rule: FieldRuleLeftOut) -> dict[str, Any]:
+    """A left-out field rule as `quac:rules_left_out` stores it: a blank text is left off."""
+    return {'rule': rule.rule, **({'text': rule.text} if rule.text else {}), **({'strength': rule.strength} if rule.strength else {})}
 
 
 def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
@@ -708,21 +745,55 @@ def _json_value(value: FieldFixedValue) -> FieldFixedValue:
 _NOT_PROJECT_RELATIVE = re.compile(r'^(?:[/\\~]|[A-Za-z][A-Za-z0-9+.-]*:)')
 
 
-def _project_logo_links(variables: dict[str, str]) -> list[dict[str, Any]]:
-    """The top-level Catalog's `icon` links to the map's logo, as `projectLogoLinks` writes them."""
+def _project_logos(variables: dict[str, str]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """
+    The top-level Catalog's `icon` links to the map's logo, and the logo
+    variables set that write none with why, as `quac:logo_left_out` lists
+    them, as the JavaScript's `projectLogos` gives both.
+    """
+    links: list[dict[str, Any]] = []
+    left_out: list[dict[str, str]] = []
     light = _logo_link(variables.get(LOGO_VARIABLE))
-    if light is None:
-        return []
+    if isinstance(light, str):
+        left_out.append({'variable': LOGO_VARIABLE, 'reason': light})
+    elif light is not None:
+        links.append(light)
     dark = _logo_link(variables.get(LOGO_DARK_VARIABLE))
-    return [light] if dark is None else [light, {**dark, 'title': 'Logo for a dark theme', QUAC_THEME_FIELD: 'dark'}]
+    if isinstance(dark, str):
+        left_out.append({'variable': LOGO_DARK_VARIABLE, 'reason': dark})
+    elif dark is not None and not links:
+        left_out.append({'variable': LOGO_DARK_VARIABLE, 'reason': 'no_logo'})
+    elif dark is not None:
+        links.append({**dark, 'title': 'Logo for a dark theme', QUAC_THEME_FIELD: 'dark'})
+    return links, left_out
 
 
-def _logo_link(value: Optional[str]) -> Optional[dict[str, Any]]:
-    path = project_relative_file(value or '')
-    media_type = LOGO_MEDIA_TYPES.get(path.rsplit('.', 1)[-1].lower()) if path and '.' in path else None
-    if path is None or media_type is None:
+def _logo_link(value: Optional[str]) -> Union[dict[str, Any], str, None]:
+    """A logo variable's link, why it writes none, or None where the variable is unset or blank."""
+    text = js_trim(value or '')
+    if not text:
         return None
+    if not is_project_relative_folder(text):
+        return 'not_relative'
+    if _leaves_folder(text):
+        return 'outside_folder'
+    path = project_relative_file(text)
+    media_type = LOGO_MEDIA_TYPES.get(path.rsplit('.', 1)[-1].lower()) if path else None
+    if path is None or media_type is None:
+        return 'not_an_image'
     return {'rel': 'icon', 'href': f'./{encode_asset_path(path)}', 'type': media_type, 'title': 'Logo'}
+
+
+def _leaves_folder(text: str) -> bool:
+    """Whether a relative path's `..` names climb above the folder it starts in."""
+    depth = 0
+    for name in re.split(r'[\\/]', text):
+        if name in ('', '.'):
+            continue
+        depth += -1 if name == '..' else 1
+        if depth < 0:
+            return True
+    return False
 
 
 def project_relative_file(value: str) -> Optional[str]:

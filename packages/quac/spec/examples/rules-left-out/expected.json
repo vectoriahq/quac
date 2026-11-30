@@ -1,0 +1,58 @@
+{
+  "type": "Catalog",
+  "id": "rules-left-out",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "condition",
+          "quac:rules_left_out": [
+            {
+              "rule": "widget",
+              "text": "Enumeration"
+            }
+          ]
+        },
+        {
+          "name": "species",
+          "quac:rules_left_out": [
+            {
+              "rule": "constraint",
+              "text": "array_length(string_to_array(\"species\", ',')) < 3",
+              "strength": "enforced"
+            }
+          ]
+        },
+        {
+          "name": "planted",
+          "quac:rules_left_out": [
+            {
+              "rule": "default",
+              "text": "make_date(2020, 1, 1)"
+            }
+          ]
+        },
+        {
+          "name": "zone",
+          "quac:rules_left_out": [
+            {
+              "rule": "value_relation"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

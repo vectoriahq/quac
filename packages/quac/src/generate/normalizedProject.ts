@@ -7,7 +7,7 @@ import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
 import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnType, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -119,6 +119,9 @@ export const QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
 export const QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
 /** The key a top-level Catalog lists the source's layers left out of it under, each with its id, title and reason. */
 export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
+
+/** The top-level Catalog's field listing the logo variables that write no `icon` link, and why. */
+export const QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
 /** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
 export const QUAC_THEME_FIELD = 'quac:theme'
 
@@ -683,6 +686,40 @@ export function readCatalogueLeftOut(catalog: StacCatalog): LeftOutLayer[] {
   })
 }
 
+/**
+ * Why a logo variable writes no `icon` link, as `quac:logo_left_out` gives it:
+ * its value does not end in a logo's file type (`not_an_image`), is an
+ * absolute path, a drive, a home folder or an address (`not_relative`), or
+ * leaves the project's folder (`outside_folder`); its file could not be read
+ * (`not_read`); or it is the dark logo, and no logo is linked (`no_logo`).
+ */
+export type LogoLeftOutReason = 'not_an_image' | 'not_relative' | 'outside_folder' | 'not_read' | 'no_logo'
+
+/** A logo variable `quac:logo_left_out` names, by the variable's name, never its value, and why it writes no link. */
+export interface LogoLeftOut {
+  variable: 'quac_logo' | 'quac_logo_dark'
+  reason: LogoLeftOutReason
+}
+
+const LOGO_LEFT_OUT_REASONS: ReadonlySet<string> = new Set<LogoLeftOutReason>(['not_an_image', 'not_relative', 'outside_folder', 'not_read', 'no_logo'])
+
+/**
+ * The logo variables a top-level Catalog lists in `quac:logo_left_out`, in its
+ * order. An entry naming another variable, or a reason this package does not
+ * know, is not read. Empty where the Catalog lists none.
+ */
+export function readCatalogueLogoLeftOut(catalog: StacCatalog): LogoLeftOut[] {
+  const value: unknown = catalog[QUAC_LOGO_LEFT_OUT_FIELD]
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return []
+    const { variable, reason } = entry as Record<string, unknown>
+    return (variable === 'quac_logo' || variable === 'quac_logo_dark') && typeof reason === 'string' && LOGO_LEFT_OUT_REASONS.has(reason)
+      ? [{ variable, reason: reason as LogoLeftOutReason }]
+      : []
+  })
+}
+
 export function readCatalogueInitialView(catalog: StacCatalog): NormalizedBbox | null {
   const value: unknown = catalog[INITIAL_VIEW_FIELD]
   if (!Array.isArray(value) || value.length !== 4) return null
@@ -725,6 +762,58 @@ export function* declaredColumns(collection: StacCollection): Generator<[string,
     const name = readNonBlank(candidate?.name)
     if (candidate && name) yield [name, candidate]
   }
+}
+
+/** The column field naming the QGIS Server services that hide a field. */
+export const QUAC_QGIS_SERVER_HIDDEN_FIELD = 'quac:qgis_server_hidden'
+
+/** The column field listing a field's rules the catalogue leaves out. */
+export const QUAC_RULES_LEFT_OUT_FIELD = 'quac:rules_left_out'
+
+/**
+ * The fields a Collection's columns hide from QGIS Server's WMS and from its
+ * WFS (`quac:qgis_server_hidden`), each in declared order. An application
+ * that serves the layer's features itself leaves these fields' values out of
+ * the same services. A service this package does not know is not read.
+ */
+export function readCollectionServerHiddenFields(collection: StacCollection): { wms: string[], wfs: string[] } {
+  const hidden = { wms: [] as string[], wfs: [] as string[] }
+  for (const [name, column] of declaredColumns(collection)) {
+    const services = column[QUAC_QGIS_SERVER_HIDDEN_FIELD]
+    if (!Array.isArray(services)) continue
+    if (services.includes('wms')) hidden.wms.push(name)
+    if (services.includes('wfs')) hidden.wfs.push(name)
+  }
+  return hidden
+}
+
+const RULE_LEFT_OUT_KINDS: ReadonlySet<string> = new Set<TableColumnRuleLeftOut['rule']>(['widget', 'default', 'constraint', 'value_relation'])
+
+/**
+ * Each field's rules the catalogue leaves out (`quac:rules_left_out`), keyed
+ * by field name, in the column's order. An entry whose `rule` this package
+ * does not know is not read; a `text` that is not a string and a `strength`
+ * other than `enforced` or `warn` are left off. A field with none is absent.
+ */
+export function readCollectionFieldRulesLeftOut(collection: StacCollection): Record<string, TableColumnRuleLeftOut[]> {
+  const result = nameRecord<TableColumnRuleLeftOut[]>()
+  for (const [name, column] of declaredColumns(collection)) {
+    const value = column[QUAC_RULES_LEFT_OUT_FIELD]
+    if (!Array.isArray(value)) continue
+    const rules = value.flatMap((entry: unknown): TableColumnRuleLeftOut[] => {
+      const candidate = readObject(entry)
+      const rule = candidate?.rule
+      if (typeof rule !== 'string' || !RULE_LEFT_OUT_KINDS.has(rule)) return []
+      const { text, strength } = candidate as Record<string, unknown>
+      return [{
+        rule: rule as TableColumnRuleLeftOut['rule'],
+        ...(typeof text === 'string' && text !== '' ? { text } : {}),
+        ...(strength === 'enforced' || strength === 'warn' ? { strength } : {})
+      }]
+    })
+    if (rules.length > 0) result[name] = rules
+  }
+  return result
 }
 
 /** Each field's alias, its column's `title`. A column with a blank or no `title` is absent. */

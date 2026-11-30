@@ -6,7 +6,11 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.10.0 (30 Nov 2026)
+changelog=0.11.0 (30 Nov 2026)
+    - Each field QGIS Server hides from WMS or WFS says so in the catalogue, so an app that serves the layer itself can leave its values out too.
+    - Each field rule QUAC could not read, such as a widget, a default or a constraint expression, or a Value Relation to a layer not in the catalogue, is listed on its field, so an app knows the catalogue does not carry it.
+    - A logo the project variables name but the catalogue does not link is listed with why, such as a file that could not be read, without the value itself.
+    0.10.0 (30 Nov 2026)
     - The catalogue lists the layers it leaves out, with why each was left out, so an app can name them.
     - The project colour labelled Brand, under Project Properties, Colors, is written as the catalogue's brand colour.
     - The logo the project variables quac_logo and quac_logo_dark name is copied into the catalogue's folder and linked from the catalogue, so a folder holding only the catalogue still has it.
@@ -42,7 +46,7 @@ changelog=0.10.0 (30 Nov 2026)
     - Nothing written names a layer the catalogue leaves out, and the warning says what was dropped.
     0.4.0 (25 Nov 2026)
     - The plugin is published as QUAC in place of QUAC Catalogue, which is deprecated. Remove QUAC Catalogue if you have it. Projects' settings are unchanged.
-version=0.10.0
+version=0.11.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria

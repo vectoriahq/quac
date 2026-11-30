@@ -14,6 +14,7 @@ import type {
   FieldAttachment,
   FieldConstraintExpression,
   FieldControl,
+  FieldRuleLeftOut,
   FieldDefaultValue,
   FieldEditRule,
   FieldFixedValue,
@@ -102,7 +103,13 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const name = maplayer.querySelector('layername')?.textContent?.trim() ?? ''
   if (!id) return null
   const layerNotes: ProjectNote[] = []
-  const note: NoteSink = (reason, field, text) => layerNotes.push({ layerId: id, layerName: name, field, reason, text })
+  const fieldRulesLeftOut = nameRecord<FieldRuleLeftOut[]>()
+  const note: NoteSink = (reason, field, text, strength) => {
+    layerNotes.push({ layerId: id, layerName: name, field, reason, text })
+    if (field !== null && (reason === 'widget' || reason === 'default' || reason === 'constraint')) {
+      (fieldRulesLeftOut[field] ??= []).push({ rule: reason, text, ...(strength ? { strength } : {}) })
+    }
+  }
 
   const type = maplayer.getAttribute('type') ?? ''
   const geometryType = maplayer.getAttribute('geometry') || null
@@ -168,13 +175,19 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     locks: parseQfieldSyncLocks(maplayer),
     rawXml: new XMLSerializer().serializeToString(maplayer)
   }
+  if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
   // Added once the layer is read whole, so a layer that fails part way leaves one `layer` note.
   notes.push(...layerNotes)
   return layer
 }
 
-/** Adds a note about the layer being read: the reason, the field (null for the layer's own setting) and the setting's text. */
-type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string | null) => void
+/**
+ * Adds a note about the layer being read: the reason, the field (null for the
+ * layer's own setting) and the setting's text. A field's widget, default or
+ * constraint is also kept as one of its `fieldRulesLeftOut`, with a constraint
+ * expression's `strength`.
+ */
+type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string | null, strength?: 'enforced' | 'warn') => void
 
 /**
  * The edit widgets whose settings a Collection carries, by the type QGIS saves
@@ -661,7 +674,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression
-      } else note('constraint', name, written.expression)
+      } else note('constraint', name, written.expression, strength)
     }
   }
 

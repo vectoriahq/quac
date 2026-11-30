@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:rules_left_out"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

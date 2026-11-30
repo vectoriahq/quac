@@ -28,9 +28,15 @@ export type NewFeatureProblem = 'unknown-field' | 'not-fillable' | 'required' | 
  * - `unique`: an enforced Unique constraint, which needs the layer's other features;
  * - `date-format`: it stores dates in a format of its own;
  * - `attachment`: it holds a file's path, and the file is not part of the feature;
- * - `type`: its type is one this does not know.
+ * - `type`: its type is one this does not know;
+ * - `widget`: the catalogue leaves out its edit widget (`quac:rules_left_out`),
+ *   which may restrict its values;
+ * - `left-out`: the catalogue leaves out a rule of a kind this does not know.
+ *
+ * A constraint expression or Value Relation the catalogue leaves out is
+ * `constraint-expression` or `value-relation`, as one it carries is.
  */
-export type UncheckedFieldRule = 'constraint-expression' | 'visible-when' | 'editable-when' | 'value-relation' | 'unique' | 'date-format' | 'attachment' | 'type'
+export type UncheckedFieldRule = 'constraint-expression' | 'visible-when' | 'editable-when' | 'value-relation' | 'unique' | 'date-format' | 'attachment' | 'type' | 'widget' | 'left-out'
 
 export interface NewFeatureCheck {
   /** The fields refused, in the layer's field order, then the fields the layer does not have. */
@@ -54,10 +60,11 @@ type Properties = Readonly<Record<string, unknown>>
  * Checkbox spelling, and its range. A rule that needs more than the Collection
  * to check is listed in `unchecked`, not passed.
  *
- * It checks only what the Collection carries. A catalogue generated from a
- * QGIS project leaves out a setting it cannot read, such as a constraint
- * expression `readQgisExpression` cannot read, and lists it in the project's
- * `notes`, which a caller reads as well.
+ * It checks only what the Collection carries. A rule the catalogue leaves
+ * out, such as a constraint expression `readQgisExpression` cannot read, is
+ * listed in the column's `quac:rules_left_out`, and so in `unchecked`, apart
+ * from a default value, which this does not fill: a caller that fills
+ * defaults reads `quac:rules_left_out` itself.
  *
  * A Collection that declares no fields refuses every value. A warning
  * (`warn`) constraint refuses nothing, as QGIS saves past it. Values are
@@ -153,6 +160,29 @@ const KNOWN_TYPES = new Set(['string', 'int', 'long', 'double', 'boolean', 'date
 const DATE_TYPES = new Set(['date', 'time', 'timestamp'])
 
 function uncheckedRules(column: Record<string, unknown>, type: string | undefined, unique: boolean, dateFormat: string | null | undefined): UncheckedFieldRule[] {
+  const found = new Set<UncheckedFieldRule>()
+  for (const rule of uncheckedColumnRules(column, type, unique, dateFormat)) found.add(rule)
+  for (const rule of leftOutRules(column)) found.add(rule)
+  return Array.from(found)
+}
+
+/** The unchecked rules a column's `quac:rules_left_out` gives: every entry but a default and a constraint that only warns. */
+function leftOutRules(column: Record<string, unknown>): UncheckedFieldRule[] {
+  const value = column['quac:rules_left_out']
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown): UncheckedFieldRule[] => {
+    const { rule, strength } = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {}
+    switch (rule) {
+      case 'default': return []
+      case 'constraint': return strength === 'warn' ? [] : ['constraint-expression']
+      case 'value_relation': return ['value-relation']
+      case 'widget': return ['widget']
+      default: return ['left-out']
+    }
+  })
+}
+
+function uncheckedColumnRules(column: Record<string, unknown>, type: string | undefined, unique: boolean, dateFormat: string | null | undefined): UncheckedFieldRule[] {
   const found: UncheckedFieldRule[] = []
   const constraints = column['quac:constraints']
   const expression = constraints && typeof constraints === 'object' ? (constraints as { expression?: { strength?: unknown } }).expression : undefined

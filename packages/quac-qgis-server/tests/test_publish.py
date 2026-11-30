@@ -1144,8 +1144,29 @@ class CatalogueFacts(unittest.TestCase):
         self.assertFalse(any('logo' in name for name, _data in only_dark.files))
         self.assertEqual(only_dark.skipped_logos, ['images/logo.svg'])
         self.assertIn('The logo images/logo.svg was not written, because its file could not be read.', only_dark.warnings())
+        self.assertEqual(documents(only_dark)['Parks.stac.json'][publish.QUAC_LOGO_LEFT_OUT_FIELD], [
+            {'variable': 'quac_logo', 'reason': 'not_read'},
+            {'variable': 'quac_logo_dark', 'reason': 'no_logo'},
+        ])
         only_light = plan(project, read_file={f'{PROJECT_FOLDER}/images/logo.svg': SVG}.get)
         self.assertEqual([link['href'] for link in documents(only_light)['Parks.stac.json']['links'] if link['rel'] == 'icon'], ['./Parks.stac/logo.svg'])
+        self.assertEqual(documents(only_light)['Parks.stac.json'][publish.QUAC_LOGO_LEFT_OUT_FIELD], [{'variable': 'quac_logo_dark', 'reason': 'not_read'}])
+
+    def test_keeps_the_reason_the_project_gives_for_a_logo_and_adds_its_own(self) -> None:
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg', quac_logo_dark='/srv/branding/dark.svg'))
+        publication = plan(project, read_file={}.get)
+        root = documents(publication)['Parks.stac.json']
+        self.assertEqual(root[publish.QUAC_LOGO_LEFT_OUT_FIELD], [
+            {'variable': 'quac_logo', 'reason': 'not_read'},
+            {'variable': 'quac_logo_dark', 'reason': 'not_relative'},
+        ])
+        self.assertNotIn('/srv/branding/dark.svg', json.dumps(root))
+
+    def test_lists_no_logo_where_each_is_linked_or_none_is_set(self) -> None:
+        self.assertNotIn(publish.QUAC_LOGO_LEFT_OUT_FIELD, documents(plan(parks_project()))['Parks.stac.json'])
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg'))
+        linked = plan(project, read_file={f'{PROJECT_FOLDER}/images/logo.svg': SVG}.get)
+        self.assertNotIn(publish.QUAC_LOGO_LEFT_OUT_FIELD, documents(linked)['Parks.stac.json'])
 
     def test_removes_an_earlier_logo_copy_it_no_longer_writes(self) -> None:
         earlier = plan(with_parts(parks_project(), project_variables(quac_logo='images/logo.png')), read_file={f'{PROJECT_FOLDER}/images/logo.png': PNG}.get)

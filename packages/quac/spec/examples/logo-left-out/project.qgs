@@ -1,0 +1,37 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Logo left out" version="3.44.8-Solothurn">
+  <title>Logo left out</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="trees_1" name="Trees" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <properties>
+    <Variables>
+      <variableNames type="QStringList">
+        <value>quac_logo</value>
+        <value>quac_logo_dark</value>
+      </variableNames>
+      <variableValues type="QStringList">
+        <value>https://example.test/logo.svg</value>
+        <value>images/logo-dark.gif</value>
+      </variableValues>
+    </Variables>
+  </properties>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point" readOnly="0">
+      <id>trees_1</id>
+      <datasource>./trees.geojson</datasource>
+      <layername>Trees</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+    </maplayer>
+  </projectlayers>
+</qgis>

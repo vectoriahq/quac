@@ -1,4 +1,4 @@
-import { buildStacExtent, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -9,7 +9,7 @@ import { catalogueFolder } from '../model/stacTreeWalk.ts'
 import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '../model/stacWms.ts'
 
 import type { BoundingBox, LayerEntry, QgsProject } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn } from '../model/Stac.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
 
 /**
  * The catalogue a QGIS Server would serve for a project: the QUAC plugin's
@@ -35,7 +35,8 @@ import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn } fr
  *   the CRS `chooseWmsCrs` picks from `serverWmsCrsList`. No
  *   file path, style asset, `via` link or detail of the layer's own data source
  *   is written, nor an Attachment widget's default folder, nor the logo's
- *   `icon` links, which name files beside the project.
+ *   `icon` links, which name files beside the project, nor so
+ *   `quac:logo_left_out`.
  * - A field the project hides from WMS or from WFS is left out of
  *   `table:columns`, and every mention of it is dropped: from the form order,
  *   the preset filters, the display field, a relation's join, and any
@@ -95,6 +96,7 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
     delete served.collections
     delete served.catalogs
     delete served.stac_extensions
+    delete served[QUAC_LOGO_LEFT_OUT_FIELD]
     if (collections.length > 0) served.collections = collections
     if (catalogs.length > 0) served.catalogs = catalogs
     return served
@@ -274,7 +276,10 @@ export interface HiddenFieldContext {
  * A lock whose expression uses one becomes `true`, and a field editable only
  * while such an expression holds becomes read-only, so that hiding a field
  * never unlocks an edit. A relation or Value Relation to a layer that is not
- * served is dropped, and one to a served layer names it by its served id. For
+ * served is dropped, and one to a served layer names it by its served id. A
+ * column's default, constraint expression or Value Relation dropped so is
+ * added to its `quac:rules_left_out`, and a rule already there loses an
+ * expression that names a hidden field. For
  * an application that serves a project's layers itself, as
  * `generateServerStacCatalogue` does for QGIS Server.
  */
@@ -423,15 +428,30 @@ function serveColumn(source: TableColumn, hidden: Set<string>, context: HiddenFi
     column['quac:attachment'] = served
   }
 
+  // A rule left out already keeps its kind, but not an expression that names a hidden field.
+  const leftOut: TableColumnRuleLeftOut[] = Array.isArray(column['quac:rules_left_out'])
+    ? (column['quac:rules_left_out'] as TableColumnRuleLeftOut[]).map((rule) => {
+      if (rule.rule === 'widget' || !mentionsAny(rule.text, hidden)) return rule
+      const kept = { ...rule }
+      delete kept.text
+      return kept
+    })
+    : []
+
   const fieldDefault = column['quac:default'] as { kind?: unknown; expression?: unknown } | undefined
-  if (fieldDefault?.kind === 'expression' && mentionsAny(fieldDefault.expression, hidden)) delete column['quac:default']
+  if (fieldDefault?.kind === 'expression' && mentionsAny(fieldDefault.expression, hidden)) {
+    delete column['quac:default']
+    leftOut.push({ rule: 'default' })
+  }
 
   const constraints = column['quac:constraints'] as Record<string, unknown> | undefined
-  if (constraints && mentionsAny((constraints.expression as { expression?: unknown } | undefined)?.expression, hidden)) {
+  const constraintExpression = constraints?.expression as { expression?: unknown; strength?: 'enforced' | 'warn' } | undefined
+  if (constraints && mentionsAny(constraintExpression?.expression, hidden)) {
     const rest = { ...constraints }
     delete rest.expression
     if (Object.keys(rest).length > 0) column['quac:constraints'] = rest
     else delete column['quac:constraints']
+    leftOut.push({ rule: 'constraint', ...(constraintExpression?.strength ? { strength: constraintExpression.strength } : {}) })
   }
 
   const relation = column['quac:value_relation'] as { collection: string; key: string; value: string; filter?: string; order_field?: string } | undefined
@@ -441,9 +461,12 @@ function serveColumn(source: TableColumn, hidden: Set<string>, context: HiddenFi
     const usesHidden = [relation.key, relation.value, relation.order_field].some((field) => field !== undefined && lookupHidden.has(field))
       || mentionsAny(relation.filter, lookupHidden)
       || mentionsAny(relation.filter, hidden)
-    if (!lookupId || usesHidden) delete column['quac:value_relation']
-    else column['quac:value_relation'] = { ...relation, collection: lookupId }
+    if (!lookupId || usesHidden) {
+      delete column['quac:value_relation']
+      leftOut.push({ rule: 'value_relation' })
+    } else column['quac:value_relation'] = { ...relation, collection: lookupId }
   }
 
+  if (leftOut.length > 0) column['quac:rules_left_out'] = leftOut
   return column as unknown as TableColumn
 }

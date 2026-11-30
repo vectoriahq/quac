@@ -57,6 +57,8 @@ export type {
   TableColumnType,
   TableColumnValue,
   TableColumnValueRelation,
+  TableColumnRuleLeftOut,
+  TableColumnServerService,
   TableColumnAttachment,
   TableColumnCheckbox,
   TableColumnRange
@@ -152,6 +154,8 @@ export {
   readCatalogueBrandColor,
   readCatalogueLogos,
   readCatalogueLeftOut,
+  readCatalogueLogoLeftOut,
+  QUAC_LOGO_LEFT_OUT_FIELD,
   readCollectionDisplayField,
   readCollectionEditable,
   readCollectionFieldAliases,
@@ -159,6 +163,10 @@ export {
   readCollectionFieldAttachments,
   readCollectionFieldEditRules,
   readCollectionFieldNames,
+  readCollectionFieldRulesLeftOut,
+  readCollectionServerHiddenFields,
+  QUAC_QGIS_SERVER_HIDDEN_FIELD,
+  QUAC_RULES_LEFT_OUT_FIELD,
   readCollectionFieldTypes,
   readCollectionFieldValueRelations,
   readCollectionFieldValues,
@@ -180,7 +188,7 @@ export {
   readCollectionVisibility,
   statedOpacity
 } from './generate/normalizedProject.ts'
-export type { CatalogueLogo, LeftOutLayer, LeftOutReason, CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
+export type { CatalogueLogo, LeftOutLayer, LeftOutReason, LogoLeftOut, LogoLeftOutReason, CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
 export { generateStacCatalogueFromWfsCapabilities } from './generate/wfsStacCatalogue.ts'
 export type { WfsStacCatalogueOptions } from './generate/wfsStacCatalogue.ts'
 export { generateStacCatalogueFromFolder } from './generate/folderStacCatalogue.ts'

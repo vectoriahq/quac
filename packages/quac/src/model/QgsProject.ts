@@ -261,6 +261,14 @@ export interface LayerEntry {
    */
   serverHiddenFields?: ServerHiddenFields
   /**
+   * The rules each field has that the layer's Collection does not carry,
+   * keyed by field name, in the order they are read: an edit widget that is
+   * not read, a default value expression or a constraint expression
+   * `readQgisExpression` cannot read. Each is also a `ProjectNote`. Absent
+   * where the layer leaves none out.
+   */
+  fieldRulesLeftOut?: Record<string, FieldRuleLeftOut[]>
+  /**
    * All named styles defined for the layer. QGIS allows multiple symbology
    * styles per layer (e.g. "Asset Owner" + "Priority") with one currently
    * applied. Phase 3+ uses the active one for rendering; the dev panel can
@@ -851,6 +859,21 @@ export interface LayerTreeLeaf {
 }
 
 /** The fields of a layer QGIS Server hides, by the service that hides them. */
+/**
+ * A rule of a field that its Collection does not carry, as
+ * `quac:rules_left_out` writes it: `rule` says which, `text` is the widget's
+ * type, the expression, or the lookup layer's name, and `strength` is a
+ * constraint expression's.
+ */
+export interface FieldRuleLeftOut {
+  rule: FieldRuleLeftOutKind
+  text: string | null
+  strength?: 'enforced' | 'warn'
+}
+
+/** The kinds of field rule a Collection leaves out (`quac:rules_left_out`). */
+export type FieldRuleLeftOutKind = 'widget' | 'default' | 'constraint' | 'value_relation'
+
 export interface ServerHiddenFields {
   wms: string[]
   wfs: string[]

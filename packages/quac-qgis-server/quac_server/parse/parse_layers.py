@@ -7,7 +7,8 @@ settings (`FieldEditRule`), its Drag and Drop Designer form (`parse_form_layout.
 licence and temporal extent, styles (`parse_style.py`), legend placeholder image, the icons,
 field controls and added message its variables set, QFieldSync locks, and the fields it hides
 from QGIS Server. It writes none of the notes the JavaScript gives on what a Collection does
-not carry, and reads none of the layer's other metadata.
+not carry, but keeps each field's rules among them as `field_rules_left_out`, and reads none of
+the layer's other metadata.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from ..model.qgs_project import (
     FieldDefaultValue,
     FieldEditRule,
     FieldFixedValue,
+    FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
     LayerEntry,
@@ -90,6 +92,11 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
     datasource_text = direct_child_text(maplayer, 'datasource') or ''
     provider_hint = direct_child_text(maplayer, 'provider')
     styles, active_style_index = parse_layer_styles(maplayer)
+    field_value_relations = _parse_field_value_relations(maplayer)
+    field_attachments = _parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings)
+    left_out: dict[str, list[FieldRuleLeftOut]] = {}
+    _note_unread_widgets(maplayer, field_value_relations, field_attachments, left_out)
+    field_edit_rules = _parse_field_edit_rules(maplayer, left_out)
     return LayerEntry(
         id=layer_id,
         name=name,
@@ -113,9 +120,10 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         resource_metadata=_parse_layer_resource_metadata(maplayer),
         is_private=_parse_private(maplayer),
         legend_image=_parse_legend_image(maplayer),
-        field_value_relations=_parse_field_value_relations(maplayer),
-        field_attachments=_parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings),
-        field_edit_rules=_parse_field_edit_rules(maplayer),
+        field_value_relations=field_value_relations,
+        field_attachments=field_attachments,
+        field_edit_rules=field_edit_rules,
+        field_rules_left_out=left_out,
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
@@ -126,6 +134,33 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         scale_range=_parse_scale_range(maplayer),
         locks=parse_qfield_sync_locks(maplayer),
     )
+
+
+# The edit widgets whose settings a Collection carries, by the type QGIS saves in `<editWidget type>`; an empty type is a field with no widget set.
+_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'})
+
+
+def _note_unread_widgets(
+    maplayer: Element,
+    field_value_relations: dict[str, FieldValueRelation],
+    field_attachments: dict[str, FieldAttachment],
+    left_out: dict[str, list[FieldRuleLeftOut]],
+) -> None:
+    """
+    Adds to `left_out` each field's widget the Collection does not carry: one
+    of a type not in `_READ_WIDGET_TYPES`, and a Value Relation or Attachment
+    widget its reader passed over, as the JavaScript's `noteUnreadWidgets` notes them.
+    """
+    seen: set[str] = set()
+    for name, field in _layer_fields(maplayer):
+        edit_widget = direct_child(field, 'editWidget')
+        if name in seen or edit_widget is None:
+            continue
+        seen.add(name)
+        widget_type = edit_widget.get('type') or ''
+        passed_over = (widget_type == 'ValueRelation' and name not in field_value_relations) or (widget_type == 'ExternalResource' and name not in field_attachments)
+        if widget_type not in _READ_WIDGET_TYPES or passed_over:
+            left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='widget', text=widget_type))
 
 
 def _parse_crs(maplayer: Element) -> Optional[str]:
@@ -450,7 +485,7 @@ _NOW_EXPRESSIONS = ('now()', '$now', 'to_date(now())', 'to_datetime(now())')
 _SPACES = re.compile(f'[{JS_SPACE}]+')
 
 
-def _parse_field_edit_rules(maplayer: Element) -> dict[str, FieldEditRule]:
+def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]]) -> dict[str, FieldEditRule]:
     """
     The Attributes Form settings the catalogue records for every field, keyed
     by field name, from the layer's own `<fieldConfiguration>`, `<defaults>`,
@@ -458,8 +493,9 @@ def _parse_field_edit_rules(maplayer: Element) -> dict[str, FieldEditRule]:
     `<reuseLastValue>`, `<reuseLastValuePolicy>`, `<duplicatePolicies>` and
     `<labelOnTop>`. A default is kept as a `default_value` where
     `_parse_default_expression` reads it, as a `default_expression` where only
-    `read_qgis_expression` does, and otherwise left out; a constraint
-    expression is kept only where `read_qgis_expression` reads it. A field the
+    `read_qgis_expression` does, and otherwise added to `left_out`; a
+    constraint expression is kept only where `read_qgis_expression` reads it,
+    and otherwise added to `left_out` with its strength. A field the
     `<editable>` block does not list is editable. A field with none of these
     settings is absent.
     """
@@ -481,6 +517,8 @@ def _parse_field_edit_rules(maplayer: Element) -> dict[str, FieldEditRule]:
             rule_for(name).default_value = default_value
         elif read_qgis_expression(expression, geometry=True, aggregates=True, lookups=True, variables=True, coordinates=True, dates=True):
             rule_for(name).default_expression = FieldDefaultExpression(expression=js_trim(expression), on_update=on_update)
+        else:
+            left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='default', text=js_trim(expression)))
 
     # The UUID Generator widget fills a null field with an identifier in braces; a default expression fills the field first.
     seen_widgets: set[str] = set()
@@ -529,8 +567,11 @@ def _parse_field_edit_rules(maplayer: Element) -> dict[str, FieldEditRule]:
                 rule_for(name).unique = unique
         written = constraint_expressions.get(name)
         strength = _constraint_strength(node.get('exp_strength'))
-        if mask & 4 and written and strength and read_qgis_expression(written[0], geometry=True):
-            rule_for(name).constraint_expression = FieldConstraintExpression(expression=written[0], strength=strength, description=written[1] or None)
+        if mask & 4 and written and strength:
+            if read_qgis_expression(written[0], geometry=True):
+                rule_for(name).constraint_expression = FieldConstraintExpression(expression=written[0], strength=strength, description=written[1] or None)
+            else:
+                left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='constraint', text=written[0], strength=strength))
 
     # A Range or a Date/Time with Allow NULL off is a required field, which also raises a Not null that only warns.
     for name in allow_null_off:

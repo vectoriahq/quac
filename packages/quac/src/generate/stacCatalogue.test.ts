@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
+import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCatalogueLogoLeftOut, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
   readCatalogueLeftOut, readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
@@ -1203,6 +1203,42 @@ describe('generateStacCatalogue — the logo', () => {
 
   it('reads none from a catalogue that links none', () => {
     expect(readCatalogueLogos(generateStacCatalogue(project({})))).toEqual({ light: null, dark: null })
+  })
+
+  const logosLeftOut = (variables: Record<string, string>) => generateStacCatalogue(project(variables))['quac:logo_left_out']
+
+  it.each([
+    ['an absolute path', '/home/someone/logo.svg', 'not_relative'],
+    ['a drive', 'C:\\Maps\\logo.svg', 'not_relative'],
+    ['an address', 'https://example.test/logo.svg', 'not_relative'],
+    ['a path leaving the folder', 'brand/../../logo.svg', 'outside_folder'],
+    ['a file of another type', 'logo.gif', 'not_an_image'],
+    ['a folder', 'brand/..', 'not_an_image']
+  ])('lists a logo set to %s, by its variable and why, never its value', (_case, value, reason) => {
+    const catalogue = generateStacCatalogue(project({ quac_logo: value }))
+    expect(catalogue['quac:logo_left_out']).toEqual([{ variable: 'quac_logo', reason }])
+    expect(JSON.stringify(catalogue)).not.toContain(value.replaceAll('\\', '\\\\'))
+    expect(readCatalogueLogoLeftOut(catalogue)).toEqual([{ variable: 'quac_logo', reason }])
+  })
+
+  it('lists a dark logo that has no logo beside it, and the dark logo\'s own reason first', () => {
+    expect(logosLeftOut({ quac_logo_dark: 'logo-dark.svg' })).toEqual([{ variable: 'quac_logo_dark', reason: 'no_logo' }])
+    expect(logosLeftOut({ quac_logo: 'logo.gif', quac_logo_dark: 'logo-dark.svg' })).toEqual([
+      { variable: 'quac_logo', reason: 'not_an_image' },
+      { variable: 'quac_logo_dark', reason: 'no_logo' }
+    ])
+    expect(logosLeftOut({ quac_logo: 'logo.svg', quac_logo_dark: '/srv/logo-dark.svg' })).toEqual([{ variable: 'quac_logo_dark', reason: 'not_relative' }])
+  })
+
+  it('lists nothing where each logo set is linked, or none is set or a value is blank', () => {
+    expect(logosLeftOut({ quac_logo: 'logo.svg', quac_logo_dark: 'logo-dark.svg' })).toBeUndefined()
+    expect(logosLeftOut({})).toBeUndefined()
+    expect(logosLeftOut({ quac_logo: '  ' })).toBeUndefined()
+  })
+
+  it('reads only the variables and reasons it knows', () => {
+    const catalog = { type: 'Catalog', stac_version: '1.1.0', id: 'parks', description: '', links: [], 'quac:logo_left_out': [{ variable: 'quac_icon', reason: 'not_read' }, { variable: 'quac_logo', reason: 'lost' }, { variable: 'quac_logo_dark', reason: 'not_read' }] } as unknown as StacCatalog
+    expect(readCatalogueLogoLeftOut(catalog)).toEqual([{ variable: 'quac_logo_dark', reason: 'not_read' }])
   })
 })
 

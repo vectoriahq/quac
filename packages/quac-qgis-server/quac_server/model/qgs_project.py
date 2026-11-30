@@ -18,6 +18,20 @@ class ProjectMeasurement:
 
 
 @dataclass
+class FieldRuleLeftOut:
+    """
+    A rule of a field its Collection does not carry, as `quac:rules_left_out`
+    writes it: `rule` is `widget`, `default`, `constraint` or `value_relation`,
+    `text` the widget's type or the expression, and `strength` a constraint
+    expression's.
+    """
+
+    rule: str
+    text: Optional[str] = None
+    strength: Optional[str] = None
+
+
+@dataclass
 class ServerHiddenFields:
     """The fields QGIS Server leaves out of WMS and of WFS."""
 
@@ -267,6 +281,8 @@ class LayerEntry:
     name: str
     short_name: Optional[str]
     server_hidden_fields: Optional[ServerHiddenFields] = None
+    # Each field's rules the Collection leaves out, by field name, in the order they are read: an edit widget not read, and a default or constraint expression `read_qgis_expression` cannot read.
+    field_rules_left_out: dict[str, list[FieldRuleLeftOut]] = field(default_factory=dict)
     type: str = ''
     geometry_type: Optional[str] = None
     wkb_type: Optional[str] = None

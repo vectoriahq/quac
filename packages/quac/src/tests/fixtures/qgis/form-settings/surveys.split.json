@@ -281,7 +281,13 @@
             },
             {
               "name": "field_notes",
-              "quac:in_form": false
+              "quac:in_form": false,
+              "quac:rules_left_out": [
+                {
+                  "rule": "widget",
+                  "text": "ExternalResource"
+                }
+              ]
             },
             {
               "name": "height",
@@ -330,7 +336,18 @@
               "quac:visible_when": [
                 "aggregate('Site kinds', 'count', \"code\") > 0"
               ],
-              "quac:editable_when": "\"healthy\""
+              "quac:editable_when": "\"healthy\"",
+              "quac:rules_left_out": [
+                {
+                  "rule": "default",
+                  "text": "uuid('WithBraces', 7)"
+                },
+                {
+                  "rule": "constraint",
+                  "text": "length(\"remarks\") < aggregate('Site kinds', 'count', \"code\")",
+                  "strength": "enforced"
+                }
+              ]
             },
             {
               "name": "closed",
@@ -724,7 +741,13 @@
             },
             {
               "name": "field_notes",
-              "quac:in_form": false
+              "quac:in_form": false,
+              "quac:rules_left_out": [
+                {
+                  "rule": "widget",
+                  "text": "ExternalResource"
+                }
+              ]
             },
             {
               "name": "height",
@@ -773,7 +796,18 @@
               "quac:visible_when": [
                 "aggregate('Site kinds', 'count', \"code\") > 0"
               ],
-              "quac:editable_when": "\"healthy\""
+              "quac:editable_when": "\"healthy\"",
+              "quac:rules_left_out": [
+                {
+                  "rule": "default",
+                  "text": "uuid('WithBraces', 7)"
+                },
+                {
+                  "rule": "constraint",
+                  "text": "length(\"remarks\") < aggregate('Site kinds', 'count', \"code\")",
+                  "strength": "enforced"
+                }
+              ]
             },
             {
               "name": "closed",

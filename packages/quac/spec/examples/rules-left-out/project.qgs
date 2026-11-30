@@ -1,0 +1,51 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Rules left out" version="3.44.8-Solothurn">
+  <title>Rules left out</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="trees_1" name="Trees" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>trees_1</id>
+      <datasource>./trees_1.geojson</datasource>
+      <layername>Trees</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="condition"><editWidget type="Enumeration"><config><Option/></config></editWidget></field>
+        <field configurationFlags="NoFlag" name="species"/>
+        <field configurationFlags="NoFlag" name="planted"/>
+        <field configurationFlags="NoFlag" name="zone">
+          <editWidget type="ValueRelation">
+            <config>
+              <Option type="Map">
+                <Option type="QString" value="zones_9" name="Layer"/>
+                <Option type="QString" value="Zones" name="LayerName"/>
+                <Option type="QString" value="code" name="Key"/>
+                <Option type="QString" value="name" name="Value"/>
+              </Option>
+            </config>
+          </editWidget>
+        </field>
+      </fieldConfiguration>
+      <defaults>
+        <default field="planted" expression="make_date(2020, 1, 1)" applyOnUpdate="0"/>
+      </defaults>
+      <constraints>
+        <constraint field="species" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="1"/>
+      </constraints>
+      <constraintExpressions>
+        <constraint field="species" exp="array_length(string_to_array(&quot;species&quot;, ',')) &lt; 3" desc="At most two species"/>
+      </constraintExpressions>
+    </maplayer>
+  </projectlayers>
+</qgis>

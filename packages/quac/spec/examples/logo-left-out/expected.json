@@ -1,0 +1,30 @@
+{
+  "type": "Catalog",
+  "id": "logo-left-out",
+  "quac:logo_left_out": [
+    {
+      "variable": "quac_logo",
+      "reason": "not_relative"
+    },
+    {
+      "variable": "quac_logo_dark",
+      "reason": "not_an_image"
+    }
+  ],
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    }
+  ]
+}

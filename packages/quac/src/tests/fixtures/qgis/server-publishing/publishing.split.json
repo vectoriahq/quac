@@ -128,13 +128,24 @@
               "name": "parcel_id"
             },
             {
-              "name": "zone_code"
+              "name": "zone_code",
+              "quac:rules_left_out": [
+                {
+                  "rule": "value_relation"
+                }
+              ]
             },
             {
-              "name": "owner_phone"
+              "name": "owner_phone",
+              "quac:qgis_server_hidden": [
+                "wfs"
+              ]
             },
             {
-              "name": "valuation"
+              "name": "valuation",
+              "quac:qgis_server_hidden": [
+                "wms"
+              ]
             }
           ]
         }
@@ -441,13 +452,24 @@
               "name": "parcel_id"
             },
             {
-              "name": "zone_code"
+              "name": "zone_code",
+              "quac:rules_left_out": [
+                {
+                  "rule": "value_relation"
+                }
+              ]
             },
             {
-              "name": "owner_phone"
+              "name": "owner_phone",
+              "quac:qgis_server_hidden": [
+                "wfs"
+              ]
             },
             {
-              "name": "valuation"
+              "name": "valuation",
+              "quac:qgis_server_hidden": [
+                "wms"
+              ]
             }
           ]
         }

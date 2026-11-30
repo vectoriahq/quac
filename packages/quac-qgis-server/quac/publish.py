@@ -83,7 +83,7 @@ from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
 from .quac_server.generate.split_catalogue import _safe_name, split_catalogue
-from .quac_server.generate.stac_catalogue import QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
+from .quac_server.generate.stac_catalogue import LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
 from .quac_server.model.stac_href import encode_asset_path
@@ -1037,29 +1037,40 @@ def _place_logos(catalogue: dict[str, Any], project_folder: str, children_folder
     Copies the logo files the top-level Catalog's `icon` links name, each a
     path relative to the project, into `children_folder` as `logo.<extension>`
     and, for the one carrying `quac:theme`, `logo-dark.<extension>`, and points
-    each link at its copy. A link whose file cannot be read is not written,
-    and is named in `skipped_logos`. Returns the copies to write.
+    each link at its copy. A link whose file cannot be read is not written, is
+    named in `skipped_logos`, and is added to `quac:logo_left_out` as
+    `not_read`; a dark logo left without its logo so is added as `no_logo`.
+    Returns the copies to write.
     """
     files: list[tuple[str, bytes]] = []
     links = []
+    left_out = {entry['variable']: entry for entry in catalogue.get(QUAC_LOGO_LEFT_OUT_FIELD) or []}
     for link in catalogue.get('links') or []:
         if link.get('rel') != 'icon':
             links.append(link)
             continue
+        dark = link.get(QUAC_THEME_FIELD) == 'dark'
         relative = unquote(link['href'][len('./'):])
         data = read_file(path.join(project_folder, *relative.split('/')))
         if data is None:
             publication.skipped_logos.append(relative)
+            variable = LOGO_DARK_VARIABLE if dark else LOGO_VARIABLE
+            left_out[variable] = {'variable': variable, 'reason': 'not_read'}
             continue
-        name = 'logo-dark' if link.get(QUAC_THEME_FIELD) == 'dark' else 'logo'
+        name = 'logo-dark' if dark else 'logo'
         target = f'{children_folder}/{name}.{relative.rsplit(".", 1)[-1].lower()}'
         files.append((target, data))
         links.append({**link, 'href': f'./{encode_asset_path(target)}'})
     # A dark logo is written only beside a logo.
     if not any(link.get('rel') == 'icon' and QUAC_THEME_FIELD not in link for link in links):
+        if any(link.get('rel') == 'icon' for link in links):
+            left_out[LOGO_DARK_VARIABLE] = {'variable': LOGO_DARK_VARIABLE, 'reason': 'no_logo'}
         links = [link for link in links if link.get('rel') != 'icon']
         files = []
     catalogue['links'] = links
+    ordered = [left_out[variable] for variable in (LOGO_VARIABLE, LOGO_DARK_VARIABLE) if variable in left_out]
+    if ordered:
+        catalogue[QUAC_LOGO_LEFT_OUT_FIELD] = ordered
     return files
 
 
