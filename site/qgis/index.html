@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUAC for QGIS</title>
+<meta name="description" content="A QGIS plugin that publishes a project's map as a STAC catalogue that web and mobile apps can read.">
+<link rel="icon" href="../quac-mark.svg" type="image/svg+xml">
+<style>
+  :root {
+    --page: #fbf8f3;
+    --text: #2b2118;
+    --muted: #6b5a4a;
+    --link: #8a5528;
+    --rule: #e6ddd0;
+    --card: #f4eee5;
+    --button: #8a5528;
+    --button-text: #ffffff;
+    --vectoria-outline: #06202b;
+    --vectoria-nodes: #7ae2cf;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1d1915;
+      --text: #f1ebe3;
+      --muted: #b9a996;
+      --link: #f18d36;
+      --rule: #3a3129;
+      --card: #28221c;
+      --button: #f18d36;
+      --button-text: #1d1915;
+      --vectoria-outline: #7ae2cf;
+      --vectoria-nodes: transparent;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  nav { font-size: 0.9rem; margin-bottom: 2rem; }
+  header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  header img { width: 72px; height: 72px; flex: none; }
+  h1 { font-size: 2.4rem; line-height: 1.1; margin: 0; letter-spacing: 0.02em; }
+  h2 { font-size: 1.35rem; margin: 3rem 0 0.75rem; }
+  h3 { font-size: 1.05rem; margin: 0 0 0.35rem; }
+  p { margin: 0 0 1rem; }
+  .lead { font-size: 1.2rem; line-height: 1.5; }
+  a { color: var(--link); text-underline-offset: 0.15em; }
+  ul, ol { margin: 0 0 1rem; padding-left: 1.3rem; }
+  li { margin: 0.4rem 0; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0 2rem; }
+  .button { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 6px; background: var(--button); color: var(--button-text); font-weight: 600; text-decoration: none; }
+  .button.secondary { background: transparent; color: var(--link); border: 1px solid var(--link); }
+  .button:hover, .button:focus-visible { filter: brightness(1.1); }
+  figure { margin: 1.5rem 0 2rem; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 6px; }
+  figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+  .ways { display: grid; gap: 1rem; margin: 1rem 0; }
+  .way { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; }
+  .way p { margin: 0 0 0.5rem; }
+  .way p:last-child { margin: 0; }
+  .when { color: var(--muted); font-size: 0.95rem; }
+  .holds { display: grid; gap: 0 1.5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .holds ul { margin-top: 0; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
+  footer p { margin: 0.75rem 0 0; }
+  .maker { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); font-weight: 600; text-decoration: none; }
+  .maker:hover span, .maker:focus-visible span { text-decoration: underline; text-underline-offset: 0.15em; }
+  .vectoria-logo { width: 48px; height: auto; flex: none; }
+  .vectoria-logo .outline { fill: var(--vectoria-outline); }
+  .vectoria-logo .nodes { fill: var(--vectoria-nodes); }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="../">QUAC</a> ▸ QUAC for QGIS</nav>
+
+  <header>
+    <img src="../quac-mark.svg" alt="">
+    <h1>QUAC for QGIS</h1>
+  </header>
+
+  <p class="lead">Publish a QGIS project's map as a STAC catalogue that web and mobile apps can read: each layer's data, its style, and its form, as you've set them up in QGIS.</p>
+
+  <div class="actions">
+    <a class="button" href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/catalog.json">See an example in STAC Browser</a>
+    <a class="button secondary" href="https://plugins.qgis.org/plugins/quac/">QUAC in the QGIS plugin repository</a>
+  </div>
+
+  <figure>
+    <img src="settings-link.webp" width="1280" height="1090" alt="The QUAC page of Project Properties in QGIS: a status line saying the catalogue is written on each save and when it last changed, with Open folder and Open in STAC Browser buttons, then How to publish, with Link the data where it is chosen, and Where, with the folder, the catalogue's name and its web address.">
+    <figcaption>The QUAC page in Project Properties, for a made-up street-trees project.</figcaption>
+  </figure>
+
+  <h2>What it does</h2>
+  <p>A QGIS project knows more about its layers than their data: which start switched on, which can't be edited, the list of choices a field offers, the rule a value must meet, the field that appears only when another is ticked, and which inspections belong to which tree.</p>
+  <p>A <a href="https://stacspec.org">STAC</a> catalogue says what data exists and where to find it. QUAC adds those settings to it, so a web map or a field app can show and edit each layer the way the project does, without opening the project file. The plugin writes the catalogue for you, from QGIS Desktop or QGIS Server.</p>
+
+  <h2>Choose how to publish</h2>
+  <div class="ways">
+    <div class="way">
+      <h3>Link the data where it is</h3>
+      <p class="when">For a folder you sync or serve yourself, with the project's data inside it.</p>
+      <p>Each save writes the catalogue beside your data, linking each layer's file where it is. Nothing is copied. A layer whose data sits outside the folder, or in a database, is left out, and the message bar says which.</p>
+    </div>
+    <div class="way">
+      <h3>Export a copy of every layer</h3>
+      <p class="when">For web storage, such as an S3 bucket, Cloudflare R2 or MinIO.</p>
+      <p>Copies every layer's data into the catalogue's folder, wherever it's kept, a database or a service that signs in included: vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles, and rasters as cloud-optimised GeoTIFFs. A layer that hasn't changed isn't copied again, and the export can upload just the files that changed to a bucket.</p>
+    </div>
+    <div class="way">
+      <h3>Serve it from QGIS Server</h3>
+      <p class="when">For a project QGIS Server already publishes.</p>
+      <p>With the plugin installed on the server, <code>SERVICE=QUAC&amp;REQUEST=GetCatalogue</code> returns the project's catalogue, linking each layer to its WMS and WFS. It follows the server's settings, and with an access-control plugin, each person gets only the layers and fields they may read.</p>
+    </div>
+  </div>
+
+  <h2>Set it up in QGIS Desktop</h2>
+  <ol>
+    <li>Install QUAC from <strong>Plugins ▸ Manage and Install Plugins</strong>.</li>
+    <li>Save your project as a <code>.qgz</code> or <code>.qgs</code> file.</li>
+    <li>Open <strong>Project ▸ Properties ▸ QUAC</strong>, choose how to publish, and choose a folder: the project's own folder, or one inside it so the project file stays out of what you share.</li>
+    <li>Save the project, with <strong>Write the catalogue each time the project is saved</strong> ticked, or choose <strong>Project ▸ Write STAC</strong>. For <code>street-trees.qgz</code>, the catalogue is <code>street-trees.stac.json</code>, with the other documents in a <code>street-trees.stac</code> folder beside it.</li>
+    <li>Once the folder is on the web, give its address under <strong>Where</strong>, and <strong>Open in STAC Browser</strong> opens the catalogue there.</li>
+  </ol>
+
+  <figure>
+    <img src="settings-export.webp" width="1280" height="1518" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and Upload to an S3 bucket after each export ticked, with a bucket named street-trees-catalogue.">
+    <figcaption>Exporting GeoParquet and PMTiles copies, and uploading them to an S3 bucket after each export.</figcaption>
+  </figure>
+
+  <h2>See the result</h2>
+  <p>This is the made-up project's Street trees layer, published on this site and opened in STAC Browser. Beside the map are the settings QUAC adds: the field that names each tree, that the layer starts switched on and can be edited, and the order of its form's fields.</p>
+  <figure>
+    <a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json"><img src="stac-browser.webp" width="1280" height="860" alt="STAC Browser showing the Street trees layer: a map with the layer's extent, its GeoJSON data and QGIS style, and a Quac section listing its display field, that it is switched on, editable and identifiable, its opacity and its form's field order."></a>
+    <figcaption>STAC Browser, at browser.moregeo.it, by moreGeo. Map data © OpenStreetMap contributors.</figcaption>
+  </figure>
+  <p><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json">Open it yourself</a>, or <a href="../demo/street-trees.qgs">download the QGIS project</a> and its data from <a href="https://github.com/vectoriahq/quac/tree/main/site/demo">the demo folder</a> to try the plugin on it.</p>
+
+  <h2>What the catalogue holds</h2>
+  <div class="holds">
+    <div>
+      <h3>The map</h3>
+      <ul>
+        <li>the view it opens on</li>
+        <li>groups, and groups that show one layer at a time</li>
+        <li>which layers start switched on</li>
+        <li>print layouts</li>
+      </ul>
+      <h3>Layers</h3>
+      <ul>
+        <li>title, abstract, licence, extent and time range</li>
+        <li>style, scale range and opacity</li>
+        <li>read-only layers, and locked edits: adding, changing, moving, deleting</li>
+        <li>related layers, such as inspections that belong to a tree</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Fields</h3>
+      <ul>
+        <li>names, aliases and types</li>
+        <li>choices from a fixed list or from another layer</li>
+        <li>required fields, rules and their messages</li>
+        <li>default values</li>
+        <li>photo naming and size limits from QField and Mergin Maps</li>
+      </ul>
+      <h3>Forms</h3>
+      <ul>
+        <li>field order</li>
+        <li>fields shown only while a condition holds</li>
+      </ul>
+    </div>
+  </div>
+  <p>The <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">field reference</a> lists every setting, with an example.</p>
+
+  <h2>Good to know</h2>
+  <ul>
+    <li><strong>A viewer opens the catalogue from the web.</strong> STAC Browser and other web apps can't read a folder on your computer, so give the folder's web address, and let other websites read it: the bucket or web server needs public reads and a CORS rule. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Setting up the bucket</a> says how.</li>
+    <li><strong>A cloud folder's share link won't work.</strong> STAC software opening a share link can't follow the catalogue's links to its files. Software that reads the synced folder from disk, or a copy on web storage, can. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#limits">Limits</a> has more.</li>
+    <li><strong>Export on a schedule.</strong> The <strong>Write QUAC catalogue</strong> algorithm in the Processing Toolbox writes or exports a project's catalogue, and <code>qgis_process</code> runs it from a scheduled task. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#writing-on-demand">Writing on demand</a> shows how.</li>
+    <li><strong>Updating the plugin.</strong> The first export after an update copies every layer again, because the plugin's version is part of how each copy was made. A copy the same as before is left as it is.</li>
+  </ul>
+
+  <h2>More</h2>
+  <ul>
+    <li><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md">The full documentation</a>: every setting, the folder rules, exporting, uploading, and QGIS Server.</li>
+    <li><a href="https://github.com/vectoriahq/quac/releases">Release notes</a>: the plugin's are tagged <code>quac@</code>, and the QGIS Plugin Manager shows its changelog.</li>
+    <li><a href="https://github.com/vectoriahq/quac/issues">Report a problem or ask for a feature</a>.</li>
+    <li><a href="../">QUAC</a>: the spec, the schema and the JavaScript package, for building apps that read the catalogue.</li>
+  </ul>
+
+  <footer>
+    <a class="maker" href="https://vectoria.com.au"><svg class="vectoria-logo" viewBox="62 65 1360 894" aria-hidden="true" focusable="false"><path class="outline" d="M1291.98,65.78c-50.02,0-93.49,28.7-114.8,70.52l-142.19.44c-21.18-42.06-64.79-70.96-114.97-70.96-70.99,0-128.73,57.74-128.73,128.73,0,30.15,10.42,57.91,27.89,79.86v.03l-84.99,143.77-81.72-144.41c17.17-21.85,27.39-49.38,27.39-79.26,0-70.99-57.74-128.73-128.73-128.73-50.05,0-93.52,28.7-114.8,70.56l-129.81.4c-21.18-42.06-64.79-70.96-114.97-70.96-70.99,0-128.73,57.74-128.73,128.73s57.74,128.7,128.73,128.7c5.13,0,10.15-.3,15.11-.91l244.88,425.89c-17.74,22.02-28.33,50.02-28.33,80.44,0,70.99,57.74,128.73,128.7,128.73,53.89,0,100.17-33.29,119.32-80.4l127.45-.37c18.85,47.69,65.43,81.55,119.79,81.55,70.96,0,128.7-57.74,128.7-128.73,0-22.39-5.73-43.44-15.82-61.79l259.12-444.41h1.52c70.99,0,128.73-57.74,128.73-128.7s-57.74-128.73-128.73-128.73ZM191.53,249.01c-30.12,0-54.53-24.38-54.53-54.5s24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54-24.38,54.5-54.5,54.5ZM920.02,139.97c30.12,0,54.5,24.42,54.5,54.54s-24.38,54.5-54.5,54.5-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54ZM551.12,139.97c30.12,0,54.53,24.42,54.53,54.54s-24.42,54.5-54.53,54.5-54.5-24.38-54.5-54.5,24.38-54.54,54.5-54.54ZM551.9,883.16c-30.12,0-54.5-24.42-54.5-54.53s24.38-54.5,54.5-54.5,54.53,24.42,54.53,54.5-24.42,54.53-54.53,54.53ZM800.12,778.78l-129.37.37c-19.43-46.47-65.4-79.22-118.85-79.22-4.99,0-9.92.27-14.77.88l-245.02-426.09c9.48-11.84,16.93-25.43,21.75-40.17l114.84-.37c16.73,51.6,65.29,89.04,122.43,89.04,5.53,0,10.99-.34,16.36-1.05l245.39,433.72c-4.99,7.15-9.27,14.81-12.75,22.9ZM918.46,883.93c-30.12,0-54.53-24.42-54.53-54.53s24.42-54.5,54.53-54.5,54.5,24.38,54.5,54.5-24.38,54.53-54.5,54.53ZM954.21,705.76c-11.37-3.31-23.34-5.06-35.75-5.06-7.93,0-15.68.71-23.24,2.13l-105.49-186.4v-.03l114.74-194.13c5.09.64,10.29.94,15.55.94,57,0,105.46-37.27,122.32-88.7l127.15-.41c6.17,19.09,16.73,36.22,30.45,50.25l-245.73,421.41ZM1291.98,249.01c-30.12,0-54.53-24.38-54.53-54.5s24.42-54.54,54.53-54.54,54.53,24.42,54.53,54.54-24.42,54.5-54.53,54.5Z"/><g class="nodes"><path d="M246.04,194.51c0,30.12-24.38,54.5-54.5,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54Z"/><path d="M605.66,194.51c0,30.12-24.42,54.5-54.53,54.5s-54.5-24.38-54.5-54.5,24.38-54.54,54.5-54.54,54.53,24.42,54.53,54.54Z"/><path d="M606.43,828.62c0,30.12-24.42,54.53-54.53,54.53s-54.5-24.42-54.5-54.53,24.38-54.5,54.5-54.5,54.53,24.42,54.53,54.5Z"/><path d="M972.97,829.4c0,30.12-24.38,54.53-54.5,54.53s-54.53-24.42-54.53-54.53,24.42-54.5,54.53-54.5,54.5,24.38,54.5,54.5Z"/><path d="M974.52,194.51c0,30.12-24.38,54.5-54.5,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54Z"/><path d="M1346.51,194.51c0,30.12-24.42,54.5-54.53,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.53,24.42,54.53,54.54Z"/></g></svg><span>Made by Vectoria</span></a>
+    <p>The QGIS plugin is under the GNU GPL, version 2 or later, and the spec, the schema and the JavaScript package under the Apache License 2.0.</p>
+  </footer>
+</main>
+</body>
+</html>
