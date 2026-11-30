@@ -56,10 +56,11 @@ from typing import Any, Iterator, Optional, Union
 from dataclasses import dataclass, field
 
 from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsSettings, QgsTask, QgsVectorLayer
-from qgis.gui import QgsAuthConfigSelect, QgsFileWidget, QgsOptionsPageWidget, QgsOptionsWidgetFactory
+from qgis.gui import QgsAuthConfigSelect, QgsFileWidget, QgsMessageBar, QgsMessageBarItem, QgsOptionsPageWidget, QgsOptionsWidgetFactory
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
-from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QStyle, QToolButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget
 from qgis.PyQt.QtXml import QDomDocument
 
 try:
@@ -112,7 +113,8 @@ from .upload import (
     result_message,
     run_upload,
 )
-from .viewers import LAST_VIEWER_SETTING, VIEWERS, WEB_ADDRESS_KEY, Viewer, catalogue_address, find_viewer
+from .viewer_check import CatalogueCheck
+from .viewers import BUCKET_SETUP_ADDRESS, LAST_VIEWER_SETTING, VIEWERS, WEB_ADDRESS_KEY, Viewer, catalogue_address, find_viewer, reach_problem
 
 LOG_TAG = 'QUAC'
 TITLE = 'QUAC'
@@ -736,6 +738,7 @@ WEB_ADDRESS_PURPOSE = (
 )
 NO_WEB_ADDRESS = "Give the folder's web address under Where to open the catalogue in a viewer. A viewer is a web app, so it can't open the catalogue from this computer's disk."
 COPY_ADDRESS_LABEL = "Copy the catalogue's address"
+BUCKET_SETUP_LABEL = 'Setting up the bucket'
 MAKER = 'Vectoria'
 MAKER_ADDRESS = 'https://vectoria.com.au'
 
@@ -810,8 +813,13 @@ class SettingsPage(QgsOptionsPageWidget):
       opens the folder and one that opens the catalogue in a viewer, a web
       app such as STAC Browser, the one last opened, with the others and
       copying the catalogue's address in its menu (`viewers.py`). That one
-      is off until the folder has a web address. For a project not saved as a file, a note to save it
-      first takes its place, and every control is off.
+      is off until the folder has a web address. Before a viewer opens, the
+      catalogue is asked for as the viewer would ask for it
+      (`viewer_check.py`), and where the answer says the viewer may fail to
+      open it, the page's own message bar, under the status line, says why
+      and links to how to set up the bucket; the viewer opens all the same.
+      For a project not saved as a file, a note to save it first takes its
+      place, and every control is off.
     - How the project publishes, in a box of its own: linking its data where
       it is, with writing on save, or exporting a copy of every layer, in the
       formats ticked, and uploading the export to an S3 bucket: its name, the
@@ -879,6 +887,11 @@ class SettingsPage(QgsOptionsPageWidget):
         self.copy_address = self.viewer_menu.addAction(COPY_ADDRESS_LABEL)
         self.copy_address.triggered.connect(self._copy_address)
         self.open_in.setMenu(self.viewer_menu)
+        self._check: Optional[CatalogueCheck] = None
+        # Opens a viewer's link; a check without a browser puts its own here.
+        self.open_link: Any = QDesktopServices.openUrl
+        # The page's own message bar, since QGIS's sits behind Project Properties.
+        self.message_bar = QgsMessageBar()
         self.status_panel = self._panel('quacStatus', _mix(window, text, 0.04), _mix(window, text, 0.16))
         status_buttons = QHBoxLayout()
         status_buttons.setSpacing(8)
@@ -1031,6 +1044,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.setSpacing(16)
         layout.addLayout(header)
         layout.addWidget(self.status_panel)
+        layout.addWidget(self.message_bar)
         layout.addWidget(self.not_saved)
         layout.addWidget(self.how_box)
         layout.addWidget(self.where_box)
@@ -1132,21 +1146,54 @@ class SettingsPage(QgsOptionsPageWidget):
         return viewer.link(address) if address else None
 
     def _show_viewer(self, *_args: Any) -> None:
-        """Names the viewer the button opens, the last one opened, and turns the button on where the folder has a web address."""
+        """Names the viewer the button opens, the last one opened, and turns the button on where the folder has a web address and no check is waiting."""
         address = self.catalogue_address()
         self.open_in.setText(f'Open in {self._viewer.name}')
-        self.open_in.setEnabled(self._saved_as_file and bool(address))
-        self.open_in.setToolTip(f'Opens {address} in {self._viewer.name}. The arrow lists the other ways to open it.' if address else NO_WEB_ADDRESS)
+        self.open_in.setEnabled(self._saved_as_file and bool(address) and self._check is None)
+        if self._check is not None:
+            self.open_in.setToolTip(f'Checking that {self._viewer.name} can read {address}…')
+        else:
+            self.open_in.setToolTip(f'Opens {address} in {self._viewer.name}. The arrow lists the other ways to open it.' if address else NO_WEB_ADDRESS)
 
     def _open_in(self, viewer: Viewer) -> None:
-        """Opens the catalogue in `viewer`, in the browser, and makes it the button's viewer, here and next time."""
+        """
+        Makes `viewer` the button's viewer, here and next time, asks for the
+        catalogue as it would (`viewer_check.py`), and then opens the
+        catalogue in it, in the browser, with a warning first where the
+        answer says it may fail (`_checked`).
+        """
+        address = self.catalogue_address()
         link = self.viewer_link(viewer)
-        if not link:
+        if not address or not link or self._check is not None:
             return
         self._viewer = viewer
         QgsSettings().setValue(LAST_VIEWER_SETTING, viewer.key)
+        self.message_bar.clearWidgets()
+        self._check = CatalogueCheck(address, viewer.origin, lambda status, headers, error: self._checked(viewer, address, link, status, headers, error))
         self._show_viewer()
-        QDesktopServices.openUrl(QUrl(link))
+
+    def _checked(self, viewer: Viewer, address: str, link: str, status: Optional[int], headers: dict[str, str], error: str) -> None:
+        """
+        Shows, on the page's message bar, why `viewer` may fail to open the
+        catalogue, from the answer (`viewers.reach_problem`), with a link to
+        how to set up the bucket, and opens it in `viewer` all the same.
+        Where the page has closed while waiting, only opens it.
+        """
+        if not sip.isdeleted(self):
+            self._check = None
+            self._show_viewer()
+            problem = reach_problem(address, viewer, status, headers, error)
+            if problem is not None:
+                QgsMessageLog.logMessage(problem.message, LOG_TAG, _level('Warning'))
+                # A label of its own, which wraps, since the bar's own text box shows two lines and scrolls the rest.
+                # Made with a parent, so Qt, not Python, owns it, and the bar deletes it with the message.
+                warning = QLabel(f'<b>{escape(problem.headline, quote=False)}</b> {escape(problem.detail, quote=False)} <a href="{BUCKET_SETUP_ADDRESS}">{BUCKET_SETUP_LABEL}</a>', self.message_bar)
+                warning.setTextFormat(Qt.TextFormat.RichText)
+                warning.setWordWrap(True)
+                warning.setOpenExternalLinks(True)
+                warning.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+                self.message_bar.pushItem(QgsMessageBarItem(warning, _level('Warning'), 0))
+        self.open_link(QUrl(link))
 
     def _copy_address(self) -> None:
         address = self.catalogue_address()

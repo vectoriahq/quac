@@ -3,7 +3,11 @@
 # on port 5055 one that takes any credentials, and on port 5056 one that checks
 # them against its own, which the check's are not, and so refuses them.
 # They run in a Python environment of their own, apart from QGIS's.
+# MOTO_DISABLE_GLOBAL_CORS keeps moto from allowing every website on every answer,
+# so a bucket answers with Access-Control-Allow-Origin only where its own CORS rule
+# allows the asking website, as S3 does.
 set -e
+export MOTO_DISABLE_GLOBAL_CORS=true
 work="${RUNNER_TEMP:-/tmp}/s3-emulator"
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install --quiet "moto[server]==5.2.6"

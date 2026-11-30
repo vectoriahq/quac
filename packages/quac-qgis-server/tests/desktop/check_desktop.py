@@ -43,14 +43,21 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the master password by `QGIS_AUTH_PASSWORD_FILE`, and one given none; and,
    where `QUAC_S3_REFUSING_ENDPOINT` gives an emulator that checks
    credentials, refused by it;
-10. after `unload`, and checks nothing more is written, the menu action and the
+10. with the same emulator, a catalogue opened in STAC Browser from the QUAC
+   page, with the viewer's link caught rather than opened: from a bucket
+   whose CORS rule allows any website, with no warning, and from one with no
+   CORS rule, a file that is not public, a folder that holds none and an
+   address that does not answer, each with its own warning on the page's
+   message bar, the viewer opened all the same; and from a page closed while
+   the check waits;
+11. after `unload`, and checks nothing more is written, the menu action and the
    Processing provider are gone.
 
 It also draws the QUAC page of Project Properties and, given a path, saves it
 as a PNG, with a web address given, its menu of viewers as
 `<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
-`<name>-upload.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -456,6 +463,104 @@ def bucket_files(endpoint: str) -> dict[str, bytes]:
 
 def exported_files(publish: Path) -> dict[str, bytes]:
     return {name: (publish / name).read_bytes() for name in files_under(publish) if name == 'Benches.stac.json' or (name.startswith('Benches.stac/') and '/.' not in name)}
+
+
+VIEWER_OPEN_BUCKET = 'quac-viewer-cors'
+VIEWER_CLOSED_BUCKET = 'quac-viewer-no-cors'
+# Any website may read the bucket with it, as README.md § "Setting up the bucket" sets it.
+CORS_RULE = (
+    b'<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod>'
+    b'<AllowedHeader>Range</AllowedHeader></CORSRule></CORSConfiguration>'
+)
+
+
+def check_viewer(home: Path, iface: Any, endpoint: str, screenshot: Any) -> None:
+    """
+    Opens a made-up project's catalogue, held in two buckets on the emulator
+    at `endpoint`, in STAC Browser from the QUAC page, as section 10 of the
+    module's description says.
+    """
+    import base64
+    import hashlib
+    import time
+    import urllib.request
+
+    from qgis.PyQt import sip
+    from qgis.PyQt.QtCore import QUrl
+
+    from quac.viewers import BUCKET_SETUP_ADDRESS, find_viewer
+
+    def put(path: str, body: bytes = b'', headers: dict[str, str] | None = None) -> None:
+        urllib.request.urlopen(urllib.request.Request(f'{endpoint}/{path}', data=body, method='PUT', headers=headers or {}), timeout=10).close()
+
+    folder = f'catalogues/viewer-{os.getpid()}'
+    for bucket in (VIEWER_OPEN_BUCKET, VIEWER_CLOSED_BUCKET):
+        put(bucket)
+        put(f'{bucket}/{folder}/Viewer.stac.json', b'{"type": "Catalog"}', {'x-amz-acl': 'public-read', 'Content-Type': 'application/json'})
+    put(f'{VIEWER_CLOSED_BUCKET}/{folder}/private/Viewer.stac.json', b'{"type": "Catalog"}')
+    # S3 asks for the rule's MD5 checksum.
+    put(f'{VIEWER_OPEN_BUCKET}?cors', CORS_RULE, {'Content-MD5': base64.b64encode(hashlib.md5(CORS_RULE, usedforsecurity=False).digest()).decode(), 'Content-Type': 'application/xml'})
+
+    project = QgsProject.instance()
+    project.clear()
+    home.mkdir(parents=True, exist_ok=True)
+    check(project.write(str(home / 'Viewer.qgz')), 'the viewer project saves')
+    stac_browser = find_viewer('stac-browser')
+    opened: list[str] = []
+
+    def wait(done: Any) -> None:
+        waited = time.monotonic()
+        while not done() and time.monotonic() - waited < 20:
+            QgsApplication.processEvents()
+            time.sleep(0.02)
+
+    page = iface.factories[0].createWidget(None)
+    page.open_link = lambda url: opened.append(url.toString())
+    show_whole(page)
+
+    def open_from(web_address: str) -> tuple[bool, list[str]]:
+        """Opens the catalogue at `web_address` in STAC Browser from the button, and gives whether the button was off while the check waited, and the message bar's texts."""
+        page.web_address.setText(web_address)
+        opened.clear()
+        page.open_in.click()
+        waiting = page._check is not None and not page.open_in.isEnabled() and 'Checking' in page.open_in.toolTip()
+        wait(lambda: page._check is None)
+        check(page._check is None and page.open_in.isEnabled(), f'the check of {web_address} ends, and the button is on again')
+        check(opened == [QUrl(page.viewer_link(stac_browser)).toString()], f'the catalogue at {web_address} opens in STAC Browser: {opened}')
+        return waiting, [item.widget().text() for item in page.message_bar.items()]
+
+    waiting, warnings = open_from(f'{endpoint}/{VIEWER_CLOSED_BUCKET}/{folder}')
+    print('      no CORS:', warnings)
+    check(waiting, 'while the check waits, the button is off and says it is checking')
+    check(len(warnings) == 1 and "doesn't let other websites read it (CORS)" in warnings[0] and 'no Access-Control-Allow-Origin header' in warnings[0], 'from a bucket with no CORS rule, the warning says other websites may not read it')
+    check(f'href="{BUCKET_SETUP_ADDRESS}"' in warnings[0] and 'a CORS rule that allows GET' in warnings[0], 'and says to add a CORS rule, with a link to how to set up the bucket')
+    check(page.message_bar.isVisibleTo(page), 'the page shows its message bar')
+    if screenshot:
+        show_whole(page)
+        warning_screenshot = str(Path(screenshot).with_name(f'{Path(screenshot).stem}-viewer-warning.png'))
+        check(page.grab().save(warning_screenshot), f'the page with the warning is saved as {warning_screenshot}')
+    _waiting, warnings = open_from(f'{endpoint}/{VIEWER_CLOSED_BUCKET}/{folder}/private')
+    print('      not public:', warnings)
+    check(len(warnings) == 1 and 'is not public' in warnings[0] and '(403)' in warnings[0], 'a file that is not public is named, and the earlier warning is gone')
+    _waiting, warnings = open_from(f'{endpoint}/{VIEWER_OPEN_BUCKET}/catalogues/nowhere')
+    print('      not found:', warnings)
+    check(len(warnings) == 1 and 'was not found (404)' in warnings[0], 'a folder that holds no catalogue is named')
+    _waiting, warnings = open_from('http://127.0.0.1:9/catalogues/parks')
+    print('      no answer:', warnings)
+    check(len(warnings) == 1 and 'could not reach http://127.0.0.1:9/catalogues/parks/Viewer.stac.json' in warnings[0], 'an address that does not answer is named')
+    _waiting, warnings = open_from(f'{endpoint}/{VIEWER_OPEN_BUCKET}/{folder}/')
+    check(warnings == [] and not page.message_bar.isVisibleTo(page), f'from a bucket whose CORS rule allows any website, it opens with no warning: {warnings}')
+    page.close()
+
+    closing = iface.factories[0].createWidget(None)
+    closing.open_link = lambda url: opened.append(url.toString())
+    closing.web_address.setText(f'{endpoint}/{VIEWER_CLOSED_BUCKET}/{folder}')
+    opened.clear()
+    closing.open_in.click()
+    sip.delete(closing)
+    wait(lambda: bool(opened))
+    check(len(opened) == 1, 'a page closed while the check waits still opens the viewer, without a warning')
+    project.clear()
 
 
 def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now: Any, endpoint: str, screenshot: Any) -> None:
@@ -1080,7 +1185,14 @@ def main() -> int:
         else:
             print('      no QUAC_S3_ENDPOINT: the upload is not checked')
 
-        # 10. After unload.
+        # 10. Opening the catalogue in a viewer, from buckets on the S3 emulator.
+        if endpoint:
+            check_viewer(work / 'Viewer Project', iface, endpoint, screenshot)
+            check(project.read(str(project_file)), 'the Parks project reads again after opening a viewer')
+        else:
+            print('      no QUAC_S3_ENDPOINT: opening the catalogue in a viewer is not checked')
+
+        # 11. After unload.
         project.writeEntry('quac', 'catalogue/write_on_save', True)
         plugin.unload()
         check(iface.factories == [], 'unload unregisters the page')
