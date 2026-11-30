@@ -160,6 +160,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldEditRules: parseFieldEditRules(maplayer, note),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
+    mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
     formLayout: parseFormLayout(maplayer),
@@ -1081,6 +1082,25 @@ function parseLayerIcon(maplayer: Element): string | null {
 function parseAddedMessage(maplayer: Element): string | null {
   const value = readLayerVariable(maplayer, ADDED_MESSAGE_VARIABLE)
   return value === null || value.trim() === '' ? null : value
+}
+
+/**
+ * Reads a vector layer's HTML Map Tip (Layer Properties › Display) from
+ * `<mapTip>`, as written: HTML holding QGIS expressions between `[%` and
+ * `%]`, left unfilled. Null where Enable Map Tips is off, which QGIS saves as
+ * an `enabled` other than `1`, where the template is blank, and for a layer
+ * that is not a vector layer. A missing `enabled` is on, as
+ * `QgsVectorLayer::readSymbology` reads it (`src/core/vector/qgsvectorlayer.cpp`,
+ * `qgis/QGIS@master`, read 2026-11-30). This is the map tip of the layer's
+ * current style; another named style's own is not read.
+ */
+function parseMapTip(maplayer: Element): string | null {
+  if (maplayer.getAttribute('type') !== 'vector') return null
+  const node = directChild(maplayer, 'mapTip')
+  const template = node?.textContent ?? ''
+  if (!node || template.trim() === '') return null
+  const enabled = node.getAttribute('enabled')
+  return enabled === null || enabled.trim() === '1' ? template : null
 }
 
 /** The start of the name of a layer variable that chooses a field's control: `quac_control_condition`. */

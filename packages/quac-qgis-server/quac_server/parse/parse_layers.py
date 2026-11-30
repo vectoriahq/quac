@@ -119,6 +119,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
+        map_tip=_parse_map_tip(maplayer),
         field_icons=_parse_field_icons(maplayer),
         field_controls=_parse_field_controls(maplayer),
         form_layout=parse_form_layout(maplayer),
@@ -846,6 +847,25 @@ def _parse_layer_icon(maplayer: Element) -> Optional[str]:
     """The icon the layer's `quac_icon` variable names, as an address; None where it has none or it names no icon."""
     value = _read_layer_variable(maplayer, _LAYER_ICON_VARIABLE)
     return None if value is None else resolve_field_icon_address(value)
+
+
+def _parse_map_tip(maplayer: Element) -> Optional[str]:
+    """A vector layer's HTML Map Tip from `<mapTip>`, as written and unfilled.
+
+    None where Enable Map Tips is off, which QGIS saves as an `enabled` other than `1`, where the template is
+    blank, and for a layer that is not a vector layer. A missing `enabled` is on, as `QgsVectorLayer::readSymbology`
+    reads it. This is the map tip of the layer's current style; another named style's own is not read.
+    """
+    if maplayer.get('type') != 'vector':
+        return None
+    node = direct_child(maplayer, 'mapTip')
+    if node is None:
+        return None
+    template = text_content(node)
+    if js_trim(template) == '':
+        return None
+    enabled = node.get('enabled')
+    return template if enabled is None or js_trim(enabled) == '1' else None
 
 
 def _parse_added_message(maplayer: Element) -> Optional[str]:

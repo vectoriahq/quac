@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionIcon } from './normalizedProject.ts'
+import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionIcon, readCollectionMapTip } from './normalizedProject.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 
@@ -646,6 +646,43 @@ describe('quac:added_message', () => {
     const collection = { ...collectionFor(''), 'quac:added_message': 42 } as unknown as StacCollection
 
     expect(readCollectionAddedMessage(collection)).toBeNull()
+  })
+})
+
+describe('quac:map_tip', () => {
+  const TEMPLATE = '<h3>[% "species" %]</h3><p>Planted [% format_date("planted", \'d MMM yyyy\') %]</p>'
+  const escaped = TEMPLATE.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+  it('writes the map tip as written, unfilled, and reads it back', () => {
+    const collection = collectionFor(`<mapTip enabled="1">${escaped}</mapTip>`)
+
+    expect(collection['quac:map_tip']).toBe(TEMPLATE)
+    expect(readCollectionMapTip(collection)).toBe(TEMPLATE)
+  })
+
+  it('reads a map tip with no enabled attribute as on, as QGIS does', () => {
+    expect(collectionFor(`<mapTip>${escaped}</mapTip>`)['quac:map_tip']).toBe(TEMPLATE)
+  })
+
+  it('writes nothing where Enable Map Tips is off, the template is blank or there is none', () => {
+    expect(collectionFor(`<mapTip enabled="0">${escaped}</mapTip>`)).not.toHaveProperty('quac:map_tip')
+    expect(collectionFor('<mapTip enabled="1">  </mapTip>')).not.toHaveProperty('quac:map_tip')
+    expect(collectionFor('<mapTip enabled="1"></mapTip>')).not.toHaveProperty('quac:map_tip')
+    expect(collectionFor('')).not.toHaveProperty('quac:map_tip')
+  })
+
+  it('reads the layer\'s own map tip, not one a named style holds', () => {
+    const styles = '<map-layer-style-manager current="default"><map-layer-style name="Other">'
+      + `<qgis><mapTip enabled="1">${escaped}</mapTip></qgis>`
+      + '</map-layer-style></map-layer-style-manager>'
+
+    expect(collectionFor(styles)).not.toHaveProperty('quac:map_tip')
+  })
+
+  it('reads no map tip from a value that is not text', () => {
+    const collection = { ...collectionFor(''), 'quac:map_tip': 42 } as unknown as StacCollection
+
+    expect(readCollectionMapTip(collection)).toBeNull()
   })
 })
 

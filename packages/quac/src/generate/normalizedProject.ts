@@ -77,6 +77,12 @@ export const QUAC_ICON_FIELD = 'quac:icon'
 export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 /**
+ * The key a Collection takes for its map tip: HTML holding QGIS expressions
+ * between `[%` and `%]`, which a reader fills in for a feature.
+ */
+export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+
+/**
  * The key a Collection takes for the area and distance units its source gives
  * `$area`, `$length` and `$perimeter` in: `{ area_unit, distance_unit }`, each
  * the name QGIS saves.
@@ -251,6 +257,8 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
+  mapTip?: string | null
   /** Emitted as `quac:locks` where it locks an edit. */
   locks?: LayerLocks
   /** Emitted as `quac:filters` where the source sets one up. */
@@ -486,6 +494,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
 
   // Source-declaring vendor fields (`quac:wfs_*`), copied verbatim so a consumer reads the source structurally rather than by
@@ -781,6 +790,17 @@ export function readCollectionIcon(collection: StacCollection | null | undefined
 export function readCollectionAddedMessage(collection: StacCollection | null | undefined): string | null {
   const message = collection?.[QUAC_ADDED_MESSAGE_FIELD]
   return typeof message === 'string' && message.trim() !== '' ? message : null
+}
+
+/**
+ * The template of a Collection's map tip (`quac:map_tip`), as the source wrote
+ * it, or null where it gives none. It is HTML holding QGIS expressions between
+ * `[%` and `%]`, which the application fills in for a feature and shows only as
+ * far as it judges safe.
+ */
+export function readCollectionMapTip(collection: StacCollection | null | undefined): string | null {
+  const template = collection?.[QUAC_MAP_TIP_FIELD]
+  return typeof template === 'string' && template.trim() !== '' ? template : null
 }
 
 const LOCKED_EDITS: readonly LockedEdit[] = ['add', 'attributes', 'geometry', 'delete']

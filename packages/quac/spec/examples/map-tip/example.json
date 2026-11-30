@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:map_tip"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

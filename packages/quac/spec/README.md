@@ -153,6 +153,14 @@ The field whose value names each feature. From a QGIS layer's Display Name where
 
 Written by: QGIS project, QGIS Server, ArcGIS. Stable, name under review. Example: `"species"`.
 
+#### `quac:map_tip`
+
+The template of the card an application shows for a feature on the map: HTML holding QGIS expressions between `[%` and `%]`. A reader fills it in for a feature as QGIS does (`QgsExpression::replaceExpressionText`, `src/core/expression/qgsexpression.cpp`, `qgis/QGIS@master`, read 2026-11-30): each expression is replaced by its value for the feature as text, unescaped, and a NULL by nothing. A producer writes the template as the source holds it, unfilled, and checks none of it, so an application shows only the markup it can show safely and never runs a script the template holds. Absent, the application shows its own card.
+
+From a QGIS vector layer's **HTML Map Tip** with **Enable Map Tips** ticked, in Layer Properties › Display. QGIS saves it as `<mapTip enabled="1">` on the layer, and reads a `<mapTip>` with no `enabled` as ticked (`QgsVectorLayer::readSymbology`, `src/core/vector/qgsvectorlayer.cpp`, same revision). A blank template writes nothing. It is the map tip of the layer's current style: a named style saved with the Map Tips category holds its own, which is not read.
+
+Written by: QGIS project. Experimental. Example: `"<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>"`.
+
 #### `quac:visibility_checked`
 
 Whether the layer opens switched on. Absent means it opens on. From the tick beside a QGIS layer, from QGIS Server, or from an ArcGIS Web Map layer's visibility; a Feature Service item's layers declare none.
