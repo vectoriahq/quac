@@ -1,3 +1,4 @@
+import { writeLayoutTemplate, writeXmlElement } from './parsePrintLayouts.ts'
 import { devLog } from '../util/devLog.ts'
 
 import type { LayerStyle } from '../model/QgsProject.ts'
@@ -38,7 +39,7 @@ export function parseLayerStyles(maplayer: Element): { styles: LayerStyle[], act
     if (!manager) {
       const direct = captureMaplayerRenderer(maplayer, tag)
       if (!direct) return { styles: [], activeIndex: -1 }
-      return { styles: [{ name: 'default', isActive: true, ...rendererFields(direct, tag) }], activeIndex: 0 }
+      return { styles: [{ name: 'default', isActive: true, ...rendererFields(direct, tag), styleDocument: writeStyleDocument(maplayer, maplayer, tag) }], activeIndex: 0 }
     }
 
     const currentName = manager.getAttribute('current') ?? ''
@@ -57,8 +58,10 @@ export function parseLayerStyles(maplayer: Element): { styles: LayerStyle[], act
         ? captureMaplayerRenderer(maplayer, tag)
         : captureNestedRenderer(node, tag)
 
+      // The active style's settings are the layer's own; another's are the <qgis> document QGIS saved it as.
+      const source = isActive ? maplayer : node.firstElementChild
       if (isActive) activeIndex = styles.length
-      styles.push({ name, isActive, ...rendererFields(renderer, tag) })
+      styles.push({ name, isActive, ...rendererFields(renderer, tag), ...(renderer && source ? { styleDocument: writeStyleDocument(source, maplayer, tag) } : {}) })
     }
 
     return { styles, activeIndex }
@@ -84,6 +87,54 @@ function captureMaplayerRenderer(maplayer: Element, tag: RendererTag): Element |
     if (nested) return nested
   }
   return null
+}
+
+/**
+ * The style categories a style document holds, as `QgsMapLayer::StyleCategories`
+ * names them, in their order: what the QUAC plugin exports a layer's style
+ * with, so both write the same kind of document.
+ */
+const STYLE_CATEGORIES = 'Symbology|Symbology3D|Labeling|Diagrams|Rendering'
+
+/**
+ * The elements QGIS writes for those categories (`QgsMapLayer::writeCommonStyle`,
+ * `src/core/qgsmaplayer.cpp`; `QgsVectorLayer::writeStyle`,
+ * `src/core/vector/qgsvectorlayer.cpp`; `qgis/QGIS@master`, read
+ * 2026-11-30): the renderer, the selection colour, the labels, the blend
+ * modes, the opacity, the 3D renderer and the diagrams. The renderer is added
+ * by its own tag.
+ */
+const STYLE_ELEMENTS = new Set([
+  'selection', 'labeling', 'blendMode', 'featureBlendMode', 'layerOpacity', 'renderer-3d',
+  'SingleCategoryDiagramRenderer', 'LinearlyInterpolatedDiagramRenderer', 'StackedDiagramRenderer', 'DiagramLayerSettings'
+])
+
+/** The attributes QGIS writes on the layer's element for those categories, by the same functions. */
+const STYLE_ATTRIBUTES = new Set([
+  'layerType', 'labelsEnabled', 'hasScaleBasedVisibilityFlag', 'maxScale', 'minScale', 'autoRefreshMode', 'autoRefreshTime',
+  'symbologyReferenceScale', 'simplifyDrawingHints', 'simplifyAlgorithm', 'simplifyDrawingTol', 'simplifyLocal', 'simplifyMaxScale'
+])
+
+/**
+ * A style as a QGIS style document (`.qml`), as `QgsMapLayer::exportNamedStyle`
+ * writes one for `STYLE_CATEGORIES`: a `<qgis>` element holding the project's
+ * QGIS version, the categories, and the attributes and elements of `source`
+ * that belong to them, written by `writeLayoutTemplate`'s rule, so it holds no
+ * path on the computer that saved the project. `source` is the layer's own
+ * element for its active style, and the `<qgis>` element QGIS saved for any
+ * other.
+ */
+function writeStyleDocument(source: Element, maplayer: Element, tag: RendererTag): string {
+  const version = maplayer.ownerDocument?.documentElement?.getAttribute('version') ?? ''
+  const attributes: Array<[string, string]> = [['version', version], ['styleCategories', STYLE_CATEGORIES]]
+  for (const attribute of Array.from(source.attributes)) {
+    if (STYLE_ATTRIBUTES.has(attribute.name)) attributes.push([attribute.name, attribute.value])
+  }
+  const children = Array.from(source.children)
+    .filter((child) => child.tagName === tag || STYLE_ELEMENTS.has(child.tagName))
+    .map(writeLayoutTemplate)
+    .join('')
+  return `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>\n${writeXmlElement('qgis', attributes, children)}\n`
 }
 
 /** The element a layer's renderer is written as: `renderer` for a vector tile layer. */

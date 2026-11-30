@@ -47,8 +47,11 @@ def _collection_essentials(collection: dict[str, Any]) -> dict[str, Any]:
 
 
 def essentials(catalog: dict[str, Any]) -> dict[str, Any]:
-    """A Catalog cut down to its tree and its declared `quac:` fields, as `firstTier.test.ts` cuts one down."""
+    """A Catalog cut down to its tree, its declared `quac:` fields and its logo's `icon` links, as `firstTier.test.ts` cuts one down."""
     out: dict[str, Any] = {'type': 'Catalog', 'id': catalog['id'], **_quac(catalog, 'catalog')}
+    icons = [{'rel': link['rel'], 'href': link['href'], **_quac(link, 'link')} for link in catalog.get('links') or [] if link.get('rel') == 'icon']
+    if icons:
+        out['links'] = icons
     if catalog.get('collections'):
         out['collections'] = [_collection_essentials(collection) for collection in catalog['collections']]
     if catalog.get('catalogs'):

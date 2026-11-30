@@ -48,6 +48,7 @@ from ..model.stac_wms import WEB_MAP_LINKS_EXTENSION, build_wms_link
 from ..model.stac_wmts import build_wmts_link
 from ..model.stac_xyz import build_xyz_link
 from ..parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
+from ..parse.parse_brand_colour import brand_color_of
 from ..parse.project_notes import find_value_relation_lookup, is_filter_in_project, is_relation_in_project
 from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_type_for_file, is_layer_file_of_format
 from .arcgis_stac_catalogue import arcgis_query_asset
@@ -73,6 +74,15 @@ QUAC_LAYER_NAME = 'quac:layer_name'
 QUAC_DELIMITED_TEXT = 'quac:delimited_text'
 QUAC_FEATURE_FILTER = 'quac:feature_filter'
 QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
+# The colour the project names as its brand, on the top-level Catalog, as `#rrggbb`.
+QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
+# The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme.
+QUAC_THEME_FIELD = 'quac:theme'
+# The project variables naming the map's logo, and the logo shown in a dark theme.
+LOGO_VARIABLE = 'quac_logo'
+LOGO_DARK_VARIABLE = 'quac_logo_dark'
+# The logo files a catalogue links, by extension, with the media type of each.
+LOGO_MEDIA_TYPES = {'svg': 'image/svg+xml', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp'}
 
 # The key a style asset takes for the field its renderer classifies by, when that renderer is a categorised one.
 QUAC_CATEGORISED_FIELD = 'quac:categorised_field'
@@ -153,8 +163,20 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         if project.initial_active_layer_id and project.initial_active_layer_id in layers_by_id
         else None,
         nodes=nodes,
-        vendor_fields={QUAC_PRINT_LAYOUTS_FIELD: [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]} if project.print_layouts else {},
+        vendor_fields=_project_vendor_fields(project),
+        links=_project_logo_links(project.variables),
     )
+
+
+def _project_vendor_fields(project: QgsProject) -> dict[str, Any]:
+    """The top-level Catalog's fields the project sets: its print layouts and its Brand colour."""
+    fields: dict[str, Any] = {}
+    if project.print_layouts:
+        fields[QUAC_PRINT_LAYOUTS_FIELD] = [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]
+    brand_color = brand_color_of(project.brand_colour)
+    if brand_color:
+        fields[QUAC_BRAND_COLOR_FIELD] = brand_color
+    return fields
 
 
 def _collect_filters_by_collection_id(
@@ -261,6 +283,10 @@ def _siblings_to_normalized(siblings: list[LayerEntry], title: str, context: _La
     # A sibling that names no WKB type leaves the list unknown, so none is written.
     normalized.wkb_types = wkb_types if len(wkb_types) == len(siblings) else []
     normalized.qgis_server_names = None
+    # Each layer's own, so the Collection says every shape it holds; a layer that names none leaves the first layer's alone.
+    geometry_types = [layer.geometry_type for layer in siblings if layer.geometry_type]
+    if len(geometry_types) == len(siblings):
+        normalized.geometry_types = geometry_types
     return normalized
 
 
@@ -680,6 +706,41 @@ def _json_value(value: FieldFixedValue) -> FieldFixedValue:
 
 
 _NOT_PROJECT_RELATIVE = re.compile(r'^(?:[/\\~]|[A-Za-z][A-Za-z0-9+.-]*:)')
+
+
+def _project_logo_links(variables: dict[str, str]) -> list[dict[str, Any]]:
+    """The top-level Catalog's `icon` links to the map's logo, as `projectLogoLinks` writes them."""
+    light = _logo_link(variables.get(LOGO_VARIABLE))
+    if light is None:
+        return []
+    dark = _logo_link(variables.get(LOGO_DARK_VARIABLE))
+    return [light] if dark is None else [light, {**dark, 'title': 'Logo for a dark theme', QUAC_THEME_FIELD: 'dark'}]
+
+
+def _logo_link(value: Optional[str]) -> Optional[dict[str, Any]]:
+    path = project_relative_file(value or '')
+    media_type = LOGO_MEDIA_TYPES.get(path.rsplit('.', 1)[-1].lower()) if path and '.' in path else None
+    if path is None or media_type is None:
+        return None
+    return {'rel': 'icon', 'href': f'./{encode_asset_path(path)}', 'type': media_type, 'title': 'Logo'}
+
+
+def project_relative_file(value: str) -> Optional[str]:
+    """A path relative to the project and inside its folder, with `/` between its names and no `.` names, or None for anything else."""
+    text = js_trim(value)
+    if not text or not is_project_relative_folder(text):
+        return None
+    names: list[str] = []
+    for name in re.split(r'[\\/]', text):
+        if name in ('', '.'):
+            continue
+        if name == '..':
+            if not names:
+                return None
+            names.pop()
+        else:
+            names.append(name)
+    return '/'.join(names) if names else None
 
 
 def is_project_relative_folder(folder: str) -> bool:

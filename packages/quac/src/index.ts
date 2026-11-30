@@ -69,7 +69,7 @@ export {
   styleAssetKey,
   GL_STYLE_MEDIA_TYPE
 } from './model/stacStyles.ts'
-export type { StacStyle, StyleOverrideReference } from './model/stacStyles.ts'
+export type { StacStyle, StacStylePart, StyleOverrideReference } from './model/stacStyles.ts'
 export { readCollectionColourAdjustment } from './model/colourAdjustment.ts'
 export type { ColourAdjustment } from './model/colourAdjustment.ts'
 
@@ -83,6 +83,7 @@ export { findGeometrySiblings, readGeometrySiblingShapes, readSiblingShapes, sib
 export { qmlForLayer } from './generate/qmlForLayer.ts'
 export {
   generateStacCatalogue,
+  generateCatalogueFiles,
   parseQgisStyleAssetHref,
   isQgisPlaceholderDescription,
   QUAC_GEOMETRY_FILTER,
@@ -90,6 +91,7 @@ export {
   readCollectionGeometryFilter,
   readCollectionLayerName
 } from './generate/stacCatalogue.ts'
+export type { CatalogueFile, StacCatalogueOptions } from './generate/stacCatalogue.ts'
 export {
   DEFAULT_DELIMITED_TEXT_OPTIONS,
   QUAC_DELIMITED_TEXT,
@@ -147,6 +149,9 @@ export {
   readCatalogueActiveCollection,
   readCatalogueInitialView,
   readCataloguePrintLayouts,
+  readCatalogueBrandColor,
+  readCatalogueLogos,
+  readCatalogueLeftOut,
   readCollectionDisplayField,
   readCollectionEditable,
   readCollectionFieldAliases,
@@ -159,6 +164,7 @@ export {
   readCollectionFieldValues,
   readCollectionFormLayout,
   readCollectionGeometryType,
+  readCollectionGeometryTypes,
   readCollectionIdentifiable,
   readCollectionMeasurement,
   readCollectionOpacity,
@@ -174,7 +180,7 @@ export {
   readCollectionVisibility,
   statedOpacity
 } from './generate/normalizedProject.ts'
-export type { CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
+export type { CatalogueLogo, LeftOutLayer, LeftOutReason, CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
 export { generateStacCatalogueFromWfsCapabilities } from './generate/wfsStacCatalogue.ts'
 export type { WfsStacCatalogueOptions } from './generate/wfsStacCatalogue.ts'
 export { generateStacCatalogueFromFolder } from './generate/folderStacCatalogue.ts'

@@ -115,6 +115,12 @@ const INITIAL_VIEW_FIELD = 'quac:initial_view'
 export const QUAC_ACTIVE_COLLECTION_FIELD = 'quac:active_collection'
 /** The project's print layouts, on the top-level Catalog: each as its name and its QGIS layout template. */
 export const QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
+/** The colour the source names as its brand, on the top-level Catalog, as `#rrggbb`. */
+export const QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
+/** The key a top-level Catalog lists the source's layers left out of it under, each with its id, title and reason. */
+export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
+/** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
+export const QUAC_THEME_FIELD = 'quac:theme'
 
 /**
  * One relation a Collection declares in `quac:related_to`: the parent
@@ -190,6 +196,11 @@ export interface NormalizedLayer {
   bbox: NormalizedBbox | null
   /** The geometry type as QGIS names it, written as `quac:geometry_type`. */
   geometryType: string | null
+  /**
+   * Every geometry type, in order, for a Collection made from QGIS's per-shape
+   * layers, written as `quac:geometry_type` in place of `geometryType`.
+   */
+  geometryTypes?: readonly string[] | null
   /**
    * The WKB type names the layer's features take, such as `MultiPolygon` or
    * `PointZ`: one for most layers, one per shape for a file the project splits
@@ -300,6 +311,8 @@ export interface NormalizedProject {
   activeCollectionId?: string | null
   /** Vendor-namespaced fields copied straight onto the top-level Catalog. */
   vendorFields?: Record<string, unknown>
+  /** Links the top-level Catalog carries after its own, such as its logo's `icon` links. */
+  links?: StacLink[]
   /**
    * Project-wide providers — the project's own author, say — merged onto
    * every Collection the tree produces, alongside whatever that layer
@@ -343,7 +356,8 @@ export function generateStacFromNormalized(project: NormalizedProject): StacCata
     links: [
       { rel: 'self', href: './catalog.json' },
       { rel: 'root', href: './catalog.json' },
-      ...links
+      ...links,
+      ...(project.links ?? [])
     ]
   }
 
@@ -442,7 +456,8 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (Object.values(layer.assets).some((asset) => typeof asset[PROJ_CODE] === 'string')) stacExtensions.push(PROJECTION_EXTENSION)
 
   const summaries: Record<string, unknown> = {}
-  if (layer.geometryType) summaries['quac:geometry_type'] = [layer.geometryType]
+  const geometryTypes = layer.geometryTypes ?? (layer.geometryType ? [layer.geometryType] : [])
+  if (geometryTypes.length > 0) summaries['quac:geometry_type'] = [...geometryTypes]
 
   const providers = [...defaultProviders, ...(layer.providers ?? [])]
 
@@ -610,6 +625,61 @@ export function readCataloguePrintLayouts(catalog: StacCatalog): PrintLayoutTemp
     if (!entry || typeof entry !== 'object') return []
     const { name, template } = entry as Record<string, unknown>
     return typeof name === 'string' && typeof template === 'string' && /^<Layout[\s/>]/.test(template) ? [{ name, template }] : []
+  })
+}
+
+/** The top-level Catalog's `quac:brand_color`, as `#rrggbb` in lower case, or null where it has none or it is not that form. */
+export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
+  const value: unknown = catalog[QUAC_BRAND_COLOR_FIELD]
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
+
+/** A logo a top-level Catalog links: its address and, where the link gives it, its media type. */
+export interface CatalogueLogo {
+  href: string
+  type?: string
+}
+
+/**
+ * The logos a top-level Catalog links with `rel: "icon"`: `light`, the first
+ * with no `quac:theme`, and `dark`, the first whose `quac:theme` is `dark`.
+ * Each is null where the Catalog links none.
+ */
+export function readCatalogueLogos(catalog: StacCatalog): { light: CatalogueLogo | null, dark: CatalogueLogo | null } {
+  const icons = (catalog.links ?? []).filter((link) => link.rel === 'icon' && typeof link.href === 'string' && link.href !== '')
+  const logo = (link: StacLink | undefined): CatalogueLogo | null => link ? { href: link.href, ...(typeof link.type === 'string' ? { type: link.type } : {}) } : null
+  return {
+    light: logo(icons.find((link) => link[QUAC_THEME_FIELD] === undefined)),
+    dark: logo(icons.find((link) => link[QUAC_THEME_FIELD] === 'dark'))
+  }
+}
+
+/** Why a source's layer was left out of its catalogue, as `quac:left_out` gives it. */
+export type LeftOutReason = 'outside_folder' | 'not_a_file' | 'holds_credentials' | 'not_opened' | 'not_copied' | 'copy_failed'
+
+const LEFT_OUT_REASONS: ReadonlySet<string> = new Set<LeftOutReason>(['outside_folder', 'not_a_file', 'holds_credentials', 'not_opened', 'not_copied', 'copy_failed'])
+
+/** A layer `quac:left_out` names: the id its Collection would have had, its title, and why it was left out. */
+export interface LeftOutLayer {
+  id: string
+  title: string
+  reason: LeftOutReason
+}
+
+/**
+ * The layers a top-level Catalog lists in `quac:left_out`, in its order. An
+ * entry without a string id and title, or with a reason this package does
+ * not know, is not read. Empty where the Catalog lists none.
+ */
+export function readCatalogueLeftOut(catalog: StacCatalog): LeftOutLayer[] {
+  const value: unknown = catalog[QUAC_LEFT_OUT_FIELD]
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return []
+    const { id, title, reason } = entry as Record<string, unknown>
+    return typeof id === 'string' && id !== '' && typeof title === 'string' && typeof reason === 'string' && LEFT_OUT_REASONS.has(reason)
+      ? [{ id, title, reason: reason as LeftOutReason }]
+      : []
   })
 }
 
@@ -1089,6 +1159,16 @@ export function readCollectionGeometryType(collection: StacCollection): string |
   const summary = collection.summaries?.['quac:geometry_type']
   const value = Array.isArray(summary) ? summary[0] : null
   return typeof value === 'string' ? value : null
+}
+
+/**
+ * Every geometry type a Collection's summaries give, in order: one for a
+ * layer, and one per shape for a Collection made from QGIS's per-shape layers.
+ * Empty where it gives none.
+ */
+export function readCollectionGeometryTypes(collection: StacCollection): string[] {
+  const summary = collection.summaries?.['quac:geometry_type']
+  return Array.isArray(summary) ? summary.filter((value): value is string => typeof value === 'string') : []
 }
 
 /** The scales the source draws the layer between; null when it sets no limit. */

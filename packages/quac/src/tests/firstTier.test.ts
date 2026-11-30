@@ -71,9 +71,11 @@ function collectionEssentials(collection: StacCollection): Record<string, unknow
   return out
 }
 
-/** A Catalog cut down to its tree and its `quac:` fields. */
+/** A Catalog cut down to its tree, its `quac:` fields and its logo's `icon` links. */
 function essentials(catalog: StacCatalog): Record<string, unknown> {
   const out: Record<string, unknown> = { type: 'Catalog', id: catalog.id, ...quacFieldsOf(catalog) }
+  const icons = (catalog.links ?? []).filter((link) => link.rel === 'icon')
+  if (icons.length > 0) out['links'] = icons.map((link) => ({ rel: link.rel, href: link.href, ...quacFieldsOf(link) }))
   if (catalog.collections?.length) out['collections'] = catalog.collections.map(collectionEssentials)
   if (catalog.catalogs?.length) out['catalogs'] = catalog.catalogs.map(essentials)
   return out
@@ -163,6 +165,7 @@ describe('the first tier as a whole', () => {
       for (const key of Object.keys((value ?? {}) as object)) if (key.startsWith('quac:')) into.add(`${place} ${key}`)
     }
     add('catalog', expected)
+    for (const link of (expected['links'] ?? []) as unknown[]) add('link', link)
     for (const collection of (expected['collections'] ?? []) as Array<Record<string, unknown>>) {
       add('collection', collection)
       add('summaries', collection['summaries'])

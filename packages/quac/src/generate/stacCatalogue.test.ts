@@ -3,7 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
-  readCollectionFieldComments, readCollectionOpacity } from './normalizedProject.ts'
+  readCatalogueLeftOut, readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
 import { QUAC_FEATURE_FILTER, readCollectionFeatureFilter } from '../model/featureFilter.ts'
@@ -20,7 +20,7 @@ import publishingXml from '../tests/fixtures/qgis/server-publishing/publishing.q
 import { annotationsProjectWith } from '../tests/geometrySublayersFixture.ts'
 
 import type { LayerEntry, QgsProject } from '../model/QgsProject.ts'
-import type { StacCollection, TableColumn } from '../model/Stac.ts'
+import type { StacCatalog, StacCollection, TableColumn } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 const project = parseQgsXml(fixtureXml)
@@ -642,6 +642,8 @@ describe('generateStacCatalogue — style ordering', () => {
 
 describe('generateStacCatalogue — a file split into a layer per shape', () => {
   const POINT_ID = 'annotations_point_0b6c2f1e_8d4a_4e7b_9c31_5f2a7d8e1b01'
+  const LINE_ID = 'annotations_line_1c7d3a2f_9e5b_4f8c_8d42_6a3b8e9f2c02'
+  const POLYGON_ID = 'annotations_polygon_2d8e4b3a_af6c_4a9d_9e53_7b4c9fa03d03'
 
   it('writes the siblings as one Collection in place of the group they make up, named after the group', () => {
     const catalog = generateStacCatalogue(parseQgsXml(annotationsXml))
@@ -649,12 +651,54 @@ describe('generateStacCatalogue — a file split into a layer per shape', () => 
     expect(catalog.collections?.map((collection) => [collection.id, collection.title])).toEqual([[POINT_ID, 'Annotations']])
   })
 
-  it('reads the whole file, with no shape on its data asset, and the first sibling\'s style', () => {
+  it('reads the whole file, with no shape on its data asset, and every shape on its summary', () => {
     const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
     expect(readCollectionDataPath(collection)).toBe('annotations.geojson')
     expect(collection.assets?.data).not.toHaveProperty(QUAC_GEOMETRY_FILTER)
     expect(readCollectionGeometryFilter(collection)).toBeNull()
-    expect(collectCollectionStyles(collection).map((style) => style.href)).toEqual([`./annotations.qgs#${POINT_ID}/default`])
+    expect(readCollectionGeometryTypes(collection)).toEqual(['Point', 'Line', 'Polygon'])
+  })
+
+  it('gives each shape its own layer\'s style, as one asset per shape under the style\'s name', () => {
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
+    const styles = Object.values(collection.assets ?? {}).filter((asset) => asset.roles?.includes('style'))
+    expect(styles.map((asset) => [asset.title, asset.href, asset[QUAC_GEOMETRY_FILTER], asset.roles])).toEqual([
+      ['default', `./annotations.qgs#${POINT_ID}/default`, ['Point'], ['style', 'default']],
+      ['default', `./annotations.qgs#${LINE_ID}/default`, ['LineString'], ['style', 'default']],
+      ['default', `./annotations.qgs#${POLYGON_ID}/default`, ['Polygon'], ['style', 'default']]
+    ])
+  })
+
+  it('reads the parts back as one style, each with its shape', () => {
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
+    const styles = collectCollectionStyles(collection)
+    expect(styles.map((style) => [style.name, style.isDefault, style.href])).toEqual([['default', true, `./annotations.qgs#${POINT_ID}/default`]])
+    expect(styles[0].parts?.map((part) => [part.shapes, part.href])).toEqual([
+      [['Point'], `./annotations.qgs#${POINT_ID}/default`],
+      [['LineString'], `./annotations.qgs#${LINE_ID}/default`],
+      [['Polygon'], `./annotations.qgs#${POLYGON_ID}/default`]
+    ])
+    expect(Object.keys(collection.assets ?? {})).toEqual(['data', 'default (Point)', 'default (LineString)', 'default (Polygon)'])
+  })
+
+  it('takes a later layer\'s active style where it has none of the first layer\'s name, and skips a style a layer cannot draw', () => {
+    const project = parseQgsXml(annotationsXml)
+    const [point, line, polygon] = project.layers
+    const named = (name: string, isActive: boolean) => ({ ...point.styles[0], name, isActive })
+    point.styles = [named('default', true), named('Survey', false)]
+    point.activeStyleIndex = 0
+    line.styles = [{ ...line.styles[0], name: 'Lines' }]
+    polygon.styles = [{ ...polygon.styles[0], name: 'Survey', isActive: false, rendererV2RawXml: null }, { ...polygon.styles[0], name: 'default' }]
+    polygon.activeStyleIndex = 1
+
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(project))
+    const styles = Object.values(collection.assets ?? {}).filter((asset) => asset.roles?.includes('style'))
+    // Survey is left out: the polygon layer's Survey style has no renderer.
+    expect(styles.map((asset) => [asset.title, asset.href])).toEqual([
+      ['default', `#${POINT_ID}/default`],
+      ['default', `#${LINE_ID}/Lines`],
+      ['default', `#${POLYGON_ID}/default`]
+    ])
   })
 
   it('keeps the one shape of a single per-shape layer, inside its group', () => {
@@ -1112,5 +1156,72 @@ describe('isProjectRelativeFolder', () => {
     for (const folder of ['/srv/photos', 'C:\\Survey\\sketches', 'c:/survey', 'D:', '\\\\server\\share', '~/photos', 'file:///home/someone/photos', 'https://files.example.test/photos', ' /srv/photos']) {
       expect(isProjectRelativeFolder(folder), folder).toBe(false)
     }
+  })
+})
+
+describe('generateStacCatalogue — the logo', () => {
+  const project = (variables: Record<string, string>) => {
+    const names = Object.keys(variables).map((name) => `<value>${name}</value>`).join('')
+    const values = Object.values(variables).map((value) => `<value>${value}</value>`).join('')
+    return parseQgsXml(`<qgis version="3.44.8"><properties><Variables><variableNames type="QStringList">${names}</variableNames><variableValues type="QStringList">${values}</variableValues></Variables></properties></qgis>`)
+  }
+  const icons = (variables: Record<string, string>) => generateStacCatalogue(project(variables)).links.filter((link) => link.rel === 'icon')
+
+  it('links the logo and the logo for a dark theme the project variables name', () => {
+    const catalogue = generateStacCatalogue(project({ quac_logo: 'images/logo.svg', quac_logo_dark: 'images\\Logo Dark.PNG' }))
+    expect(catalogue.links.filter((link) => link.rel === 'icon')).toEqual([
+      { rel: 'icon', href: './images/logo.svg', type: 'image/svg+xml', title: 'Logo' },
+      { rel: 'icon', href: './images/Logo%20Dark.PNG', type: 'image/png', title: 'Logo for a dark theme', 'quac:theme': 'dark' }
+    ])
+    expect(readCatalogueLogos(catalogue)).toEqual({
+      light: { href: './images/logo.svg', type: 'image/svg+xml' },
+      dark: { href: './images/Logo%20Dark.PNG', type: 'image/png' }
+    })
+  })
+
+  it('reads a path as written relative to the project, inside its folder', () => {
+    expect(icons({ quac_logo: './brand/../logo.webp' }).map((link) => link.href)).toEqual(['./logo.webp'])
+    expect(icons({ quac_logo: ' logo.jpeg ' }).map((link) => link.type)).toEqual(['image/jpeg'])
+  })
+
+  it.each([
+    ['an absolute path', '/home/someone/logo.svg'],
+    ['a drive', 'C:\\Maps\\logo.svg'],
+    ['a home folder', '~/logo.svg'],
+    ['an address', 'https://example.test/logo.svg'],
+    ['a path leaving the folder', '../logo.svg'],
+    ['a file of another type', 'logo.gif'],
+    ['a blank value', '  ']
+  ])('writes nothing for %s', (_case, value) => {
+    expect(icons({ quac_logo: value })).toEqual([])
+  })
+
+  it('writes no dark logo without a logo, and none from an unusable value', () => {
+    expect(icons({ quac_logo_dark: 'logo-dark.svg' })).toEqual([])
+    expect(icons({ quac_logo: 'logo.svg', quac_logo_dark: '/srv/logo-dark.svg' }).map((link) => link.href)).toEqual(['./logo.svg'])
+  })
+
+  it('reads none from a catalogue that links none', () => {
+    expect(readCatalogueLogos(generateStacCatalogue(project({})))).toEqual({ light: null, dark: null })
+  })
+})
+
+describe('readCatalogueLeftOut', () => {
+  const catalog = (value: unknown) => ({ type: 'Catalog', stac_version: '1.1.0', id: 'parks', description: '', links: [], 'quac:left_out': value }) as unknown as StacCatalog
+
+  it('reads each layer left out, in order', () => {
+    expect(readCatalogueLeftOut(catalog([{ id: 'assets_2', title: 'Assets', reason: 'not_a_file' }, { id: 'paths_3', title: 'Paths', reason: 'outside_folder' }]))).toEqual([
+      { id: 'assets_2', title: 'Assets', reason: 'not_a_file' },
+      { id: 'paths_3', title: 'Paths', reason: 'outside_folder' }
+    ])
+  })
+
+  it('reads none from a catalogue that lists none, and skips an entry it cannot read', () => {
+    expect(readCatalogueLeftOut(catalog(undefined))).toEqual([])
+    expect(readCatalogueLeftOut(catalog([{ id: 'a', title: 'A', reason: 'lost' }, { id: '', title: 'B', reason: 'not_opened' }, { title: 'C', reason: 'not_opened' }, 'D']))).toEqual([])
+  })
+
+  it('reads none from a project\'s catalogue, which leaves no layer out', () => {
+    expect(readCatalogueLeftOut(generateStacCatalogue(parseQgsXml(fixtureXml)))).toEqual([])
   })
 })

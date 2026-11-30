@@ -154,6 +154,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Source tab: Provider Feature Filter | `quac:feature_filter` | [feature-filter](packages/quac/spec/examples/feature-filter/) |
 | The layer's kind of geometry | `quac:geometry_type` | [geometry-type](packages/quac/spec/examples/geometry-type/) |
 | A layer per geometry type, from a file holding several | `quac:geometry_filter` | [geometry-filter](packages/quac/spec/examples/geometry-filter/) |
+| A layer per geometry type, each with its own style | `quac:geometry_type` and `quac:geometry_filter` | [shape-styles](packages/quac/spec/examples/shape-styles/) |
 | A table chosen from a GeoPackage | `quac:layer_name` | [layer-name](packages/quac/spec/examples/layer-name/) |
 | A Delimited Text layer | `quac:delimited_text` | [delimited-text](packages/quac/spec/examples/delimited-text/) |
 | A WFS layer's CRS | `quac:wfs_srs_name` | [qgis-wfs-layer](packages/quac/spec/examples/qgis-wfs-layer/) |
@@ -176,6 +177,8 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | QGIS Server: a layer's published names | `quac:qgis_server_wms_name` and `quac:qgis_server_wfs_type_name` | [server-names](packages/quac/spec/examples/server-names/) |
 | QGIS Server: WMS CRS restrictions | `quac:wms_crs` | [server-wms-crs](packages/quac/spec/examples/server-wms-crs/) |
 | Layout Manager: the print layouts, less those under QGIS Server's Exclude layouts | `quac:print_layouts` | [print-layouts](packages/quac/spec/examples/print-layouts/) |
+| Colors: the colour labelled Brand | `quac:brand_color` | [brand-color](packages/quac/spec/examples/brand-color/) |
+| Variables: `quac_logo` and `quac_logo_dark`, the logo and the logo for a dark theme | `icon` links and `quac:theme` | [logo](packages/quac/spec/examples/logo/) |
 
 **The field apps' QGIS plugins**, which save their settings in the project:
 

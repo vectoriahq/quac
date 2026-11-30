@@ -34,7 +34,8 @@ import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn } fr
  *   where the project publishes the layer for WFS, and a WMS link always, in
  *   the CRS `chooseWmsCrs` picks from `serverWmsCrsList`. No
  *   file path, style asset, `via` link or detail of the layer's own data source
- *   is written, nor an Attachment widget's default folder.
+ *   is written, nor an Attachment widget's default folder, nor the logo's
+ *   `icon` links, which name files beside the project.
  * - A field the project hides from WMS or from WFS is left out of
  *   `table:columns`, and every mention of it is dropped: from the form order,
  *   the preset filters, the display field, a relation's join, and any
@@ -90,7 +91,7 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
   const serveCatalog = (node: StacCatalog): StacCatalog => {
     const collections = (node.collections ?? []).filter((collection) => servedIds.has(collection.id)).map((collection) => serveCollection(collection, context))
     const catalogs = (node.catalogs ?? []).map(serveCatalog)
-    const served: StacCatalog = { ...node, links: [...node.links.filter((link) => link.rel !== 'child'), ...childLinks(catalogueFolder(node) ?? './', collections, catalogs)] }
+    const served: StacCatalog = { ...node, links: [...node.links.filter((link) => link.rel !== 'child' && link.rel !== 'icon'), ...childLinks(catalogueFolder(node) ?? './', collections, catalogs)] }
     delete served.collections
     delete served.catalogs
     delete served.stac_extensions

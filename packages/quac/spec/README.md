@@ -46,7 +46,11 @@ A QGIS project's layer gives its data asset the layer's coordinate system as `pr
 
 **A Collection's styles are the assets carrying the `style` role.** An asset's `title` is the style's name and its `type` says what kind of style document sits behind the href. **The default style is the one asset that also carries the `default` role.** A Collection that marks none falls back to the first style listed, which depends on key order and is unsafe for a style whose name looks like a whole number, so a producer always marks one.
 
-**A style kept inside a QGIS project is addressed by a fragment into the project document**, `./project.qgs#<layer-id>/<style-name>`, with type `application/x-qgis-qml+xml`. The document path and both halves of the fragment are percent-encoded, so the first `#` always starts the fragment. A producer that does not know where the project file sits leaves the document half off, giving `#<layer-id>/<style-name>`, which only a reader already holding the project can resolve. A style in a file of its own, such as a `.qml` or `.sld` beside the data, is an ordinary relative href.
+**A style kept inside a QGIS project is written as a style file the catalogue carries**, with type `application/x-qgis-qml+xml`: a QGIS style document (`.qml`), whose `<qgis>` element holds the style's symbology, labels, diagrams and rendering settings, the categories `Symbology|Symbology3D|Labeling|Diagrams|Rendering`, as `QgsMapLayer::exportNamedStyle` writes them (`src/core/qgsmaplayer.cpp`, `qgis/QGIS@master`, read 2026-11-30). It is an ordinary relative href, as a `.qml` or `.sld` beside the data is, so a reader needs no project to draw the layer. Each of a layer's named styles is a file: the active one taken from the layer's own settings in the project, and each other one from the `<qgis>` document QGIS saved it as. A path on the computer that saved the project, such as an SVG marker's, is written empty, by the rule `quac:print_layouts` follows. Where a producer puts the files is its own choice; a reader finds each by its href. The QGIS project producer writes them under `styles/<Collection>/`, the folder named after the Collection's id as a document's is, and the QUAC plugin for QGIS writes each layer's current style, as QGIS exports it, under `<project>.stac/styles/`.
+
+**Deprecated: a style addressed by a fragment into the project document**, `./project.qgs#<layer-id>/<style-name>`, which earlier versions of the QGIS project producer wrote and its one-document form still writes, is to be removed in a later version. The document path and both halves of the fragment are percent-encoded, so the first `#` always starts the fragment. A producer that does not know where the project file sits leaves the document half off, giving `#<layer-id>/<style-name>`, which only a reader already holding the project can resolve.
+
+**A Collection made from a QGIS project's per-shape layers over one file** (see `quac:geometry_filter`) draws each shape with its own layer's style. So each of its styles is one asset per layer, all titled with the style's name, each carrying its layer's shape as `quac:geometry_filter`, and each part of the default style carrying the `default` role. A layer's part is its own style of that name, or where it has none, its active style. A reader draws each shape of the data with its part. The styles are the first layer's, and a style that some layer has no renderer for is not written.
 
 ### Collection ids
 
@@ -114,6 +118,37 @@ Written from a QGIS project's `<qgis><Layouts>`. A layout whose name the project
 **The text is written by one fixed rule**, so that every producer writes the same text for the same project: attributes in the order the project holds them; an element with no children closed as `<name/>`; text that is only white space, comments and processing instructions left out; `&`, `<` and `>` escaped everywhere, and `"`, tab, line feed and carriage return escaped in attribute values too.
 
 Written by: QGIS project. Experimental. Example: `[{ "name": "Park plan", "template": "<Layout name=\"Park plan\" units=\"mm\" printResolution=\"300\">…</Layout>" }]`.
+
+### `quac:brand_color`
+
+The colour the source names as its brand, as `#rrggbb` in lower case, for a reader to theme its screens by. From a QGIS project, the first colour labelled `Brand`, ignoring case and surrounding spaces, in **Project Properties → Colors**, which QGIS saves as the parallel lists `<Palette><Colors>` and `<Palette><Labels>`. The colour is read as QGIS reads a project colour (`QgsProjectColorScheme::fetchColors` and `QgsColorUtils::colorFromString`, `src/core/qgscolorscheme.cpp` and `src/core/qgscolorutils.cpp`, `qgis/QGIS@master`, read 2026-11-30): the red, green and blue that QGIS writes first in every colour it saves, whatever the colour's model. Its opacity is not written. Absent where no colour is labelled `Brand`, or where QGIS would read no colour from its text, such as a colour name, which QGIS never saves itself.
+
+Written by: QGIS project. Experimental: the label is QUAC's own. Example: `"#077a7d"`.
+
+### The logo, as `icon` links, and `quac:theme`
+
+The map's logo is a link from the top-level Catalog with `rel: "icon"`, the [IANA link relation](https://www.iana.org/assignments/link-relations/link-relations.xhtml) that "refers to an icon representing the link's context", with its image's media type and the title `Logo`. STAC names no relation for a logo, and asks for IANA's relations to be reused where possible (STAC 1.1.0, `commons/links.md` § "Relation Types"); a Catalog cannot carry it as an asset, since a STAC Catalog lists none (STAC 1.1.0, `best-practices.md` § "Using Relation Types"). A second `icon` link carrying `quac:theme: "dark"`, titled `Logo for a dark theme`, is the logo shown in a dark theme. A reader with no dark logo shows the first in either theme.
+
+From a QGIS project's variables (**Project Properties → Variables**): `quac_logo` names the logo, and `quac_logo_dark` the one for a dark theme, each by a path relative to the project file, such as `images/logo.svg`. Each must end in `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp`, ignoring case. A value of any other form, such as an absolute path, an address, or a path that leaves the project's folder, writes nothing, and `quac_logo_dark` writes nothing without `quac_logo`. No variable is written into the catalogue. From the QGIS project producer the link names the file where the project names it, as a data asset does. The QUAC plugin for QGIS copies each file into the catalogue's folder, as `<project>.stac/logo.<extension>` and `logo-dark.<extension>`, and links the copy, so a folder holding only the catalogue still holds the logo. A catalogue QGIS Server serves links no logo, as it names no file.
+
+Written by: QGIS project. Experimental: the variables are QUAC's own. Example: `{ "rel": "icon", "href": "./images/logo.svg", "type": "image/svg+xml", "title": "Logo" }`, and `{ "rel": "icon", "href": "./images/logo-dark.svg", "type": "image/svg+xml", "title": "Logo for a dark theme", "quac:theme": "dark" }`.
+
+### `quac:left_out`
+
+The source's layers the catalogue leaves out, in the source's order, so a reader can name them and say why they are missing. Each is an object: `id`, the id the layer's Collection would have had (§ Collection ids); `title`, the layer's name; and `reason`, why it was left out:
+
+| `reason` | The layer was left out because |
+|---|---|
+| `outside_folder` | its data file is outside the folder the catalogue was written to |
+| `not_a_file` | its data is not in a file or at a web address, such as a table in a database |
+| `holds_credentials` | its web address or data source holds a user name, a password or an `authcfg` |
+| `not_opened` | QGIS could not open its data |
+| `not_copied` | an export did not copy its data |
+| `copy_failed` | an export tried to copy its data and failed |
+
+Absent where nothing was left out. A layer the source leaves out of its WMS under **Exclude layers** is never listed, since its author kept it out of what the project publishes (§ The document). The QGIS project producer writes no `quac:left_out`: it leaves no layer out, and a layer whose data it cannot address, such as a table in a database, is a Collection with no data asset.
+
+Written by: the QUAC plugin for QGIS. Experimental. Example: `[{ "id": "assets_2", "title": "Assets", "reason": "not_a_file" }]`.
 
 ### `quac:wfs_endpoint`, `quac:wfs_version` and `quac:wfs_output_formats`
 
@@ -195,7 +230,7 @@ Written by: QGIS project, QGIS Server, ArcGIS (Web Map). Stable, name under revi
 
 #### `quac:geometry_type`, in `summaries`
 
-The layer's geometry type as QGIS names its kind of geometry, in a one-item array: `Point`, `Line` or `Polygon`, with a multi-part type counting as its single-part kind. From a QGIS layer's geometry, QGIS Server's WKB type name (so `MultiPolygonZ` is `Polygon`), or an ArcGIS layer's geometry type. A type with no equivalent, such as a geometry collection or an ArcGIS envelope, gives none. Beside it, `vector:geometry_types` lists the GeoJSON types of the layer's features.
+The layer's geometry type as QGIS names its kind of geometry, in a one-item array: `Point`, `Line` or `Polygon`, with a multi-part type counting as its single-part kind. From a QGIS layer's geometry, QGIS Server's WKB type name (so `MultiPolygonZ` is `Polygon`), or an ArcGIS layer's geometry type. A type with no equivalent, such as a geometry collection or an ArcGIS envelope, gives none. Beside it, `vector:geometry_types` lists the GeoJSON types of the layer's features. A Collection made from a QGIS project's per-shape layers over one file (see `quac:geometry_filter`) lists each layer's type, in their order, such as `["Point", "Line", "Polygon"]`, so it says every shape the file holds whether or not it filters any out; where one of those layers names no type, it lists the first layer's alone.
 
 Written by: QGIS project, QGIS Server, ArcGIS. Stable. Example: `["Point"]`.
 
@@ -426,6 +461,8 @@ Written by: hand-written only. Experimental. Example: `["./overrides/bright.stre
 On a data asset: the shapes of feature in the asset's file that belong to the Collection, as a list of `Point`, `LineString` and `Polygon`. A multi-part geometry counts as its single-part shape, and a feature with no geometry or a geometry collection belongs to none. Absent, the whole file does.
 
 From a QGIS file source's `|geometrytype=` option, which QGIS writes when it splits a file holding several shapes into a layer per shape, such as `./annotations.geojson|geometrytype=Point`. No field is written where `uniqueGeometryType=yes` turns the filter off, or the option names a geometry collection or `None`. Where a project's per-shape layers over one file are written as one Collection, the field lists each of their shapes, and is absent where they are all three. It filters; `quac:geometry_type` states a shape and filters nothing.
+
+On a style asset: the one shape whose features the style draws, for a Collection made from per-shape layers (§ Styles).
 
 Written by: QGIS project. Stable. Example: `["Point"]`.
 

@@ -426,3 +426,7 @@ class QgsProject:
     # The project's area and distance units, None where it saves neither.
     measurement: Optional[ProjectMeasurement] = None
     print_layouts: list[PrintLayoutTemplate] = field(default_factory=list)
+    # The project colour labelled Brand, as QGIS saved it (`parse_brand_colour`); None where it has none.
+    brand_colour: Optional[str] = None
+    # The project's own variables (Project Properties > Variables) by name (`parse_project_variables`).
+    variables: dict[str, str] = field(default_factory=dict)

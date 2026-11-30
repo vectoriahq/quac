@@ -226,7 +226,7 @@ const RESERVED_NAME = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i
  * keeps for a device, such as `con`, is given a leading `_`. So no name is
  * empty, `.` or `..`.
  */
-function safeName(id: string): string {
+export function safeName(id: string): string {
   let name = id.replace(UNSAFE_CHARACTERS, '_')
   // Counted from the end, not matched with /[. ]+$/, which takes time growing with the square of a run of spaces that does not end the id.
   let kept = name.length

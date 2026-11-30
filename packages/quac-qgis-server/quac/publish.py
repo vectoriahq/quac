@@ -20,7 +20,15 @@ is written as separate documents (`split_catalogue`): the root Catalog as
 `<project>.stac.json` in the chosen folder, every other document under
 `<project>.stac/`, and each layer's style as
 `<project>.stac/styles/<the Collection's file name stem>.qml`, with the
-`quac:categorised_field` that style has in the project file.
+`quac:categorised_field` that style has in the project file. A Collection
+made from QGIS's per-shape layers over one file has each layer's current
+style, as `<stem>.<shape>.qml`, each asset carrying its layer's shape as
+`quac:geometry_filter`. The logo files the project's `quac_logo` and
+`quac_logo_dark` variables name are copied into `<project>.stac/` as
+`logo.<extension>` and `logo-dark.<extension>`, which the top-level Catalog's
+`icon` links point at. The layers left out, as the rules below say, are listed
+on the top-level Catalog as `quac:left_out`, each with the id its Collection
+would have had, its title and the reason.
 
 The folder rules:
 
@@ -75,14 +83,14 @@ from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
 from .quac_server.generate.split_catalogue import _safe_name, split_catalogue
-from .quac_server.generate.stac_catalogue import QUAC_CATEGORISED_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
+from .quac_server.generate.stac_catalogue import QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
 from .quac_server.model.stac_href import encode_asset_path
 from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD, TABLE_ROW_COUNT_FIELD
 from .quac_server.model.stac_styles import DEFAULT_STYLE_ROLE, style_asset_key
 from .quac_server.model.stac_wms import WEB_MAP_LINKS_EXTENSION
-from .quac_server.parse.geometry_siblings import find_geometry_siblings, sibling_collection_id
+from .quac_server.parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
 from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.read_project_file import read_project_xml
@@ -104,6 +112,9 @@ COPIES_FOLDER = 'data'
 
 # The File extension's checksum of a file, as a multihash in hex.
 FILE_CHECKSUM_FIELD = 'file:checksum'
+
+# The key the top-level Catalog lists the layers left out under, each with its id, title and reason.
+QUAC_LEFT_OUT_FIELD = 'quac:left_out'
 
 # Why a layer is left out.
 OUTSIDE_FOLDER = 'outside_folder'
@@ -172,8 +183,11 @@ class LayerStyle:
 
 @dataclass(frozen=True)
 class LeftOutLayer:
+    """A layer left out of the catalogue: its title, why, and the id its Collection would have had."""
+
     name: str
     reason: str
+    id: Optional[str] = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -271,6 +285,8 @@ class Publication:
     to_copy: list[CopyRequest] = field(default_factory=list)
     # Layers whose style was not written because its QML names a folder on this computer.
     skipped_styles: list[str] = field(default_factory=list)
+    # The logo files, by the path the project variable gives, that were not written because they could not be read.
+    skipped_logos: list[str] = field(default_factory=list)
     # Why nothing is written, where nothing is.
     refusal: Optional[str] = None
     # How many layers the catalogue holds.
@@ -296,6 +312,7 @@ class Publication:
                 "To keep it, give the field's Attachment widget a default path relative to the project's folder."
             )
         sentences += [f"The style of {name} was not written, because it names a folder on this computer." for name in self.skipped_styles]
+        sentences += [f'The logo {logo} was not written, because its file could not be read.' for logo in self.skipped_logos]
         return sentences
 
 
@@ -352,6 +369,7 @@ def plan_publication(
     copy_failures: Optional[set[str]] = None,
     unchanged: Optional[set[str]] = None,
     row_counts: Optional[dict[str, int]] = None,
+    read_file: Optional[Callable[[str], Optional[bytes]]] = None,
 ) -> Publication:
     """
     What to write into `folder`, the chosen folder, for a saved project.
@@ -379,6 +397,10 @@ def plan_publication(
     in `unchanged` is named among the layers whose copies were kept. A copied
     layer in `row_counts` gives that count as the Table extension's
     `table:row_count`: how many features its copy holds.
+
+    `read_file` gives a file's bytes by its absolute path, or None where it
+    cannot be read, `read_file_bytes` by default: the logo files the project's
+    variables name, which are copied into the documents' folder.
 
     Where the chosen folder already holds a root document of that name that is
     not a QUAC Catalog, nothing is written and `refusal` says why.
@@ -432,10 +454,12 @@ def plan_publication(
                 reason = None
         if reason is not None:
             left_out_ids.add(collection['id'])
-            publication.left_out.append(LeftOutLayer(collection.get('title', collection['id']), reason))
+            publication.left_out.append(LeftOutLayer(collection.get('title', collection['id']), reason, collection['id']))
     _leave_out(catalogue, left_out_ids)
     if catalogue.get('quac:active_collection') in left_out_ids:
         del catalogue['quac:active_collection']
+    if publication.left_out:
+        catalogue[QUAC_LEFT_OUT_FIELD] = [{'id': layer.id, 'title': layer.name, 'reason': layer.reason} for layer in publication.left_out]
 
     project_href = _inside(path.join(project_folder, project_file_name), folder, path)
     unwritten = _unwritten_layers(project, catalogue)
@@ -487,6 +511,7 @@ def plan_publication(
         if project_href is not None:
             collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
+    logo_files = _place_logos(catalogue, project_folder, children_folder, path, read_file or read_file_bytes, publication)
     _refit_extent(catalogue)
     _declare_quac_again(catalogue)
 
@@ -494,30 +519,42 @@ def plan_publication(
     style_folders = [path.normpath(project_folder), folder]
     style_names: set[str] = set()
     style_files: list[tuple[str, bytes]] = []
+    siblings_by_id = find_geometry_siblings(project)
     for entry in documents:
         document = entry['document']
-        style = styles.get(document.get('id')) if document.get('type') == 'Collection' else None
-        if style is None:
+        if document.get('type') != 'Collection':
             continue
-        if _names_a_folder(style.qml, style_folders):
+        # A Collection made from per-shape layers draws each shape with its own layer's style.
+        siblings = siblings_by_id.get(document['id'])
+        parts = [(layer.id, shape) for layer, shape in zip(siblings, read_sibling_shapes(siblings))] if siblings else [(document['id'], None)]
+        layer_styles = [styles.get(layer_id) for layer_id, _shape in parts]
+        if any(style is None for style in layer_styles):
+            continue
+        if any(_names_a_folder(style.qml, style_folders) for style in layer_styles if style is not None):
             publication.skipped_styles.append(document.get('title', document['id']))
             continue
         stem = posixpath.basename(entry['path'])[:-len('.json')]
-        style_path = f'{children_folder}/styles/{_unclaimed(stem, ".qml", style_names)}'
         assets = document.setdefault('assets', {})
-        asset: dict[str, Any] = {
-            'href': encode_asset_path(posixpath.relpath(style_path, posixpath.dirname(entry['path']))),
-            'type': QML_STYLE_MEDIA_TYPE,
-            'title': style.name,
-            'roles': ['style', DEFAULT_STYLE_ROLE],
-        }
-        categorised_field = _categorised_field(layers_by_id.get(document['id']), style.name)
-        if categorised_field:
-            asset[QUAC_CATEGORISED_FIELD] = categorised_field
-        assets[style_asset_key(assets, style.name)] = asset
-        style_files.append((style_path, style.qml))
+        name = layer_styles[0].name if layer_styles[0] is not None else 'default'
+        for (layer_id, shape), style in zip(parts, layer_styles):
+            if style is None:
+                continue
+            style_path = f'{children_folder}/styles/{_unclaimed(f"{stem}.{shape}" if shape else stem, ".qml", style_names)}'
+            asset: dict[str, Any] = {
+                'href': encode_asset_path(posixpath.relpath(style_path, posixpath.dirname(entry['path']))),
+                'type': QML_STYLE_MEDIA_TYPE,
+                'title': name,
+                'roles': ['style', DEFAULT_STYLE_ROLE],
+            }
+            if shape:
+                asset[QUAC_GEOMETRY_FILTER] = [shape]
+            categorised_field = _categorised_field(layers_by_id.get(layer_id), style.name)
+            if categorised_field:
+                asset[QUAC_CATEGORISED_FIELD] = categorised_field
+            assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
+            style_files.append((style_path, style.qml))
 
-    publication.files = [*style_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
+    publication.files = [*logo_files, *style_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     if previous is not None:
         written = {name.lower() for name, _data in publication.files} | copy_paths
         linked = _previously_linked(root_file_name, previous, children_folder, read_existing)
@@ -986,6 +1023,46 @@ def _declare_quac_again(catalogue: dict[str, Any]) -> None:
     declare_quac_extension(catalogue)
 
 
+def read_file_bytes(file_path: str) -> Optional[bytes]:
+    """A file's bytes, or None where it cannot be read."""
+    try:
+        with open(file_path, 'rb') as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def _place_logos(catalogue: dict[str, Any], project_folder: str, children_folder: str, path: Any, read_file: Callable[[str], Optional[bytes]], publication: Publication) -> list[tuple[str, bytes]]:
+    """
+    Copies the logo files the top-level Catalog's `icon` links name, each a
+    path relative to the project, into `children_folder` as `logo.<extension>`
+    and, for the one carrying `quac:theme`, `logo-dark.<extension>`, and points
+    each link at its copy. A link whose file cannot be read is not written,
+    and is named in `skipped_logos`. Returns the copies to write.
+    """
+    files: list[tuple[str, bytes]] = []
+    links = []
+    for link in catalogue.get('links') or []:
+        if link.get('rel') != 'icon':
+            links.append(link)
+            continue
+        relative = unquote(link['href'][len('./'):])
+        data = read_file(path.join(project_folder, *relative.split('/')))
+        if data is None:
+            publication.skipped_logos.append(relative)
+            continue
+        name = 'logo-dark' if link.get(QUAC_THEME_FIELD) == 'dark' else 'logo'
+        target = f'{children_folder}/{name}.{relative.rsplit(".", 1)[-1].lower()}'
+        files.append((target, data))
+        links.append({**link, 'href': f'./{encode_asset_path(target)}'})
+    # A dark logo is written only beside a logo.
+    if not any(link.get('rel') == 'icon' and QUAC_THEME_FIELD not in link for link in links):
+        links = [link for link in links if link.get('rel') != 'icon']
+        files = []
+    catalogue['links'] = links
+    return files
+
+
 def _names_a_folder(qml: bytes, folders: list[str]) -> bool:
     """Whether a style's QML holds the path of the project's folder or the chosen folder, written with either slash."""
     text = qml.decode('utf-8', errors='replace')
@@ -1066,13 +1143,19 @@ def _previous_documents(root_file_name: str, root: dict[str, Any], children_fold
 def _previously_linked(root_file_name: str, root: dict[str, Any], children_folder: str, read_existing: Callable[[str], Optional[bytes]]) -> set[str]:
     """
     The files under `children_folder` the previous catalogue linked: each
-    document a `child` link names, from the root down, and each style asset
-    and copied data, PMTiles and CSV asset of a Collection among them.
+    document a `child` link names, from the root down, each style asset and
+    copied data, PMTiles and CSV asset of a Collection among them, and each
+    logo copy an `icon` link names.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
         if document_path != root_file_name:
             linked.add(document_path)
+        for link in (document or {}).get('links') or []:
+            if isinstance(link, dict) and link.get('rel') == 'icon':
+                target = _resolve_inside(link.get('href'), document_path, children_folder)
+                if target is not None:
+                    linked.add(target)
         if document is not None and document.get('type') == 'Collection' and isinstance(document.get('assets'), dict):
             for asset in document['assets'].values():
                 roles = (asset.get('roles') or []) if isinstance(asset, dict) else []

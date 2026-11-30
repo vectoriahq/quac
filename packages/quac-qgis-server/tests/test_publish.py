@@ -25,7 +25,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from quac_server.generate.stac_catalogue import is_project_relative_folder
 
-from .declared import FIXTURES
+from .declared import FIXTURES, QUAC_PACKAGE
 from .installed_plugin import installed_module
 
 publish = installed_module('publish')
@@ -162,8 +162,8 @@ def with_attachment(layer: str, field: str, default_root: str) -> str:
     return layer.replace(empty, f'<field configurationFlags="NoFlag" name={quoteattr(field)}>{widget}</field>', 1)
 
 
-def plan(project: bytes, *, folder: str = PUBLISH_FOLDER, project_folder: str = PROJECT_FOLDER, existing: Optional[dict[str, bytes]] = None, styles: Optional[dict[str, Any]] = None, field_types: Optional[dict[str, Any]] = None, file_name: str = 'Parks.qgz', path: Any = posixpath, data_file: Any = None):
-    return publish.plan_publication(file_name, qgz(project) if file_name.endswith('.qgz') else project, field_types or {}, {}, project_folder, folder, styles or {}, (existing or {}).get, path, data_file=data_file)
+def plan(project: bytes, *, folder: str = PUBLISH_FOLDER, project_folder: str = PROJECT_FOLDER, existing: Optional[dict[str, bytes]] = None, styles: Optional[dict[str, Any]] = None, field_types: Optional[dict[str, Any]] = None, file_name: str = 'Parks.qgz', path: Any = posixpath, data_file: Any = None, read_file: Any = None):
+    return publish.plan_publication(file_name, qgz(project) if file_name.endswith('.qgz') else project, field_types or {}, {}, project_folder, folder, styles or {}, (existing or {}).get, path, data_file=data_file, read_file=read_file or (lambda _path: None))
 
 
 def qgz(project: bytes) -> bytes:
@@ -176,6 +176,13 @@ def qgz(project: bytes) -> bytes:
 
 def documents(publication) -> dict[str, dict[str, Any]]:
     return {name: json.loads(data) for name, data in publication.files if name.endswith('.json')}
+
+
+def beyond_left_out(publication) -> str:
+    """The documents as JSON text, less the top-level Catalog's `quac:left_out`, which names each layer left out on purpose."""
+    written = documents(publication)
+    written[publication.root_file_name].pop(publish.QUAC_LEFT_OUT_FIELD, None)
+    return json.dumps(written)
 
 
 def collection(publication, layer_id: str) -> tuple[str, dict[str, Any]]:
@@ -359,7 +366,7 @@ class FolderRules(unittest.TestCase):
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.OUTSIDE_FOLDER)])
         self.assertFalse(any('trails' in name for name in documents(publication)))
         root = documents(publication)['Parks.stac.json']
-        self.assertNotIn('Trails', json.dumps(documents(publication)))
+        self.assertNotIn('Trails', beyond_left_out(publication))
         # The group it was alone in goes with it.
         self.assertEqual([link['title'] for link in root['links'] if link['rel'] == 'child'], ['Kinds', 'Recreation'])
 
@@ -368,7 +375,7 @@ class FolderRules(unittest.TestCase):
         _name, parks = collection(publication, 'parks_1')
         self.assertNotIn('quac:value_relation', next(column for column in parks['table:columns'] if column['name'] == 'kind'))
         self.assertEqual(publication.dropped_choices, [publish.DroppedChoices('Parks', 'kind', 'Kinds')])
-        self.assertNotIn('kinds_4', json.dumps(documents(publication)))
+        self.assertNotIn('kinds_4', beyond_left_out(publication))
         self.assertIn("Move Kinds's data into the chosen folder", ' '.join(publication.warnings()))
 
     def test_links_an_absolute_path_inside_the_chosen_folder_by_a_relative_one(self) -> None:
@@ -477,7 +484,7 @@ class FolderRules(unittest.TestCase):
     def test_leaves_out_a_layer_qgis_could_not_open(self) -> None:
         publication = publish.plan_publication('Parks.qgs', parks_project(trails=layer_xml('trails_3', 'Trails', './publish/vector/trails.geojson')), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, {}.get, posixpath, {'parks_1', 'playgrounds_2', 'trails_3'})
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Kinds', publish.NOT_OPENED)])
-        self.assertNotIn('kinds_4', json.dumps(documents(publication)))
+        self.assertNotIn('kinds_4', beyond_left_out(publication))
         self.assertEqual(publication.dropped_choices, [publish.DroppedChoices('Parks', 'kind', 'Kinds')])
         self.assertEqual(publish.message(publication), ('warning', (
             'Wrote the STAC catalogue Parks.stac.json. '
@@ -566,7 +573,7 @@ class ProjectSettings(unittest.TestCase):
         _name, parks = collection(publication, 'parks_1')
         self.assertEqual(parks['quac:related_to'], [{'id': 'kind_parks', 'name': 'Kind', 'parent_collection_id': 'kinds_4', 'fields': [{'parent': 'id', 'child': 'id'}]}])
         self.assertEqual(publication.dropped_relations, [publish.DroppedRelation('Parks', 'Trail parks', 'Trails')])
-        self.assertNotIn('trails_3', json.dumps(documents(publication)))
+        self.assertNotIn('trails_3', beyond_left_out(publication))
         self.assertIn('Relations to a layer left out were left out too: Parks (Trail parks, to Trails).', publish.message(publication)[1])
 
     def test_drops_the_field_where_every_relation_is_dropped(self) -> None:
@@ -594,8 +601,8 @@ class ProjectSettings(unittest.TestCase):
             publish.DroppedSetting('Parks', 'name', 'quac:editable_when', 'Trails'),
             publish.DroppedSetting('Parks', 'kind', 'quac:visible_when', 'Trails'),
         ])
-        self.assertNotIn('trails_3', json.dumps(documents(publication)))
-        self.assertNotIn("'Trails'", json.dumps(documents(publication)))
+        self.assertNotIn('trails_3', beyond_left_out(publication))
+        self.assertNotIn("'Trails'", beyond_left_out(publication))
         self.assertIn('The default value of Parks, field id, was left out, because it reads Trails, which was left out.', publication.warnings())
         self.assertIn('Field settings that read a layer left out were left out too: Parks (id, its default value, from Trails),', publish.message(publication)[1])
 
@@ -1013,9 +1020,6 @@ class NoPathOrPasswordIsWritten(unittest.TestCase):
         self.check(publication, ('someone', 'secret', 'editor', 'ab12cd3'))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 
 MADE = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:lineage': 'Copied with the fields `id`, `name`.'}
 EDITED = '2026-11-20T01:02:03Z'
@@ -1091,3 +1095,92 @@ class SameStyleDocument(unittest.TestCase):
     def test_differs_where_either_is_not_xml(self) -> None:
         self.assertFalse(publish.same_style_document(self.STYLE, b'<qgis'))
         self.assertFalse(publish.same_style_document(b'\xff', self.STYLE))
+
+def project_variables(**variables: str) -> str:
+    """A project's `<properties>` holding its variables, as `QgsProject::setCustomVariables` saves them."""
+    names = ''.join(f'<value>{escape(name)}</value>' for name in variables)
+    values = ''.join(f'<value>{escape(value)}</value>' for value in variables.values())
+    return f'<properties><Variables><variableNames type="QStringList">{names}</variableNames><variableValues type="QStringList">{values}</variableValues></Variables></properties>'
+
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>'
+PNG = b'\x89PNG\r\n\x1a\n'
+
+
+class CatalogueFacts(unittest.TestCase):
+    """What the catalogue says of the project as a whole: the layers left out, the logo, and each per-shape layer's style."""
+
+    def test_lists_each_layer_left_out_with_its_id_and_why(self) -> None:
+        root = documents(plan(parks_project()))['Parks.stac.json']
+        self.assertEqual(root[publish.QUAC_LEFT_OUT_FIELD], [{'id': 'trails_3', 'title': 'Trails', 'reason': publish.OUTSIDE_FOLDER}])
+
+    def test_gives_only_the_reasons_the_schema_names(self) -> None:
+        schema = json.loads((QUAC_PACKAGE / 'src' / 'schema' / 'quac.schema.json').read_text(encoding='utf-8'))
+        reasons = schema['definitions']['catalog']['properties'][publish.QUAC_LEFT_OUT_FIELD]['items']['properties']['reason']['enum']
+        self.assertEqual(sorted(reasons), sorted(publish._REASONS))
+
+    def test_lists_nothing_where_nothing_is_left_out(self) -> None:
+        project = project_xml({'Recreation': [('parks_1', 'Parks')]}, [layer_xml('parks_1', 'Parks', './publish/vector/parks.geojson')])
+        self.assertNotIn(publish.QUAC_LEFT_OUT_FIELD, documents(plan(project))['Parks.stac.json'])
+
+    def test_copies_the_logos_into_the_documents_folder_and_links_the_copies(self) -> None:
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg', quac_logo_dark='images/Dark Logo.PNG'))
+        files = {f'{PROJECT_FOLDER}/images/logo.svg': SVG, f'{PROJECT_FOLDER}/images/Dark Logo.PNG': PNG}
+        publication = plan(project, read_file=files.get)
+        written = dict(publication.files)
+        self.assertEqual(written['Parks.stac/logo.svg'], SVG)
+        self.assertEqual(written['Parks.stac/logo-dark.png'], PNG)
+        icons = [link for link in documents(publication)['Parks.stac.json']['links'] if link['rel'] == 'icon']
+        self.assertEqual(icons, [
+            {'rel': 'icon', 'href': './Parks.stac/logo.svg', 'type': 'image/svg+xml', 'title': 'Logo'},
+            {'rel': 'icon', 'href': './Parks.stac/logo-dark.png', 'type': 'image/png', 'title': 'Logo for a dark theme', 'quac:theme': 'dark'},
+        ])
+        self.assertEqual(publication.skipped_logos, [])
+
+    def test_names_a_logo_it_could_not_read_and_writes_no_dark_logo_alone(self) -> None:
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg', quac_logo_dark='images/dark.svg'))
+        only_dark = plan(project, read_file={f'{PROJECT_FOLDER}/images/dark.svg': SVG}.get)
+        self.assertEqual([link for link in documents(only_dark)['Parks.stac.json']['links'] if link['rel'] == 'icon'], [])
+        self.assertFalse(any('logo' in name for name, _data in only_dark.files))
+        self.assertEqual(only_dark.skipped_logos, ['images/logo.svg'])
+        self.assertIn('The logo images/logo.svg was not written, because its file could not be read.', only_dark.warnings())
+        only_light = plan(project, read_file={f'{PROJECT_FOLDER}/images/logo.svg': SVG}.get)
+        self.assertEqual([link['href'] for link in documents(only_light)['Parks.stac.json']['links'] if link['rel'] == 'icon'], ['./Parks.stac/logo.svg'])
+
+    def test_removes_an_earlier_logo_copy_it_no_longer_writes(self) -> None:
+        earlier = plan(with_parts(parks_project(), project_variables(quac_logo='images/logo.png')), read_file={f'{PROJECT_FOLDER}/images/logo.png': PNG}.get)
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg'))
+        publication = plan(project, existing=dict(earlier.files), read_file={f'{PROJECT_FOLDER}/images/logo.svg': SVG}.get)
+        self.assertIn('Parks.stac/logo.png', publication.removals)
+        self.assertNotIn('Parks.stac/logo.svg', publication.removals)
+
+    def test_writes_each_per_shape_layers_style_with_its_shape(self) -> None:
+        shapes = (('sites_point', 'Point'), ('sites_line', 'LineString'), ('sites_polygon', 'Polygon'))
+        layers = [layer_xml(layer_id, 'Sites', f'./publish/sites.geojson|geometrytype={shape}') for layer_id, shape in shapes]
+        project = project_xml({'Sites': [(layer_id, 'Sites') for layer_id, _shape in shapes]}, layers)
+        styles = {layer_id: publish.LayerStyle('Survey' if shape == 'Point' else 'default', QML.replace(b'singleSymbol', shape.encode())) for layer_id, shape in shapes}
+        publication = plan(project, styles=styles)
+        _name, sites = collection(publication, 'sites_point')
+        style_assets = {key: asset for key, asset in sites['assets'].items() if 'style' in asset['roles']}
+        self.assertEqual(
+            [(key, asset['href'], asset['title'], asset['quac:geometry_filter'], asset['roles']) for key, asset in style_assets.items()],
+            [
+                ('Survey (Point)', '../styles/sites_point.Point.qml', 'Survey', ['Point'], ['style', 'default']),
+                ('Survey (LineString)', '../styles/sites_point.LineString.qml', 'Survey', ['LineString'], ['style', 'default']),
+                ('Survey (Polygon)', '../styles/sites_point.Polygon.qml', 'Survey', ['Polygon'], ['style', 'default']),
+            ],
+        )
+        written = dict(publication.files)
+        self.assertIn(b'LineString', written['Parks.stac/styles/sites_point.LineString.qml'])
+
+    def test_writes_no_per_shape_style_where_a_layer_has_none(self) -> None:
+        shapes = (('sites_point', 'Point'), ('sites_line', 'LineString'))
+        layers = [layer_xml(layer_id, 'Sites', f'./publish/sites.geojson|geometrytype={shape}') for layer_id, shape in shapes]
+        project = project_xml({'Sites': [(layer_id, 'Sites') for layer_id, _shape in shapes]}, layers)
+        publication = plan(project, styles={'sites_point': publish.LayerStyle('default', QML)})
+        _name, sites = collection(publication, 'sites_point')
+        self.assertFalse(any('style' in asset['roles'] for asset in sites['assets'].values()))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -2,7 +2,9 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { parseBrandColour } from './parseBrandColour.ts'
+import { brandColorOf, parseBrandColour } from './parseBrandColour.ts'
+import { generateStacCatalogue } from '../generate/stacCatalogue.ts'
+import { readCatalogueBrandColor } from '../generate/normalizedProject.ts'
 import { parseQgsXml } from './parseQgsXml.ts'
 
 const parse = (properties: string) =>
@@ -49,5 +51,44 @@ describe('parseBrandColour', () => {
     const xml = `<qgis version="3.44.8"><properties>${qgis3Palette(['6,32,43,255'], ['Brand'])}</properties></qgis>`
     expect(parseQgsXml(xml).brandColour).toBe('6,32,43,255')
     expect(parseQgsXml('<qgis version="3.44.8"/>').brandColour).toBeNull()
+  })
+})
+
+describe('brandColorOf', () => {
+  it("reads the leading 8-bit channels of QGIS's colour string, whatever its model", () => {
+    expect(brandColorOf('7,122,125,255,rgb:0.0274510,0.4784314,0.4901961,1')).toBe('#077a7d')
+    expect(brandColorOf('255,0,0,128,hsv:0,1,1,0.5')).toBe('#ff0000')
+  })
+
+  it("reads an rgb colour's fractions where its leading channels are not whole numbers", () => {
+    expect(brandColorOf('x,y,z,w,rgb:1,0.5,0,1')).toBe('#ff8000')
+    expect(brandColorOf('x,y,z,w,hsv:0,1,1,1')).toBeNull()
+  })
+
+  it('reads the older comma form as QString::toInt reads each part', () => {
+    expect(brandColorOf('6,32,43,255')).toBe('#06202b')
+    expect(brandColorOf('6,32,43')).toBe('#06202b')
+    expect(brandColorOf('6,blue,43')).toBe('#06002b')
+    expect(brandColorOf('6,300,43')).toBeNull()
+  })
+
+  it("reads Qt's hex forms and nothing else", () => {
+    expect(brandColorOf('#0a7')).toBe('#00aa77')
+    expect(brandColorOf('#077A7D')).toBe('#077a7d')
+    expect(brandColorOf('#80077a7d')).toBe('#077a7d')
+    expect(brandColorOf('#fff000000')).toBe('#ff0000')
+    expect(brandColorOf('#ffff00000000')).toBe('#ff0000')
+    expect(brandColorOf('#12345')).toBeNull()
+    expect(brandColorOf('teal')).toBeNull()
+    expect(brandColorOf('')).toBeNull()
+    expect(brandColorOf(null)).toBeNull()
+  })
+
+  it("is written as the top-level Catalog's quac:brand_color, and read back", () => {
+    const xml = `<qgis version="3.44.8"><properties>${qgis3Palette(['7,122,125,255,rgb:0.0274510,0.4784314,0.4901961,1'], ['Brand'])}</properties></qgis>`
+    const catalogue = generateStacCatalogue(parseQgsXml(xml))
+    expect(catalogue['quac:brand_color']).toBe('#077a7d')
+    expect(readCatalogueBrandColor(catalogue)).toBe('#077a7d')
+    expect(generateStacCatalogue(parseQgsXml('<qgis version="3.44.8"/>'))['quac:brand_color']).toBeUndefined()
   })
 })
