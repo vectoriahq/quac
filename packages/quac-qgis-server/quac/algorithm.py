@@ -1,7 +1,7 @@
 """
 The QUAC Processing provider and its one algorithm, Write QUAC catalogue
 (`quac:writequaccatalogue`), which writes a project file's catalogue as
-Project ▸ Write STAC catalogue now does, as the project's choice says
+Project ▸ Write STAC does, as the project's choice says
 (`desktop.write_as_set`): linking its data, or exporting a copy of every
 layer, from a project of its own. An export is then uploaded to an S3
 bucket where the parameters name one, or where the project's QUAC page turns

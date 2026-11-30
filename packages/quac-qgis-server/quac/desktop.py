@@ -1,6 +1,6 @@
 """
 The plugin's QGIS Desktop part: a QUAC page in Project Properties (`SettingsPage`), Project ▸
-Write STAC catalogue now, the QUAC Processing provider (`algorithm.py`), and
+Write STAC, the QUAC Processing provider (`algorithm.py`), and
 the catalogue written into the chosen folder as STAC documents (`publish.py`
 works out what to write).
 
@@ -55,11 +55,11 @@ from typing import Any, Iterator, Optional, Union
 
 from dataclasses import dataclass, field
 
-from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsTask, QgsVectorLayer
+from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsSettings, QgsTask, QgsVectorLayer
 from qgis.gui import QgsAuthConfigSelect, QgsFileWidget, QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt.QtCore import QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
-from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QRadioButton, QStyle, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QStyle, QToolButton, QVBoxLayout, QWidget
 from qgis.PyQt.QtXml import QDomDocument
 
 try:
@@ -112,13 +112,14 @@ from .upload import (
     result_message,
     run_upload,
 )
+from .viewers import LAST_VIEWER_SETTING, VIEWERS, WEB_ADDRESS_KEY, Viewer, catalogue_address, find_viewer
 
 LOG_TAG = 'QUAC'
 TITLE = 'QUAC'
 ICON = os.path.join(os.path.dirname(__file__), 'icon.png')
 
 FAILURE_MESSAGE = 'The STAC catalogue could not be written. The project itself was saved. The QUAC tab of the Log Messages panel has the details.'
-WRITE_NOW_LABEL = 'Write STAC catalogue now'
+WRITE_NOW_LABEL = 'Write STAC'
 WRITE_NOW_FAILURE_MESSAGE = 'The STAC catalogue could not be written. The QUAC tab of the Log Messages panel has the details.'
 NOT_SAVED_MESSAGE = 'Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'
 EXPORT_CANCELLED_MESSAGE = 'The export of the STAC catalogue was cancelled. Nothing was changed.'
@@ -517,7 +518,7 @@ class QuacDesktop:
 
     def write_now(self) -> None:
         """
-        Project ▸ Write STAC catalogue now: the project as last saved, into its
+        Project ▸ Write STAC: the project as last saved, into its
         chosen folder, as the project's choice says. Linked, it is written at
         once. Exported, every layer's data is copied first in a background
         task, which QGIS's task manager shows with its progress and a cancel
@@ -721,6 +722,20 @@ EXPORT_PURPOSE = "For web storage. Copies each layer's data into the folder, rea
 NOT_SAVED_NOTE = 'Save the project as a .qgz or .qgs file to choose where its catalogue goes. QUAC writes a catalogue only for a project saved as a file.'
 UNSAVED_CATALOGUE = 'Named after the project once it is saved.'
 WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
+# QGIS puts a plugin's page in a scroll area without a frame or a margin, so the
+# page keeps its own distance from the list of pages and the dialog's edges.
+PAGE_MARGIN = 12
+BOX_MARGIN = 10
+WEB_ADDRESS_HINT = 'Optional. Only for opening it in a viewer'
+# Rich text, so that Qt wraps the tooltip rather than showing it on one long line.
+WEB_ADDRESS_PURPOSE = (
+    '<p>Optional. Writing, exporting and uploading the catalogue work without it.</p>'
+    "<p>It's only needed for Open in STAC Browser: a viewer is a web app, so it opens the catalogue from the web, not from this computer. "
+    "Give the folder's address on the web, such as https://parks-catalogue.s3.amazonaws.com/catalogues/parks after an upload. "
+    'The web server or bucket must let other websites read the catalogue (CORS).</p>'
+)
+NO_WEB_ADDRESS = "Give the folder's web address under Where to open the catalogue in a viewer. A viewer is a web app, so it can't open the catalogue from this computer's disk."
+COPY_ADDRESS_LABEL = "Copy the catalogue's address"
 MAKER = 'Vectoria'
 MAKER_ADDRESS = 'https://vectoria.com.au'
 
@@ -765,9 +780,9 @@ def status_text(exporting: bool, write_on_save: bool, bucket: Optional[str], cha
     """
     if exporting:
         upload = '' if bucket is None else f' and uploads it to {bucket or "an S3 bucket"}'
-        when = f'The export last changed files {changed}.' if changed else 'Nothing is exported to this folder yet.'
+        when = f'Last changed {changed}.' if changed else 'Not exported yet.'
         return 'Exports when you ask.', f'{WRITE_NOW_PATH} exports a copy{upload}. {when}'
-    when = f'The catalogue last changed {changed}.' if changed else 'Nothing is written to this folder yet.'
+    when = f'Last changed {changed}.' if changed else 'Not written yet.'
     if write_on_save:
         return 'Writes on each save.', when
     return 'Writes when you ask.', f'Choose {WRITE_NOW_PATH}. {when}'
@@ -792,15 +807,19 @@ class SettingsPage(QgsOptionsPageWidget):
     - What QUAC does, beside its mark, with a link to what STAC is.
     - A status line, as the page's choices stand: what the chosen way does,
       and when the catalogue in the folder last changed, with a button that
-      opens the folder. For a project not saved as a file, a note to save it
+      opens the folder and one that opens the catalogue in a viewer, a web
+      app such as STAC Browser, the one last opened, with the others and
+      copying the catalogue's address in its menu (`viewers.py`). That one
+      is off until the folder has a web address. For a project not saved as a file, a note to save it
       first takes its place, and every control is off.
-    - How the project publishes: linking its data where it is, with writing
-      on save, or exporting a copy of every layer, in the formats ticked, and
-      uploading the export to an S3 bucket: its name, the folder in it, an
-      S3-compatible store's endpoint, and an "AWS S3" configuration from
-      QGIS's Authentication Manager, saved by its id. Each way says when to
+    - How the project publishes, in a box of its own: linking its data where
+      it is, with writing on save, or exporting a copy of every layer, in the
+      formats ticked, and uploading the export to an S3 bucket: its name, the
+      folder in it, an S3-compatible store's endpoint, and an "AWS S3"
+      configuration from QGIS's Authentication Manager, saved by its id. Each way says when to
       choose it, and only the chosen way's settings show.
-    - Where: the folder, and the root document's name.
+    - Where, in a box of its own: the folder, the root document's name, and
+      the folder's web address, if it has one, for opening it in a viewer.
     - The plugin's version, links to its documentation and its issues, and
       who made it.
 
@@ -848,12 +867,29 @@ class SettingsPage(QgsOptionsPageWidget):
         self.status = self._label('')
         self.open_folder = QPushButton('Open folder')
         self.open_folder.clicked.connect(self._open_folder)
+        self._viewer = find_viewer(str(QgsSettings().value(LAST_VIEWER_SETTING, '') or ''))
+        self.open_in = QToolButton()
+        self.open_in.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.open_in.setMinimumHeight(self.open_folder.sizeHint().height())
+        self.open_in.clicked.connect(lambda _checked=False: self._open_in(self._viewer))
+        self.viewer_menu = QMenu(self.open_in)
+        for viewer in VIEWERS:
+            self.viewer_menu.addAction(f'Open in {viewer.name}').triggered.connect(lambda _checked=False, viewer=viewer: self._open_in(viewer))
+        self.viewer_menu.addSeparator()
+        self.copy_address = self.viewer_menu.addAction(COPY_ADDRESS_LABEL)
+        self.copy_address.triggered.connect(self._copy_address)
+        self.open_in.setMenu(self.viewer_menu)
         self.status_panel = self._panel('quacStatus', _mix(window, text, 0.04), _mix(window, text, 0.16))
-        status_row = QHBoxLayout(self.status_panel)
+        status_buttons = QHBoxLayout()
+        status_buttons.setSpacing(8)
+        status_buttons.addStretch(1)
+        status_buttons.addWidget(self.open_folder)
+        status_buttons.addWidget(self.open_in)
+        status_row = QVBoxLayout(self.status_panel)
         status_row.setContentsMargins(12, 8, 10, 8)
-        status_row.setSpacing(10)
-        status_row.addWidget(self.status, 1)
-        status_row.addWidget(self.open_folder, 0, Qt.AlignmentFlag.AlignVCenter)
+        status_row.setSpacing(6)
+        status_row.addWidget(self.status)
+        status_row.addLayout(status_buttons)
         highlight = palette.color(QPalette.ColorRole.Highlight)
         self.not_saved = self._panel('quacNotSaved', _mix(window, highlight, 0.14), _mix(window, highlight, 0.5))
         not_saved_row = QHBoxLayout(self.not_saved)
@@ -936,15 +972,16 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
-        how = QVBoxLayout()
+        self.how_box = QGroupBox('How to publish')
+        how = QVBoxLayout(self.how_box)
+        how.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         how.setSpacing(0)
-        how.addWidget(self._heading('How to publish'))
-        how.addSpacing(6)
-        for radio, note, settings in ((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings)):
+        for index, (radio, note, settings) in enumerate(((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings))):
+            if index:
+                how.addSpacing(10)
             how.addWidget(radio)
             how.addWidget(note)
             how.addWidget(settings)
-            how.addSpacing(8)
 
         # Where.
         self.folder = QgsFileWidget()
@@ -952,13 +989,17 @@ class SettingsPage(QgsOptionsPageWidget):
         self.folder.setDialogTitle('Folder for the STAC catalogue')
         catalogue = f'{root_file_name}, with the other documents in {children_folder}/' if self._saved_as_file else UNSAVED_CATALOGUE
         self.root_file = self._label(escape(catalogue), muted=True)
-        where_form = QFormLayout()
+        self.where_box = QGroupBox('Where')
+        where_form = QFormLayout(self.where_box)
+        where_form.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         where_form.addRow('Folder', self.folder)
         where_form.addRow('Catalogue', self.root_file)
-        where = QVBoxLayout()
-        where.setSpacing(6)
-        where.addWidget(self._heading('Where'))
-        where.addLayout(where_form)
+        self.web_address = QLineEdit(project.readEntry(SETTINGS_SCOPE, WEB_ADDRESS_KEY, '')[0])
+        self.web_address.setPlaceholderText(WEB_ADDRESS_HINT)
+        self.web_address.setToolTip(WEB_ADDRESS_PURPOSE)
+        self.web_address.setCursorPosition(0)
+        where_form.addRow('Web address', self.web_address)
+        where_form.labelForField(self.web_address).setToolTip(WEB_ADDRESS_PURPOSE)
 
         # The plugin's version, its links, and who made it.
         metadata = plugin_metadata()
@@ -991,12 +1032,13 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addLayout(header)
         layout.addWidget(self.status_panel)
         layout.addWidget(self.not_saved)
-        layout.addLayout(how)
-        layout.addLayout(where)
+        layout.addWidget(self.how_box)
+        layout.addWidget(self.where_box)
         layout.addStretch(1)
         layout.addWidget(rule)
         layout.addLayout(footer)
         page = QHBoxLayout(self)
+        page.setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
         page.addWidget(body, 1)
         page.addStretch(0)
 
@@ -1013,11 +1055,13 @@ class SettingsPage(QgsOptionsPageWidget):
         self.write_on_save.toggled.connect(self._show_status)
         self.bucket.textChanged.connect(self._show_status)
         self.folder.fileChanged.connect(self._show_status)
+        self.web_address.textChanged.connect(self._show_viewer)
         for box in (*self._format_boxes.values(), self.pmtiles):
             box.toggled.connect(self._show_format_note)
         self._enable_options()
+        self._show_viewer()
         if not self._saved_as_file:
-            for control in (self.folder, self.root_file, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields):
+            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields):
                 control.setEnabled(False)
 
     def _label(self, text: str, muted: bool = False, small: bool = False, indent: int = 0) -> QLabel:
@@ -1038,14 +1082,6 @@ class SettingsPage(QgsOptionsPageWidget):
                 font.setPointSizeF(font.pointSizeF() * 0.92)
             label.setFont(font)
         return label
-
-    @staticmethod
-    def _heading(text: str) -> QLabel:
-        heading = QLabel(text)
-        font = heading.font()
-        font.setBold(True)
-        heading.setFont(font)
-        return heading
 
     @staticmethod
     def _panel(name: str, background: QColor, border: QColor) -> QFrame:
@@ -1086,6 +1122,37 @@ class SettingsPage(QgsOptionsPageWidget):
     def _open_folder(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(self.folder.filePath()))
 
+    def catalogue_address(self) -> Optional[str]:
+        """The catalogue's address on the web, from the web address as typed (`viewers.catalogue_address`), or None."""
+        return catalogue_address(self.web_address.text(), self._root_file_name)
+
+    def viewer_link(self, viewer: Viewer) -> Optional[str]:
+        """The link that opens the catalogue in `viewer`, or None without a web address."""
+        address = self.catalogue_address()
+        return viewer.link(address) if address else None
+
+    def _show_viewer(self, *_args: Any) -> None:
+        """Names the viewer the button opens, the last one opened, and turns the button on where the folder has a web address."""
+        address = self.catalogue_address()
+        self.open_in.setText(f'Open in {self._viewer.name}')
+        self.open_in.setEnabled(self._saved_as_file and bool(address))
+        self.open_in.setToolTip(f'Opens {address} in {self._viewer.name}. The arrow lists the other ways to open it.' if address else NO_WEB_ADDRESS)
+
+    def _open_in(self, viewer: Viewer) -> None:
+        """Opens the catalogue in `viewer`, in the browser, and makes it the button's viewer, here and next time."""
+        link = self.viewer_link(viewer)
+        if not link:
+            return
+        self._viewer = viewer
+        QgsSettings().setValue(LAST_VIEWER_SETTING, viewer.key)
+        self._show_viewer()
+        QDesktopServices.openUrl(QUrl(link))
+
+    def _copy_address(self) -> None:
+        address = self.catalogue_address()
+        if address:
+            QgsApplication.clipboard().setText(address)
+
     def _show_format_note(self) -> None:
         """
         Says what the ticked formats leave out, while exporting: no format at
@@ -1118,3 +1185,4 @@ class SettingsPage(QgsOptionsPageWidget):
         project.writeEntry(SETTINGS_SCOPE, BUCKET_FOLDER_KEY, self.bucket_folder.text().strip())
         project.writeEntry(SETTINGS_SCOPE, ENDPOINT_KEY, self.endpoint.text().strip())
         project.writeEntry(SETTINGS_SCOPE, AUTHCFG_KEY, self.credentials.configId())
+        project.writeEntry(SETTINGS_SCOPE, WEB_ADDRESS_KEY, self.web_address.text().strip())
