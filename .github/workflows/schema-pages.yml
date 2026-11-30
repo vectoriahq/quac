@@ -3,7 +3,8 @@ name: Publish the schema and front page
 # Copies the QUAC schema to the gh-pages branch, at the path its $id names
 # under https://vectoriahq.github.io/quac/, such as v0.1.0/schema.json,
 # writes the site's front page from site/, listing every schema version on
-# the branch, and replaces the branch's demo/ folder with site/demo/.
+# the branch, and replaces the branch's demo/ folder with site/demo/ and its
+# qgis/ folder, the QGIS plugin's page, with site/qgis/'s page and images.
 # GitHub Pages serves that branch. Each schema version is a folder of its
 # own, and a version folder already on the branch stays there, so every
 # schema a catalogue may list keeps its address.
@@ -58,12 +59,14 @@ jobs:
           mkdir -p "$(dirname "$target")"
           cp "$RUNNER_TEMP/schema.json" "$target"
           python3 -I "$RUNNER_TEMP/source/site/build_site.py" .
-          rm -rf demo
+          rm -rf demo qgis
           cp -R "$RUNNER_TEMP/source/site/demo" demo
-          git add -A .nojekyll "$target" index.html quac-mark.svg demo
+          mkdir qgis
+          cp "$RUNNER_TEMP/source/site/qgis/index.html" "$RUNNER_TEMP/source/site/qgis/"*.webp qgis/
+          git add -A .nojekyll "$target" index.html quac-mark.svg demo qgis
           if git diff --cached --quiet; then
-            echo "gh-pages already holds this schema at $target, this front page and this demo."
+            echo "gh-pages already holds this schema at $target, this front page, this demo and this QGIS page."
           else
-            git commit -m "Publish $target, the front page and the demo"
+            git commit -m "Publish $target, the front page, the demo and the QGIS page"
             git push origin gh-pages
           fi
