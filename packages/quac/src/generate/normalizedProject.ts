@@ -193,6 +193,11 @@ export interface NormalizedLayer {
   /** The geometry type as QGIS names it, written as `quac:geometry_type`. */
   geometryType: string | null
   /**
+   * Every geometry type, in order, for a Collection made from QGIS's per-shape
+   * layers, written as `quac:geometry_type` in place of `geometryType`.
+   */
+  geometryTypes?: readonly string[] | null
+  /**
    * The WKB type names the layer's features take, such as `MultiPolygon` or
    * `PointZ`: one for most layers, one per shape for a file the project splits
    * into a layer per shape. Written as `vector:geometry_types` where each is a
@@ -444,7 +449,8 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (Object.values(layer.assets).some((asset) => typeof asset[PROJ_CODE] === 'string')) stacExtensions.push(PROJECTION_EXTENSION)
 
   const summaries: Record<string, unknown> = {}
-  if (layer.geometryType) summaries['quac:geometry_type'] = [layer.geometryType]
+  const geometryTypes = layer.geometryTypes ?? (layer.geometryType ? [layer.geometryType] : [])
+  if (geometryTypes.length > 0) summaries['quac:geometry_type'] = [...geometryTypes]
 
   const providers = [...defaultProviders, ...(layer.providers ?? [])]
 
@@ -1097,6 +1103,16 @@ export function readCollectionGeometryType(collection: StacCollection): string |
   const summary = collection.summaries?.['quac:geometry_type']
   const value = Array.isArray(summary) ? summary[0] : null
   return typeof value === 'string' ? value : null
+}
+
+/**
+ * Every geometry type a Collection's summaries give, in order: one for a
+ * layer, and one per shape for a Collection made from QGIS's per-shape layers.
+ * Empty where it gives none.
+ */
+export function readCollectionGeometryTypes(collection: StacCollection): string[] {
+  const summary = collection.summaries?.['quac:geometry_type']
+  return Array.isArray(summary) ? summary.filter((value): value is string => typeof value === 'string') : []
 }
 
 /** The scales the source draws the layer between; null when it sets no limit. */

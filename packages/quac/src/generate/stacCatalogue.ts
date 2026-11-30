@@ -19,6 +19,7 @@ import { buildWmsLink, WEB_MAP_LINKS_EXTENSION } from '../model/stacWms.ts'
 import { buildWmtsLink } from '../model/stacWmts.ts'
 import { buildXyzLink } from '../model/stacXyz.ts'
 import { brandColorOf } from '../parse/parseBrandColour.ts'
+import { safeName } from './splitCatalogue.ts'
 import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '../parse/geometrySiblings.ts'
 import { findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
@@ -66,13 +67,68 @@ export interface StacCompanionData {
 export function generateStacCatalogue(
   project: QgsProject,
   companions: StacCompanionData[] = [],
-  options: {
-    selfHref?: string
-    projectPath?: string
-    projectFileName?: string
-    initialView?: BoundingBox | null
-    layerWgs84Extents?: Map<string, BoundingBox>
-  } = {}
+  options: StacCatalogueOptions = {}
+): StacCatalog {
+  return buildProjectCatalogue(project, companions, options, null)
+}
+
+/** What `generateStacCatalogue` and `generateCatalogueFiles` take beyond the project. */
+export interface StacCatalogueOptions {
+  selfHref?: string
+  projectPath?: string
+  projectFileName?: string
+  initialView?: BoundingBox | null
+  layerWgs84Extents?: Map<string, BoundingBox>
+}
+
+/** A file a catalogue carries beside its documents, such as a layer's style. */
+export interface CatalogueFile {
+  /**
+   * Where the file goes, relative to the top-level document's folder: names
+   * joined by `/`, not escaped, each safe as a file name on any system. The
+   * catalogue's href for it is this path, escaped, after `./`.
+   */
+  path: string
+  mediaType: string
+  text: string
+}
+
+/**
+ * A QGIS project's catalogue with the files it carries: the twin of
+ * `generateStacCatalogue`, built by the same code, which gives each layer's
+ * styles as files of the catalogue's own rather than as addresses into the
+ * project file. Each style is a QGIS style document (`.qml`,
+ * `LayerStyle.styleDocument`) in `<filesFolder>/styles/<Collection>/`, named
+ * after the style, and for a Collection made from QGIS's per-shape layers,
+ * after the style and the shape. A folder name is made safe as
+ * `splitCatalogue` makes one. `filesFolder`, empty by default, is where a
+ * caller writing the catalogue as separate documents puts its other documents,
+ * `splitCatalogue`'s `childrenFolder`, so the files sit with them.
+ */
+export function generateCatalogueFiles(
+  project: QgsProject,
+  companions: StacCompanionData[] = [],
+  options: StacCatalogueOptions & { filesFolder?: string } = {}
+): { catalogue: StacCatalog, files: CatalogueFile[] } {
+  const folder = (options.filesFolder ?? '').replace(/\/+$/, '')
+  const styleFiles: StyleFiles = { folder: folder ? `${folder}/` : '', files: [], taken: new Set() }
+  const catalogue = buildProjectCatalogue(project, companions, options, styleFiles)
+  return { catalogue, files: styleFiles.files }
+}
+
+/** The style files `generateCatalogueFiles` writes, and the paths they have taken, in lower case. */
+interface StyleFiles {
+  folder: string
+  files: CatalogueFile[]
+  taken: Set<string>
+}
+
+/** `generateStacCatalogue`, writing each style as a file into `styleFiles` where it is given. */
+function buildProjectCatalogue(
+  project: QgsProject,
+  companions: StacCompanionData[],
+  options: StacCatalogueOptions,
+  styleFiles: StyleFiles | null
 ): StacCatalog {
   // `selfHref` is the folder the project was published from, for a project
   // loaded out of cloud storage. A dragged-in project has no address to record.
@@ -108,7 +164,8 @@ export function generateStacCatalogue(
       options.projectPath,
       options.projectPath ?? options.projectFileName,
       options.initialView ?? null,
-      options.layerWgs84Extents
+      options.layerWgs84Extents,
+      styleFiles
     )),
     options.selfHref
   )
@@ -159,7 +216,8 @@ function qgsProjectToNormalized(
   projectPath: string | undefined,
   projectFileName: string | undefined,
   initialView: BoundingBox | null,
-  layerWgs84Extents: Map<string, BoundingBox> | undefined
+  layerWgs84Extents: Map<string, BoundingBox> | undefined,
+  styleFiles: StyleFiles | null
 ): NormalizedProject {
   const companionByLayerId = new Map<string, FeatureCollection>()
   for (const c of companions) {
@@ -179,6 +237,7 @@ function qgsProjectToNormalized(
     projectPath,
     projectFileName,
     layerWgs84Extents,
+    styleFiles,
     relationsByChildLayerId: collectRelationsByChildLayerId(project.relations ?? [], layersById, collectionIdOf),
     valueRelationsByLayerId: collectValueRelationsByLayerId(project.layers, layersById, collectionIdOf),
     siblingsById,
@@ -244,6 +303,8 @@ function projectVendorFields(project: QgsProject): Record<string, unknown> | und
 interface LayerContext {
   companionByLayerId: Map<string, FeatureCollection>
   projectPath: string | undefined
+  /** Where each style is written as a file; null addresses it inside the project file. */
+  styleFiles: StyleFiles | null
   /** The project file each layer's `via` link names, where the caller knows it. */
   projectFileName: string | undefined
   layerWgs84Extents: Map<string, BoundingBox> | undefined
@@ -432,8 +493,12 @@ function siblingsToNormalized(
   const first = siblings[0]
   const shapes = readSiblingShapes(siblings)
   const wkbTypes = siblings.flatMap((layer) => layer.wkbType ? [layer.wkbType] : [])
+  const geometryTypes = siblings.flatMap((layer) => layer.geometryType ? [layer.geometryType] : [])
   return {
-    ...qgsLayerToNormalized(first, context, shapes.length === 3 ? null : shapes),
+    ...qgsLayerToNormalized(first, context, shapes.length === 3 ? null : shapes, siblings.map((layer, index) => ({ layer, shape: shapes[index] ?? null }))),
+    // Each layer's own, so the Collection says every shape it holds, all three included.
+    // A layer that names none leaves the list to the first layer's alone.
+    ...(geometryTypes.length === siblings.length ? { geometryTypes } : {}),
     title,
     description: first.resourceMetadata.abstract ?? qgisPlaceholderDescription('layer', title),
     bbox: unionExtent([...siblings], context.layerWgs84Extents),
@@ -512,10 +577,11 @@ function geometryFilterOf(layer: LayerEntry): GeometryFilterShape[] | null {
 function qgsLayerToNormalized(
   layer: LayerEntry,
   context: LayerContext,
-  geometryFilter: GeometryFilterShape[] | null = geometryFilterOf(layer)
+  geometryFilter: GeometryFilterShape[] | null = geometryFilterOf(layer),
+  styleParts: readonly StylePart[] = [{ layer, shape: null }]
 ): NormalizedLayer {
   const geojson = context.companionByLayerId.get(layer.id) ?? null
-  const { projectPath, layerWgs84Extents } = context
+  const { layerWgs84Extents } = context
   const relatedTo = context.relationsByChildLayerId.get(layer.id)
   const valueRelations = context.valueRelationsByLayerId.get(layer.id)
   const bbox = effectiveWgs84Bbox(layer, layerWgs84Extents)
@@ -547,7 +613,7 @@ function qgsLayerToNormalized(
       layer.fieldComments
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
-    assets: buildLayerAssets(layer, projectPath, geometryFilter),
+    assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: metadata.keywords.length > 0 ? metadata.keywords : undefined,
     license: metadata.license,
     providers: buildLayerProviders(layer),
@@ -693,11 +759,12 @@ function buildVendorFields(layer: LayerEntry, measurement: ProjectMeasurement | 
 /** The layer's data asset and its style set, in one namespace with no clashes. */
 function buildLayerAssets(
   layer: LayerEntry,
-  projectPath: string | undefined,
-  geometryFilter: GeometryFilterShape[] | null
+  context: LayerContext,
+  geometryFilter: GeometryFilterShape[] | null,
+  styleParts: readonly StylePart[]
 ): Record<string, StacAsset> {
   const dataAssets = buildAssets(layer, geometryFilter)
-  return { ...dataAssets, ...buildStyleAssets(layer, projectPath, dataAssets) }
+  return { ...dataAssets, ...buildStyleAssets(styleParts, context, dataAssets) }
 }
 
 /**
@@ -768,6 +835,16 @@ function buildAssets(layer: LayerEntry, geometryFilter: GeometryFilterShape[] | 
 }
 
 /**
+ * One layer whose styles a Collection draws, and the shape it draws them for:
+ * null for a layer of its own, and each layer's shape for QGIS's per-shape
+ * layers over one file.
+ */
+interface StylePart {
+  layer: LayerEntry
+  shape: GeometryFilterShape | null
+}
+
+/**
  * Declares a layer's named styles as `style` assets, one per style the project
  * defines (`packages/quac/spec/README.md` § Styles). QGIS keeps them in its style
  * manager — "Asset Owner" and "Priority" on the graffiti sample — and they are
@@ -781,44 +858,80 @@ function buildAssets(layer: LayerEntry, geometryFilter: GeometryFilterShape[] | 
  * A style QGIS defined but wrote no renderer for is skipped — there would be
  * nothing at the address to fetch.
  *
- * The address is a fragment into the project document, since that is where the
- * style is; there is no per-style file to point at. `projectPath` identifies that
- * document when the caller knows where it sits, and is omitted otherwise,
- * leaving a bare fragment — see the known gaps in the profile. The path and
- * both halves of the fragment are escaped, so a project or style whose name
- * holds a `#` still gives an address that can be taken back apart.
+ * For QGIS's per-shape layers over one file, the styles are the first layer's,
+ * by name, and each is one asset per layer, carrying the layer's shape as
+ * `quac:geometry_filter`: that layer's style of the same name, or else its
+ * active one. A style some layer has no renderer for is skipped, so no shape is
+ * left with nothing to draw it.
  *
  * `existing` is the assets already built for the layer, so a style named after
  * one of them takes a disambiguated key instead of replacing it.
  */
 function buildStyleAssets(
-  layer: LayerEntry,
-  projectPath: string | undefined,
+  parts: readonly StylePart[],
+  context: LayerContext,
   existing: Record<string, StacAsset>
 ): Record<string, StacAsset> {
   const assets = nameRecord<StacAsset>()
+  const [first] = parts
+  if (!first) return assets
   // The first style with a renderer is the default — the active one, unless
   // QGIS wrote no renderer for it. Marked rather than left to its position,
   // because a style named `2024` takes an asset key JavaScript enumerates
   // ahead of every other, whenever it was written.
   let defaultMarked = false
 
-  for (const style of orderActiveStyleFirst(layer.styles, layer.activeStyleIndex)) {
-    if (!style.rendererV2RawXml && !style.vectorTileRendererRawXml) continue
-    const fragment = `${encodeURIComponent(layer.id)}/${encodeURIComponent(style.name)}`
-    assets[styleAssetKey({ ...existing, ...assets }, style.name)] = {
-      href: `${projectPath ? `./${encodeAssetPath(projectPath)}` : ''}#${fragment}`,
-      type: QML_STYLE_MEDIA_TYPE,
-      title: style.name,
-      roles: defaultMarked ? ['style'] : ['style', DEFAULT_STYLE_ROLE],
-      // Written only for a categorised style, so a reader can tell which field
-      // a style classifies by without fetching and converting the style itself.
-      ...(style.categorisedField ? { [QUAC_CATEGORISED_FIELD]: style.categorisedField } : {})
-    }
+  for (const style of orderActiveStyleFirst(first.layer.styles, first.layer.activeStyleIndex)) {
+    const chosen = parts.map((part) => part.layer === first.layer
+      ? style
+      : part.layer.styles.find((own) => own.name === style.name) ?? part.layer.styles[part.layer.activeStyleIndex])
+    if (!chosen.every(hasRenderer)) continue
+    parts.forEach((part, index) => {
+      const own = chosen[index]!
+      assets[styleAssetKey({ ...existing, ...assets }, part.shape ? `${style.name} (${part.shape})` : style.name)] = {
+        href: styleHref(part, own, first.layer.id, context),
+        type: QML_STYLE_MEDIA_TYPE,
+        title: style.name,
+        roles: defaultMarked ? ['style'] : ['style', DEFAULT_STYLE_ROLE],
+        ...(part.shape ? { [QUAC_GEOMETRY_FILTER]: [part.shape] } : {}),
+        // Written only for a categorised style, so a reader can tell which field
+        // a style classifies by without fetching and converting the style itself.
+        ...(own.categorisedField ? { [QUAC_CATEGORISED_FIELD]: own.categorisedField } : {})
+      }
+    })
     defaultMarked = true
   }
 
   return assets
+}
+
+function hasRenderer(style: LayerStyle | undefined): style is LayerStyle {
+  return Boolean(style && (style.rendererV2RawXml || style.vectorTileRendererRawXml))
+}
+
+/**
+ * A style asset's address. Written as a file (`context.styleFiles`), it is the
+ * style file's path, and the file is added to the catalogue's files. Otherwise
+ * it is a fragment into the project document, `./project.qgs#<layer-id>/<style>`,
+ * which the reference marks as going: `projectPath` names that document where
+ * the caller knows where it sits, and is omitted otherwise, leaving a bare
+ * fragment. The path and both halves of the fragment are escaped, so a project
+ * or style whose name holds a `#` still gives an address that can be taken back
+ * apart.
+ */
+function styleHref(part: StylePart, style: LayerStyle, collectionId: string, context: LayerContext): string {
+  const files = context.styleFiles
+  if (files && style.styleDocument) {
+    const folder = `${files.folder}styles/${safeName(collectionId)}`
+    const name = safeName(part.shape ? `${style.name}.${part.shape}` : style.name)
+    let path = `${folder}/${name}.qml`
+    for (let count = 2; files.taken.has(path.toLowerCase()); count += 1) path = `${folder}/${name}-${count}.qml`
+    files.taken.add(path.toLowerCase())
+    files.files.push({ path, mediaType: QML_STYLE_MEDIA_TYPE, text: style.styleDocument })
+    return `./${encodeAssetPath(path)}`
+  }
+  const fragment = `${encodeURIComponent(part.layer.id)}/${encodeURIComponent(style.name)}`
+  return `${context.projectPath ? `./${encodeAssetPath(context.projectPath)}` : ''}#${fragment}`
 }
 
 /**

@@ -154,6 +154,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Source tab: Provider Feature Filter | `quac:feature_filter` | [feature-filter](packages/quac/spec/examples/feature-filter/) |
 | The layer's kind of geometry | `quac:geometry_type` | [geometry-type](packages/quac/spec/examples/geometry-type/) |
 | A layer per geometry type, from a file holding several | `quac:geometry_filter` | [geometry-filter](packages/quac/spec/examples/geometry-filter/) |
+| A layer per geometry type, each with its own style | `quac:geometry_type` and `quac:geometry_filter` | [shape-styles](packages/quac/spec/examples/shape-styles/) |
 | A table chosen from a GeoPackage | `quac:layer_name` | [layer-name](packages/quac/spec/examples/layer-name/) |
 | A Delimited Text layer | `quac:delimited_text` | [delimited-text](packages/quac/spec/examples/delimited-text/) |
 | A WFS layer's CRS | `quac:wfs_srs_name` | [qgis-wfs-layer](packages/quac/spec/examples/qgis-wfs-layer/) |

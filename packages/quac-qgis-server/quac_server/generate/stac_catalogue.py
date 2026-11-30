@@ -275,6 +275,10 @@ def _siblings_to_normalized(siblings: list[LayerEntry], title: str, context: _La
     # A sibling that names no WKB type leaves the list unknown, so none is written.
     normalized.wkb_types = wkb_types if len(wkb_types) == len(siblings) else []
     normalized.qgis_server_names = None
+    # Each layer's own, so the Collection says every shape it holds; a layer that names none leaves the first layer's alone.
+    geometry_types = [layer.geometry_type for layer in siblings if layer.geometry_type]
+    if len(geometry_types) == len(siblings):
+        normalized.geometry_types = geometry_types
     return normalized
 
 

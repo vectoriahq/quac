@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "quac:geometry_type",
+    "quac:geometry_filter"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

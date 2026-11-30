@@ -40,6 +40,22 @@ export interface StacStyle {
    * `QUAC_STYLE_OVERRIDES`. Absent means none: the style draws as published.
    */
   overrides?: StyleOverrideReference[]
+  /**
+   * For a Collection made from QGIS's per-shape layers over one file, the
+   * style's part for each shape, in the order the Collection lists them: the
+   * shapes it draws (`quac:geometry_filter` on its asset) and its own address.
+   * `href` and `type` are then the first part's. Absent for a style drawn
+   * whole.
+   */
+  parts?: StacStylePart[]
+}
+
+/** One shape's part of a style, as `StacStyle.parts` lists it. */
+export interface StacStylePart {
+  shapes: Array<'Point' | 'LineString' | 'Polygon'>
+  href: string
+  type?: string
+  categorisedField?: string
 }
 
 /**
@@ -78,7 +94,9 @@ export const DEFAULT_STYLE_ROLE = 'default'
 export const GL_STYLE_MEDIA_TYPE = 'application/vnd.mapbox.style+json'
 
 /**
- * Every style a Collection declares.
+ * Every style a Collection declares. The assets of a per-shape style, each
+ * carrying the shapes it draws, are one style, listed where its first part is,
+ * with each part in `parts`.
  *
  * The style's name comes from the asset's `title`, falling back to its key. The
  * two are the same except where a source had to disambiguate the key — see
@@ -91,22 +109,54 @@ export const GL_STYLE_MEDIA_TYPE = 'application/vnd.mapbox.style+json'
  * "which one is the default".
  */
 export function collectCollectionStyles(collection: StacCollection): StacStyle[] {
-  return Object.entries(collection.assets ?? {})
-    .filter(([, asset]) => asset.roles?.includes('style'))
-    .map(([key, asset]) => {
-      const style: StacStyle = { name: asset.title ?? key, href: asset.href }
-      if (asset.type) style.type = asset.type
-      if (asset.roles?.includes(DEFAULT_STYLE_ROLE)) style.isDefault = true
+  const styles: StacStyle[] = []
+  const shaped = new Map<string, StacStyle>()
+  for (const [key, asset] of Object.entries(collection.assets ?? {})) {
+    if (!asset.roles?.includes('style')) continue
+    const name = asset.title ?? key
+    const style: StacStyle = { name, href: asset.href }
+    if (asset.type) style.type = asset.type
+    if (asset.roles.includes(DEFAULT_STYLE_ROLE)) style.isDefault = true
 
-      const categorisedField = asset[QUAC_CATEGORISED_FIELD]
-      if (typeof categorisedField === 'string' && categorisedField.trim()) {
-        style.categorisedField = categorisedField.trim()
-      }
+    const categorisedField = asset[QUAC_CATEGORISED_FIELD]
+    if (typeof categorisedField === 'string' && categorisedField.trim()) {
+      style.categorisedField = categorisedField.trim()
+    }
 
-      const overrides = readStyleOverrides(asset[QUAC_STYLE_OVERRIDES])
-      if (overrides.length > 0) style.overrides = overrides
-      return style
-    })
+    const overrides = readStyleOverrides(asset[QUAC_STYLE_OVERRIDES])
+    if (overrides.length > 0) style.overrides = overrides
+
+    // One shape's part of a per-shape style: gathered under the style's name.
+    const shapes = readShapes(asset[QUAC_GEOMETRY_FILTER_FIELD])
+    if (!shapes) {
+      styles.push(style)
+      continue
+    }
+    const part: StacStylePart = { shapes, href: asset.href }
+    if (style.type) part.type = style.type
+    if (style.categorisedField) part.categorisedField = style.categorisedField
+    const gathered = shaped.get(name)
+    if (gathered) {
+      gathered.parts!.push(part)
+      if (style.isDefault) gathered.isDefault = true
+      continue
+    }
+    style.parts = [part]
+    shaped.set(name, style)
+    styles.push(style)
+  }
+  return styles
+}
+
+/** The key an asset gives the shapes it holds, as `QUAC_GEOMETRY_FILTER` in `generate/stacCatalogue.ts` names it. */
+const QUAC_GEOMETRY_FILTER_FIELD = 'quac:geometry_filter'
+
+const SHAPES = new Set(['Point', 'LineString', 'Polygon'])
+
+/** A non-empty list of shapes, each one a style part can draw; null for anything else. */
+function readShapes(value: unknown): StacStylePart['shapes'] | null {
+  if (!Array.isArray(value) || value.length === 0) return null
+  return value.every((shape) => typeof shape === 'string' && SHAPES.has(shape)) ? value as StacStylePart['shapes'] : null
 }
 
 /**

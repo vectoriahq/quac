@@ -3,7 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
-  readCollectionFieldComments, readCollectionOpacity } from './normalizedProject.ts'
+  readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
 import { QUAC_FEATURE_FILTER, readCollectionFeatureFilter } from '../model/featureFilter.ts'
@@ -642,6 +642,8 @@ describe('generateStacCatalogue — style ordering', () => {
 
 describe('generateStacCatalogue — a file split into a layer per shape', () => {
   const POINT_ID = 'annotations_point_0b6c2f1e_8d4a_4e7b_9c31_5f2a7d8e1b01'
+  const LINE_ID = 'annotations_line_1c7d3a2f_9e5b_4f8c_8d42_6a3b8e9f2c02'
+  const POLYGON_ID = 'annotations_polygon_2d8e4b3a_af6c_4a9d_9e53_7b4c9fa03d03'
 
   it('writes the siblings as one Collection in place of the group they make up, named after the group', () => {
     const catalog = generateStacCatalogue(parseQgsXml(annotationsXml))
@@ -649,12 +651,54 @@ describe('generateStacCatalogue — a file split into a layer per shape', () => 
     expect(catalog.collections?.map((collection) => [collection.id, collection.title])).toEqual([[POINT_ID, 'Annotations']])
   })
 
-  it('reads the whole file, with no shape on its data asset, and the first sibling\'s style', () => {
+  it('reads the whole file, with no shape on its data asset, and every shape on its summary', () => {
     const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
     expect(readCollectionDataPath(collection)).toBe('annotations.geojson')
     expect(collection.assets?.data).not.toHaveProperty(QUAC_GEOMETRY_FILTER)
     expect(readCollectionGeometryFilter(collection)).toBeNull()
-    expect(collectCollectionStyles(collection).map((style) => style.href)).toEqual([`./annotations.qgs#${POINT_ID}/default`])
+    expect(readCollectionGeometryTypes(collection)).toEqual(['Point', 'Line', 'Polygon'])
+  })
+
+  it('gives each shape its own layer\'s style, as one asset per shape under the style\'s name', () => {
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
+    const styles = Object.values(collection.assets ?? {}).filter((asset) => asset.roles?.includes('style'))
+    expect(styles.map((asset) => [asset.title, asset.href, asset[QUAC_GEOMETRY_FILTER], asset.roles])).toEqual([
+      ['default', `./annotations.qgs#${POINT_ID}/default`, ['Point'], ['style', 'default']],
+      ['default', `./annotations.qgs#${LINE_ID}/default`, ['LineString'], ['style', 'default']],
+      ['default', `./annotations.qgs#${POLYGON_ID}/default`, ['Polygon'], ['style', 'default']]
+    ])
+  })
+
+  it('reads the parts back as one style, each with its shape', () => {
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(parseQgsXml(annotationsXml), [], { projectPath: 'annotations.qgs' }))
+    const styles = collectCollectionStyles(collection)
+    expect(styles.map((style) => [style.name, style.isDefault, style.href])).toEqual([['default', true, `./annotations.qgs#${POINT_ID}/default`]])
+    expect(styles[0].parts?.map((part) => [part.shapes, part.href])).toEqual([
+      [['Point'], `./annotations.qgs#${POINT_ID}/default`],
+      [['LineString'], `./annotations.qgs#${LINE_ID}/default`],
+      [['Polygon'], `./annotations.qgs#${POLYGON_ID}/default`]
+    ])
+    expect(Object.keys(collection.assets ?? {})).toEqual(['data', 'default (Point)', 'default (LineString)', 'default (Polygon)'])
+  })
+
+  it('takes a later layer\'s active style where it has none of the first layer\'s name, and skips a style a layer cannot draw', () => {
+    const project = parseQgsXml(annotationsXml)
+    const [point, line, polygon] = project.layers
+    const named = (name: string, isActive: boolean) => ({ ...point.styles[0], name, isActive })
+    point.styles = [named('default', true), named('Survey', false)]
+    point.activeStyleIndex = 0
+    line.styles = [{ ...line.styles[0], name: 'Lines' }]
+    polygon.styles = [{ ...polygon.styles[0], name: 'Survey', isActive: false, rendererV2RawXml: null }, { ...polygon.styles[0], name: 'default' }]
+    polygon.activeStyleIndex = 1
+
+    const [collection] = collectCatalogueCollections(generateStacCatalogue(project))
+    const styles = Object.values(collection.assets ?? {}).filter((asset) => asset.roles?.includes('style'))
+    // Survey is left out: the polygon layer's Survey style has no renderer.
+    expect(styles.map((asset) => [asset.title, asset.href])).toEqual([
+      ['default', `#${POINT_ID}/default`],
+      ['default', `#${LINE_ID}/Lines`],
+      ['default', `#${POLYGON_ID}/default`]
+    ])
   })
 
   it('keeps the one shape of a single per-shape layer, inside its group', () => {

@@ -1614,6 +1614,10 @@
       }
     ]
   },
+  "shape-styles": {
+    "type": "Catalog",
+    "id": "annotations"
+  },
   "value-map": {
     "type": "Catalog",
     "id": "value-map",

@@ -50,7 +50,9 @@
       },
       "summaries": {
         "quac:geometry_type": [
-          "Point"
+          "Point",
+          "Line",
+          "Polygon"
         ]
       },
       "assets": {
@@ -63,13 +65,40 @@
           ],
           "proj:code": "EPSG:4326"
         },
-        "default": {
+        "default (Point)": {
           "href": "./annotations.qgs#annotations_point_0b6c2f1e_8d4a_4e7b_9c31_5f2a7d8e1b01/default",
           "type": "application/x-qgis-qml+xml",
           "title": "default",
           "roles": [
             "style",
             "default"
+          ],
+          "quac:geometry_filter": [
+            "Point"
+          ]
+        },
+        "default (LineString)": {
+          "href": "./annotations.qgs#annotations_line_1c7d3a2f_9e5b_4f8c_8d42_6a3b8e9f2c02/default",
+          "type": "application/x-qgis-qml+xml",
+          "title": "default",
+          "roles": [
+            "style",
+            "default"
+          ],
+          "quac:geometry_filter": [
+            "LineString"
+          ]
+        },
+        "default (Polygon)": {
+          "href": "./annotations.qgs#annotations_polygon_2d8e4b3a_af6c_4a9d_9e53_7b4c9fa03d03/default",
+          "type": "application/x-qgis-qml+xml",
+          "title": "default",
+          "roles": [
+            "style",
+            "default"
+          ],
+          "quac:geometry_filter": [
+            "Polygon"
           ]
         }
       },

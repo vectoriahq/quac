@@ -694,6 +694,12 @@ export interface LayerStyle {
    * whose file holds one: QGIS writes it in place of `<renderer-v2>`.
    */
   vectorTileRendererRawXml?: string
+  /**
+   * The style as a QGIS style document (`.qml`), holding its symbology,
+   * labels, diagrams and rendering settings, which a catalogue's style file
+   * holds (`generateCatalogueFiles`). Absent for a style with no renderer.
+   */
+  styleDocument?: string
 }
 
 export type DataSource =

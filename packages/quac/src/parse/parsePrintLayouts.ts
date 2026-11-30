@@ -54,10 +54,6 @@ const ABSOLUTE_PATH = /^\s*(\/|\\|~[\\/]|[A-Za-z]:([\\/]|$)|file:)/i
  * empty.
  */
 export function writeLayoutTemplate(element: Element): string {
-  const attributes = Array.from(element.attributes)
-    .filter((attribute) => !SOURCE_ATTRIBUTE.test(attribute.name))
-    .map((attribute) => ` ${attribute.name}="${ABSOLUTE_PATH.test(attribute.value) ? '' : escapeAttribute(attribute.value)}"`)
-    .join('')
   const children = Array.from(element.childNodes)
     .map((child) => {
       if (child.nodeType === 1) return writeLayoutTemplate(child as Element)
@@ -68,9 +64,21 @@ export function writeLayoutTemplate(element: Element): string {
       return ''
     })
     .join('')
-  return children === ''
-    ? `<${element.tagName}${attributes}/>`
-    : `<${element.tagName}${attributes}>${children}</${element.tagName}>`
+  return writeXmlElement(element.tagName, Array.from(element.attributes, (attribute) => [attribute.name, attribute.value]), children)
+}
+
+/**
+ * An element as XML text by `writeLayoutTemplate`'s rule, from its name, its
+ * attributes in order and its children already written: each
+ * `SOURCE_ATTRIBUTE` left out, and an attribute whose value is an
+ * `ABSOLUTE_PATH` written empty.
+ */
+export function writeXmlElement(tagName: string, attributes: ReadonlyArray<readonly [string, string]>, children: string): string {
+  const written = attributes
+    .filter(([name]) => !SOURCE_ATTRIBUTE.test(name))
+    .map(([name, value]) => ` ${name}="${ABSOLUTE_PATH.test(value) ? '' : escapeAttribute(value)}"`)
+    .join('')
+  return children === '' ? `<${tagName}${written}/>` : `<${tagName}${written}>${children}</${tagName}>`
 }
 
 function escapeText(text: string): string {

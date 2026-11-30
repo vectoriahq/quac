@@ -1,0 +1,39 @@
+{
+  "type": "Catalog",
+  "id": "annotations",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "annotations_point_0b6c2f1e_8d4a_4e7b_9c31_5f2a7d8e1b01",
+      "quac:display_field": "label",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "summaries": {
+        "quac:geometry_type": [
+          "Point",
+          "Line",
+          "Polygon"
+        ]
+      },
+      "assets": {
+        "default (Point)": {
+          "quac:geometry_filter": [
+            "Point"
+          ]
+        },
+        "default (LineString)": {
+          "quac:geometry_filter": [
+            "LineString"
+          ]
+        },
+        "default (Polygon)": {
+          "quac:geometry_filter": [
+            "Polygon"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -120,6 +120,8 @@ class NormalizedLayer:
     filters: list[CollectionFilter] = field(default_factory=list)
     # The fields the layer's form places, in its order, written as `quac:form_order`; None for a layer with no form layout.
     form_order: Optional[list[str]] = None
+    # Every geometry type, in order, for a Collection made from QGIS's per-shape layers, written as `quac:geometry_type` in place of `geometry_type`.
+    geometry_types: Optional[list[str]] = None
     # Fields that name the layer's source, such as `quac:wfs_endpoint`, copied straight onto the Collection.
     vendor_fields: dict[str, Any] = field(default_factory=dict)
     assets: dict[str, Any] = field(default_factory=dict)
@@ -254,8 +256,9 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
         'license': layer.license if layer.license is not None else 'other',
         'extent': build_stac_extent(layer.bbox, layer.temporal_interval),
     }
-    if layer.geometry_type:
-        collection['summaries'] = {'quac:geometry_type': [layer.geometry_type]}
+    geometry_types = layer.geometry_types if layer.geometry_types is not None else ([layer.geometry_type] if layer.geometry_type else [])
+    if geometry_types:
+        collection['summaries'] = {'quac:geometry_type': list(geometry_types)}
     collection['assets'] = layer.assets
     collection['links'] = [
         {'rel': 'self', 'href': f'{folder}collections/{layer.id}.json'},
