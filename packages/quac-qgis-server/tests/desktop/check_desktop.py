@@ -628,6 +628,8 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
     a database table, by checksum, or for FlatGeobuf and GeoPackage by what
     the file holds; and after Roads's file changes, Roads alone is copied
     again, found by its last change and, with none known, by what it holds.
+    Then, as `check_versions` says, which copies a new version of the
+    software, the copy format or Roads's filter keeps.
     """
     import quac.desktop
 
@@ -664,6 +666,85 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
         quac.desktop.source_last_edit = with_last_edit
     changed = sorted(name for name, when in files().items() if before.get(name) != when)
     check(result['LAYERS_COPIED'] == 1 and result['LAYERS_UNCHANGED'] == 2 and len(changed) == len([name for name in before if name.startswith('Roads')]) and all(name.startswith('Roads') for name in changed), f'with no last change known, a change to Roads is found and Roads alone is copied again, every format of it: {result}, changed {changed}')
+    check_versions(home, processing, publish, files)
+
+
+def check_versions(home: Path, processing: Any, publish: Path, files: Any) -> None:
+    """
+    Exports the Roads project with the plugin's version, GDAL's, the copy
+    format version and Roads's filter each changed in turn. A new plugin
+    version or GDAL bug-fix release keeps every copy as it is, still naming
+    the versions that made it; a new GDAL feature release or copy format
+    version copies every layer again, and a new filter Roads alone. A layer
+    copied again says so by naming the plugin version of that export, and a
+    copy the same as before is left as it is.
+    """
+    import quac.copy_data
+    from osgeo import gdal
+
+    real_plugin, real_gdal = quac.copy_data.plugin_version(), gdal.__version__
+    major, minor = real_gdal.split('.')[:2]
+    bug_fix, feature = f'{major}.{minor}.99', f'{major}.{int(minor) + 1}.0'
+
+    def export(plugin: str = '', gdal_version: str = '', format_version: str = '') -> dict[str, Any]:
+        real = (quac.copy_data.plugin_version, gdal.__version__, quac.copy_data.COPY_FORMAT_VERSION)
+        if plugin:
+            quac.copy_data.plugin_version = lambda: plugin
+        if gdal_version:
+            gdal.__version__ = gdal_version
+        if format_version:
+            quac.copy_data.COPY_FORMAT_VERSION = format_version
+        try:
+            return processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+        finally:
+            quac.copy_data.plugin_version, gdal.__version__, quac.copy_data.COPY_FORMAT_VERSION = real
+
+    def made_by() -> dict[str, list[tuple[str, str, str, str]]]:
+        """Each layer's copies, by its title, as the plugin version, GDAL version, copy format version and lineage they give."""
+        root = json.loads((publish / 'Roads.stac.json').read_text(encoding='utf-8'))
+        found = {}
+        for link in root['links']:
+            if link['rel'] == 'child':
+                document = json.loads((publish / posixpath.normpath(link['href'])).read_text(encoding='utf-8'))
+                found[document.get('title')] = [
+                    (asset['processing:software'].get('QUAC plugin for QGIS'), asset['processing:software'].get('GDAL'), asset.get('processing:version'), asset.get('processing:lineage'))
+                    for asset in document.get('assets', {}).values() if 'processing:software' in asset
+                ]
+        return found
+
+    def made_with(plugin: str, gdal_version: str, format_version: str, layers: tuple[str, ...] = ('Roads', 'Benches', 'Elevation')) -> bool:
+        made = made_by()
+        return all(made.get(name) and all(copy[:3] == (plugin, gdal_version, format_version) for copy in made[name]) for name in layers)
+
+    # The copies were last made with no last change known; this gives them theirs.
+    export()
+    before = files()
+    version = quac.copy_data.COPY_FORMAT_VERSION
+    check(made_with(real_plugin, real_gdal, version), f'each copy names the plugin, GDAL and copy format versions that made it: {made_by()}')
+    result = export(plugin='99.0.0', gdal_version=bug_fix)
+    print('      new plugin and GDAL bug-fix release:', result)
+    check(result['LAYERS_COPIED'] == 0 and result['LAYERS_UNCHANGED'] == 3 and files() == before and made_with(real_plugin, real_gdal, version), f'with a new plugin version and GDAL bug-fix release, every copy is kept as it is and names the versions that made it: {made_by()}')
+    export(plugin='99.0.0', gdal_version=feature)
+    check(files() == before and made_with('99.0.0', feature, version), f'with a new GDAL feature release, every layer is copied again, and each copy the same as before is left as it is: {made_by()}')
+    export(plugin='98.0.0', gdal_version=feature, format_version='check')
+    check(files() == before and made_with('98.0.0', feature, 'check'), f'with a new copy format version, every layer is copied again: {made_by()}')
+    export()
+    check(files() == before and made_with(real_plugin, real_gdal, version), f'back on this plugin, every layer is copied again: {made_by()}')
+
+    project = QgsProject.instance()
+    roads = project.mapLayersByName('Roads')[0]
+    filter_ = roads.subsetString()
+    roads.setSubsetString(f'{filter_} AND "id" > 0')
+    check(project.write(), "the project saves with Roads's filter changed")
+    try:
+        export(plugin='99.0.0')
+    finally:
+        roads.setSubsetString(filter_)
+        check(project.write(), "the project saves with Roads's filter as it was")
+    made = made_by()
+    check(made_with('99.0.0', real_gdal, version, ('Roads',)) and all('"id" > 0' in copy[3] for copy in made['Roads']) and made_with(real_plugin, real_gdal, version, ('Benches', 'Elevation')), f'with a new filter, Roads alone is copied again: {made}')
+    export()
+    check(files() == before and made_with(real_plugin, real_gdal, version), f'with the filter as it was, Roads is copied again: {made_by()}')
 
 
 def elevation_raster(path: Path) -> Path:

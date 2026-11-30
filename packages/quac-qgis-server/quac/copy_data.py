@@ -34,6 +34,10 @@ catalogue records of it.
   own, as both write a name into the file. A GeoPackage copy's
   `last_change` is the source's last change where known
   (`source_last_edit`).
+- Each copy says how it was made (`copy_processing`): the software's
+  versions, the fields and filter, and `COPY_FORMAT_VERSION`, raised when a
+  change to this module changes what a copy of the same data holds, so an
+  export copies a layer again for that and not for a new plugin version.
 
 `copy_layers` makes no use of a project, so it can run in a `QgsTask` off the
 main thread: it opens each layer afresh from its source.
@@ -91,6 +95,12 @@ COG = 'cog'
 COG_EXTENSION = 'tif'
 # DEFLATE with a predictor, lossless; a BigTIFF only where the file may pass 4 GB.
 _COG_OPTIONS = ('COMPRESS=DEFLATE', 'PREDICTOR=YES', 'BIGTIFF=IF_SAFER')
+
+# The version of how this plugin makes a copy, written as each copy's `processing:version` (`copy_processing`).
+# Raise it with any change that changes what a copy of the same data holds, such as a format's GDAL creation
+# options, the CSV's columns, the PMTiles zooms or tippecanoe's options, or the COG's options; a change of the
+# plugin's version alone does not. An export copies again each layer whose copies give another (`publish.unchanged_copies`).
+COPY_FORMAT_VERSION = '1'
 
 
 @dataclass(frozen=True)
@@ -680,9 +690,11 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str]) -> dict[str, Any]
     """
     The Processing extension's fields for a layer's copies: the software that
     made them, the plugin's, QGIS's and GDAL's versions, as
-    `processing:software`, and how, as `processing:lineage`: for a vector
+    `processing:software`; the copy format version, `COPY_FORMAT_VERSION`, as
+    `processing:version`; and how, as `processing:lineage`: for a vector
     layer, the fields copied and the layer's filter. An export keeps a
-    layer's copies only where these are unchanged.
+    layer's copies where the copy format version, the lineage and GDAL's
+    feature release are unchanged (`publish.unchanged_copies`).
     """
     from osgeo import gdal
 
@@ -696,7 +708,7 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str]) -> dict[str, Any]
         if layer.subsetString():
             lineage += f', filtered by `{layer.subsetString()}`'
         lineage += '.'
-    return {'processing:software': software, 'processing:lineage': lineage}
+    return {'processing:software': software, 'processing:version': COPY_FORMAT_VERSION, 'processing:lineage': lineage}
 
 
 def plugin_version() -> str:
