@@ -296,6 +296,11 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:map_tip": {
+          "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
+          "type": "string",
+          "minLength": 1
+        },
         "quac:primary_key": {
           "description": "The names of the fields whose values identify a feature in the layer's data, its primary key. Written from QGIS, which gives a layer's primary key, where every field of the key is among the columns.",
           "type": "array",
