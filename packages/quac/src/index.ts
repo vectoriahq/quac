@@ -147,6 +147,7 @@ export {
   readCatalogueActiveCollection,
   readCatalogueInitialView,
   readCataloguePrintLayouts,
+  readCatalogueBrandColor,
   readCollectionDisplayField,
   readCollectionEditable,
   readCollectionFieldAliases,

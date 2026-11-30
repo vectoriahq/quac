@@ -93,6 +93,11 @@
             "additionalProperties": false
           }
         },
+        "quac:brand_color": {
+          "description": "On the top-level Catalog: the colour that the source names as its brand, as #rrggbb in lower case. Written from the QGIS project colour labelled Brand (Project Properties, Colors).",
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
         "quac:visibility_checked": {
           "description": "On a group: whether the group opens switched on. In a catalogue of basemaps, true marks the basemap that is shown first, and false keeps a group hidden.",
           "type": "boolean"

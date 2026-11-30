@@ -48,6 +48,7 @@ from ..model.stac_wms import WEB_MAP_LINKS_EXTENSION, build_wms_link
 from ..model.stac_wmts import build_wmts_link
 from ..model.stac_xyz import build_xyz_link
 from ..parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
+from ..parse.parse_brand_colour import brand_color_of
 from ..parse.project_notes import find_value_relation_lookup, is_filter_in_project, is_relation_in_project
 from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_type_for_file, is_layer_file_of_format
 from .arcgis_stac_catalogue import arcgis_query_asset
@@ -73,6 +74,8 @@ QUAC_LAYER_NAME = 'quac:layer_name'
 QUAC_DELIMITED_TEXT = 'quac:delimited_text'
 QUAC_FEATURE_FILTER = 'quac:feature_filter'
 QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
+# The colour the project names as its brand, on the top-level Catalog, as `#rrggbb`.
+QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
 
 # The key a style asset takes for the field its renderer classifies by, when that renderer is a categorised one.
 QUAC_CATEGORISED_FIELD = 'quac:categorised_field'
@@ -153,8 +156,19 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         if project.initial_active_layer_id and project.initial_active_layer_id in layers_by_id
         else None,
         nodes=nodes,
-        vendor_fields={QUAC_PRINT_LAYOUTS_FIELD: [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]} if project.print_layouts else {},
+        vendor_fields=_project_vendor_fields(project),
     )
+
+
+def _project_vendor_fields(project: QgsProject) -> dict[str, Any]:
+    """The top-level Catalog's fields the project sets: its print layouts and its Brand colour."""
+    fields: dict[str, Any] = {}
+    if project.print_layouts:
+        fields[QUAC_PRINT_LAYOUTS_FIELD] = [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]
+    brand_color = brand_color_of(project.brand_colour)
+    if brand_color:
+        fields[QUAC_BRAND_COLOR_FIELD] = brand_color
+    return fields
 
 
 def _collect_filters_by_collection_id(

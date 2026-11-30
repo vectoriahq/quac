@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:brand_color"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import './xmlParser.ts'
+import { brandColorOf, parseBrandColour } from '../parse/parseBrandColour.ts'
 import { measureFactorsOf, parseProjectMeasurement } from '../parse/parseMeasurement.ts'
 import {
   expressionToGeoStylerFunction,
@@ -49,6 +50,34 @@ function matchOf(text: string, regex: RegExp): unknown {
   const match = regex.exec(text)
   return match && { index: [...text.slice(0, match.index)].length, groups: [...match].map((group) => group ?? null) }
 }
+
+describe('parseBrandColour', () => {
+  const palette = (colours: string[], labels: string[]) => `<qgis><properties><Palette><Colors type="QStringList">${colours.map((c) => `<value>${c}</value>`).join('')}</Colors><Labels type="QStringList">${labels.map((l) => `<value>${l}</value>`).join('')}</Labels></Palette></properties></qgis>`
+  const projects = [
+    '<qgis/>',
+    palette(['7,122,125,255,rgb:0.0274510,0.4784314,0.4901961,1'], ['Brand']),
+    palette(['255,0,0,255', '6,32,43,255'], ['Warning', ' brand ']),
+    palette(['6,32,43,255', '255,0,0,255'], ['BRAND', 'Brand']),
+    palette(['6,32,43,255'], ['Primary']),
+    palette([], ['Brand']),
+    '<qgis><properties><properties name="Palette"><properties name="Colors" type="QStringList"><value>1,2,3,255</value></properties><properties name="Labels" type="QStringList"><value>Brand</value></properties></properties></properties></qgis>'
+  ]
+  const colours = [
+    '7,122,125,255,rgb:0.0274510,0.4784314,0.4901961,1', '255,0,0,128,hsv:0,1,1,0.5', '0,0,0,255,cmyk:0,0,0,1,1',
+    'x,y,z,w,rgb:1,0.5,0,1', 'x,y,z,w,rgb:0.5019608,0.5,0.4980392,1', 'x,y,z,w,hsv:0,1,1,1', 'x,y,z,w,rgb:2,0,0,1',
+    '6,32,43,255', '6,32,43', ' 6 , 32 , 43 ', '6,blue,43', '6,300,43', '-1,0,0', '6,32',
+    '#0a7', '#077A7D', '#80077a7d', '#fff000000', '#ffff00000000', '#12345', '#ggg', 'teal', '', 'Brand'
+  ]
+
+  it('saves its answers', async () => {
+    const parsed = projects.map((project) => {
+      const colour = parseBrandColour(new DOMParser().parseFromString(project, 'application/xml').documentElement)
+      return { project, colour, color: brandColorOf(colour) }
+    })
+    const read = colours.map((text) => ({ text, color: brandColorOf(text) }))
+    await expect(saved({ parsed, read })).toMatchFileSnapshot('./answers/parseBrandColour.json')
+  })
+})
 
 describe('parseMeasurement', () => {
   const projects = [

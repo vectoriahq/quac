@@ -115,6 +115,8 @@ const INITIAL_VIEW_FIELD = 'quac:initial_view'
 export const QUAC_ACTIVE_COLLECTION_FIELD = 'quac:active_collection'
 /** The project's print layouts, on the top-level Catalog: each as its name and its QGIS layout template. */
 export const QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
+/** The colour the source names as its brand, on the top-level Catalog, as `#rrggbb`. */
+export const QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
 
 /**
  * One relation a Collection declares in `quac:related_to`: the parent
@@ -611,6 +613,12 @@ export function readCataloguePrintLayouts(catalog: StacCatalog): PrintLayoutTemp
     const { name, template } = entry as Record<string, unknown>
     return typeof name === 'string' && typeof template === 'string' && /^<Layout[\s/>]/.test(template) ? [{ name, template }] : []
   })
+}
+
+/** The top-level Catalog's `quac:brand_color`, as `#rrggbb` in lower case, or null where it has none or it is not that form. */
+export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
+  const value: unknown = catalog[QUAC_BRAND_COLOR_FIELD]
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
 }
 
 export function readCatalogueInitialView(catalog: StacCatalog): NormalizedBbox | null {

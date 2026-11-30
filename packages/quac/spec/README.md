@@ -115,6 +115,12 @@ Written from a QGIS project's `<qgis><Layouts>`. A layout whose name the project
 
 Written by: QGIS project. Experimental. Example: `[{ "name": "Park plan", "template": "<Layout name=\"Park plan\" units=\"mm\" printResolution=\"300\">…</Layout>" }]`.
 
+### `quac:brand_color`
+
+The colour the source names as its brand, as `#rrggbb` in lower case, for a reader to theme its screens by. From a QGIS project, the first colour labelled `Brand`, ignoring case and surrounding spaces, in **Project Properties → Colors**, which QGIS saves as the parallel lists `<Palette><Colors>` and `<Palette><Labels>`. The colour is read as QGIS reads a project colour (`QgsProjectColorScheme::fetchColors` and `QgsColorUtils::colorFromString`, `src/core/qgscolorscheme.cpp` and `src/core/qgscolorutils.cpp`, `qgis/QGIS@master`, read 2026-11-30): the red, green and blue that QGIS writes first in every colour it saves, whatever the colour's model. Its opacity is not written. Absent where no colour is labelled `Brand`, or where QGIS would read no colour from its text, such as a colour name, which QGIS never saves itself.
+
+Written by: QGIS project. Experimental: the label is QUAC's own. Example: `"#077a7d"`.
+
 ### `quac:wfs_endpoint`, `quac:wfs_version` and `quac:wfs_output_formats`
 
 On a Catalog made from a WFS service: the service's address with no query, the WFS version it answered in, and the formats it can send features in.

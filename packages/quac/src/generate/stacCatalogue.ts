@@ -1,5 +1,6 @@
 import { arcgisQueryAsset } from './arcgisStacCatalogue.ts'
 import {
+  QUAC_BRAND_COLOR_FIELD,
   QUAC_MEASUREMENT_FIELD,
   QUAC_PRINT_LAYOUTS_FIELD,
   slugify,
@@ -17,6 +18,7 @@ import { DEFAULT_STYLE_ROLE, styleAssetKey } from '../model/stacStyles.ts'
 import { buildWmsLink, WEB_MAP_LINKS_EXTENSION } from '../model/stacWms.ts'
 import { buildWmtsLink } from '../model/stacWmts.ts'
 import { buildXyzLink } from '../model/stacXyz.ts'
+import { brandColorOf } from '../parse/parseBrandColour.ts'
 import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '../parse/geometrySiblings.ts'
 import { findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
@@ -222,11 +224,20 @@ function qgsProjectToNormalized(
     activeCollectionId: project.initialActiveLayerId && layersById.has(project.initialActiveLayerId)
       ? collectionIdOf(project.initialActiveLayerId)
       : null,
-    vendorFields: project.printLayouts && project.printLayouts.length > 0
-      ? { [QUAC_PRINT_LAYOUTS_FIELD]: project.printLayouts.map(({ name, template }) => ({ name, template })) }
-      : undefined,
+    vendorFields: projectVendorFields(project),
     nodes
   }
+}
+
+/** The top-level Catalog's fields the project sets: its print layouts and its Brand colour. */
+function projectVendorFields(project: QgsProject): Record<string, unknown> | undefined {
+  const fields: Record<string, unknown> = {}
+  if (project.printLayouts && project.printLayouts.length > 0) {
+    fields[QUAC_PRINT_LAYOUTS_FIELD] = project.printLayouts.map(({ name, template }) => ({ name, template }))
+  }
+  const brandColor = brandColorOf(project.brandColour)
+  if (brandColor) fields[QUAC_BRAND_COLOR_FIELD] = brandColor
+  return Object.keys(fields).length > 0 ? fields : undefined
 }
 
 /** What turning one project layer into a Collection reads beyond the layer itself. */
