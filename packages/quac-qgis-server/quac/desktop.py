@@ -1,6 +1,6 @@
 """
 The plugin's QGIS Desktop part: a QUAC page in Project Properties (`SettingsPage`), Project ▸
-Write STAC catalogue now, the QUAC Processing provider (`algorithm.py`), and
+Write STAC, the QUAC Processing provider (`algorithm.py`), and
 the catalogue written into the chosen folder as STAC documents (`publish.py`
 works out what to write).
 
@@ -118,7 +118,7 @@ TITLE = 'QUAC'
 ICON = os.path.join(os.path.dirname(__file__), 'icon.png')
 
 FAILURE_MESSAGE = 'The STAC catalogue could not be written. The project itself was saved. The QUAC tab of the Log Messages panel has the details.'
-WRITE_NOW_LABEL = 'Write STAC catalogue now'
+WRITE_NOW_LABEL = 'Write STAC'
 WRITE_NOW_FAILURE_MESSAGE = 'The STAC catalogue could not be written. The QUAC tab of the Log Messages panel has the details.'
 NOT_SAVED_MESSAGE = 'Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'
 EXPORT_CANCELLED_MESSAGE = 'The export of the STAC catalogue was cancelled. Nothing was changed.'
@@ -517,7 +517,7 @@ class QuacDesktop:
 
     def write_now(self) -> None:
         """
-        Project ▸ Write STAC catalogue now: the project as last saved, into its
+        Project ▸ Write STAC: the project as last saved, into its
         chosen folder, as the project's choice says. Linked, it is written at
         once. Exported, every layer's data is copied first in a background
         task, which QGIS's task manager shows with its progress and a cancel

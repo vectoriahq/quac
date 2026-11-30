@@ -20,7 +20,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    are removed;
 4. after a layer's data file is deleted and the project read again, and checks
    that layer is left out with its own warning;
-5. with the option off, through Project ▸ Write STAC catalogue now: saved, with
+5. with the option off, through Project ▸ Write STAC: saved, with
    changes not yet saved, and for a project not saved as a file;
 6. through the Processing algorithm, on two made-up project files one after
    the other, as batch mode runs them, and on a file that is not a project,
@@ -29,7 +29,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    key, its feature id filled by the data, and a text field's length;
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
-   through Project ▸ Write STAC catalogue now, in QGIS's task manager, and
+   through Project ▸ Write STAC, in QGIS's task manager, and
    the Processing algorithm, checking each layer is copied in each format
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
@@ -776,7 +776,7 @@ def main() -> int:
         plugin.initGui()
         check(len(iface.factories) == 1, 'initGui registers the QUAC page of Project Properties')
         labels = [action.text() for action in iface.project_menu.actions()]
-        check(labels == ['Save', 'Save As…', 'Write STAC catalogue now', 'Close'], f'the Project menu has Write STAC catalogue now after Save As: {labels}')
+        check(labels == ['Save', 'Save As…', 'Write STAC', 'Close'], f'the Project menu has Write STAC after Save As: {labels}')
         write_now = iface.project_menu.actions()[2]
         provider = QgsApplication.processingRegistry().providerById('quac')
         algorithm = QgsApplication.processingRegistry().algorithmById('quac:writequaccatalogue')
@@ -971,7 +971,7 @@ def main() -> int:
         check([text for _title, text, _level in iface.bar.messages] == ['Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'], 'for a project not saved as a file the menu action says to save it first')
         check(not unsaved_project.exists(), 'nothing is written for a project not saved as a file')
 
-        # 5. Project ▸ Write STAC catalogue now, with the option off.
+        # 5. Project ▸ Write STAC, with the option off.
         check(project.read(str(project_file)), 'the project reads again')
         project.writeEntry('quac', 'catalogue/write_on_save', False)
         project.writeEntry('quac', 'catalogue/folder', 'publish')
@@ -1057,7 +1057,7 @@ def main() -> int:
         project.writeEntry('quac', 'catalogue/write_on_save', True)
         plugin.unload()
         check(iface.factories == [], 'unload unregisters the page')
-        check([action.text() for action in iface.project_menu.actions()] == ['Save', 'Save As…', 'Close'], 'unload takes Write STAC catalogue now out of the Project menu')
+        check([action.text() for action in iface.project_menu.actions()] == ['Save', 'Save As…', 'Close'], 'unload takes Write STAC out of the Project menu')
         check(QgsApplication.processingRegistry().providerById('quac') is None, 'unload removes the QUAC Processing provider')
         shutil.rmtree(publish / 'Parks.stac')
         (publish / 'Parks.stac.json').unlink()
