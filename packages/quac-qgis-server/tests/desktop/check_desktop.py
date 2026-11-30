@@ -114,6 +114,17 @@ except ImportError:
 FAILURES: list[str] = []
 
 
+def show_whole(page: Any, width: int = 640) -> None:
+    """
+    Shows `page` `width` pixels wide and as tall as its contents at that
+    width, as QGIS's scroll area for a plugin's page lets it be, so that a
+    drawing of it shows the whole page as it scrolls in Project Properties.
+    """
+    page.resize(width, max(page.heightForWidth(width), page.minimumSizeHint().height()))
+    page.show()
+    QgsApplication.processEvents()
+
+
 def check(condition: bool, what: str) -> None:
     print(('ok    ' if condition else 'FAIL  ') + what)
     if not condition:
@@ -494,8 +505,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(page.upload.isChecked() and page.bucket.text() == S3_BUCKET and page.bucket_folder.text() == S3_FOLDER and page.endpoint.text() == endpoint and page.credentials.configId() == authcfg, 'the page shows the upload\'s settings')
     check(page.bucket.isEnabled() and page.credentials.isEnabled(), 'the upload\'s settings can be changed while exporting with the upload on')
     check(f'uploads it to {S3_BUCKET}.' in page.status.text(), f'the status line names the bucket the export uploads to: {page.status.text()}')
-    page.resize(640, 720)
-    page.show()
+    show_whole(page)
     QgsApplication.processEvents()
     if screenshot:
         upload_screenshot = str(Path(screenshot).with_name(f'{Path(screenshot).stem}-upload.png'))
@@ -941,9 +951,8 @@ def main() -> int:
         check([action.text() for action in page.viewer_menu.actions() if not action.isSeparator()] == ['Open in STAC Browser', "Copy the catalogue's address"], 'the menu lists the viewers and copying the address')
         page.copy_address.trigger()
         check(QgsApplication.clipboard().text() == page.catalogue_address(), 'Copy the catalogue\'s address puts it on the clipboard')
-        page.resize(640, 660)
-        page.show()
-        app.processEvents()
+        page.web_address.setCursorPosition(0)
+        show_whole(page)
         if screenshot:
             image = page.grab()
             print(f'      device pixel ratio {image.devicePixelRatio()}, {image.width()} x {image.height()} pixels')
@@ -980,9 +989,7 @@ def main() -> int:
         unsaved = iface.factories[0].createWidget(None)
         check(not unsaved.write_on_save.isEnabled() and not unsaved.folder.isEnabled() and not unsaved.not_saved.isHidden() and unsaved.status_panel.isHidden(), 'for a project not saved as a file the controls are off and the page says to save it first in place of the status line')
         if screenshot:
-            unsaved.resize(640, 620)
-            unsaved.show()
-            app.processEvents()
+            show_whole(unsaved)
             check(unsaved.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-unsaved.png'))), 'the page for a project not saved as a file is saved beside it')
         unsaved.close()
         iface.bar.messages.clear()
