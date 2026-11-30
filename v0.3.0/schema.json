@@ -93,6 +93,26 @@
             "additionalProperties": false
           }
         },
+        "quac:brand_color": {
+          "description": "On the top-level Catalog: the colour that the source names as its brand, as #rrggbb in lower case. Written from the QGIS project colour labelled Brand (Project Properties, Colors).",
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "quac:left_out": {
+          "description": "On the top-level Catalog: the source's layers that the catalogue leaves out, in the source's order, each with the id its Collection would have had, its title and why it was left out. Written by the QUAC plugin for QGIS.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "reason"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "title": { "type": "string" },
+              "reason": { "enum": ["outside_folder", "not_a_file", "holds_credentials", "not_opened", "not_copied", "copy_failed"] }
+            },
+            "additionalProperties": false
+          }
+        },
         "quac:visibility_checked": {
           "description": "On a group: whether the group opens switched on. In a catalogue of basemaps, true marks the basemap that is shown first, and false keeps a group hidden.",
           "type": "boolean"
@@ -100,6 +120,12 @@
         "quac:mutually_exclusive": {
           "description": "The group shows only one of its children at a time, as a QGIS mutually exclusive group does. Written from a QGIS project's layer tree or QGIS Server's GetProjectSettings.",
           "const": true
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/link"
+          }
         },
         "collections": {
           "type": "array",
@@ -339,10 +365,11 @@
           "type": "object",
           "properties": {
             "quac:geometry_type": {
-              "description": "The layer's geometry type as a QGIS project names it, such as Point, as a one-item array.",
+              "description": "The layer's geometry type as a QGIS project names it, such as Point, as a one-item array; for a Collection made from QGIS's per-shape layers over one file, each layer's, in their order.",
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
+              "maxItems": 3,
+              "uniqueItems": true,
               "items": {
                 "$ref": "#/definitions/name"
               }
@@ -394,6 +421,10 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:theme": {
+          "description": "On an icon link of the top-level Catalog: the theme the image is for. dark marks the logo shown in a dark theme, beside the icon link without it. Written from the QGIS project variable quac_logo_dark.",
+          "const": "dark"
+        },
         "quac:wmts_style": {
           "description": "On a WMTS link: the style that the layer's tiles are requested in. Written from a QGIS WMTS layer's style. Absent where QGIS uses the layer's default style. The Web Map Links extension defines no field for it and would be its natural home.",
           "type": "string",
@@ -424,7 +455,7 @@
           "minLength": 1
         },
         "quac:geometry_filter": {
-          "description": "The geometry types in the asset's file that the Collection holds, so a layer shows only those features. A multi-part geometry, such as a MultiPoint, counts as its single-part type. Written from QGIS file layers' geometrytype= option, which QGIS uses to split a file holding several geometry types into one layer per type; one Collection made from two such layers lists both their types, and one made from all three has no filter, so it holds the whole file.",
+          "description": "The geometry types in the asset's file that the Collection holds, so a layer shows only those features. A multi-part geometry, such as a MultiPoint, counts as its single-part type. Written from QGIS file layers' geometrytype= option, which QGIS uses to split a file holding several geometry types into one layer per type; one Collection made from two such layers lists both their types, and one made from all three has no filter, so it holds the whole file. On a style asset of such a Collection: the one geometry type whose features the style draws, each layer's style being an asset of its own.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
