@@ -13,6 +13,7 @@
     --muted: #6b5a4a;
     --link: #8a5528;
     --rule: #e6ddd0;
+    --card: #f4eee5;
     --vectoria-outline: #06202b;
     --vectoria-nodes: #7ae2cf;
   }
@@ -23,6 +24,7 @@
       --muted: #b9a996;
       --link: #f18d36;
       --rule: #3a3129;
+      --card: #28221c;
       --vectoria-outline: #7ae2cf;
       --vectoria-nodes: transparent;
     }
@@ -44,6 +46,12 @@
   ul { margin: 0; padding-left: 1.2rem; }
   li { margin: 0.35rem 0; }
   code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .paths { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); margin: 2rem 0 0.5rem; }
+  .path { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; }
+  .path h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+  .path p { margin: 0 0 0.75rem; font-size: 0.95rem; flex: 1; }
+  .path ul { list-style: none; padding: 0; margin: 0; font-size: 0.95rem; }
+  .path li { margin: 0.25rem 0; }
   footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
   footer p { margin: 0.75rem 0 0; }
   .maker { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text); font-weight: 600; text-decoration: none; }
@@ -63,6 +71,32 @@
   <p>QUAC (Quite Useful Additions for Catalogs) is a profile of <a href="https://stacspec.org">STAC</a> 1.1.0 that adds map layer settings to a catalogue: how each layer is shown, how its fields are filled in and checked, and how its layers relate. It comes with the tools that write and read it: a QGIS plugin and a JavaScript package, listed below.</p>
   <p>A QUAC Collection is an ordinary STAC Collection with <code>quac:</code> fields added, so an application can read the fields it knows and ignore the rest.</p>
 
+  <div class="paths">
+    <section class="path">
+      <h2>I use QGIS</h2>
+      <p>Publish a project's map, with its styles and forms, from QGIS Desktop or QGIS Server.</p>
+      <ul>
+        <li><a href="qgis/">QUAC for QGIS</a></li>
+      </ul>
+    </section>
+    <section class="path">
+      <h2>I build apps</h2>
+      <p>Show each layer and its form in a web or mobile app the way the project sets them up.</p>
+      <ul>
+        <li><a href="https://www.npmjs.com/package/@vectoriahq/quac">The JavaScript package</a></li>
+        <li><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">The field reference</a></li>
+      </ul>
+    </section>
+    <section class="path">
+      <h2>I publish data</h2>
+      <p>Put a map's layer settings in a STAC or Portolan catalogue, beside the data they describe.</p>
+      <ul>
+        <li><a href="https://github.com/vectoriahq/quac#where-quac-fits">Where QUAC fits</a></li>
+        <li><a href="https://github.com/vectoriahq/quac#quac-and-portolan">QUAC and Portolan</a></li>
+      </ul>
+    </section>
+  </div>
+
   <h2>Read and use it</h2>
   <ul>
     <li><a href="https://github.com/vectoriahq/quac">The repository</a>: the spec, the code and the issue tracker.</li>
@@ -74,6 +108,7 @@
   <h2>Try it</h2>
   <p>A small made-up project of street trees, their species and their inspections, as a QGIS project and the catalogue this package writes for it. The trees layer has a list of species from another layer, a height range with a rule that warns, a condition with its own symbols, and a field shown only for a dead tree.</p>
   <ul>
+    <li><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/catalog.json">The catalogue in STAC Browser</a>, with each layer's QUAC settings beside its map.</li>
     <li><a href="demo/catalog.json"><code>demo/catalog.json</code></a>: the catalogue as a STAC client expects it, with one file per Collection linked by <code>rel: "child"</code>.</li>
     <li><a href="demo/catalogue.json"><code>demo/catalogue.json</code></a>: the same catalogue as one document, with its Collections inline, as the package writes it.</li>
     <li><a href="demo/street-trees.qgs"><code>demo/street-trees.qgs</code></a>: the QGIS project it comes from, with its data beside it.</li>

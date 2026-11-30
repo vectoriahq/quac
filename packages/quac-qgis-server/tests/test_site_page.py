@@ -1,8 +1,9 @@
 """
-The site's page for the QGIS plugin, `site/qgis/index.html`, which the plugin's
-metadata names as its homepage: each section of this README it links to is a
-heading here, each file it names is in the site, and each image is the size
-its tag gives.
+The site's pages: the QGIS plugin's, `site/qgis/index.html`, which the
+plugin's metadata names as its homepage, and the front page,
+`site/index.html`. Each README section they link to is a heading in that
+README, each file they name is in the site, and each image on the QGIS page
+is the size its tag gives.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ PACKAGE = Path(__file__).resolve().parent.parent
 REPOSITORY = PACKAGE.parent.parent
 SITE = REPOSITORY / 'site'
 PAGE = SITE / 'qgis' / 'index.html'
+FRONT_PAGE = SITE / 'index.html'
 README_ADDRESS = 'https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md'
+ROOT_README_ADDRESS = 'https://github.com/vectoriahq/quac'
 PAGE_ADDRESS = 'https://vectoriahq.github.io/quac/qgis/'
 
 
@@ -28,10 +31,19 @@ def github_anchor(heading: str) -> str:
     return re.sub(r'[^\w\- ]', '', heading.strip().lower()).replace(' ', '-')
 
 
-def readme_anchors() -> set[str]:
-    text = (PACKAGE / 'README.md').read_text(encoding='utf-8')
+def readme_anchors(readme: Path = PACKAGE / 'README.md') -> set[str]:
+    text = readme.read_text(encoding='utf-8')
     text = re.sub(r'```.*?```', '', text, flags=re.DOTALL)
     return {github_anchor(match) for match in re.findall(r'^#{1,6} (.+)$', text, flags=re.MULTILINE)}
+
+
+def local_file(page: Path, link: str) -> Path:
+    """The file in the repository a link on `page` names, as the workflow publishes the site: site/ at the top, with assets/quac-mark.svg beside it."""
+    path = urlsplit(link).path
+    target = (page.parent / path).resolve()
+    if target.name == 'quac-mark.svg' and target.parent == SITE:
+        return REPOSITORY / 'assets' / 'quac-mark.svg'
+    return target / 'index.html' if path.endswith('/') else target
 
 
 def webp_size(path: Path) -> tuple[int, int]:
@@ -66,17 +78,18 @@ class SitePageTest(unittest.TestCase):
 
     def test_names_only_files_the_site_publishes(self) -> None:
         # The workflow publishes site/qgis/ as qgis/, site/demo/ as demo/, and assets/quac-mark.svg at the top.
-        for link in self.links:
-            if urlsplit(link).scheme or link.startswith('#'):
-                continue
-            path = urlsplit(link).path
-            if path == '../quac-mark.svg':
-                target = REPOSITORY / 'assets' / 'quac-mark.svg'
-            elif path == '../':
-                target = SITE / 'index.html'
-            else:
-                target = (PAGE.parent / path).resolve()
-            self.assertTrue(target.is_file(), link)
+        for page in (PAGE, FRONT_PAGE):
+            for link in re.findall(r'(?:href|src)="([^"]+)"', page.read_text(encoding='utf-8')):
+                if urlsplit(link).scheme or link.startswith('#'):
+                    continue
+                self.assertTrue(local_file(page, link).is_file(), f'{page.name}: {link}')
+
+    def test_front_page_links_only_to_sections_the_root_readme_has(self) -> None:
+        anchors = readme_anchors(REPOSITORY / 'README.md')
+        links = re.findall(r'href="([^"]+)"', FRONT_PAGE.read_text(encoding='utf-8'))
+        linked = [urlsplit(link).fragment for link in links if link.startswith(ROOT_README_ADDRESS + '#')]
+        self.assertTrue(linked)
+        self.assertEqual([anchor for anchor in linked if anchor not in anchors], [])
 
     def test_gives_each_image_its_size(self) -> None:
         for tag in re.findall(r'<img [^>]+>', self.html):
