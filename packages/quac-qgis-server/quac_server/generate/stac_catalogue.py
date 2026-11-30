@@ -76,6 +76,13 @@ QUAC_FEATURE_FILTER = 'quac:feature_filter'
 QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
 # The colour the project names as its brand, on the top-level Catalog, as `#rrggbb`.
 QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
+# The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme.
+QUAC_THEME_FIELD = 'quac:theme'
+# The project variables naming the map's logo, and the logo shown in a dark theme.
+LOGO_VARIABLE = 'quac_logo'
+LOGO_DARK_VARIABLE = 'quac_logo_dark'
+# The logo files a catalogue links, by extension, with the media type of each.
+LOGO_MEDIA_TYPES = {'svg': 'image/svg+xml', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp'}
 
 # The key a style asset takes for the field its renderer classifies by, when that renderer is a categorised one.
 QUAC_CATEGORISED_FIELD = 'quac:categorised_field'
@@ -157,6 +164,7 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         else None,
         nodes=nodes,
         vendor_fields=_project_vendor_fields(project),
+        links=_project_logo_links(project.variables),
     )
 
 
@@ -698,6 +706,41 @@ def _json_value(value: FieldFixedValue) -> FieldFixedValue:
 
 
 _NOT_PROJECT_RELATIVE = re.compile(r'^(?:[/\\~]|[A-Za-z][A-Za-z0-9+.-]*:)')
+
+
+def _project_logo_links(variables: dict[str, str]) -> list[dict[str, Any]]:
+    """The top-level Catalog's `icon` links to the map's logo, as `projectLogoLinks` writes them."""
+    light = _logo_link(variables.get(LOGO_VARIABLE))
+    if light is None:
+        return []
+    dark = _logo_link(variables.get(LOGO_DARK_VARIABLE))
+    return [light] if dark is None else [light, {**dark, 'title': 'Logo for a dark theme', QUAC_THEME_FIELD: 'dark'}]
+
+
+def _logo_link(value: Optional[str]) -> Optional[dict[str, Any]]:
+    path = project_relative_file(value or '')
+    media_type = LOGO_MEDIA_TYPES.get(path.rsplit('.', 1)[-1].lower()) if path and '.' in path else None
+    if path is None or media_type is None:
+        return None
+    return {'rel': 'icon', 'href': f'./{encode_asset_path(path)}', 'type': media_type, 'title': 'Logo'}
+
+
+def project_relative_file(value: str) -> Optional[str]:
+    """A path relative to the project and inside its folder, with `/` between its names and no `.` names, or None for anything else."""
+    text = js_trim(value)
+    if not text or not is_project_relative_folder(text):
+        return None
+    names: list[str] = []
+    for name in re.split(r'[\\/]', text):
+        if name in ('', '.'):
+            continue
+        if name == '..':
+            if not names:
+                return None
+            names.pop()
+        else:
+            names.append(name)
+    return '/'.join(names) if names else None
 
 
 def is_project_relative_folder(folder: str) -> bool:

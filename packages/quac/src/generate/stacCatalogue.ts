@@ -1,6 +1,7 @@
 import { arcgisQueryAsset } from './arcgisStacCatalogue.ts'
 import {
   QUAC_BRAND_COLOR_FIELD,
+  QUAC_THEME_FIELD,
   QUAC_MEASUREMENT_FIELD,
   QUAC_PRINT_LAYOUTS_FIELD,
   slugify,
@@ -284,6 +285,7 @@ function qgsProjectToNormalized(
       ? collectionIdOf(project.initialActiveLayerId)
       : null,
     vendorFields: projectVendorFields(project),
+    links: projectLogoLinks(project.variables ?? {}),
     nodes
   }
 }
@@ -297,6 +299,61 @@ function projectVendorFields(project: QgsProject): Record<string, unknown> | und
   const brandColor = brandColorOf(project.brandColour)
   if (brandColor) fields[QUAC_BRAND_COLOR_FIELD] = brandColor
   return Object.keys(fields).length > 0 ? fields : undefined
+}
+
+/** The project variables naming the map's logo, and the logo shown in a dark theme. */
+export const LOGO_VARIABLE = 'quac_logo'
+export const LOGO_DARK_VARIABLE = 'quac_logo_dark'
+
+/** The logo files a catalogue links, by extension, with the media type of each. */
+const LOGO_MEDIA_TYPES: Record<string, string> = {
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp'
+}
+
+/**
+ * The top-level Catalog's `icon` links to the map's logo, from the project
+ * variables `quac_logo` and `quac_logo_dark`: the second link carries
+ * `quac:theme: "dark"`. Each names a file by its path relative to the
+ * project, which the link gives as a data asset's href gives its file. A
+ * value that is not such a path, such as an absolute path or an address,
+ * leaves the folder, or does not end in a logo's extension, writes nothing,
+ * and a dark logo is written only beside a logo.
+ */
+function projectLogoLinks(variables: Readonly<Record<string, string>>): StacLink[] {
+  const light = logoLink(variables[LOGO_VARIABLE])
+  if (!light) return []
+  const dark = logoLink(variables[LOGO_DARK_VARIABLE])
+  return dark ? [light, { ...dark, title: 'Logo for a dark theme', [QUAC_THEME_FIELD]: 'dark' }] : [light]
+}
+
+function logoLink(value: string | undefined): StacLink | null {
+  const path = projectRelativeFile(value ?? '')
+  const mediaType = path ? LOGO_MEDIA_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] : undefined
+  return path && mediaType ? { rel: 'icon', href: `./${encodeAssetPath(path)}`, type: mediaType, title: 'Logo' } : null
+}
+
+/**
+ * A path relative to the project and inside its folder, with `/` between its
+ * names and no `.` names, or null for anything else: an absolute path, a drive,
+ * a home folder or an address (`isProjectRelativeFolder`), or a path whose `..`
+ * leaves the folder.
+ */
+export function projectRelativeFile(value: string): string | null {
+  const text = value.trim()
+  if (!text || !isProjectRelativeFolder(text)) return null
+  const names: string[] = []
+  for (const name of text.split(/[\\/]/)) {
+    if (name === '' || name === '.') continue
+    if (name === '..') {
+      if (names.length === 0) return null
+      names.pop()
+    } else names.push(name)
+  }
+  return names.length > 0 ? names.join('/') : null
 }
 
 /** What turning one project layer into a Collection reads beyond the layer itself. */

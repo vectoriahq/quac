@@ -3,7 +3,10 @@
   "stac_version": "1.1.0",
   "id": "street-trees",
   "description": "A made-up catalogue carrying every quac: field once, for quac.schema.json's tests.",
-  "links": [],
+  "links": [
+    { "rel": "icon", "href": "./images/logo.svg", "type": "image/svg+xml", "title": "Logo" },
+    { "rel": "icon", "href": "./images/logo-dark.svg", "type": "image/svg+xml", "title": "Logo for a dark theme", "quac:theme": "dark" }
+  ],
   "quac:active_collection": "trees",
   "quac:initial_view": [144.9, -37.9, 145.0, -37.8],
   "quac:brand_color": "#077a7d",

@@ -156,6 +156,8 @@ class NormalizedProject:
     active_collection_id: Optional[str] = None
     # Vendor-namespaced fields copied straight onto the top-level Catalog.
     vendor_fields: dict[str, Any] = field(default_factory=dict)
+    # Links the top-level Catalog carries after its own, such as its logo's `icon` links.
+    links: list[dict[str, Any]] = field(default_factory=list)
 
 
 def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
@@ -171,7 +173,7 @@ def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
         'id': project.id,
         **({'title': project.title} if project.title else {}),
         'description': project.description,
-        'links': [{'rel': 'self', 'href': './catalog.json'}, {'rel': 'root', 'href': './catalog.json'}, *links],
+        'links': [{'rel': 'self', 'href': './catalog.json'}, {'rel': 'root', 'href': './catalog.json'}, *links, *project.links],
     }
     if project.bbox:
         catalog['extent'] = build_stac_extent(project.bbox)

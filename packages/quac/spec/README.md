@@ -125,6 +125,14 @@ The colour the source names as its brand, as `#rrggbb` in lower case, for a read
 
 Written by: QGIS project. Experimental: the label is QUAC's own. Example: `"#077a7d"`.
 
+### The logo, as `icon` links, and `quac:theme`
+
+The map's logo is a link from the top-level Catalog with `rel: "icon"`, the [IANA link relation](https://www.iana.org/assignments/link-relations/link-relations.xhtml) that "refers to an icon representing the link's context", with its image's media type and the title `Logo`. STAC names no relation for a logo, and asks for IANA's relations to be reused where possible (STAC 1.1.0, `commons/links.md` § "Relation Types"); a Catalog cannot carry it as an asset, since a STAC Catalog lists none (STAC 1.1.0, `best-practices.md` § "Using Relation Types"). A second `icon` link carrying `quac:theme: "dark"`, titled `Logo for a dark theme`, is the logo shown in a dark theme. A reader with no dark logo shows the first in either theme.
+
+From a QGIS project's variables (**Project Properties → Variables**): `quac_logo` names the logo, and `quac_logo_dark` the one for a dark theme, each by a path relative to the project file, such as `images/logo.svg`. Each must end in `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp`, ignoring case. A value of any other form, such as an absolute path, an address, or a path that leaves the project's folder, writes nothing, and `quac_logo_dark` writes nothing without `quac_logo`. No variable is written into the catalogue. From the QGIS project producer the link names the file where the project names it, as a data asset does. The QUAC plugin for QGIS copies each file into the catalogue's folder, as `<project>.stac/logo.<extension>` and `logo-dark.<extension>`, and links the copy, so a folder holding only the catalogue still holds the logo. A catalogue QGIS Server serves links no logo, as it names no file.
+
+Written by: QGIS project. Experimental: the variables are QUAC's own. Example: `{ "rel": "icon", "href": "./images/logo.svg", "type": "image/svg+xml", "title": "Logo" }`, and `{ "rel": "icon", "href": "./images/logo-dark.svg", "type": "image/svg+xml", "title": "Logo for a dark theme", "quac:theme": "dark" }`.
+
 ### `quac:wfs_endpoint`, `quac:wfs_version` and `quac:wfs_output_formats`
 
 On a Catalog made from a WFS service: the service's address with no query, the WFS version it answered in, and the formats it can send features in.

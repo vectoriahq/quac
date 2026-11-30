@@ -2,7 +2,6 @@
   "about": "Every module in packages/quac/src/parse/ and packages/quac/src/generate/ has a Python counterpart in quac_server/ of the same name, or is listed under modules with the reason it has none. A module with a counterpart exports each of its JavaScript functions under the Python name, or lists the function under functions with its reason. tests/test_parity.py checks both. Under departures, a function that does what its JavaScript counterpart does in a different way, and why.",
   "modules": {
     "parse/parseGetProjectSettings.ts": "Reads a GetProjectSettings response, the other QGIS Server producer's input. The plugin reads the project's text.",
-    "parse/parseProjectVariables.ts": "The project's variables, which an application reads from the parsed project; no catalogue field carries them.",
     "generate/externalStacCatalogue.ts": "Reads a STAC catalogue from somewhere else: another kind of source.",
     "generate/fileLayerCollection.ts": "The Collection for a single data file: another kind of source.",
     "generate/folderStacCatalogue.ts": "The folder of data files producer: another kind of source.",
@@ -50,7 +49,8 @@
       "readCollectionScaleRange": "A reader of a catalogue, for an application, not a producer.",
       "readCollectionOpacity": "A reader of a catalogue, for an application, not a producer.",
       "statedOpacity": "Used by a reader of a catalogue, for an application, not a producer.",
-      "readCollectionRelatedTo": "A reader of a catalogue, for an application, not a producer."
+      "readCollectionRelatedTo": "A reader of a catalogue, for an application, not a producer.",
+      "readCatalogueLogos": "A reader of a catalogue, for an application, not a producer."
     },
     "generate/stacCatalogue.ts": {
       "readCollectionGeometryFilter": "A reader of a catalogue, for an application, not a producer.",

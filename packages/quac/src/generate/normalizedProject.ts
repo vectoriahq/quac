@@ -117,6 +117,8 @@ export const QUAC_ACTIVE_COLLECTION_FIELD = 'quac:active_collection'
 export const QUAC_PRINT_LAYOUTS_FIELD = 'quac:print_layouts'
 /** The colour the source names as its brand, on the top-level Catalog, as `#rrggbb`. */
 export const QUAC_BRAND_COLOR_FIELD = 'quac:brand_color'
+/** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
+export const QUAC_THEME_FIELD = 'quac:theme'
 
 /**
  * One relation a Collection declares in `quac:related_to`: the parent
@@ -307,6 +309,8 @@ export interface NormalizedProject {
   activeCollectionId?: string | null
   /** Vendor-namespaced fields copied straight onto the top-level Catalog. */
   vendorFields?: Record<string, unknown>
+  /** Links the top-level Catalog carries after its own, such as its logo's `icon` links. */
+  links?: StacLink[]
   /**
    * Project-wide providers — the project's own author, say — merged onto
    * every Collection the tree produces, alongside whatever that layer
@@ -350,7 +354,8 @@ export function generateStacFromNormalized(project: NormalizedProject): StacCata
     links: [
       { rel: 'self', href: './catalog.json' },
       { rel: 'root', href: './catalog.json' },
-      ...links
+      ...links,
+      ...(project.links ?? [])
     ]
   }
 
@@ -625,6 +630,26 @@ export function readCataloguePrintLayouts(catalog: StacCatalog): PrintLayoutTemp
 export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
   const value: unknown = catalog[QUAC_BRAND_COLOR_FIELD]
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
+
+/** A logo a top-level Catalog links: its address and, where the link gives it, its media type. */
+export interface CatalogueLogo {
+  href: string
+  type?: string
+}
+
+/**
+ * The logos a top-level Catalog links with `rel: "icon"`: `light`, the first
+ * with no `quac:theme`, and `dark`, the first whose `quac:theme` is `dark`.
+ * Each is null where the Catalog links none.
+ */
+export function readCatalogueLogos(catalog: StacCatalog): { light: CatalogueLogo | null, dark: CatalogueLogo | null } {
+  const icons = (catalog.links ?? []).filter((link) => link.rel === 'icon' && typeof link.href === 'string' && link.href !== '')
+  const logo = (link: StacLink | undefined): CatalogueLogo | null => link ? { href: link.href, ...(typeof link.type === 'string' ? { type: link.type } : {}) } : null
+  return {
+    light: logo(icons.find((link) => link[QUAC_THEME_FIELD] === undefined)),
+    dark: logo(icons.find((link) => link[QUAC_THEME_FIELD] === 'dark'))
+  }
 }
 
 export function readCatalogueInitialView(catalog: StacCatalog): NormalizedBbox | null {

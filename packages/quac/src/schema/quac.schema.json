@@ -106,6 +106,12 @@
           "description": "The group shows only one of its children at a time, as a QGIS mutually exclusive group does. Written from a QGIS project's layer tree or QGIS Server's GetProjectSettings.",
           "const": true
         },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/link"
+          }
+        },
         "collections": {
           "type": "array",
           "items": {
@@ -399,6 +405,10 @@
           "description": "On a WMTS link: the tile matrix set, which is the grid of tiles, that the layer is requested in. Written from a QGIS WMTS layer's tile matrix set. The Web Map Links extension defines no field for it and would be its natural home.",
           "type": "string",
           "minLength": 1
+        },
+        "quac:theme": {
+          "description": "On an icon link of the top-level Catalog: the theme the image is for. dark marks the logo shown in a dark theme, beside the icon link without it. Written from the QGIS project variable quac_logo_dark.",
+          "const": "dark"
         },
         "quac:wmts_style": {
           "description": "On a WMTS link: the style that the layer's tiles are requested in. Written from a QGIS WMTS layer's style. Absent where QGIS uses the layer's default style. The Web Map Links extension defines no field for it and would be its natural home.",

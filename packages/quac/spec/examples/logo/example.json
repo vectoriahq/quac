@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:theme"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

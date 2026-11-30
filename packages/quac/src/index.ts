@@ -150,6 +150,7 @@ export {
   readCatalogueInitialView,
   readCataloguePrintLayouts,
   readCatalogueBrandColor,
+  readCatalogueLogos,
   readCollectionDisplayField,
   readCollectionEditable,
   readCollectionFieldAliases,
@@ -178,7 +179,7 @@ export {
   readCollectionVisibility,
   statedOpacity
 } from './generate/normalizedProject.ts'
-export type { CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
+export type { CatalogueLogo, CollectionFilter, CollectionFormLayout, CollectionRelation, CollectionRelationField } from './generate/normalizedProject.ts'
 export { generateStacCatalogueFromWfsCapabilities } from './generate/wfsStacCatalogue.ts'
 export type { WfsStacCatalogueOptions } from './generate/wfsStacCatalogue.ts'
 export { generateStacCatalogueFromFolder } from './generate/folderStacCatalogue.ts'

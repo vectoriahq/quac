@@ -111,7 +111,7 @@ def generate_server_stac_catalogue(
         collections = [_serve_collection(collection, context) for collection in node.get('collections') or [] if collection['id'] in served_ids]
         catalogs = [serve_catalog(child) for child in node.get('catalogs') or []]
         served = {key: value for key, value in _declared(node, 'catalog').items() if key not in ('collections', 'catalogs', 'stac_extensions')}
-        served['links'] = [*(link for link in node['links'] if link['rel'] != 'child'), *_child_links(catalogue_folder(node) or './', collections, catalogs)]
+        served['links'] = [*(link for link in node['links'] if link['rel'] not in ('child', 'icon')), *_child_links(catalogue_folder(node) or './', collections, catalogs)]
         if collections:
             served['collections'] = collections
         if catalogs:

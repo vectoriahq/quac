@@ -3,7 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
-  readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
+  readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
 import { QUAC_FEATURE_FILTER, readCollectionFeatureFilter } from '../model/featureFilter.ts'
@@ -1156,5 +1156,52 @@ describe('isProjectRelativeFolder', () => {
     for (const folder of ['/srv/photos', 'C:\\Survey\\sketches', 'c:/survey', 'D:', '\\\\server\\share', '~/photos', 'file:///home/someone/photos', 'https://files.example.test/photos', ' /srv/photos']) {
       expect(isProjectRelativeFolder(folder), folder).toBe(false)
     }
+  })
+})
+
+describe('generateStacCatalogue — the logo', () => {
+  const project = (variables: Record<string, string>) => {
+    const names = Object.keys(variables).map((name) => `<value>${name}</value>`).join('')
+    const values = Object.values(variables).map((value) => `<value>${value}</value>`).join('')
+    return parseQgsXml(`<qgis version="3.44.8"><properties><Variables><variableNames type="QStringList">${names}</variableNames><variableValues type="QStringList">${values}</variableValues></Variables></properties></qgis>`)
+  }
+  const icons = (variables: Record<string, string>) => generateStacCatalogue(project(variables)).links.filter((link) => link.rel === 'icon')
+
+  it('links the logo and the logo for a dark theme the project variables name', () => {
+    const catalogue = generateStacCatalogue(project({ quac_logo: 'images/logo.svg', quac_logo_dark: 'images\\Logo Dark.PNG' }))
+    expect(catalogue.links.filter((link) => link.rel === 'icon')).toEqual([
+      { rel: 'icon', href: './images/logo.svg', type: 'image/svg+xml', title: 'Logo' },
+      { rel: 'icon', href: './images/Logo%20Dark.PNG', type: 'image/png', title: 'Logo for a dark theme', 'quac:theme': 'dark' }
+    ])
+    expect(readCatalogueLogos(catalogue)).toEqual({
+      light: { href: './images/logo.svg', type: 'image/svg+xml' },
+      dark: { href: './images/Logo%20Dark.PNG', type: 'image/png' }
+    })
+  })
+
+  it('reads a path as written relative to the project, inside its folder', () => {
+    expect(icons({ quac_logo: './brand/../logo.webp' }).map((link) => link.href)).toEqual(['./logo.webp'])
+    expect(icons({ quac_logo: ' logo.jpeg ' }).map((link) => link.type)).toEqual(['image/jpeg'])
+  })
+
+  it.each([
+    ['an absolute path', '/home/someone/logo.svg'],
+    ['a drive', 'C:\\Maps\\logo.svg'],
+    ['a home folder', '~/logo.svg'],
+    ['an address', 'https://example.test/logo.svg'],
+    ['a path leaving the folder', '../logo.svg'],
+    ['a file of another type', 'logo.gif'],
+    ['a blank value', '  ']
+  ])('writes nothing for %s', (_case, value) => {
+    expect(icons({ quac_logo: value })).toEqual([])
+  })
+
+  it('writes no dark logo without a logo, and none from an unusable value', () => {
+    expect(icons({ quac_logo_dark: 'logo-dark.svg' })).toEqual([])
+    expect(icons({ quac_logo: 'logo.svg', quac_logo_dark: '/srv/logo-dark.svg' }).map((link) => link.href)).toEqual(['./logo.svg'])
+  })
+
+  it('reads none from a catalogue that links none', () => {
+    expect(readCatalogueLogos(generateStacCatalogue(project({})))).toEqual({ light: null, dark: null })
   })
 })
