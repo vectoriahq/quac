@@ -16,8 +16,9 @@ from .project_properties import property_list, read_property_block
 
 BRAND_COLOUR_LABEL = 'Brand'
 
-# `colorToString`'s form: the 8-bit `r,g,b,a` QGIS writes for older versions, then a colour model and its values.
-_QGIS_COLOUR_STRING = re.compile(r'^(.*),([a-z]+):([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+),?([\d.-]*)\Z', re.DOTALL)
+_MODEL = re.compile(r'^[a-z]+\Z')
+_NUMBER = re.compile(r'^[\d.-]+\Z')
+_OPTIONAL_NUMBER = re.compile(r'^[\d.-]*\Z')
 _WHOLE_NUMBER = re.compile(r'^\s*[+-]?\d+\s*\Z')
 _HEX_DIGITS = re.compile(r'^[0-9a-fA-F]+\Z')
 
@@ -40,19 +41,39 @@ def brand_color_of(text: Optional[str]) -> Optional[str]:
     """A project colour's text as `#rrggbb`, as `brandColorOf` reads it; None where QGIS reads no colour."""
     if not text:
         return None
-    modelled = _QGIS_COLOUR_STRING.match(text)
+    modelled = _read_modelled_colour(text)
     if modelled:
-        leading = _channels_of(modelled.group(1).split(','), True)
+        leading_text, model, values = modelled
+        leading = _channels_of(leading_text.split(','), True)
         if leading:
             return leading
-        if modelled.group(2) != 'rgb':
+        if model != 'rgb':
             return None
-        fractions = [float(modelled.group(i)) if _is_number(modelled.group(i)) else -1.0 for i in (3, 4, 5)]
+        fractions = [float(value) if _is_number(value) else -1.0 for value in values[:3]]
         return _hex([_round_half_up(value * 255) for value in fractions]) if all(0 <= value <= 1 for value in fractions) else None
     parts = text.split(',')
     if len(parts) >= 3:
         return _channels_of(parts, False)
     return _from_hex_digits(text[1:]) if text.startswith('#') else None
+
+
+def _read_modelled_colour(text: str) -> Optional[tuple[str, str, list[str]]]:
+    """`colorToString`'s form taken apart, as `readModelledColour` takes it: the leading `r,g,b,a`, the colour model and its values; None for other text."""
+    colon = text.rfind(':')
+    if colon < 0:
+        return None
+    head = text[:colon]
+    comma = head.rfind(',')
+    if comma < 0:
+        return None
+    model = head[comma + 1:]
+    values = text[colon + 1:].split(',')
+    valid = (
+        _MODEL.match(model) is not None
+        and (len(values) == 4 or (len(values) == 5 and _OPTIONAL_NUMBER.match(values[4]) is not None))
+        and all(_NUMBER.match(value) for value in values[:4])
+    )
+    return (head[:comma], model, values) if valid else None
 
 
 def _channels_of(parts: list[str], strict: bool) -> Optional[str]:

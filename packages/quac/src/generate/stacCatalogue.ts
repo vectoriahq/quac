@@ -111,7 +111,8 @@ export function generateCatalogueFiles(
   companions: StacCompanionData[] = [],
   options: StacCatalogueOptions & { filesFolder?: string } = {}
 ): { catalogue: StacCatalog, files: CatalogueFile[] } {
-  const folder = (options.filesFolder ?? '').replace(/\/+$/, '')
+  let folder = options.filesFolder ?? ''
+  while (folder.endsWith('/')) folder = folder.slice(0, -1)
   const styleFiles: StyleFiles = { folder: folder ? `${folder}/` : '', files: [], taken: new Set() }
   const catalogue = buildProjectCatalogue(project, companions, options, styleFiles)
   return { catalogue, files: styleFiles.files }

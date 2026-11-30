@@ -24,8 +24,27 @@ export function parseBrandColour(qgisRoot: Element): string | null {
   return colours[index]?.trim() || null
 }
 
-// `colorToString`'s form: the 8-bit `r,g,b,a` QGIS writes for older versions, then a colour model and its values.
-const QGIS_COLOUR_STRING = /^(.*),([a-z]+):([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+),?([\d.-]*)$/
+/**
+ * `colorToString`'s form, `<r,g,b,a>,<model>:<v1>,<v2>,<v3>,<v4>[,<v5>]`, as
+ * `colorFromString` matches it, taken apart: the 8-bit `r,g,b,a` QGIS writes
+ * for older versions, the colour model, and its values. Null for any other
+ * text. Read without a regular expression over the whole text, which would
+ * backtrack.
+ */
+function readModelledColour(text: string): { leading: string, model: string, values: string[] } | null {
+  const colon = text.lastIndexOf(':')
+  if (colon < 0) return null
+  const head = text.slice(0, colon)
+  const comma = head.lastIndexOf(',')
+  if (comma < 0) return null
+  const model = head.slice(comma + 1)
+  const values = text.slice(colon + 1).split(',')
+  const number = /^[\d.-]+$/
+  const valid = /^[a-z]+$/.test(model)
+    && (values.length === 4 || (values.length === 5 && /^[\d.-]*$/.test(values[4]!)))
+    && values.slice(0, 4).every((value) => number.test(value))
+  return valid ? { leading: head.slice(0, comma), model, values } : null
+}
 
 /**
  * A project colour's text as `#rrggbb`, read as QGIS reads a project colour
@@ -45,12 +64,12 @@ const QGIS_COLOUR_STRING = /^(.*),([a-z]+):([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]
  */
 export function brandColorOf(text: string | null | undefined): string | null {
   if (!text) return null
-  const modelled = QGIS_COLOUR_STRING.exec(text)
+  const modelled = readModelledColour(text)
   if (modelled) {
-    const leading = channelsOf(modelled[1]!.split(','), true)
+    const leading = channelsOf(modelled.leading.split(','), true)
     if (leading) return leading
-    if (modelled[2] !== 'rgb') return null
-    const fractions = modelled.slice(3, 6).map(Number)
+    if (modelled.model !== 'rgb') return null
+    const fractions = modelled.values.slice(0, 3).map(Number)
     return fractions.every((value) => Number.isFinite(value) && value >= 0 && value <= 1)
       ? hex(fractions.map((value) => Math.round(value * 255)))
       : null
