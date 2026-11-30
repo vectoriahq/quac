@@ -6,7 +6,12 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.9.0 (30 Nov 2026)
+changelog=0.10.0 (30 Nov 2026)
+    - The catalogue lists the layers it leaves out, with why each was left out, so an app can name them.
+    - The project colour labelled Brand, under Project Properties, Colors, is written as the catalogue's brand colour.
+    - The logo the project variables quac_logo and quac_logo_dark name is copied into the catalogue's folder and linked from the catalogue, so a folder holding only the catalogue still has it.
+    - A file QGIS splits into a layer per geometry type lists every type, and each type is drawn with its own layer's style.
+    0.9.0 (30 Nov 2026)
     - Open in STAC Browser opens the catalogue in STAC Browser, and its menu copies the catalogue's address for any other viewer. It needs the new Web address under Where, the folder's address on the web, such as the S3 bucket an export is uploaded to, and the bucket or server must allow reads from other websites (CORS). Writing, exporting and uploading work without it.
     - The QUAC page is redesigned. It says what the plugin does, and a status line says whether the catalogue is written on each save or when you ask, and when it last changed, with an Open folder button. Each way of publishing says when to choose it, and only the chosen way's settings show. How to publish and Where sit in boxes, as on QGIS's own pages.
     - Project, Write STAC catalogue now is renamed Project, Write STAC.
@@ -37,7 +42,7 @@ changelog=0.9.0 (30 Nov 2026)
     - Nothing written names a layer the catalogue leaves out, and the warning says what was dropped.
     0.4.0 (25 Nov 2026)
     - The plugin is published as QUAC in place of QUAC Catalogue, which is deprecated. Remove QUAC Catalogue if you have it. Projects' settings are unchanged.
-version=0.9.0
+version=0.10.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria
