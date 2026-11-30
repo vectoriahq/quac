@@ -113,6 +113,21 @@
             "additionalProperties": false
           }
         },
+        "quac:logo_left_out": {
+          "description": "On the top-level Catalog: the logo variables the source sets that write no icon link, the logo's first, each by the variable's name, never its value, with why it writes none. Written from a QGIS project's quac_logo and quac_logo_dark variables.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["variable", "reason"],
+            "properties": {
+              "variable": { "enum": ["quac_logo", "quac_logo_dark"] },
+              "reason": { "enum": ["not_an_image", "not_relative", "outside_folder", "not_read", "no_logo"] }
+            },
+            "additionalProperties": false
+          }
+        },
         "quac:visibility_checked": {
           "description": "On a group: whether the group opens switched on. In a catalogue of basemaps, true marks the basemap that is shown first, and false keeps a group hidden.",
           "type": "boolean"
@@ -682,6 +697,36 @@
         "quac:label_on_top": {
           "description": "The form puts the field's name above its value, across the form's width. Written from QGIS's Label on top in the Attributes Form.",
           "const": true
+        },
+        "quac:qgis_server_hidden": {
+          "description": "The QGIS Server services that leave the field's values out: wms for GetFeatureInfo and GetProjectSettings, wfs for DescribeFeatureType and GetFeature, in that order. Written from the WMS and WFS boxes of QGIS's QGIS Server settings in the Attributes Form.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "enum": ["wms", "wfs"] }
+        },
+        "quac:rules_left_out": {
+          "description": "The field's rules the catalogue leaves out, in the order the source was read: an edit widget it does not read, a default or constraint expression it cannot read, or a Value Relation whose lookup layer is not in the catalogue.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["rule"],
+            "properties": {
+              "rule": { "enum": ["widget", "default", "constraint", "value_relation"] },
+              "text": {
+                "description": "The widget's type, or the expression, as the source wrote it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "strength": {
+                "description": "A constraint expression's strength: enforced refuses a value it fails, warn saves it with a warning.",
+                "enum": ["enforced", "warn"]
+              }
+            },
+            "additionalProperties": false
+          }
         },
         "quac:values": {
           "description": "The values the field takes, each with the label a form shows for it, in the source's order. Written from a QGIS Value Map widget or an ArcGIS coded-value domain.",

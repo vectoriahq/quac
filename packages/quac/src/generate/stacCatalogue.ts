@@ -3,6 +3,7 @@ import {
   QUAC_BRAND_COLOR_FIELD,
   QUAC_THEME_FIELD,
   QUAC_MEASUREMENT_FIELD,
+  QUAC_LOGO_LEFT_OUT_FIELD,
   QUAC_PRINT_LAYOUTS_FIELD,
   slugify,
   generateStacFromNormalized,
@@ -26,9 +27,9 @@ import { findValueRelationLookup, isFilterInProject, isRelationInProject } from 
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { CollectionFilter, CollectionRelation, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
+import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 /**
@@ -271,6 +272,7 @@ function qgsProjectToNormalized(
   // Where the map *opens* is a different fact, and is only true of a project
   // whose author saved a canvas position, so it goes in its own field below
   // and is absent from a project that declares none.
+  const logos = projectLogos(project.variables ?? {})
   return {
     id: slugify(project.title || 'qgs-project') || 'qgs-project',
     title: project.title,
@@ -285,20 +287,21 @@ function qgsProjectToNormalized(
     activeCollectionId: project.initialActiveLayerId && layersById.has(project.initialActiveLayerId)
       ? collectionIdOf(project.initialActiveLayerId)
       : null,
-    vendorFields: projectVendorFields(project),
-    links: projectLogoLinks(project.variables ?? {}),
+    vendorFields: projectVendorFields(project, logos.leftOut),
+    links: logos.links,
     nodes
   }
 }
 
-/** The top-level Catalog's fields the project sets: its print layouts and its Brand colour. */
-function projectVendorFields(project: QgsProject): Record<string, unknown> | undefined {
+/** The top-level Catalog's fields the project sets: its print layouts, its Brand colour and the logos it leaves out. */
+function projectVendorFields(project: QgsProject, logosLeftOut: LogoLeftOut[]): Record<string, unknown> | undefined {
   const fields: Record<string, unknown> = {}
   if (project.printLayouts && project.printLayouts.length > 0) {
     fields[QUAC_PRINT_LAYOUTS_FIELD] = project.printLayouts.map(({ name, template }) => ({ name, template }))
   }
   const brandColor = brandColorOf(project.brandColour)
   if (brandColor) fields[QUAC_BRAND_COLOR_FIELD] = brandColor
+  if (logosLeftOut.length > 0) fields[QUAC_LOGO_LEFT_OUT_FIELD] = logosLeftOut
   return Object.keys(fields).length > 0 ? fields : undefined
 }
 
@@ -322,19 +325,42 @@ const LOGO_MEDIA_TYPES: Record<string, string> = {
  * project, which the link gives as a data asset's href gives its file. A
  * value that is not such a path, such as an absolute path or an address,
  * leaves the folder, or does not end in a logo's extension, writes nothing,
- * and a dark logo is written only beside a logo.
+ * and a dark logo is written only beside a logo. Each variable set that
+ * writes no link is in `leftOut`, with why, as `quac:logo_left_out` lists it.
  */
-function projectLogoLinks(variables: Readonly<Record<string, string>>): StacLink[] {
+function projectLogos(variables: Readonly<Record<string, string>>): { links: StacLink[], leftOut: LogoLeftOut[] } {
+  const links: StacLink[] = []
+  const leftOut: LogoLeftOut[] = []
   const light = logoLink(variables[LOGO_VARIABLE])
-  if (!light) return []
+  if (typeof light === 'string') leftOut.push({ variable: LOGO_VARIABLE, reason: light })
+  else if (light) links.push(light)
   const dark = logoLink(variables[LOGO_DARK_VARIABLE])
-  return dark ? [light, { ...dark, title: 'Logo for a dark theme', [QUAC_THEME_FIELD]: 'dark' }] : [light]
+  if (typeof dark === 'string') leftOut.push({ variable: LOGO_DARK_VARIABLE, reason: dark })
+  else if (dark && links.length === 0) leftOut.push({ variable: LOGO_DARK_VARIABLE, reason: 'no_logo' })
+  else if (dark) links.push({ ...dark, title: 'Logo for a dark theme', [QUAC_THEME_FIELD]: 'dark' })
+  return { links, leftOut }
 }
 
-function logoLink(value: string | undefined): StacLink | null {
-  const path = projectRelativeFile(value ?? '')
+/** A logo variable's link, why it writes none, or null where the variable is unset or blank. */
+function logoLink(value: string | undefined): StacLink | LogoLeftOutReason | null {
+  const text = (value ?? '').trim()
+  if (!text) return null
+  if (!isProjectRelativeFolder(text)) return 'not_relative'
+  if (leavesFolder(text)) return 'outside_folder'
+  const path = projectRelativeFile(text)
   const mediaType = path ? LOGO_MEDIA_TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] : undefined
-  return path && mediaType ? { rel: 'icon', href: `./${encodeAssetPath(path)}`, type: mediaType, title: 'Logo' } : null
+  return path && mediaType ? { rel: 'icon', href: `./${encodeAssetPath(path)}`, type: mediaType, title: 'Logo' } : 'not_an_image'
+}
+
+/** Whether a relative path's `..` names climb above the folder it starts in. */
+function leavesFolder(text: string): boolean {
+  let depth = 0
+  for (const name of text.split(/[\\/]/)) {
+    if (name === '' || name === '.') continue
+    depth += name === '..' ? -1 : 1
+    if (depth < 0) return true
+  }
+  return false
 }
 
 /**
@@ -668,7 +694,9 @@ function qgsLayerToNormalized(
       layer.formLayout ?? null,
       layer.fieldIcons,
       layer.fieldControls,
-      layer.fieldComments
+      layer.fieldComments,
+      layer.serverHiddenFields,
+      fieldRulesLeftOutOf(layer, valueRelations)
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
@@ -1125,7 +1153,9 @@ function deriveTableColumns(
   formLayout: LayerFormLayout | null = null,
   fieldIcons: Record<string, string> = nameRecord(),
   fieldControls: Record<string, FieldControl> = nameRecord(),
-  fieldComments: Record<string, string> = nameRecord()
+  fieldComments: Record<string, string> = nameRecord(),
+  serverHiddenFields: ServerHiddenFields | undefined = undefined,
+  fieldRulesLeftOut: Record<string, FieldRuleLeftOut[]> = nameRecord()
 ): TableColumn[] {
   const observedTypes = new Map<string, TableColumnType>()
   const orderedFieldNames: string[] = []
@@ -1212,8 +1242,42 @@ function deriveTableColumns(
       else if (placed.visibleWhen.length > 0) column['quac:visible_when'] = [...placed.visibleWhen]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
     }
+    const hiddenFrom: TableColumnServerService[] = []
+    if (serverHiddenFields?.wms.includes(name)) hiddenFrom.push('wms')
+    if (serverHiddenFields?.wfs.includes(name)) hiddenFrom.push('wfs')
+    if (hiddenFrom.length > 0) column['quac:qgis_server_hidden'] = hiddenFrom
+    const leftOut = fieldRulesLeftOut[name]
+    if (leftOut?.length) column['quac:rules_left_out'] = leftOut.map(ruleLeftOutToJson)
     return column
   })
+}
+
+/**
+ * A layer's field rules its Collection leaves out: those its parsing left out
+ * (`fieldRulesLeftOut`), then each Value Relation whose lookup layer is not
+ * in the catalogue, which `quac:value_relation` therefore does not name. The
+ * lookup is not named either: it may be a layer the project leaves out of WMS.
+ */
+function fieldRulesLeftOutOf(
+  layer: LayerEntry,
+  valueRelations: Readonly<Record<string, TableColumnValueRelation>> | undefined
+): Record<string, FieldRuleLeftOut[]> {
+  const leftOut = nameRecord<FieldRuleLeftOut[]>()
+  for (const [field, rules] of Object.entries(layer.fieldRulesLeftOut ?? {})) leftOut[field] = [...rules]
+  for (const field of Object.keys(layer.fieldValueRelations)) {
+    if (valueRelations?.[field]) continue
+    (leftOut[field] ??= []).push({ rule: 'value_relation', text: null })
+  }
+  return leftOut
+}
+
+/** A left-out field rule as `quac:rules_left_out` stores it: a blank text is left off. */
+function ruleLeftOutToJson(rule: FieldRuleLeftOut): TableColumnRuleLeftOut {
+  return {
+    rule: rule.rule,
+    ...(rule.text ? { text: rule.text } : {}),
+    ...(rule.strength ? { strength: rule.strength } : {})
+  }
 }
 
 /** A field's constraint expression as `quac:constraints` stores it: a description the source left blank is left off. */

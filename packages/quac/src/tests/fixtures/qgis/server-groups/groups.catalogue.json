@@ -144,7 +144,10 @@
               "name": "depth"
             },
             {
-              "name": "owner"
+              "name": "owner",
+              "quac:qgis_server_hidden": [
+                "wfs"
+              ]
             }
           ]
         }
@@ -259,7 +262,11 @@
                   "name": "site_id"
                 },
                 {
-                  "name": "contact"
+                  "name": "contact",
+                  "quac:qgis_server_hidden": [
+                    "wms",
+                    "wfs"
+                  ]
                 }
               ]
             }

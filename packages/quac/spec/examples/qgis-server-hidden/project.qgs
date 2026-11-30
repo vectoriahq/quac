@@ -1,0 +1,31 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Hidden from QGIS Server" version="3.44.8-Solothurn">
+  <title>Hidden from QGIS Server</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="parcels_1" name="Parcels" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Polygon" wkbType="MultiPolygon">
+      <id>parcels_1</id>
+      <datasource>./parcels_1.geojson</datasource>
+      <layername>Parcels</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="parcel_id"/>
+        <field configurationFlags="HideFromWfs" name="owner_phone"/>
+        <field configurationFlags="HideFromWms" name="valuation"/>
+        <field configurationFlags="HideFromWms|HideFromWfs" name="owner_email"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

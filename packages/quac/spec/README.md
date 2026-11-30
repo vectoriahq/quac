@@ -129,7 +129,7 @@ Written by: QGIS project. Experimental: the label is QUAC's own. Example: `"#077
 
 The map's logo is a link from the top-level Catalog with `rel: "icon"`, the [IANA link relation](https://www.iana.org/assignments/link-relations/link-relations.xhtml) that "refers to an icon representing the link's context", with its image's media type and the title `Logo`. STAC names no relation for a logo, and asks for IANA's relations to be reused where possible (STAC 1.1.0, `commons/links.md` § "Relation Types"); a Catalog cannot carry it as an asset, since a STAC Catalog lists none (STAC 1.1.0, `best-practices.md` § "Using Relation Types"). A second `icon` link carrying `quac:theme: "dark"`, titled `Logo for a dark theme`, is the logo shown in a dark theme. A reader with no dark logo shows the first in either theme.
 
-From a QGIS project's variables (**Project Properties → Variables**): `quac_logo` names the logo, and `quac_logo_dark` the one for a dark theme, each by a path relative to the project file, such as `images/logo.svg`. Each must end in `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp`, ignoring case. A value of any other form, such as an absolute path, an address, or a path that leaves the project's folder, writes nothing, and `quac_logo_dark` writes nothing without `quac_logo`. No variable is written into the catalogue. From the QGIS project producer the link names the file where the project names it, as a data asset does. The QUAC plugin for QGIS copies each file into the catalogue's folder, as `<project>.stac/logo.<extension>` and `logo-dark.<extension>`, and links the copy, so a folder holding only the catalogue still holds the logo. A catalogue QGIS Server serves links no logo, as it names no file.
+From a QGIS project's variables (**Project Properties → Variables**): `quac_logo` names the logo, and `quac_logo_dark` the one for a dark theme, each by a path relative to the project file, such as `images/logo.svg`. Each must end in `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp`, ignoring case. A value of any other form, such as an absolute path, an address, or a path that leaves the project's folder, writes nothing, and `quac_logo_dark` writes nothing without `quac_logo`. Each such variable is listed in `quac:logo_left_out`. No variable is written into the catalogue. From the QGIS project producer the link names the file where the project names it, as a data asset does. The QUAC plugin for QGIS copies each file into the catalogue's folder, as `<project>.stac/logo.<extension>` and `logo-dark.<extension>`, and links the copy, so a folder holding only the catalogue still holds the logo. A catalogue QGIS Server serves links no logo, as it names no file.
 
 Written by: QGIS project. Experimental: the variables are QUAC's own. Example: `{ "rel": "icon", "href": "./images/logo.svg", "type": "image/svg+xml", "title": "Logo" }`, and `{ "rel": "icon", "href": "./images/logo-dark.svg", "type": "image/svg+xml", "title": "Logo for a dark theme", "quac:theme": "dark" }`.
 
@@ -149,6 +149,22 @@ The source's layers the catalogue leaves out, in the source's order, so a reader
 Absent where nothing was left out. A layer the source leaves out of its WMS under **Exclude layers** is never listed, since its author kept it out of what the project publishes (§ The document). The QGIS project producer writes no `quac:left_out`: it leaves no layer out, and a layer whose data it cannot address, such as a table in a database, is a Collection with no data asset.
 
 Written by: the QUAC plugin for QGIS. Experimental. Example: `[{ "id": "assets_2", "title": "Assets", "reason": "not_a_file" }]`.
+
+### `quac:logo_left_out`
+
+The logo variables the source sets that write no `icon` link, so a reader can tell its user why no logo shows. A list of `{ variable, reason }`, the logo's before the dark logo's: `variable` is `quac_logo` or `quac_logo_dark`, the variable's name. Its value is never written, since it can be a path on the author's computer. `reason` is why it writes no link:
+
+| `reason` | The variable writes no link because |
+|---|---|
+| `not_an_image` | its value does not end in `.svg`, `.png`, `.jpg`, `.jpeg` or `.webp` |
+| `not_relative` | its value is an absolute path, a drive, a home folder or an address |
+| `outside_folder` | its value's `..` leaves the project's folder |
+| `not_read` | the logo's file could not be read |
+| `no_logo` | it is `quac_logo_dark`, and no logo is linked beside it |
+
+A variable is checked against the first three in that order. Absent where every logo variable set writes its link, and where neither is set; a blank variable is not set. `not_read` is written only by the QUAC plugin for QGIS, which copies each logo, and with it a dark logo left without its logo is `no_logo`. A catalogue QGIS Server serves writes none, as it links no logo.
+
+Written by: QGIS project, the QUAC plugin for QGIS. Experimental: the variables are QUAC's own. Example: `[{ "variable": "quac_logo_dark", "reason": "not_an_image" }]`.
 
 ### `quac:wfs_endpoint`, `quac:wfs_version` and `quac:wfs_output_formats`
 
@@ -531,9 +547,17 @@ Written by: QGIS project. Stable. Example: `{"not_null": "warn", "expression": {
 
 ### `quac:hidden`
 
-Written only as `true`: the source's form never shows the field. From a **Hidden** widget (`<editWidget type="Hidden">`). It is the form's widget, not QGIS Server's settings that hide a field from WMS or WFS.
+Written only as `true`: the source's form never shows the field. From a **Hidden** widget (`<editWidget type="Hidden">`). It is the form's widget, not QGIS Server's settings that hide a field from WMS or WFS (`quac:qgis_server_hidden`).
 
 Written by: QGIS project. Stable. Example: `true`.
+
+### `quac:qgis_server_hidden`
+
+The QGIS Server services that leave the field's values out: `wms`, for GetFeatureInfo and GetProjectSettings, and `wfs`, for DescribeFeatureType and GetFeature, `wms` first. An application that serves the layer's features itself leaves the field's values out of the same services, so it publishes no more than QGIS Server would. Absent where neither hides the field.
+
+From the **WMS** and **WFS** boxes of the field's **QGIS Server** settings on the Attributes Form tab: `HideFromWms` and `HideFromWfs` in the `configurationFlags` of the field's `<fieldConfiguration><field>`, joined by `|`, and in a project saved by QGIS 3.14 or older the `<attribute>` names under `<excludeAttributesWMS>` and `<excludeAttributesWFS>`, which QGIS still reads (`QgsVectorLayer::readSymbology`, `src/core/vector/qgsvectorlayer.cpp`). QGIS Server leaves a `wfs` field out of GetFeature (`src/server/services/wfs/qgswfsgetfeature.cpp`), but a WFS Transaction's Insert still sets it, as it maps each attribute it is given onto the layer's fields without the flag (`src/server/services/wfs/qgswfstransaction.cpp`, both `qgis/QGIS@master`, read 2026-11-30). So the field says what is served, not what may be written. A catalogue QGIS Server serves has no column for such a field.
+
+Written by: QGIS project. Stable. Example: `["wfs"]`.
 
 ### `quac:searchable`
 
@@ -671,3 +695,20 @@ From a QGIS **Attachment** widget, which QGIS registers as `ExternalResource`: i
 `naming` and the two sizes come from the project's settings for the field apps. `naming` is the expression QFieldSync sets for the field, the layer custom property `QFieldSync/attachment_naming` (or `QFieldSync/photo_naming`, from QFieldSync before 4.3), else the one the Mergin Maps plugin sets, the project entry `Mergin/PhotoNaming/<layer id>/<field name>`. The Mergin Maps app adds the file's extension to its expression's result, so that expression is written followed by `|| '.{extension}'`. `max_long_side` is QFieldSync's **Maximum image width/height**, `maximumImageWidthHeight` in the project's `qfieldsync` properties. `max_short_side` is the Mergin Maps plugin's **Photo quality**, the project entry `Mergin/PhotoQuality`: High, Medium and Low are 3000, 1500 and 1000 pixels, and Original writes none. Both sizes are written only for an image.
 
 Written by: QGIS project. Stable. Example: `{"viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension}'", "max_long_side": 2000, "max_short_side": 1500}`.
+
+### `quac:rules_left_out`
+
+The field's rules the catalogue leaves out, in the order the source was read, so a reader knows the column does not carry everything the source checks or fills. A list of `{ rule, text?, strength? }`:
+
+| `rule` | Left out | `text` |
+|---|---|---|
+| `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation or Attachment widget it read but could not carry | the widget's type, such as `RelationReference` |
+| `default` | a default value expression the producer cannot read, or one that names a field a QGIS Server catalogue hides | the expression |
+| `constraint` | a constraint expression the producer cannot read, or one that names a field a QGIS Server catalogue hides; `strength` is `enforced` or `warn`, as in `quac:constraints` | the expression |
+| `value_relation` | a Value Relation whose lookup layer has no Collection in the catalogue | none: the lookup can be a layer the source keeps out of what it publishes |
+
+`text` is written as the source wrote it, and left off where there is none or where it names a field a QGIS Server catalogue hides. A rule listed here is not also written in its own field: the column has no `quac:default`, constraint expression or `quac:value_relation` for it. A reader that checks new features from the catalogue alone treats an enforced `constraint`, a `value_relation` or a `widget` as a rule it cannot check, and so does `validateNewFeature`. A `warn` constraint refuses nothing, and a `default` changes what a field is filled with, not what it accepts.
+
+From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or an Attachment that picks a folder or several files; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions. The catalogue `generateServerStacCatalogue` gives for QGIS Server also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served.
+
+Written by: QGIS project, the QUAC plugin for QGIS. Experimental. Example: `[{ "rule": "constraint", "text": "array_length(string_to_array(\"species\", ',')) < 3", "strength": "enforced" }]`.

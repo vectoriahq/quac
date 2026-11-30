@@ -208,6 +208,29 @@ export interface TableColumn {
   'quac:control'?: 'buttons' | 'dropdown'
   /** Written only as `true`: the source's form puts the column's name above its value. */
   'quac:label_on_top'?: true
+  /**
+   * The QGIS Server services that leave the column's values out, `wms` before
+   * `wfs`. Written only where the source hides the column from one.
+   */
+  'quac:qgis_server_hidden'?: TableColumnServerService[]
+  /** The column's rules the catalogue leaves out, in the order the source was read. */
+  'quac:rules_left_out'?: TableColumnRuleLeftOut[]
+}
+
+/** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */
+export type TableColumnServerService = 'wms' | 'wfs'
+
+/**
+ * A rule of a column the catalogue leaves out: an edit `widget` it does not
+ * read, a `default` or `constraint` expression it cannot read, or a
+ * `value_relation` whose lookup is not in the catalogue. `text` is the
+ * widget's type, the expression or the lookup layer's name, and `strength` a
+ * constraint's.
+ */
+export interface TableColumnRuleLeftOut {
+  rule: 'widget' | 'default' | 'constraint' | 'value_relation'
+  text?: string
+  strength?: 'enforced' | 'warn'
 }
 
 /**

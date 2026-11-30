@@ -130,6 +130,8 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
 | Hidden widget | `quac:hidden` | [hidden](packages/quac/spec/examples/hidden/) |
+| QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |
+| A widget, default or constraint expression QUAC does not read, or a Value Relation whose lookup layer is not in the catalogue | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
 | UUID Generator widget | `quac:editable` and `quac:default` | |
 | Constraints | `quac:constraints` | [constraints](packages/quac/spec/examples/constraints/), [constraint-expression](packages/quac/spec/examples/constraint-expression/) |
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
@@ -179,6 +181,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Layout Manager: the print layouts, less those under QGIS Server's Exclude layouts | `quac:print_layouts` | [print-layouts](packages/quac/spec/examples/print-layouts/) |
 | Colors: the colour labelled Brand | `quac:brand_color` | [brand-color](packages/quac/spec/examples/brand-color/) |
 | Variables: `quac_logo` and `quac_logo_dark`, the logo and the logo for a dark theme | `icon` links and `quac:theme` | [logo](packages/quac/spec/examples/logo/) |
+| Variables: `quac_logo` or `quac_logo_dark` set to a value that writes no link | `quac:logo_left_out` | [logo-left-out](packages/quac/spec/examples/logo-left-out/) |
 
 **The field apps' QGIS plugins**, which save their settings in the project:
 

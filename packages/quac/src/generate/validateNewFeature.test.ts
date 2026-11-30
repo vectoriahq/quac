@@ -18,6 +18,40 @@ function layer(...columns: TableColumn[]): StacCollection {
 }
 
 describe('validateNewFeature', () => {
+  it('lists the rules a column says the catalogue left out, but not a default or a constraint that only warns', () => {
+    const collection = layer(
+      { name: 'kind', type: 'string', 'quac:rules_left_out': [{ rule: 'widget', text: 'Enumeration' }] },
+      { name: 'species', type: 'string', 'quac:rules_left_out': [{ rule: 'constraint', text: 'x', strength: 'enforced' }, { rule: 'constraint', strength: 'warn' }] },
+      { name: 'zone', type: 'string', 'quac:rules_left_out': [{ rule: 'value_relation' }] },
+      { name: 'planted', type: 'date', 'quac:rules_left_out': [{ rule: 'default', text: 'make_date(2020, 1, 1)' }] },
+      { name: 'later', type: 'string', 'quac:rules_left_out': [{ rule: 'a-rule-not-yet-named' } as unknown as { rule: 'widget' }] }
+    )
+    expect(validateNewFeature(collection, { kind: 'a', species: 'b', zone: 'c' })).toEqual({
+      problems: [],
+      unchecked: [
+        { field: 'kind', rule: 'widget' },
+        { field: 'species', rule: 'constraint-expression' },
+        { field: 'zone', rule: 'value-relation' },
+        { field: 'later', rule: 'left-out' }
+      ]
+    })
+  })
+
+  it('lists a rule once where the column both carries and leaves out one of its kind', () => {
+    const collection = layer({
+      name: 'species',
+      type: 'string',
+      'quac:constraints': { expression: { expression: '"species" <> \'\'', strength: 'enforced' } },
+      'quac:rules_left_out': [{ rule: 'constraint', strength: 'enforced' }]
+    })
+    expect(validateNewFeature(collection, { species: 'oak' }).unchecked).toEqual([{ field: 'species', rule: 'constraint-expression' }])
+  })
+
+  it('takes a value for a field QGIS Server hides, as its WFS Insert does', () => {
+    const collection = layer({ name: 'email', type: 'string', 'quac:qgis_server_hidden': ['wms', 'wfs'] })
+    expect(validateNewFeature(collection, { email: 'someone@example.test' })).toEqual({ problems: [], unchecked: [] })
+  })
+
   it('passes a feature whose values fit every field', () => {
     const collection = layer(
       { name: 'comment', type: 'string', 'quac:constraints': { not_null: 'enforced' } },
