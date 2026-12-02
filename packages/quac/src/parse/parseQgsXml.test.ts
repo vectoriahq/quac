@@ -84,6 +84,7 @@ describe('parseQgsXml — graffiti fixture', () => {
   it('extracts per-layer QGIS settings (display field, visibility, queryable, opacity, editable)', () => {
     const graffiti = project.layers.find((l) => l.name === 'Graffiti Reports')!
     expect(graffiti.displayField).toBe('location_description')
+    expect(graffiti.displayExpression).toBeNull()
     expect(graffiti.isVisible).toBe(true)
     expect(graffiti.queryable).toBe(true)
     expect(graffiti.opacity).toBeGreaterThan(0)

@@ -115,6 +115,14 @@ describe('generateServerStacCatalogue', () => {
     expect(hidden['quac:display_field']).toBeUndefined()
   })
 
+  it('drops the display expression where it uses a hidden field', () => {
+    const expression = (xml: string) => xml.replace('<previewExpression>"species"</previewExpression>', '<previewExpression>"tree_id" || \' \' || "species"</previewExpression>')
+    const plain = byId(serve(project({ edit: expression }))).get('Street trees')!
+    expect(plain['quac:display_expression']).toBe('"tree_id" || \' \' || "species"')
+    const hidden = byId(serve(project({ edit: (xml) => flag('species', 'HideFromWfs')(expression(xml)) }))).get('Street trees')!
+    expect(hidden['quac:display_expression']).toBeUndefined()
+  })
+
   it('drops each expression that uses a hidden field, and keeps the rest', () => {
     const forms = '<constraints><constraint field="planted" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="1"/></constraints>'
       + '<constraintExpressions><constraint field="planted" exp="&quot;species&quot; IS NOT NULL" desc=""/></constraintExpressions>'

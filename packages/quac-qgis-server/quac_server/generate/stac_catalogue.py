@@ -407,6 +407,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         license=metadata.license,
         temporal_interval=metadata.temporal_interval,
         display_field=layer.display_field,
+        display_expression=layer.display_expression,
         visibility_checked=layer.is_visible,
         editable=False if layer.data_source.kind in _IMAGE_KINDS else layer.editable,
         identifiable=layer.queryable,

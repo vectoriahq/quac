@@ -305,6 +305,8 @@ class LayerEntry:
     crs: Optional[str] = None
     data_source: DataSource = field(default_factory=lambda: DataSource(kind='unsupported', raw=''))
     display_field: Optional[str] = None
+    # The layer's Display Name where it is an expression other than one field, as written; None where it is blank or names one field.
+    display_expression: Optional[str] = None
     is_visible: bool = True
     queryable: bool = True
     opacity: float = 1

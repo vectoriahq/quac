@@ -36,6 +36,8 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The key a Collection takes for the expression whose value names each feature, where the display name is not one field.
+QUAC_DISPLAY_EXPRESSION_FIELD = 'quac:display_expression'
 
 QUAC_MUTUALLY_EXCLUSIVE_FIELD = 'quac:mutually_exclusive'
 
@@ -117,6 +119,8 @@ class NormalizedLayer:
     added_message: Optional[str] = None
     # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
     map_tip: Optional[str] = None
+    # The expression whose value names each feature, as the source wrote it, written as `quac:display_expression`.
+    display_expression: Optional[str] = None
     filters: list[CollectionFilter] = field(default_factory=list)
     # The fields the layer's form places, in its order, written as `quac:form_order`; None for a layer with no form layout.
     form_order: Optional[list[str]] = None
@@ -271,6 +275,8 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
 
     if layer.display_field:
         collection['quac:display_field'] = layer.display_field
+    if layer.display_expression:
+        collection[QUAC_DISPLAY_EXPRESSION_FIELD] = layer.display_expression
     if layer.visibility_checked is not None:
         collection['quac:visibility_checked'] = layer.visibility_checked
     if layer.editable is not None:

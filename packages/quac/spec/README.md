@@ -204,6 +204,12 @@ The field whose value names each feature. From a QGIS layer's Display Name where
 
 Written by: QGIS project, QGIS Server, ArcGIS. Stable, name under review. Example: `"species"`.
 
+#### `quac:display_expression`
+
+The QGIS expression whose value names each feature, where the source's display name is an expression other than a single field. From a QGIS layer's Display Name, in Layer Properties › Display, as the project saves it in `<previewExpression>`. A reader works it out for a feature as QGIS does, and where it cannot read the expression it names features as it would with no display name. A producer writes the expression as the source holds it and checks none of it. A Collection has `quac:display_field` or `quac:display_expression`, never both. A catalogue that leaves out a field a server hides leaves out an expression that uses one.
+
+Written by: QGIS project. Experimental. Example: `"\"tree_id\" || ' ' || \"species\""`.
+
 #### `quac:map_tip`
 
 The template of the card an application shows for a feature on the map: HTML holding QGIS expressions between `[%` and `%]`. A reader fills it in for a feature as QGIS does (`QgsExpression::replaceExpressionText`, `src/core/expression/qgsexpression.cpp`, `qgis/QGIS@master`, read 2026-11-30): each expression is replaced by its value for the feature as text, unescaped, and a NULL by nothing. A producer writes the template as the source holds it, unfilled, and checks none of it, so an application shows only the markup it can show safely and never runs a script the template holds. Absent, the application shows its own card.

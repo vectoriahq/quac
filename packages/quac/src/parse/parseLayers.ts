@@ -146,6 +146,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     wgs84Extent,
     dataSource,
     displayField: parseDisplayField(maplayer),
+    displayExpression: parseDisplayExpression(maplayer),
     // isVisible is set later by parseQgsXml after the layer tree is parsed,
     // since visibility flows from the layer-tree-layer's `checked` attribute
     // (and parent groups), not from the maplayer itself.
@@ -1201,11 +1202,30 @@ function readFieldVariables(maplayer: Element, prefix: string): Array<[string, s
  * return null.
  */
 function parseDisplayField(maplayer: Element): string | null {
-  const node = directChild(maplayer, 'previewExpression')
-  const text = node?.textContent?.trim()
+  const text = readPreviewExpression(maplayer)
   if (!text) return null
-  const match = /^"([^"]+)"$/.exec(text)
+  const match = SINGLE_FIELD.exec(text)
   return match ? match[1] : null
+}
+
+/** A display name that is one field in double quotes, such as `"species"`. */
+const SINGLE_FIELD = /^"([^"]+)"$/
+
+/** The layer's Display Name from `<previewExpression>`, trimmed, or null where it is blank. */
+function readPreviewExpression(maplayer: Element): string | null {
+  const text = directChild(maplayer, 'previewExpression')?.textContent?.trim()
+  return text ? text : null
+}
+
+/**
+ * Reads the layer's Display Name from `<previewExpression>` where it is an
+ * expression other than one field, such as `"asset_id" || ' ' || "site"`, as
+ * written. Null where it is blank or names one field, which `parseDisplayField`
+ * reads.
+ */
+function parseDisplayExpression(maplayer: Element): string | null {
+  const text = readPreviewExpression(maplayer)
+  return text && !SINGLE_FIELD.test(text) ? text : null
 }
 
 /**

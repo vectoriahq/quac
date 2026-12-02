@@ -215,6 +215,12 @@ export interface LayerEntry {
    */
   displayField: string | null
   /**
+   * The layer's Display Name where it is an expression other than one field,
+   * such as `"asset_id" || ' ' || "site"`, as written in `<previewExpression>`.
+   * Null or absent where it is blank or names one field (`displayField`).
+   */
+  displayExpression?: string | null
+  /**
    * Whether the layer is checked in the QGIS layer tree. Computed by
    * walking the parsed `layerTree` and propagating parent-group state
    * through to leaves. Defaults to true if the layer isn't in the tree.

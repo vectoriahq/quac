@@ -110,6 +110,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         crs=_parse_crs(maplayer),
         data_source=parse_data_source(datasource_text, provider_hint),
         display_field=_parse_display_field(maplayer),
+        display_expression=_parse_display_expression(maplayer),
         queryable=_parse_queryable(maplayer),
         opacity=_parse_opacity(maplayer),
         editable=maplayer.get('readOnly') != '1',
@@ -1029,6 +1030,12 @@ def _parse_display_field(maplayer: Element) -> Optional[str]:
         return None
     match = _SINGLE_FIELD.match(text)
     return match.group(1) if match else None
+
+
+def _parse_display_expression(maplayer: Element) -> Optional[str]:
+    """The layer's Display Name, as written, where it is an expression other than a single field in double quotes."""
+    text = direct_child_text(maplayer, 'previewExpression')
+    return text if text and not _SINGLE_FIELD.match(text) else None
 
 
 def _parse_queryable(maplayer: Element) -> bool:
