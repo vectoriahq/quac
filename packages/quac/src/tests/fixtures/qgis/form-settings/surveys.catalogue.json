@@ -146,7 +146,10 @@
           "quac:constraints": {
             "unique": "warn"
           },
-          "quac:duplicate_policy": "default"
+          "quac:duplicate_policy": "default",
+          "quac:form_section": [
+            "Site"
+          ]
         },
         {
           "name": "ref128",
@@ -166,7 +169,10 @@
             "value": "Unknown surveyor",
             "on_update": false
           },
-          "quac:reuse_last_value": true
+          "quac:reuse_last_value": true,
+          "quac:form_section": [
+            "Site"
+          ]
         },
         {
           "name": "visits",
@@ -184,14 +190,20 @@
             "step": 1,
             "precision": 0,
             "suffix": " visits"
-          }
+          },
+          "quac:form_section": [
+            "Site"
+          ]
         },
         {
           "name": "surveyed_on",
           "quac:constraints": {
             "not_null": "enforced"
           },
-          "quac:date_format": "dd.MM.yyyy"
+          "quac:date_format": "dd.MM.yyyy",
+          "quac:form_section": [
+            "Site"
+          ]
         },
         {
           "name": "logged_at",
@@ -224,6 +236,9 @@
           },
           "quac:visible_when": [
             "\"visits\" > 0"
+          ],
+          "quac:form_section": [
+            "Health"
           ]
         },
         {
@@ -235,7 +250,10 @@
             "on_update": false
           },
           "quac:reuse_last_value": true,
-          "quac:control": "dropdown"
+          "quac:control": "dropdown",
+          "quac:form_section": [
+            "Site"
+          ]
         },
         {
           "name": "notes",
@@ -244,6 +262,11 @@
           "quac:visible_when": [
             "\"visits\" > 0",
             "\"healthy\" = 'no'"
+          ],
+          "quac:form_section": [
+            "Health",
+            "When unhealthy",
+            "Notes"
           ]
         },
         {
@@ -256,6 +279,9 @@
           "quac:visible_when": [
             "aggregate('Site kinds', 'count', \"code\") > 0"
           ],
+          "quac:form_section": [
+            "Kind"
+          ],
           "quac:editable_when": "aggregate('Site kinds', 'count', \"code\") = 0"
         },
         {
@@ -265,6 +291,9 @@
           },
           "quac:visible_when": [
             "aggregate('Site kinds', 'count', \"code\") > 0"
+          ],
+          "quac:form_section": [
+            "Kind"
           ]
         },
         {
@@ -317,12 +346,19 @@
             "\"visits\" > 0",
             "\"healthy\" = 'no'"
           ],
+          "quac:form_section": [
+            "Health",
+            "When unhealthy"
+          ],
           "quac:editable_when": "\"visits\" > 0"
         },
         {
           "name": "remarks",
           "quac:visible_when": [
             "aggregate('Site kinds', 'count', \"code\") > 0"
+          ],
+          "quac:form_section": [
+            "Kind"
           ],
           "quac:editable_when": "\"healthy\"",
           "quac:rules_left_out": [

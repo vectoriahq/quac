@@ -553,6 +553,11 @@ export interface FormLayoutField {
    */
   visibleWhen: string[]
   /**
+   * The titles QGIS shows for the tabs and group boxes around the field,
+   * outermost first. Absent where it shows none.
+   */
+  section?: string[]
+  /**
    * The QGIS expression behind the field's data-defined Editable property:
    * the field is locked while it comes out false. A field-type property is the
    * field in double quotes, a static one `true` or `false`. Absent where the

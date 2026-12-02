@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:form_section"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

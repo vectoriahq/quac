@@ -11,7 +11,7 @@ import type { StacCollection, TableColumn } from '../model/Stac.ts'
 
 /**
  * QGIS's Drag and Drop Designer form, through to `quac:form_order`,
- * `quac:visible_when` and `quac:in_form` and back out again. The container and
+ * `quac:visible_when`, `quac:form_section` and `quac:in_form` and back out again. The container and
  * field elements carry the attributes QGIS writes (`QgsAttributeEditorContainer::saveConfiguration`
  * and `QgsAttributeEditorField::saveConfiguration`), as the `tablayout` form of
  * `tests/testdata/project_translation/points_translation.qgs` in `qgis/QGIS@master`
@@ -182,6 +182,48 @@ describe('a form that is not a Drag and Drop Designer form', () => {
   })
 })
 
+describe('quac:form_section', () => {
+  /** A container as QGIS writes it, with the kind and label attributes given and no expression. */
+  function boxXml(name: string, attributes: string, children: string): string {
+    return `<attributeEditorContainer columnCount="1" name="${name}" ${attributes} visibilityExpression="" visibilityExpressionEnabled="0">${children}</attributeEditorContainer>`
+  }
+
+  it('lists the titles of the tabs and group boxes around a field, outermost first', () => {
+    const collection = collectionFor('tablayout', containerXml('Site', 'Tab', NO_EXPRESSION, fieldXml('asset_id') + containerXml('Access', 'GroupBox', NO_EXPRESSION, fieldXml('notes'))) + fieldXml('condition'))
+
+    expect(column(collection, 'asset_id')['quac:form_section']).toEqual(['Site'])
+    expect(column(collection, 'notes')['quac:form_section']).toEqual(['Site', 'Access'])
+    expect(column(collection, 'condition')['quac:form_section']).toBeUndefined()
+    expect(readCollectionFormLayout(collection)?.fields.find((field) => field.name === 'notes')?.section).toEqual(['Site', 'Access'])
+  })
+
+  it('leaves out a group box whose label is hidden, a row, a tab inside another container and a blank name', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Hidden', 'groupBox="1" type="GroupBox" showLabel="0"', fieldXml('asset_id'))
+      + boxXml('Line', 'groupBox="0" type="Row" showLabel="1"', fieldXml('condition'))
+      + boxXml('Outer', 'groupBox="1" type="GroupBox" showLabel="1"', boxXml('Inner', 'groupBox="0" type="Tab" showLabel="1"', fieldXml('notes')))
+      + boxXml('  ', 'groupBox="1" type="GroupBox" showLabel="1"', fieldXml('repair_notes')))
+
+    expect(column(collection, 'asset_id')['quac:form_section']).toBeUndefined()
+    expect(column(collection, 'condition')['quac:form_section']).toBeUndefined()
+    expect(column(collection, 'notes')['quac:form_section']).toEqual(['Outer'])
+    expect(column(collection, 'repair_notes')['quac:form_section']).toBeUndefined()
+  })
+
+  it('reads a container\'s kind from groupBox without a type, and from its place without either', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Legacy tab', 'groupBox="0"', fieldXml('asset_id') + boxXml('Nested', '', fieldXml('notes')) + boxXml('Legacy nested tab', 'groupBox="0"', fieldXml('condition')))
+      + boxXml('Bare', '', fieldXml('repair_notes'))
+      + boxXml('Odd', 'type="Card" showLabel="yes"', fieldXml('removed_on')))
+
+    expect(column(collection, 'asset_id')['quac:form_section']).toEqual(['Legacy tab'])
+    expect(column(collection, 'notes')['quac:form_section']).toEqual(['Legacy tab', 'Nested'])
+    expect(column(collection, 'condition')['quac:form_section']).toEqual(['Legacy tab'])
+    expect(column(collection, 'repair_notes')['quac:form_section']).toEqual(['Bare'])
+    expect(column(collection, 'removed_on')['quac:form_section']).toBeUndefined()
+  })
+})
+
 describe('readCollectionFormLayout', () => {
   it('round trips the order, the chains and the unplaced columns', () => {
     const collection = collectionFor('tablayout', fieldXml('notes') + REPAIR_BOX + fieldXml('asset_id'))
@@ -189,7 +231,7 @@ describe('readCollectionFormLayout', () => {
     expect(readCollectionFormLayout(collection)).toEqual({
       fields: [
         { name: 'notes', visibleWhen: [] },
-        { name: 'repair_notes', visibleWhen: ['"condition" = \'P\''] },
+        { name: 'repair_notes', visibleWhen: ['"condition" = \'P\''], section: ['Repair'] },
         { name: 'asset_id', visibleWhen: [] }
       ],
       unplaced: ['condition', 'removed_on']
@@ -211,8 +253,8 @@ describe('readCollectionFormLayout', () => {
     const collection = {
       'quac:form_order': ['a', 3, '  ', 'a', 'b', 'c'],
       'table:columns': [
-        { name: 'a', 'quac:visible_when': ['x = 1', '', 7, '  y = 2  '] },
-        { name: 'b', 'quac:visible_when': 'x = 1' },
+        { name: 'a', 'quac:visible_when': ['x = 1', '', 7, '  y = 2  '], 'quac:form_section': [' Site ', '', 4] },
+        { name: 'b', 'quac:visible_when': 'x = 1', 'quac:form_section': [''] },
         { name: 'c', 'quac:in_form': false },
         { name: 'd', 'quac:in_form': false },
         { name: 'e', 'quac:in_form': true },
@@ -222,7 +264,7 @@ describe('readCollectionFormLayout', () => {
 
     expect(readCollectionFormLayout(collection)).toEqual({
       fields: [
-        { name: 'a', visibleWhen: ['x = 1', 'y = 2'] },
+        { name: 'a', visibleWhen: ['x = 1', 'y = 2'], section: ['Site'] },
         { name: 'b', visibleWhen: [] },
         { name: 'c', visibleWhen: [] }
       ],

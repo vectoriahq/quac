@@ -645,7 +645,8 @@ def _derive_table_columns(
     `quac:range`, `quac:date_format`, `quac:color` and `quac:label_on_top`,
     the icon and control its layer variables name as `quac:icon` and
     `quac:control`, and where the layer has a Drag and Drop Designer form,
-    `quac:in_form`, `quac:visible_when` and `quac:editable_when`, then the
+    `quac:in_form`, `quac:visible_when`, `quac:form_section` and
+    `quac:editable_when`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
     rules the Collection leaves out as `quac:rules_left_out`.
     """
@@ -689,6 +690,8 @@ def _derive_table_columns(
                 column['quac:in_form'] = False
             elif placed.visible_when:
                 column['quac:visible_when'] = list(placed.visible_when)
+            if placed is not None and placed.section:
+                column['quac:form_section'] = list(placed.section)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
         hidden_from = [service for service, names in (('wms', server_hidden_fields.wms), ('wfs', server_hidden_fields.wfs)) if name in names] if server_hidden_fields is not None else []

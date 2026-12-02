@@ -24,6 +24,9 @@
           "name": "removal_reason",
           "quac:visible_when": [
             "\"status\" = 'Removed'"
+          ],
+          "quac:form_section": [
+            "Removal"
           ]
         }
       ]

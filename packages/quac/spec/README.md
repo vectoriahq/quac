@@ -367,7 +367,7 @@ Written by: QGIS project. Stable. Example: `{"area_unit": "ha", "distance_unit":
 
 The names of the fields the source's form layout places, in the layout's order. A column not listed is left out of the form and carries `quac:in_form: false`. Absent, the form places every field.
 
-From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute only their visibility expressions, in `quac:visible_when`. Relation, action, text, HTML, QML and spacer elements, titles, columns and label styles are not read.
+From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute their visibility expressions, in `quac:visible_when`, and the titles the form shows, in `quac:form_section`. Relation, action, text, HTML, QML and spacer elements, columns and label styles are not read.
 
 Written by: QGIS project. Stable. Example: `["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"]`.
 
@@ -612,6 +612,12 @@ Written by: QGIS project. Stable. Example: `true`.
 The QGIS expressions that decide whether the form shows the field, outermost container first, each as QGIS wrote it. The field shows while all are true. Written only for a field inside a Drag and Drop Designer container whose `visibilityExpressionEnabled` is non-zero and whose expression is not blank, as `QgsAttributeEditorContainer::loadConfiguration` reads them. An expression is kept whether or not a reader can evaluate it.
 
 Written by: QGIS project. Stable. Example: `["\"status\" <> 'Healthy'", "\"heritage\" IS NULL"]`.
+
+### `quac:form_section`
+
+The titles the source's form shows for the tabs and group boxes around the field, outermost first, so a reader can head each run of fields as the form does. Written only for a field a Drag and Drop Designer form places inside a container that shows a title. QGIS shows a top-level tab's name on its tab, and a group box's name as its title unless the group box's **Show label** is off (`showLabel` reads as `0`). It shows no title for a row, or for a tab inside another container (`QgsAttributeForm::init` and `createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, `qgis/QGIS@master`, read 2026-12-02). A container's kind is its `type` (`Tab`, `GroupBox` or `Row`, any other value a group box); without one, its `groupBox`; without either, a tab at the top level and a group box inside another container (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`). A blank name shows no title.
+
+Written by: QGIS project. Stable. Example: `["Site", "Access"]`.
 
 ### `quac:in_form`
 

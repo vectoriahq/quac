@@ -179,6 +179,9 @@
       "quac:label_on_top": true,
       "quac:visible_when": [
         "\"condition\" = 'D'"
+      ],
+      "quac:form_section": [
+        "Removal"
       ]
     }
   ]

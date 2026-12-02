@@ -660,6 +660,15 @@
             "minLength": 1
           }
         },
+        "quac:form_section": {
+          "description": "The titles the source's form shows for the tabs and group boxes around the field, outermost first. Written from a Drag and Drop Designer form, for a placed field inside a top-level tab, or a group box that shows its title.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "quac:in_form": {
           "description": "The source's form layout does not place the field, so its form leaves the field out. Written from a Drag and Drop Designer form that does not list it.",
           "const": false

@@ -1168,11 +1168,13 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  from QGIS's Not searchable in the Fields tab
  * - **quac:color**  that the field holds a colour, when QGIS's Color edit
  *                  widget declares one
- * - **quac:visible_when** / **quac:in_form** / **quac:editable_when**
+ * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
+ *   **quac:form_section**
  *                  the expressions that decide whether the form shows the
- *                  field, that the form layout does not place it, and the
- *                  expression that locks it while false, from
- *                  QGIS's Drag and Drop Designer
+ *                  field, that the form layout does not place it, the
+ *                  expression that locks it while false, and the titles of
+ *                  the tabs and group boxes around it, from QGIS's Drag and
+ *                  Drop Designer
  * - **quac:icon**   the address of the icon drawn beside the field's name,
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
@@ -1286,6 +1288,7 @@ function deriveTableColumns(
       const placed = placedFields.get(name)
       if (!placed) column['quac:in_form'] = false
       else if (placed.visibleWhen.length > 0) column['quac:visible_when'] = [...placed.visibleWhen]
+      if (placed?.section?.length) column['quac:form_section'] = [...placed.section]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
     }
     const hiddenFrom: TableColumnServerService[] = []

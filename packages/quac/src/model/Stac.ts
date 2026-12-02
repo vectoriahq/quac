@@ -188,6 +188,12 @@ export interface TableColumn {
    * containers with an enabled visibility expression.
    */
   'quac:visible_when'?: string[]
+  /**
+   * The titles the source's form shows for the tabs and group boxes around the
+   * column, outermost first. Written only for a placed column inside one that
+   * shows a title.
+   */
+  'quac:form_section'?: string[]
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
   /** Written only as `true`: the column holds a colour. */
