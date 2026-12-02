@@ -61,6 +61,7 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   substr: [2, 3],
   replace: [3, 3],
   current_value: [1, 1],
+  represent_value: [1, 1],
   to_int: [1, 1],
   to_string: [1, 1],
   lpad: [2, 3],
@@ -379,6 +380,12 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * the expression where there is no form, which gives NULL (a label, a style
  * rule). A constraint or a default value is not read when it calls it.
  *
+ * `represent_value` is read only where the caller says `representValue`, and
+ * only with one argument, a field, as in `represent_value("type")`: the caller
+ * then gives each call the label the field's widget shows for the record's
+ * value, such as a Value Map's description (a map tip). QGIS also takes a
+ * value and a field's name, `represent_value('3', 'type')`, which is not read.
+ *
  * `$area`, `$length` and `$perimeter` are read only where the caller says
  * `geometry`: `true` reads their shape alone, as the project reader does before
  * the units are known, and the project's `MeasureFactors` read them in those
@@ -421,7 +428,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -436,6 +443,8 @@ export function readQgisExpression(
   const parsed = { node: withoutCoordinates(read.node) }
   if (findCalls(parsed.node, ...FEATURE_COORDINATES, 'transform', 'layer_property').length > 0) return null
   if (!options.currentValue && findCalls(parsed.node, 'current_value').length > 0) return null
+  const representValueCalls = findCalls(parsed.node, 'represent_value')
+  if (representValueCalls.length > 0 && (!options.representValue || !representValueCalls.every((call) => call.args[0]?.kind === 'field'))) return null
   if (!options.variables && findVariables(parsed.node).length > 0) return null
   if (!findCalls(parsed.node, ...POINT_PARTS).every((call) => isVariable(call.args[0]))) return null
   const aggregateCalls = findCalls(parsed.node, ...AGGREGATES)
@@ -940,7 +949,7 @@ function lookupArguments(call: ExpressionNode & { kind: 'call' }): Record<string
 
 /** An expression over the target's own fields: no read of another layer, form, shape or variable. */
 function readsTargetFieldsOnly(node: ExpressionNode): boolean {
-  return findCalls(node, ...LOOKUPS, ...PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
+  return findCalls(node, ...LOOKUPS, ...PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
     && findVariables(node).length === 0
 }
 
