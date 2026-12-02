@@ -109,6 +109,7 @@ def leak_failures(catalogue: dict[str, Any], project_text: str, server_address: 
                 failures.append(f'the hidden field {column["name"]!r} is a column of {name!r}')
         if collection.get('quac:display_field') in hidden:
             failures.append(f'the hidden field {collection["quac:display_field"]!r} is the display field of {name!r}')
+        failures += [f'the display expression of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(collection.get('quac:display_expression') or '', field)]
         failures += [f'the hidden field {field!r} is in the primary key of {name!r}' for field in collection.get('quac:primary_key') or [] if field in hidden]
         for text in _strings(collection.get('quac:locks', {})):
             failures += [f'a lock of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(text, field)]

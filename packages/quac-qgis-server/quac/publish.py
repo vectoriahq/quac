@@ -505,6 +505,8 @@ def plan_publication(
             collection['table:columns'] = kept
             if str(collection.get('quac:display_field')) in hidden:
                 collection.pop('quac:display_field', None)
+            if _mentions_any(collection.get('quac:display_expression'), hidden):
+                collection.pop('quac:display_expression', None)
             primary_key = primary_key_of(kept, types)
             if primary_key:
                 collection['quac:primary_key'] = primary_key

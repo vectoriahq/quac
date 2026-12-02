@@ -148,6 +148,7 @@
       "license": "other",
       "extent": { "spatial": { "bbox": [[-180, -90, 180, 90]] }, "temporal": { "interval": [[null, null]] } },
       "links": [],
+      "quac:display_expression": "\"inspected\" || ' ' || \"inspector\"",
       "quac:arcgis_not_shown": "not-a-feature-layer",
       "quac:related_to": [
         {

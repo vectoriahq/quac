@@ -83,6 +83,13 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
 
 /**
+ * The key a Collection takes for the QGIS expression whose value names each
+ * feature, where the source's display name is an expression rather than one
+ * field (`quac:display_field`).
+ */
+export const QUAC_DISPLAY_EXPRESSION_FIELD = 'quac:display_expression'
+
+/**
  * The key a Collection takes for the area and distance units its source gives
  * `$area`, `$length` and `$perimeter` in: `{ area_unit, distance_unit }`, each
  * the name QGIS saves.
@@ -230,6 +237,8 @@ export interface NormalizedLayer {
   /** Temporal range the source declares; falls back to the open interval when absent. */
   temporalInterval?: [string | null, string | null] | null
   displayField: string | null
+  /** Emitted as `quac:display_expression`: the expression whose value names each feature, as the source wrote it. */
+  displayExpression?: string | null
   /**
    * Whether the source has this layer switched on. Records the project author's
    * intent, so a source that declares none of it — a bare WFS service or a
@@ -491,6 +500,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   // directly on the Collection (not under summaries) since they're single
   // values per layer, not facet ranges.
   if (layer.displayField) collection['quac:display_field'] = layer.displayField
+  if (layer.displayExpression) collection[QUAC_DISPLAY_EXPRESSION_FIELD] = layer.displayExpression
   if (layer.visibilityChecked !== null) collection['quac:visibility_checked'] = layer.visibilityChecked
   if (layer.editable !== null) collection['quac:editable'] = layer.editable
   if (layer.identifiable != null) collection['quac:identifiable'] = layer.identifiable
@@ -747,6 +757,16 @@ export function readCatalogueInitialView(catalog: StacCatalog): NormalizedBbox |
 /** The field the source nominates as the layer's title attribute. */
 export function readCollectionDisplayField(collection: StacCollection): string | null {
   return readNonBlank(collection['quac:display_field'])
+}
+
+/**
+ * The QGIS expression whose value names each feature (`quac:display_expression`),
+ * as the source wrote it, or null where it gives none. The application works
+ * it out for a feature, as far as it reads the expression.
+ */
+export function readCollectionDisplayExpression(collection: StacCollection | null | undefined): string | null {
+  const expression = collection?.[QUAC_DISPLAY_EXPRESSION_FIELD]
+  return typeof expression === 'string' && expression.trim() !== '' ? expression : null
 }
 
 /**

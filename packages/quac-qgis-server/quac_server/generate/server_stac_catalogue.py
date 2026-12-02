@@ -254,6 +254,8 @@ def _serve_collection(source: dict[str, Any], context: _ServeContext) -> dict[st
 
     if str(collection.get('quac:display_field')) in hidden:
         collection.pop('quac:display_field', None)
+    if _mentions_any(collection.get('quac:display_expression'), hidden):
+        collection.pop('quac:display_expression', None)
     _serve_locks(collection, hidden)
     _serve_columns(collection, hidden, context, layer_id)
     return collection

@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -271,7 +271,8 @@ export interface HiddenFieldContext {
 /**
  * A layer's Collection with every mention of the fields it hides from WMS or
  * WFS dropped, as QGIS Server leaves them out of what it serves: its columns,
- * its form order, its preset filters, its display field, a style's categorised
+ * its form order, its preset filters, its display field and display
+ * expression, a style's categorised
  * field, a relation joined on a hidden field, and any expression that uses one.
  * A lock whose expression uses one becomes `true`, and a field editable only
  * while such an expression holds becomes read-only, so that hiding a field
@@ -289,6 +290,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   const collection: StacCollection = { ...source }
   const hidden = new Set(context.hiddenOf(layerId))
   if (hidden.has(String(collection['quac:display_field']))) delete collection['quac:display_field']
+  if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
   serveRelations(collection, hidden, context)

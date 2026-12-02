@@ -145,6 +145,8 @@ def _apply_to_collection(collection: dict[str, Any], answer: LayerAnswer) -> dic
                 collection.pop('table:columns', None)
             if collection.get('quac:display_field') in hidden:
                 del collection['quac:display_field']
+            if _mentions_any(collection.get('quac:display_expression'), hidden):
+                del collection['quac:display_expression']
             # Part of a key identifies nothing, so a key with a field they may not see is left out whole.
             if any(name in hidden for name in collection.get('quac:primary_key') or []):
                 del collection['quac:primary_key']

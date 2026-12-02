@@ -230,6 +230,11 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:display_expression": {
+          "description": "The QGIS expression whose value names each feature, such as in a list of features. Written from a QGIS layer's Display Name where it is an expression other than one field.",
+          "type": "string",
+          "minLength": 1
+        },
         "quac:visibility_checked": {
           "description": "Whether the layer opens switched on. Written from the tick beside a layer in a QGIS project's layers panel, or from an ArcGIS Web Map layer's visibility. Absent means that the layer opens on.",
           "type": "boolean"

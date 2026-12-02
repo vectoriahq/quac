@@ -158,6 +158,8 @@ export {
   readCatalogueLogoLeftOut,
   QUAC_LOGO_LEFT_OUT_FIELD,
   readCollectionDisplayField,
+  readCollectionDisplayExpression,
+  QUAC_DISPLAY_EXPRESSION_FIELD,
   readCollectionEditable,
   readCollectionFieldAliases,
   readCollectionFieldComments,

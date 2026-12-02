@@ -743,6 +743,7 @@ function qgsLayerToNormalized(
     providers: buildLayerProviders(layer),
     temporalInterval: metadata.temporalInterval,
     displayField: layer.displayField,
+    displayExpression: layer.displayExpression,
     visibilityChecked: layer.isVisible,
     // An image layer has no features to edit. An ArcGIS layer keeps the
     // project's own Read-only tick: whether edits are written back to the

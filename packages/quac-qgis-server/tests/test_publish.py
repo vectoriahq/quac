@@ -907,6 +907,17 @@ class AnExport(unittest.TestCase):
         self.assertIn('The relation Sales of Sales was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
         self.assertNotIn('example-secret', json.dumps(documents(publication)))
 
+    def test_leaves_a_display_expression_that_uses_an_excluded_field_out_of_a_copy(self) -> None:
+        def with_expression(layer_xml: str) -> str:
+            return layer_xml.replace('<previewExpression>"owner"</previewExpression>', '<previewExpression>"id" || \' \' || "owner"</previewExpression>')
+
+        owners = with_expression(database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'HideFromWfs'}))
+        sales = with_expression(database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'}))
+        project = project_xml({}, [owners, sales], top=(('owners_5', 'Owners'), ('sales_7', 'Sales')))
+        publication = copy_plan(project, copies=every_copy('owners_5', 'sales_7'))
+        self.assertNotIn('quac:display_expression', collection(publication, 'owners_5')[1])
+        self.assertEqual(collection(publication, 'sales_7')[1]['quac:display_expression'], '"id" || \' \' || "owner"')
+
     def test_records_how_each_copy_was_made(self) -> None:
         made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied.'}
         copies = {layer_id: [publish.CopiedData(f'Parks.stac/data/{layer_id}.parquet', 4096, '1220' + 'ab' * 32, '2026-11-20T01:02:03Z', made)] for layer_id in PARKS_LAYERS}
