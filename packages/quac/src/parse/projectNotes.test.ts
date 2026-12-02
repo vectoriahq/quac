@@ -82,12 +82,12 @@ describe('parseQgsXml notes', () => {
 
   it('notes each setting the catalogue does not carry, and none it does', () => {
     expect(project.notes).toEqual([
-      { layerId: 'sites', layerName: 'Sites', field: 'parent', reason: 'widget', text: 'RelationReference' },
       { layerId: 'sites', layerName: 'Sites', field: 'folder', reason: 'widget', text: 'ExternalResource' },
       { layerId: 'sites', layerName: 'Sites', field: 'surveyed', reason: 'default', text: 'my_python_function("kind")' },
       { layerId: 'sites', layerName: 'Sites', field: 'note', reason: 'constraint', text: 'my_python_function("note")' },
       { layerId: 'kinds', layerName: 'Kinds', field: null, reason: 'source', text: 'postgres' },
       { layerId: 'sites', layerName: 'Sites', field: 'owner', reason: 'value-relation', text: 'Owners' },
+      { layerId: 'sites', layerName: 'Sites', field: 'parent', reason: 'widget', text: 'RelationReference' },
       { layerId: 'sites', layerName: 'Sites', field: null, reason: 'relation', text: 'Parcel of site' },
       { layerId: 'sites', layerName: 'Sites', field: 'no_such_field', reason: 'filter', text: null },
       { layerId: 'sites', layerName: 'Sites', field: 'note', reason: 'filter', text: 'Text' }

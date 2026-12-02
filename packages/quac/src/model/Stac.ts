@@ -153,6 +153,8 @@ export interface TableColumn {
   'quac:attachment'?: TableColumnAttachment
   /** Declares that the column's choices are the records of another Collection of the same catalogue. */
   'quac:value_relation'?: TableColumnValueRelation
+  /** Declares that the column is filled by picking a feature of the parent Collection under one of this Collection's relations. */
+  'quac:relation_reference'?: TableColumnRelationReference
   /** Written only as `false`: the source shows the column but does not let anyone change it. */
   'quac:editable'?: false
   /** A value the column is filled with on its own. */
@@ -259,6 +261,21 @@ export interface TableColumnValueRelation {
   order_field?: string
   /** Written only as `true`: the order is reversed. */
   descending?: true
+}
+
+/**
+ * A column filled by picking one of the parent's features under a relation
+ * this Collection declares in `quac:related_to`. The picked feature's values
+ * of the relation's parent fields fill its child fields, and the feature is
+ * shown by the parent Collection's `quac:display_field`.
+ */
+export interface TableColumnRelationReference {
+  /** The `id` of the relation, among this Collection's `quac:related_to`. */
+  relation: string
+  /** Written only as `true`: the field may be left without a parent. */
+  allow_null?: true
+  /** A QGIS expression narrowing the parent's features. */
+  filter?: string
 }
 
 /**

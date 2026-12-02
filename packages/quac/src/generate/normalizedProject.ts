@@ -7,7 +7,7 @@ import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
 import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -916,6 +916,30 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
     }
   }
   return relations
+}
+
+/**
+ * Each column's `quac:relation_reference`, keyed by field name — the
+ * counterpart of the write in `stacCatalogue.ts`. A column declaring none is
+ * absent from the result, as is one naming no relation or a relation the
+ * Collection's `quac:related_to` does not declare.
+ */
+export function readCollectionFieldRelationReferences(collection: StacCollection): Record<string, TableColumnRelationReference> {
+  const declaredRelations = new Set(readCollectionRelatedTo(collection).map((relation) => relation.id))
+  const references = nameRecord<TableColumnRelationReference>()
+  for (const [name, column] of declaredColumns(collection)) {
+    const entry = readObject(column['quac:relation_reference'])
+    if (!entry) continue
+    const relation = readTrimmedString(entry.relation)
+    if (!relation || !declaredRelations.has(relation)) continue
+    const filter = readTrimmedString(entry.filter)
+    references[name] = {
+      relation,
+      ...(entry.allow_null === true ? { allow_null: true as const } : {}),
+      ...(filter ? { filter } : {})
+    }
+  }
+  return references
 }
 
 /**

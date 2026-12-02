@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..model.qgs_project import FieldValueRelation, LayerEntry, PresetFilter, QgsRelation
+from ..model.qgs_project import FieldRelationReference, FieldValueRelation, LayerEntry, PresetFilter, QgsRelation
 
 
 def find_value_relation_lookup(widget: FieldValueRelation, layers: list[LayerEntry], layers_by_id: dict[str, LayerEntry]) -> Optional[LayerEntry]:
@@ -22,6 +22,29 @@ def find_value_relation_lookup(widget: FieldValueRelation, layers: list[LayerEnt
     if found is not None:
         return found
     return next((candidate for candidate in layers if candidate.name == widget.layer_name), None)
+
+
+def find_relation_reference_relation(
+    layer_id: str,
+    field: str,
+    widget: FieldRelationReference,
+    relations: list[QgsRelation],
+    layers_by_id: dict[str, LayerEntry],
+) -> Optional[QgsRelation]:
+    """
+    The relation a Relation Reference widget offers the parent features of:
+    among the project's relations joining this field of this layer to a parent
+    the project holds, the one whose id the widget names, and otherwise the
+    first, as QGIS falls back to the first relation referencing the field.
+    None where no such relation exists.
+    """
+    joining = [
+        relation for relation in relations
+        if relation.child_layer_id == layer_id
+        and is_relation_in_project(relation, layers_by_id)
+        and any(pair.child_field == field for pair in relation.field_pairs)
+    ]
+    return next((relation for relation in joining if relation.id == widget.relation_id), joining[0] if joining else None)
 
 
 def is_relation_in_project(relation: QgsRelation, layers_by_id: dict[str, LayerEntry]) -> bool:

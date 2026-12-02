@@ -156,6 +156,12 @@
           "parent_collection_id": "trees",
           "fields": [{ "parent": "tree_id", "child": "tree_id" }]
         }
+      ],
+      "table:columns": [
+        {
+          "name": "tree_id",
+          "quac:relation_reference": { "relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020" }
+        }
       ]
     },
     {

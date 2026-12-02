@@ -93,6 +93,20 @@ class FieldValueRelation:
     descending: bool
 
 
+@dataclass
+class FieldRelationReference:
+    """
+    A field's Relation Reference widget, as far as `quac:relation_reference`
+    reads it: the relation it names (empty where it names none), whether it
+    offers a blank (None where the widget does not say), and the expression
+    narrowing the parent's features.
+    """
+
+    relation_id: str
+    allow_null: Optional[bool]
+    filter_expression: str
+
+
 # A fixed default, typed as QGIS's expression parser reads the literal: text, a number, true or false, or None for NULL.
 FieldFixedValue = Union[str, int, float, bool, None]
 
@@ -299,6 +313,7 @@ class LayerEntry:
     field_aliases: dict[str, str] = field(default_factory=dict)
     field_value_maps: dict[str, list[FieldValueMapEntry]] = field(default_factory=dict)
     field_value_relations: dict[str, FieldValueRelation] = field(default_factory=dict)
+    field_relation_references: dict[str, FieldRelationReference] = field(default_factory=dict)
     resource_metadata: LayerResourceMetadata = field(default_factory=LayerResourceMetadata)
     scale_range: Optional[LayerScaleRange] = None
     locks: dict[str, EditLock] = field(default_factory=dict)

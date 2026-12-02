@@ -34,6 +34,7 @@ from ..model.qgs_project import (
     FieldFixedValue,
     FieldRuleLeftOut,
     FieldValueMapEntry,
+    FieldRelationReference,
     FieldValueRelation,
     LayerEntry,
     LayerResourceMetadata,
@@ -121,6 +122,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         is_private=_parse_private(maplayer),
         legend_image=_parse_legend_image(maplayer),
         field_value_relations=field_value_relations,
+        field_relation_references=_parse_field_relation_references(maplayer),
         field_attachments=field_attachments,
         field_edit_rules=field_edit_rules,
         field_rules_left_out=left_out,
@@ -137,7 +139,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
 
 
 # The edit widgets whose settings a Collection carries, by the type QGIS saves in `<editWidget type>`; an empty type is a field with no widget set.
-_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'})
+_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'})
 
 
 def _note_unread_widgets(
@@ -363,6 +365,35 @@ def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelat
             order_by='value' if by_value else 'field' if order_field else 'key',
             order_field=None if by_value else order_field,
             descending=_read_flag(options, 'OrderByDescending'),
+        )
+    return result
+
+
+def _parse_field_relation_references(maplayer: Element) -> dict[str, FieldRelationReference]:
+    """
+    Each field's Relation Reference widget, keyed by field name, from the
+    layer's own `<fieldConfiguration><field><editWidget type="RelationReference">`:
+    `Relation`, `AllowNULL`, None where the widget does not set it, and
+    `FilterExpression`. Every such widget is read; the catalogue finds its
+    relation and its blank. Where `<field>`s share a name, the first that
+    gives a widget decides it.
+    """
+    result: dict[str, FieldRelationReference] = {}
+    field_config = direct_child(maplayer, 'fieldConfiguration')
+    if field_config is None:
+        return result
+    for node in field_config:
+        name = node.get('name') if node.tag == 'field' else None
+        if not name or name in result:
+            continue
+        edit_widget = direct_child(node, 'editWidget')
+        if edit_widget is None or edit_widget.get('type') != 'RelationReference':
+            continue
+        options = _read_option_map(edit_widget)
+        result[name] = FieldRelationReference(
+            relation_id=_read_trimmed_option(options, 'Relation') or '',
+            allow_null=_read_flag(options, 'AllowNULL') if 'AllowNULL' in options else None,
+            filter_expression=_read_trimmed_option(options, 'FilterExpression') or '',
         )
     return result
 

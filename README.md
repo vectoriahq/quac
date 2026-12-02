@@ -124,6 +124,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Label on top | `quac:label_on_top` | [label-on-top](packages/quac/spec/examples/label-on-top/) |
 | Value Map widget | `quac:values` | [value-map](packages/quac/spec/examples/value-map/) |
 | Value Relation widget | `quac:value_relation` | [value-relation](packages/quac/spec/examples/value-relation/) |
+| Relation Reference widget | `quac:relation_reference` | [relation-reference](packages/quac/spec/examples/relation-reference/) |
 | Range widget | `quac:range` | [range](packages/quac/spec/examples/range/) |
 | Checkbox widget | `quac:checkbox` | [checkbox](packages/quac/spec/examples/checkbox/) |
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
@@ -131,7 +132,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
 | Hidden widget | `quac:hidden` | [hidden](packages/quac/spec/examples/hidden/) |
 | QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |
-| A widget, default or constraint expression QUAC does not read, or a Value Relation whose lookup layer is not in the catalogue | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
+| A widget, default or constraint expression QUAC does not read, a Value Relation whose lookup layer is not in the catalogue, or a Relation Reference with no relation for its field | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
 | UUID Generator widget | `quac:editable` and `quac:default` | |
 | Constraints | `quac:constraints` | [constraints](packages/quac/spec/examples/constraints/), [constraint-expression](packages/quac/spec/examples/constraint-expression/) |
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |

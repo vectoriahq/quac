@@ -23,13 +23,13 @@ import { buildXyzLink } from '../model/stacXyz.ts'
 import { brandColorOf } from '../parse/parseBrandColour.ts'
 import { safeName } from './splitCatalogue.ts'
 import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '../parse/geometrySiblings.ts'
-import { findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
+import { findRelationReferenceRelation, findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
 import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 /**
@@ -243,6 +243,7 @@ function qgsProjectToNormalized(
     styleFiles,
     relationsByChildLayerId: collectRelationsByChildLayerId(project.relations ?? [], layersById, collectionIdOf),
     valueRelationsByLayerId: collectValueRelationsByLayerId(project.layers, layersById, collectionIdOf),
+    relationReferencesByLayerId: collectRelationReferencesByLayerId(project.layers, project.relations ?? [], layersById),
     siblingsById,
     measurement: project.measurement ?? null,
     wfsTransactionLayers: project.wfsTransactionLayers ?? null,
@@ -394,6 +395,7 @@ interface LayerContext {
   layerWgs84Extents: Map<string, BoundingBox> | undefined
   relationsByChildLayerId: Map<string, CollectionRelation[]>
   valueRelationsByLayerId: Map<string, Record<string, TableColumnValueRelation>>
+  relationReferencesByLayerId: Map<string, Record<string, TableColumnRelationReference>>
   /** `findGeometrySiblings`. */
   siblingsById: Map<string, readonly LayerEntry[]>
   /** The project's area and distance units, written onto every layer's Collection. */
@@ -479,6 +481,40 @@ function collectValueRelationsByLayerId(
       if (lookup) relations[field] = valueRelationToJson(collectionIdOf(lookup.id), widget)
     }
     if (Object.keys(relations).length > 0) byLayerId.set(layer.id, relations)
+  }
+
+  return byLayerId
+}
+
+/**
+ * Each layer's Relation Reference widgets as `quac:relation_reference`
+ * writes them, keyed by layer id and then field name. The relation is found
+ * as `findRelationReferenceRelation` finds it; a widget with none writes
+ * nothing. Where the widget does not say whether a blank is allowed, one is
+ * allowed unless a field the relation joins must not be blank, as QGIS
+ * decides (`QgsRelation::referencingFieldsAllowNull`,
+ * `src/core/qgsrelation.cpp`, `qgis/QGIS@release-3_40`).
+ */
+function collectRelationReferencesByLayerId(
+  layers: LayerEntry[],
+  relations: readonly QgsRelation[],
+  layersById: Map<string, LayerEntry>
+): Map<string, Record<string, TableColumnRelationReference>> {
+  const byLayerId = new Map<string, Record<string, TableColumnRelationReference>>()
+
+  for (const layer of layers) {
+    const references = nameRecord<TableColumnRelationReference>()
+    for (const [field, widget] of Object.entries(layer.fieldRelationReferences ?? {})) {
+      const relation = findRelationReferenceRelation(layer.id, field, widget, relations, layersById)
+      if (!relation) continue
+      const allowNull = widget.allowNull ?? relation.fieldPairs.every((pair) => !layer.fieldEditRules[pair.childField]?.notNull)
+      references[field] = {
+        relation: relation.id,
+        ...(allowNull ? { allow_null: true as const } : {}),
+        ...(widget.filterExpression ? { filter: widget.filterExpression } : {})
+      }
+    }
+    if (Object.keys(references).length > 0) byLayerId.set(layer.id, references)
   }
 
   return byLayerId
@@ -668,6 +704,7 @@ function qgsLayerToNormalized(
   const { layerWgs84Extents } = context
   const relatedTo = context.relationsByChildLayerId.get(layer.id)
   const valueRelations = context.valueRelationsByLayerId.get(layer.id)
+  const relationReferences = context.relationReferencesByLayerId.get(layer.id)
   const bbox = effectiveWgs84Bbox(layer, layerWgs84Extents)
   const metadata = layer.resourceMetadata
   const ds = layer.dataSource
@@ -696,7 +733,8 @@ function qgsLayerToNormalized(
       layer.fieldControls,
       layer.fieldComments,
       layer.serverHiddenFields,
-      fieldRulesLeftOutOf(layer, valueRelations)
+      fieldRulesLeftOutOf(layer, valueRelations, relationReferences),
+      relationReferences
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
@@ -1110,6 +1148,10 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:value_relation**
  *                  the Collection a field's choices are read from, when
  *                  QGIS's Value Relation edit widget names one the project holds
+ * - **quac:relation_reference**
+ *                  the relation whose parent features fill the field, when
+ *                  QGIS's Relation Reference edit widget joins it to a parent
+ *                  the project holds
  * - **quac:attachment**
  *                  that the field holds a file's path, when QGIS's
  *                  Attachment edit widget declares one
@@ -1155,7 +1197,8 @@ function deriveTableColumns(
   fieldControls: Record<string, FieldControl> = nameRecord(),
   fieldComments: Record<string, string> = nameRecord(),
   serverHiddenFields: ServerHiddenFields | undefined = undefined,
-  fieldRulesLeftOut: Record<string, FieldRuleLeftOut[]> = nameRecord()
+  fieldRulesLeftOut: Record<string, FieldRuleLeftOut[]> = nameRecord(),
+  fieldRelationReferences: Record<string, TableColumnRelationReference> = nameRecord()
 ): TableColumn[] {
   const observedTypes = new Map<string, TableColumnType>()
   const orderedFieldNames: string[] = []
@@ -1199,6 +1242,8 @@ function deriveTableColumns(
     if (values) column['quac:values'] = values
     const valueRelation = fieldValueRelations[name]
     if (valueRelation) column['quac:value_relation'] = valueRelation
+    const relationReference = fieldRelationReferences[name]
+    if (relationReference) column['quac:relation_reference'] = relationReference
     const attachment = fieldAttachments[name]
     if (attachment) column['quac:attachment'] = attachmentToJson(attachment)
     const editRule = fieldEditRules[name]
@@ -1255,18 +1300,24 @@ function deriveTableColumns(
 /**
  * A layer's field rules its Collection leaves out: those its parsing left out
  * (`fieldRulesLeftOut`), then each Value Relation whose lookup layer is not
- * in the catalogue, which `quac:value_relation` therefore does not name. The
+ * in the catalogue, which `quac:value_relation` therefore does not name, then
+ * each Relation Reference with no relation, as a widget left out. The
  * lookup is not named either: it may be a layer the project leaves out of WMS.
  */
 function fieldRulesLeftOutOf(
   layer: LayerEntry,
-  valueRelations: Readonly<Record<string, TableColumnValueRelation>> | undefined
+  valueRelations: Readonly<Record<string, TableColumnValueRelation>> | undefined,
+  relationReferences: Readonly<Record<string, TableColumnRelationReference>> | undefined
 ): Record<string, FieldRuleLeftOut[]> {
   const leftOut = nameRecord<FieldRuleLeftOut[]>()
   for (const [field, rules] of Object.entries(layer.fieldRulesLeftOut ?? {})) leftOut[field] = [...rules]
   for (const field of Object.keys(layer.fieldValueRelations)) {
     if (valueRelations?.[field]) continue
     (leftOut[field] ??= []).push({ rule: 'value_relation', text: null })
+  }
+  for (const field of Object.keys(layer.fieldRelationReferences ?? {})) {
+    if (relationReferences?.[field]) continue
+    (leftOut[field] ??= []).push({ rule: 'widget', text: 'RelationReference' })
   }
   return leftOut
 }
