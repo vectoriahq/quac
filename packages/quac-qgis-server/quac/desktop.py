@@ -285,7 +285,9 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             if count >= 0:
                 job.row_counts[request.layer_id] = count
         last_edit = source_last_edit(layer)
-        processing = copy_processing(layer, request.hidden_fields)
+        # A table follows its parent's order in its GeoParquet copy alone (`copy_data._in_parent_order`).
+        parent_order = request.parent_order if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else None
+        processing = copy_processing(layer, request.hidden_fields, parent_order)
         earlier = previous.get(request.layer_id, {})
         extensions = [COG_EXTENSION] if raster else [format_.extension for format_ in formats if format_.id != PMTILES or layer.isSpatial()]
         expected = [copy_path(job.children_folder, request.layer_id, extension) for extension in extensions]
@@ -298,6 +300,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             last_edit=last_edit,
             previous={path: asset['file:checksum'] for path, asset in earlier.items() if isinstance(asset.get('file:checksum'), str)},
             processing=processing,
+            parent_order=parent_order,
         ))
     return job
 

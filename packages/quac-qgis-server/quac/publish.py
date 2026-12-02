@@ -227,12 +227,31 @@ class DroppedForHiddenField:
 
 
 @dataclass(frozen=True)
+class ParentOrder:
+    """
+    The relation whose parent a copied table's rows follow: the parent
+    layer's id and title, and each pair of the table's field and the
+    parent's field it joins by.
+    """
+
+    parent_id: str
+    parent_title: str
+    fields: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
 class CopyRequest:
-    """A layer whose data an export copies: its id and title, and the fields QGIS Server excludes, which the copy leaves out."""
+    """
+    A layer whose data an export copies: its id and title, the fields QGIS
+    Server excludes, which the copy leaves out, and, for a layer that is a
+    relation's child, the first of its relations whose parent is also copied
+    (`parent_order`).
+    """
 
     layer_id: str
     title: str
     hidden_fields: frozenset[str] = frozenset()
+    parent_order: Optional[ParentOrder] = None
 
 
 @dataclass(frozen=True)
@@ -455,6 +474,7 @@ def plan_publication(
         if reason is not None:
             left_out_ids.add(collection['id'])
             publication.left_out.append(LeftOutLayer(collection.get('title', collection['id']), reason, collection['id']))
+    publication.to_copy = _with_parent_orders(publication.to_copy, catalogue)
     _leave_out(catalogue, left_out_ids)
     if catalogue.get('quac:active_collection') in left_out_ids:
         del catalogue['quac:active_collection']
@@ -919,6 +939,30 @@ def _format_id(file_path: str) -> str:
     """The id of a data file's format by its extension, such as `flatgeobuf` for a `.fgb`."""
     extension = file_path.rsplit('.', 1)[-1].lower()
     return next((str(format_['id']) for format_ in CATALOGUE_FILE_FORMATS if extension in format_['extensions']), extension)
+
+
+def _with_parent_orders(requests: list[CopyRequest], catalogue: dict[str, Any]) -> list[CopyRequest]:
+    """
+    Each copy request, with the first relation of its layer whose parent is
+    also copied and whose fields the copies hold, as `parent_order`.
+    """
+    copied = {request.layer_id: request for request in requests}
+    relations_of = {collection['id']: collection.get('quac:related_to') for collection in _collections(catalogue)}
+    ordered = []
+    for request in requests:
+        found = None
+        relations = relations_of.get(request.layer_id)
+        for relation in relations if isinstance(relations, list) else []:
+            parent = copied.get(relation.get('parent_collection_id')) if isinstance(relation, dict) else None
+            pairs = tuple((pair.get('child'), pair.get('parent')) for pair in relation.get('fields') or [] if isinstance(pair, dict)) if parent is not None else ()
+            if parent is None or parent.layer_id == request.layer_id or not pairs or not all(isinstance(child, str) and isinstance(parent_field, str) for child, parent_field in pairs):
+                continue
+            if _relation_uses_hidden(relation, set(request.hidden_fields), set(parent.hidden_fields)):
+                continue
+            found = ParentOrder(parent.layer_id, parent.title, pairs)
+            break
+        ordered.append(CopyRequest(request.layer_id, request.title, request.hidden_fields, found) if found else request)
+    return ordered
 
 
 def _relation_uses_hidden(relation: Any, child_hidden: set[str], parent_hidden: set[str]) -> bool:
