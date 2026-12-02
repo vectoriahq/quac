@@ -758,6 +758,9 @@
         "quac:value_relation": {
           "$ref": "#/definitions/value_relation"
         },
+        "quac:relation_reference": {
+          "$ref": "#/definitions/relation_reference"
+        },
         "quac:attachment": {
           "$ref": "#/definitions/attachment"
         }
@@ -986,6 +989,29 @@
         "suffix": {
           "type": "string",
           "description": "Text shown after the number."
+        }
+      },
+      "additionalProperties": false
+    },
+    "relation_reference": {
+      "description": "The field is filled by picking a feature of the parent Collection under one of this Collection's relations. Written from a QGIS Relation Reference widget.",
+      "type": "object",
+      "required": [
+        "relation"
+      ],
+      "properties": {
+        "relation": {
+          "description": "The id of the relation, among this Collection's quac:related_to.",
+          "type": "string",
+          "minLength": 1
+        },
+        "allow_null": {
+          "const": true,
+          "description": "The field may be left without a parent."
+        },
+        "filter": {
+          "type": "string",
+          "description": "A QGIS expression narrowing the parent's features."
         }
       },
       "additionalProperties": false

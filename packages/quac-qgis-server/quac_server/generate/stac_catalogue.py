@@ -51,7 +51,7 @@ from ..model.stac_wmts import build_wmts_link
 from ..model.stac_xyz import build_xyz_link
 from ..parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
 from ..parse.parse_brand_colour import brand_color_of
-from ..parse.project_notes import find_value_relation_lookup, is_filter_in_project, is_relation_in_project
+from ..parse.project_notes import find_relation_reference_relation, find_value_relation_lookup, is_filter_in_project, is_relation_in_project
 from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_type_for_file, is_layer_file_of_format
 from .arcgis_stac_catalogue import arcgis_query_asset
 from .normalized_project import (
@@ -126,6 +126,7 @@ class _LayerContext:
         # The project's area and distance units, written onto every layer's Collection.
         self.measurement = project.measurement
         self.value_relations_by_layer_id = _collect_value_relations_by_layer_id(project.layers, siblings_by_id)
+        self.relation_references_by_layer_id = _collect_relation_references_by_layer_id(project.layers, project.relations, layers_by_id)
         self.relations_by_child_layer_id = _collect_relations_by_child_layer_id(project.relations, layers_by_id, siblings_by_id)
         # The filters the project sets up, by the id of the Collection each goes onto.
         self.filters_by_collection_id = _collect_filters_by_collection_id(project.mergin_filters, layers_by_id, siblings_by_id)
@@ -399,7 +400,8 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.field_controls,
             layer.field_comments,
             layer.server_hidden_fields,
-            _field_rules_left_out_of(layer, context.value_relations_by_layer_id.get(layer.id, {})),
+            _field_rules_left_out_of(layer, context.value_relations_by_layer_id.get(layer.id, {}), context.relation_references_by_layer_id.get(layer.id, {})),
+            context.relation_references_by_layer_id.get(layer.id, {}),
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
         license=metadata.license,
@@ -563,6 +565,39 @@ def _collect_value_relations_by_layer_id(
     return by_layer_id
 
 
+def _collect_relation_references_by_layer_id(
+    layers: list[LayerEntry],
+    relations: list[QgsRelation],
+    layers_by_id: dict[str, LayerEntry],
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """
+    Each layer's Relation Reference widgets as `quac:relation_reference`
+    writes them, keyed by layer id and then field name, as the JavaScript's
+    `collectRelationReferencesByLayerId` gives them. A widget with no
+    relation writes nothing; one that does not say whether a blank is allowed
+    allows one unless a field the relation joins has a Not null constraint.
+    """
+    by_layer_id: dict[str, dict[str, dict[str, Any]]] = {}
+    for layer in layers:
+        references: dict[str, dict[str, Any]] = {}
+        for field, widget in layer.field_relation_references.items():
+            relation = find_relation_reference_relation(layer.id, field, widget, relations, layers_by_id)
+            if relation is None:
+                continue
+            allow_null = widget.allow_null
+            if allow_null is None:
+                allow_null = all(not (layer.field_edit_rules.get(pair.child_field) and layer.field_edit_rules[pair.child_field].not_null) for pair in relation.field_pairs)
+            reference: dict[str, Any] = {'relation': relation.id}
+            if allow_null:
+                reference['allow_null'] = True
+            if widget.filter_expression:
+                reference['filter'] = widget.filter_expression
+            references[field] = reference
+        if references:
+            by_layer_id[layer.id] = references
+    return by_layer_id
+
+
 def _value_relation_to_json(collection_id: str, widget: FieldValueRelation) -> dict[str, Any]:
     """A Value Relation widget as `quac:value_relation` stores it: a member at its default is left off."""
     relation: dict[str, Any] = {'collection': collection_id, 'key': widget.key_field, 'value': widget.value_field}
@@ -594,6 +629,7 @@ def _derive_table_columns(
     field_comments: dict[str, str],
     server_hidden_fields: Optional[ServerHiddenFields] = None,
     field_rules_left_out: Optional[dict[str, list[FieldRuleLeftOut]]] = None,
+    field_relation_references: Optional[dict[str, dict[str, Any]]] = None,
 ) -> list[dict[str, Any]]:
     """
     `table:columns` from the fields QGIS declares in `<fieldConfiguration>`,
@@ -629,6 +665,9 @@ def _derive_table_columns(
         value_relation = field_value_relations.get(name)
         if value_relation:
             column['quac:value_relation'] = value_relation
+        relation_reference = (field_relation_references or {}).get(name)
+        if relation_reference:
+            column['quac:relation_reference'] = relation_reference
         attachment = field_attachments.get(name)
         if attachment is not None:
             column['quac:attachment'] = _attachment_to_json(attachment)
@@ -661,16 +700,24 @@ def _derive_table_columns(
     return columns
 
 
-def _field_rules_left_out_of(layer: LayerEntry, value_relations: dict[str, dict[str, Any]]) -> dict[str, list[FieldRuleLeftOut]]:
+def _field_rules_left_out_of(
+    layer: LayerEntry,
+    value_relations: dict[str, dict[str, Any]],
+    relation_references: dict[str, dict[str, Any]],
+) -> dict[str, list[FieldRuleLeftOut]]:
     """
     A layer's field rules its Collection leaves out: those its parsing left
     out, then each Value Relation whose lookup layer is not in the catalogue,
-    unnamed, as the JavaScript's `fieldRulesLeftOutOf` gives them.
+    unnamed, then each Relation Reference with no relation, as a widget, as
+    the JavaScript's `fieldRulesLeftOutOf` gives them.
     """
     left_out = {field: list(rules) for field, rules in layer.field_rules_left_out.items()}
     for field in layer.field_value_relations:
         if field not in value_relations:
             left_out.setdefault(field, []).append(FieldRuleLeftOut(rule='value_relation'))
+    for field in layer.field_relation_references:
+        if field not in relation_references:
+            left_out.setdefault(field, []).append(FieldRuleLeftOut(rule='widget', text='RelationReference'))
     return left_out
 
 

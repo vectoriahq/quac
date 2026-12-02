@@ -21,6 +21,7 @@ import type {
   FieldRange,
   FieldUuidFormat,
   FieldValueMapEntry,
+  FieldRelationReference,
   FieldValueRelation,
   LayerAttribution,
   LayerContact,
@@ -127,6 +128,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const fieldAliases = parseFieldAliases(maplayer)
   const { styles, activeIndex } = parseLayerStyles(maplayer)
   const fieldValueRelations = parseFieldValueRelations(maplayer)
+  const fieldRelationReferences = parseFieldRelationReferences(maplayer)
   const fieldAttachments = parseFieldAttachments(maplayer, photoSettings.merginNaming[id] ?? nameRecord<string>(), photoSettings)
 
   if (dataSource.kind === 'unsupported') note('source', null, dataSource.hint)
@@ -163,6 +165,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     isPrivate: parsePrivate(maplayer),
     legendImage: parseLegendImage(maplayer),
     fieldValueRelations,
+    ...(Object.keys(fieldRelationReferences).length > 0 ? { fieldRelationReferences } : {}),
     fieldAttachments,
     fieldEditRules: parseFieldEditRules(maplayer, note),
     icon: parseLayerIcon(maplayer),
@@ -194,7 +197,7 @@ type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string |
  * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, which needs
  * nothing carried. An empty type is a field with no widget set.
  */
-const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
+const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
 
 /**
  * Notes each field's widget the Collection does not carry: one of a type not
@@ -457,6 +460,48 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
       orderBy: readFlag(options, 'OrderByValue') ? 'value' : orderField ? 'field' : 'key',
       orderField: readFlag(options, 'OrderByValue') ? null : orderField,
       descending: readFlag(options, 'OrderByDescending')
+    }
+  }
+  return result
+}
+
+/**
+ * Reads every field's Relation Reference edit widget, keyed by field name.
+ * QGIS writes its config as a flat `<Option>` map
+ * (`QgsRelationReferenceConfigDlg::config`,
+ * `src/gui/editorwidgets/qgsrelationreferenceconfigdlg.cpp`,
+ * `qgis/QGIS@release-3_40`, read 2026-12-02):
+ *
+ *   <editWidget type="RelationReference">
+ *     <config>
+ *       <Option type="Map">
+ *         <Option type="QString" value="trees_inspections" name="Relation"/>
+ *         <Option type="bool" value="false" name="AllowNULL"/>
+ *         <Option type="QString" value="" name="FilterExpression"/>
+ *       </Option>
+ *     </config>
+ *   </editWidget>
+ *
+ * Every Relation Reference widget is read, as QGIS falls back to the first
+ * relation joining the field where `Relation` names none or one the project
+ * lacks, and leaves `AllowNULL` unset to mean "blank unless the field must
+ * not be empty" (`QgsRelationReferenceWidgetWrapper::initWidget`,
+ * `src/gui/editorwidgets/qgsrelationreferencewidgetwrapper.cpp`, same
+ * branch). The catalogue resolves both.
+ *
+ * A field with no RelationReference widget is absent from the returned map.
+ */
+function parseFieldRelationReferences(maplayer: Element): Record<string, FieldRelationReference> {
+  const result = nameRecord<FieldRelationReference>()
+  for (const [name, editWidget] of layerEditWidgets(maplayer)) {
+    if (result[name]) continue
+    if (editWidget?.getAttribute('type') !== 'RelationReference') continue
+
+    const options = readOptionMap(editWidget)
+    result[name] = {
+      relationId: readTrimmedOption(options, 'Relation') ?? '',
+      allowNull: options.has('AllowNULL') ? readFlag(options, 'AllowNULL') : null,
+      filterExpression: readTrimmedOption(options, 'FilterExpression') ?? ''
     }
   }
   return result

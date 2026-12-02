@@ -25,6 +25,8 @@ export type NewFeatureProblem = 'unknown-field' | 'not-fillable' | 'required' | 
  * - `visible-when` / `editable-when`: an expression that hides or locks the
  *   field in the form, so whether it is filled in depends on the other values;
  * - `value-relation`: its choices are another layer's records;
+ * - `relation-reference`: it holds a parent feature's key, which only the
+ *   parent layer's features can check;
  * - `unique`: an enforced Unique constraint, which needs the layer's other features;
  * - `date-format`: it stores dates in a format of its own;
  * - `attachment`: it holds a file's path, and the file is not part of the feature;
@@ -36,7 +38,7 @@ export type NewFeatureProblem = 'unknown-field' | 'not-fillable' | 'required' | 
  * A constraint expression or Value Relation the catalogue leaves out is
  * `constraint-expression` or `value-relation`, as one it carries is.
  */
-export type UncheckedFieldRule = 'constraint-expression' | 'visible-when' | 'editable-when' | 'value-relation' | 'unique' | 'date-format' | 'attachment' | 'type' | 'widget' | 'left-out'
+export type UncheckedFieldRule = 'constraint-expression' | 'visible-when' | 'editable-when' | 'value-relation' | 'relation-reference' | 'unique' | 'date-format' | 'attachment' | 'type' | 'widget' | 'left-out'
 
 export interface NewFeatureCheck {
   /** The fields refused, in the layer's field order, then the fields the layer does not have. */
@@ -191,6 +193,7 @@ function uncheckedColumnRules(column: Record<string, unknown>, type: string | un
   if (Array.isArray(column['quac:visible_when']) && column['quac:visible_when'].length > 0) found.push('visible-when')
   if (typeof column['quac:editable_when'] === 'string' && column['quac:editable_when'].trim()) found.push('editable-when')
   if (column['quac:value_relation']) found.push('value-relation')
+  if (column['quac:relation_reference']) found.push('relation-reference')
   if (unique) found.push('unique')
   if (dateFormat) found.push('date-format')
   if (column['quac:attachment']) found.push('attachment')

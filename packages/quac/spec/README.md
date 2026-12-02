@@ -676,6 +676,20 @@ From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` 
 
 Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true}`.
 
+### `quac:relation_reference`
+
+The field is filled by picking one of the parent's features under a relation this Collection declares: `{ relation, allow_null?, filter? }`.
+
+- `relation` is the `id` of one of this Collection's `quac:related_to` entries. The picked feature's values of that relation's `parent` fields fill its `child` fields, and a reader shows each feature by the parent Collection's `quac:display_field`.
+- `allow_null` is written only as `true`: the field may be left without a parent.
+- `filter` is the QGIS expression narrowing the parent's features, as the project wrote it.
+
+A column whose `relation` is blank, or names no relation in the Collection's `quac:related_to`, is read as having no relation reference.
+
+From a **Relation Reference** widget (`<editWidget type="RelationReference">`). `Relation` names the relation. Where it names none, or one that does not join this field to a parent the project holds, the first relation that does is used, as QGIS falls back to the first relation referencing the field (`QgsRelationReferenceWidgetWrapper::initWidget`, `src/gui/editorwidgets/qgsrelationreferencewidgetwrapper.cpp`). A widget with no such relation writes nothing, and is listed in `quac:rules_left_out` as a `widget`. Where `AllowNULL` is not set, a blank is allowed unless a field the relation joins has a Not null constraint, as QGIS decides (`QgsRelation::referencingFieldsAllowNull`, `src/core/qgsrelation.cpp`). `MapIdentification`, `FilterFields`, `ChainFilters`, `ShowForm`, `ShowOpenFormButton`, `AllowAddFeatures`, `ReadOnly` and the fetch limit are not read.
+
+Written by: QGIS project. Stable. Example: `{"relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020"}`.
+
 ### `quac:attachment`
 
 The column holds a path to a file rather than a value of its own: `{ viewer?, filter?, default_root?, relative_storage, naming?, max_long_side?, max_short_side? }`.
@@ -702,13 +716,13 @@ The field's rules the catalogue leaves out, in the order the source was read, so
 
 | `rule` | Left out | `text` |
 |---|---|---|
-| `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation or Attachment widget it read but could not carry | the widget's type, such as `RelationReference` |
+| `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation, Relation Reference or Attachment widget it read but could not carry | the widget's type, such as `RelationReference` |
 | `default` | a default value expression the producer cannot read, or one that names a field a QGIS Server catalogue hides | the expression |
 | `constraint` | a constraint expression the producer cannot read, or one that names a field a QGIS Server catalogue hides; `strength` is `enforced` or `warn`, as in `quac:constraints` | the expression |
 | `value_relation` | a Value Relation whose lookup layer has no Collection in the catalogue | none: the lookup can be a layer the source keeps out of what it publishes |
 
 `text` is written as the source wrote it, and left off where there is none or where it names a field a QGIS Server catalogue hides. A rule listed here is not also written in its own field: the column has no `quac:default`, constraint expression or `quac:value_relation` for it. A reader that checks new features from the catalogue alone treats an enforced `constraint`, a `value_relation` or a `widget` as a rule it cannot check, and so does `validateNewFeature`. A `warn` constraint refuses nothing, and a `default` changes what a field is filled with, not what it accepts.
 
-From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or an Attachment that picks a folder or several files; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions. The catalogue `generateServerStacCatalogue` gives for QGIS Server also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served.
+From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or a Relation Reference with no relation joining its field to a parent the project holds, or an Attachment that picks a folder or several files; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions. The catalogue `generateServerStacCatalogue` gives for QGIS Server also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served, and, as a `widget`, a Relation Reference it drops with its relation or because its filter uses a hidden field.
 
 Written by: QGIS project, the QUAC plugin for QGIS. Experimental. Example: `[{ "rule": "constraint", "text": "array_length(string_to_array(\"species\", ',')) < 3", "strength": "enforced" }]`.

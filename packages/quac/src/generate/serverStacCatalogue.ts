@@ -277,7 +277,9 @@ export interface HiddenFieldContext {
  * while such an expression holds becomes read-only, so that hiding a field
  * never unlocks an edit. A relation or Value Relation to a layer that is not
  * served is dropped, and one to a served layer names it by its served id. A
- * column's default, constraint expression or Value Relation dropped so is
+ * Relation Reference goes with its relation, or where its filter uses a
+ * hidden field. A column's default, constraint expression, Value Relation or
+ * Relation Reference dropped so is
  * added to its `quac:rules_left_out`, and a rule already there loses an
  * expression that names a hidden field. For
  * an application that serves a project's layers itself, as
@@ -291,7 +293,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   serveFilters(collection, hidden)
   serveRelations(collection, hidden, context)
   serveLocks(collection, hidden)
-  serveColumns(collection, hidden, context)
+  serveColumns(collection, hidden, context, servedRelationParents(source, collection))
   serveStyleFields(collection, hidden)
   return collection
 }
@@ -333,12 +335,28 @@ function serveLocks(collection: StacCollection, hidden: Set<string>): void {
   collection['quac:locks'] = served
 }
 
-function serveColumns(collection: StacCollection, hidden: Set<string>, context: HiddenFieldContext): void {
+/**
+ * Each relation `serveRelations` kept, by id, with its parent's id in the
+ * source catalogue, where that parent's hidden fields are read.
+ */
+function servedRelationParents(source: StacCollection, served: StacCollection): Map<string, string> {
+  const keptIds = new Set(Array.isArray(served['quac:related_to'])
+    ? (served['quac:related_to'] as Array<{ id: string }>).map((relation) => relation.id)
+    : [])
+  const parents = new Map<string, string>()
+  if (!Array.isArray(source['quac:related_to'])) return parents
+  for (const relation of source['quac:related_to'] as Array<{ id: string, parent_collection_id: string }>) {
+    if (keptIds.has(relation.id)) parents.set(relation.id, relation.parent_collection_id)
+  }
+  return parents
+}
+
+function serveColumns(collection: StacCollection, hidden: Set<string>, context: HiddenFieldContext, servedRelations: ReadonlyMap<string, string>): void {
   const columns = collection['table:columns']
   if (!Array.isArray(columns)) return
   const kept = (columns as TableColumn[])
     .filter((column) => !hidden.has(column.name))
-    .map((column) => serveColumn(column, hidden, context))
+    .map((column) => serveColumn(column, hidden, context, servedRelations))
   if (kept.length > 0) collection['table:columns'] = kept
   else delete collection['table:columns']
 }
@@ -404,7 +422,12 @@ function withFieldType(column: TableColumn, fieldType: QgisFieldType | undefined
   return sized
 }
 
-function serveColumn(source: TableColumn, hidden: Set<string>, context: HiddenFieldContext): TableColumn {
+function serveColumn(
+  source: TableColumn,
+  hidden: Set<string>,
+  context: HiddenFieldContext,
+  servedRelations: ReadonlyMap<string, string>
+): TableColumn {
   const column: Record<string, unknown> = { ...source }
 
   const visibleWhen = column['quac:visible_when']
@@ -465,6 +488,16 @@ function serveColumn(source: TableColumn, hidden: Set<string>, context: HiddenFi
       delete column['quac:value_relation']
       leftOut.push({ rule: 'value_relation' })
     } else column['quac:value_relation'] = { ...relation, collection: lookupId }
+  }
+
+  const reference = column['quac:relation_reference'] as { relation: string; filter?: string } | undefined
+  if (reference) {
+    const parentId = servedRelations.get(reference.relation)
+    const parentHidden = parentId === undefined ? new Set<string>() : context.hiddenOf(parentId)
+    if (parentId === undefined || mentionsAny(reference.filter, parentHidden) || mentionsAny(reference.filter, hidden)) {
+      delete column['quac:relation_reference']
+      leftOut.push({ rule: 'widget', text: 'RelationReference' })
+    }
   }
 
   if (leftOut.length > 0) column['quac:rules_left_out'] = leftOut

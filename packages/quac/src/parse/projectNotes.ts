@@ -1,4 +1,4 @@
-import type { FieldValueRelation, LayerEntry, PresetFilter, ProjectNote, ProjectNoteReason, QgsRelation } from '../model/QgsProject.ts'
+import type { FieldRelationReference, FieldValueRelation, LayerEntry, PresetFilter, ProjectNote, ProjectNoteReason, QgsRelation } from '../model/QgsProject.ts'
 
 /**
  * The rules that decide whether a setting naming another layer reaches the
@@ -22,6 +22,30 @@ export function findValueRelationLookup(
   return layersById.get(widget.layerId) ?? layers.find((candidate) => candidate.name === widget.layerName)
 }
 
+/**
+ * The relation a Relation Reference widget offers the parent features of:
+ * among the project's relations joining this field of this layer to a parent
+ * the project holds, the one whose id the widget names, and otherwise the
+ * first, as QGIS falls back to the first relation referencing the field
+ * (`QgsRelationReferenceWidgetWrapper::initWidget`,
+ * `src/gui/editorwidgets/qgsrelationreferencewidgetwrapper.cpp`,
+ * `qgis/QGIS@release-3_40`). Undefined where no such relation exists.
+ */
+export function findRelationReferenceRelation(
+  layerId: string,
+  field: string,
+  widget: FieldRelationReference,
+  relations: readonly QgsRelation[],
+  layersById: ReadonlyMap<string, LayerEntry>
+): QgsRelation | undefined {
+  const joining = relations.filter((relation) => (
+    relation.childLayerId === layerId &&
+    isRelationInProject(relation, layersById) &&
+    relation.fieldPairs.some((pair) => pair.childField === field)
+  ))
+  return joining.find((relation) => relation.id === widget.relationId) ?? joining[0]
+}
+
 /** Whether the project holds both of a relation's layers. */
 export function isRelationInProject(relation: QgsRelation, layersById: ReadonlyMap<string, LayerEntry>): boolean {
   return layersById.has(relation.parentLayerId) && layersById.has(relation.childLayerId)
@@ -34,8 +58,9 @@ export function isFilterInProject(filter: PresetFilter, layersById: ReadonlyMap<
 
 /**
  * The notes for the settings that name another layer and do not reach the
- * catalogue: Value Relations, relations and filters, in that order, and each
- * in the project's order. `textFilters` are the Mergin Maps `Text` filters
+ * catalogue: Value Relations, Relation References, relations and filters, in
+ * that order, and each in the project's order. A Relation Reference with no
+ * relation is noted as a widget left out, as the catalogue records it. `textFilters` are the Mergin Maps `Text` filters
  * `parseMerginFilters` passes over.
  */
 export function crossLayerNotes(
@@ -53,6 +78,11 @@ export function crossLayerNotes(
   for (const layer of layers) {
     for (const [field, widget] of Object.entries(layer.fieldValueRelations)) {
       if (!findValueRelationLookup(widget, layers, layersById)) notes.push(noteFor(layer.id, field, 'value-relation', widget.layerName || widget.layerId))
+    }
+  }
+  for (const layer of layers) {
+    for (const [field, widget] of Object.entries(layer.fieldRelationReferences ?? {})) {
+      if (!findRelationReferenceRelation(layer.id, field, widget, relations, layersById)) notes.push(noteFor(layer.id, field, 'widget', 'RelationReference'))
     }
   }
   for (const relation of relations) {

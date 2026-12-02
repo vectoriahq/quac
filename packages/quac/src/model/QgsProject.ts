@@ -305,6 +305,12 @@ export interface LayerEntry {
    */
   fieldValueRelations: Record<string, FieldValueRelation>
   /**
+   * Relation Reference edit widgets, keyed by field name — the fields QGIS
+   * fills by picking a feature of the parent layer under one of the
+   * project's relations. Fields with no such widget are absent.
+   */
+  fieldRelationReferences?: Record<string, FieldRelationReference>
+  /**
    * Attachment edit widgets, keyed by field name — the fields QGIS declares as
    * holding a file rather than text. Fields with no such widget are absent.
    */
@@ -481,6 +487,22 @@ export interface FieldValueRelation {
   orderField: string | null
   /** Whether the order is reversed (`OrderByDescending`). */
   descending: boolean
+}
+
+/**
+ * A field's Relation Reference edit widget, as far as QUAC reads it: the
+ * relation whose parent features it offers, whether it offers a blank, and
+ * the expression narrowing the parent features. Its map identification,
+ * filter fields, embedded form, add-feature button and fetch limit are not
+ * read.
+ */
+export interface FieldRelationReference {
+  /** The relation's id (`Relation`); empty when the widget names none. */
+  relationId: string
+  /** Whether the widget offers a blank (`AllowNULL`); null when the widget does not say. */
+  allowNull: boolean | null
+  /** The QGIS expression narrowing the parent features (`FilterExpression`); empty for none. */
+  filterExpression: string
 }
 
 /**
