@@ -53,6 +53,7 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'substr': (2, 3),
     'replace': (3, 3),
     'current_value': (1, 1),
+    'represent_value': (1, 1),
     'to_int': (1, 1),
     'to_string': (1, 1),
     'lpad': (2, 3),
@@ -319,6 +320,7 @@ def read_qgis_expression(
     expression: str,
     *,
     current_value: bool = False,
+    represent_value: bool = False,
     geometry: Union[bool, MeasureFactors, None] = None,
     aggregates: bool = False,
     lookups: bool = False,
@@ -331,7 +333,7 @@ def read_qgis_expression(
     `FALSE`, `NULL`, `||`, `+`, `-`, `*`, `/`, `//`, `%`, `^`, conditions, `~`,
     `CASE` and calls to the functions above. None for any other expression.
     The keyword arguments are the JavaScript's options, and say what the
-    caller can answer: `current_value`, `geometry` (True, or the project's
+    caller can answer: `current_value`, `represent_value`, `geometry` (True, or the project's
     `MeasureFactors`), `aggregates`, `lookups`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
@@ -353,6 +355,9 @@ def read_qgis_expression(
     if _find_calls(parsed, *FEATURE_COORDINATES, 'transform', 'layer_property'):
         return None
     if not current_value and _find_calls(parsed, 'current_value'):
+        return None
+    represent_value_calls = _find_calls(parsed, 'represent_value')
+    if represent_value_calls and (not represent_value or not all(_arg(call, 0) is not None and _arg(call, 0)['kind'] == 'field' for call in represent_value_calls)):
         return None
     if not variables and _find_variables(parsed):
         return None
@@ -921,7 +926,7 @@ def _lookup_arguments(call: ExpressionNode) -> dict[str, ExpressionNode]:
 
 def _reads_target_fields_only(node: ExpressionNode) -> bool:
     """An expression over the target's own fields: no read of another layer, form, shape or variable."""
-    return (not _find_calls(node, *LOOKUPS, *PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', *AGGREGATES, *GEOMETRY_VALUES)
+    return (not _find_calls(node, *LOOKUPS, *PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', *AGGREGATES, *GEOMETRY_VALUES)
             and not _find_variables(node))
 
 

@@ -41,6 +41,31 @@ describe('a variable', () => {
   })
 })
 
+describe('represent_value', () => {
+  it('is read only where the caller says representValue', () => {
+    expect(readQgisExpression('represent_value("type")')).toBeNull()
+    expect(readQgisExpression('represent_value("type")', { currentValue: true, geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true })).toBeNull()
+    expect(readQgisExpression('represent_value("type")', { representValue: true })).not.toBeNull()
+  })
+
+  it('becomes a function of the field it names', () => {
+    expect(expressionToGeoStylerFunction(readQgisExpression('upper(represent_value("type"))', { representValue: true })!)).toEqual({
+      name: 'strToUpperCase',
+      args: [{ name: 'custom', fnName: 'represent_value', args: [{ name: 'property', args: ['type'] }] }]
+    })
+  })
+
+  it('is read with one argument, a field, only', () => {
+    for (const expression of ["represent_value('3', 'type')", 'represent_value("type", \'type\')', "represent_value('type')", 'represent_value(upper("type"))', 'represent_value()']) {
+      expect(readQgisExpression(expression, { representValue: true }), expression).toBeNull()
+    }
+  })
+
+  it('cannot be used by a read of another layer', () => {
+    expect(readQgisExpression("array_first(overlay_within('zones', represent_value(\"name\")))", { representValue: true, lookups: true })).toBeNull()
+  })
+})
+
 describe('x, y and z', () => {
   it('take the coordinate of the point a variable holds', () => {
     expect(expressionToGeoStylerFunction(read('x(@position_coordinate)')!))

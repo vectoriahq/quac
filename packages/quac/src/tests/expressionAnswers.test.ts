@@ -324,13 +324,14 @@ describe('qgisExpression', () => {
   const OPTIONS: Record<string, Parameters<typeof readQgisExpression>[1]> = {
     none: {},
     currentValue: { currentValue: true },
+    representValue: { representValue: true },
     geometry: { geometry: true },
     hectares: { geometry: ha },
     noAreaUnit: { geometry: noArea, aggregates: true },
     lookups: { lookups: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
-    all: { currentValue: true, geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true }
+    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true }
   }
 
   const expressions = [
@@ -385,6 +386,9 @@ describe('qgisExpression', () => {
     "replace(\"name\", 'a', 'b')", 'to_int("a")', 'to_string(1.23)', 'to_real("a")', "lpad(\"a\", 3, '0')", "rpad(\"a\", 3)", 'abs("a") < 5',
     'floor("a")', 'ceil("a")', "strpos(\"a\", 'b')", "nullif(\"a\", '')", 'wordwrap("a", 10)', 'max("a", "b")', 'min()', 'unknown_function("a")',
     "uuid()", '$uuid', '$id', '$feature', 'geom_to_wkt($geometry)', 'f("a")', '"a"("b")', "replace(\"a\", string:='b')", "upper(string:=\"a\")",
+    // represent_value.
+    'represent_value("type")', 'upper(represent_value("type"))', "represent_value('3', 'type')", 'represent_value("type", \'type\')', "represent_value('type')",
+    'represent_value(upper("type"))', 'represent_value()', "array_first(overlay_within('zones', represent_value(\"name\")))",
     // current_value.
     "current_value('name')", "coalesce(current_value('name'), 'none')", "current_value('name') = \"name\"", "current_value('name') IS NULL",
     'current_value("name")', "current_value('')", "current_value('a', 'b')", 'current_value()', "current_value('a') || current_value('b')",
