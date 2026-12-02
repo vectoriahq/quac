@@ -102,7 +102,7 @@
           "proj:code": "EPSG:4326"
         },
         "default": {
-          "href": "./street-trees.qgs#trees/default",
+          "href": "./styles/trees/default.qml",
           "type": "application/x-qgis-qml+xml",
           "title": "default",
           "roles": [
