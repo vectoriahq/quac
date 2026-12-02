@@ -134,7 +134,7 @@ def form_parts(fields: dict[str, dict[str, str]]) -> str:
     constraints = ''.join(f'<constraint field={quoteattr(name)} constraints="4" exp_strength="1"/>' for name, rule in fields.items() if 'constraint' in rule)
     expressions = ''.join(f'<constraint field={quoteattr(name)} exp={quoteattr(rule["constraint"])} desc=""/>' for name, rule in fields.items() if 'constraint' in rule)
     form = ''.join(
-        f'<attributeEditorContainer name={quoteattr(name)} visibilityExpressionEnabled="1" visibilityExpression={quoteattr(rule["visible"])}><attributeEditorField name={quoteattr(name)}/></attributeEditorContainer>'
+        f'<attributeEditorContainer name={quoteattr(name)} type="GroupBox" showLabel="0" visibilityExpressionEnabled="1" visibilityExpression={quoteattr(rule["visible"])}><attributeEditorField name={quoteattr(name)}/></attributeEditorContainer>'
         if 'visible' in rule else f'<attributeEditorField name={quoteattr(name)}/>'
         for name, rule in fields.items()
     )

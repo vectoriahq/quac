@@ -1170,13 +1170,15 @@ export interface CollectionFormLayout extends LayerFormLayout {
 
 /**
  * The form layout the source declared, counterpart of the `quac:form_order`,
- * `quac:visible_when`, `quac:in_form` and `quac:editable_when` writes in `stacCatalogue.ts`. Null for
+ * `quac:visible_when`, `quac:in_form`, `quac:editable_when` and `quac:form_section` writes in `stacCatalogue.ts`. Null for
  * a Collection with no `quac:form_order`, whose form places every field.
  *
  * A placed field's `visibleWhen` is its column's `quac:visible_when`, with a
  * blank or non-text entry left out and each expression kept as written: whether
  * it can be read is for the caller. A name in the order that is not text is
- * skipped. Its `editableWhen` is its column's `quac:editable_when`, as written.
+ * skipped. Its `editableWhen` is its column's `quac:editable_when`, as written,
+ * and its `section` its column's `quac:form_section`, read as `visibleWhen` is
+ * and left out when it holds no title.
  * A column is unplaced only when it says `quac:in_form: false` and the
  * order does not list it.
  */
@@ -1195,7 +1197,9 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     const chain = columns.get(name)?.['quac:visible_when']
     const visibleWhen = Array.isArray(chain) ? chain.flatMap((expression) => readNonBlank(expression) ?? []) : []
     const editableWhen = readNonBlank(columns.get(name)?.['quac:editable_when'])
-    fields.push({ name, visibleWhen, ...(editableWhen ? { editableWhen } : {}) })
+    const titles = columns.get(name)?.['quac:form_section']
+    const section = Array.isArray(titles) ? titles.flatMap((title) => readNonBlank(title) ?? []) : []
+    fields.push({ name, visibleWhen, ...(section.length > 0 ? { section } : {}), ...(editableWhen ? { editableWhen } : {}) })
   }
   const unplaced = Array.from(columns).filter(([name, column]) => column['quac:in_form'] === false && !placed.has(name)).map(([name]) => name)
   return { fields, unplaced }

@@ -1,0 +1,39 @@
+{
+  "type": "Catalog",
+  "id": "visible-when",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:form_order": [
+        "status",
+        "removal_reason"
+      ],
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "status",
+          "quac:form_section": [
+            "Tree"
+          ]
+        },
+        {
+          "name": "removal_reason",
+          "quac:form_section": [
+            "Tree",
+            "Removal"
+          ]
+        }
+      ]
+    }
+  ]
+}

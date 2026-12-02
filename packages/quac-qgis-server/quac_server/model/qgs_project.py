@@ -177,13 +177,15 @@ class FieldAttachment:
 class FormLayoutField:
     """
     A field the Drag and Drop Designer form places: the visibility expressions
-    of the containers around it, outermost first, and the expression behind its
-    data-defined Editable property, None where it has none.
+    of the containers around it, outermost first, the expression behind its
+    data-defined Editable property, None where it has none, and the titles QGIS
+    shows for the tabs and group boxes around it, outermost first.
     """
 
     name: str
     visible_when: list[str]
     editable_when: Optional[str] = None
+    section: list[str] = field(default_factory=list)
 
 
 @dataclass

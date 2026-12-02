@@ -141,6 +141,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Duplicate policy | `quac:duplicate_policy` | [duplicate-policy](packages/quac/spec/examples/duplicate-policy/) |
 | Drag and Drop Designer: the fields placed, in order | `quac:form_order` and `quac:in_form` | [form-order](packages/quac/spec/examples/form-order/) |
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |
+| Drag and Drop Designer: the titles of the tabs and group boxes | `quac:form_section` | [form-section](packages/quac/spec/examples/form-section/) |
 | Drag and Drop Designer: a field's data-defined Editable | `quac:editable_when` | [editable-when](packages/quac/spec/examples/editable-when/) |
 
 **The rest of Layer Properties**, and the Layers panel:

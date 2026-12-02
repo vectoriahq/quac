@@ -25,6 +25,13 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     other than zero and its `visibilityExpression` is not blank; it is kept as
     written, readable or not. A field placed twice keeps its first place.
 
+    A field's `section` lists the titles QGIS shows for the containers around
+    it, outermost first: a top-level tab's name, and a group box's name unless
+    its `showLabel` reads as 0; never a row's, or a tab's inside another
+    container. A container's kind is its `type`, else its `groupBox`, else a
+    tab at the top level and a group box inside another container. A blank
+    name shows no title.
+
     A placed field also carries its active data-defined Editable property as
     `editable_when` (`parse_data_defined_editable`). QGIS registers it only for
     a field in this form, so a field the tree does not place has none.
@@ -37,23 +44,51 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
         return None
 
     fields: list[FormLayoutField] = []
-    _collect_fields(form, [], fields, set())
+    _collect_fields(form, [], [], fields, set())
     editable = parse_data_defined_editable(maplayer)
     for field in fields:
         field.editable_when = editable.get(field.name)
     return LayerFormLayout(fields=fields)
 
 
-def _collect_fields(parent: Element, visible_when: list[str], fields: list[FormLayoutField], placed: set[str]) -> None:
+def _collect_fields(parent: Element, visible_when: list[str], section: list[str], fields: list[FormLayoutField], placed: set[str]) -> None:
     for child in parent:
         if child.tag == 'attributeEditorField':
             name = js_trim(child.get('name') or '')
             if not name or name in placed:
                 continue
             placed.add(name)
-            fields.append(FormLayoutField(name=name, visible_when=visible_when))
+            fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section))
         elif child.tag == 'attributeEditorContainer':
             expression = js_trim(child.get('visibilityExpression') or '')
             enabled = js_parse_int(child.get('visibilityExpressionEnabled') or '')
             inside = [*visible_when, expression] if expression and is_finite(enabled) and enabled != 0 else visible_when
-            _collect_fields(child, inside, fields, placed)
+            title = _shown_title(child, parent.tag == 'attributeEditorForm')
+            _collect_fields(child, inside, [*section, title] if title else section, fields, placed)
+
+
+def _shown_title(container: Element, top_level: bool) -> Optional[str]:
+    """The title QGIS shows for a container, or None where it shows none."""
+    title = js_trim(container.get('name') or '')
+    if not title:
+        return None
+    kind = _container_kind(container, top_level)
+    if kind == 'Tab':
+        return title if top_level else None
+    if kind == 'Row':
+        return None
+    show_label = container.get('showLabel')
+    if show_label is None:
+        return title
+    shown = js_parse_int(show_label)
+    return title if is_finite(shown) and shown != 0 else None
+
+
+def _container_kind(container: Element, top_level: bool) -> str:
+    kind = container.get('type')
+    if kind is not None:
+        return kind if kind in ('Tab', 'Row') else 'GroupBox'
+    group_box = js_parse_int(container.get('groupBox') or '')
+    if is_finite(group_box):
+        return 'GroupBox' if group_box != 0 else 'Tab'
+    return 'Tab' if top_level else 'GroupBox'
