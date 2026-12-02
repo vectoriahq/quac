@@ -907,6 +907,29 @@ class AnExport(unittest.TestCase):
         self.assertIn('The relation Sales of Sales was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
         self.assertNotIn('example-secret', json.dumps(documents(publication)))
 
+    def test_gives_a_child_layer_the_first_relation_whose_parent_is_copied_to_follow(self) -> None:
+        owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'NoFlag'})
+        sales = database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'})
+        project = with_parts(
+            project_xml({}, [TRAILS, owners, sales], top=(('trails_3', 'Trails'), ('owners_5', 'Owners'), ('sales_7', 'Sales'))),
+            f'<relations>{relation_xml("trail_sales", "Trail sales", "trails_3", "sales_7")}{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}</relations>',
+        )
+        publication = copy_plan(project, copies={}, opened={'owners_5', 'sales_7'})
+        requests = {request.layer_id: request for request in publication.to_copy}
+        self.assertEqual(sorted(requests), ['owners_5', 'sales_7'])
+        self.assertEqual(requests['sales_7'].parent_order, publish.ParentOrder('owners_5', 'Owners', (('owner', 'owner'),)))
+        self.assertIsNone(requests['owners_5'].parent_order)
+
+    def test_gives_no_relation_to_follow_where_it_uses_an_excluded_field(self) -> None:
+        owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'HideFromWfs'})
+        sales = database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'})
+        project = with_parts(
+            project_xml({}, [owners, sales], top=(('owners_5', 'Owners'), ('sales_7', 'Sales'))),
+            f'<relations>{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}</relations>',
+        )
+        publication = copy_plan(project, copies={})
+        self.assertEqual([request.parent_order for request in publication.to_copy], [None, None])
+
     def test_leaves_a_display_expression_that_uses_an_excluded_field_out_of_a_copy(self) -> None:
         def with_expression(layer_xml: str) -> str:
             return layer_xml.replace('<previewExpression>"owner"</previewExpression>', '<previewExpression>"id" || \' \' || "owner"</previewExpression>')
