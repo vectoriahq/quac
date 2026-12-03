@@ -746,6 +746,7 @@ function qgsLayerToNormalized(
       layer.formLayout ?? null,
       layer.fieldIcons,
       layer.fieldControls,
+      layer.fieldNotApplicable,
       layer.fieldComments,
       layer.serverHiddenFields,
       fieldRulesLeftOutOf(layer, valueRelations, relationReferences),
@@ -1232,6 +1233,9 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
  *                  with, from the layer's `quac_control_<field>` variable
+ * - **quac:not_applicable**
+ *                  the stored value that means the field does not apply,
+ *                  from the layer's `quac_not_applicable_<field>` variable
  * - **quac:label_on_top**
  *                  that the form puts the field's name above its value,
  *                  from QGIS's Label on top in the Attributes Form
@@ -1251,6 +1255,7 @@ function deriveTableColumns(
   formLayout: LayerFormLayout | null = null,
   fieldIcons: Record<string, string> = nameRecord(),
   fieldControls: Record<string, FieldControl> = nameRecord(),
+  fieldNotApplicable: Record<string, string> = nameRecord(),
   fieldComments: Record<string, string> = nameRecord(),
   serverHiddenFields: ServerHiddenFields | undefined = undefined,
   fieldRulesLeftOut: Record<string, FieldRuleLeftOut[]> = nameRecord(),
@@ -1336,6 +1341,8 @@ function deriveTableColumns(
     if (icon) column['quac:icon'] = icon
     const control = fieldControls[name]
     if (control) column['quac:control'] = control
+    const notApplicable = fieldNotApplicable[name]
+    if (notApplicable) column['quac:not_applicable'] = notApplicable
     if (editRule?.labelOnTop) column['quac:label_on_top'] = true
     if (formLayout) {
       const placed = placedFields.get(name)

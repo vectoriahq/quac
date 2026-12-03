@@ -360,6 +360,12 @@ export interface LayerEntry {
    */
   fieldControls?: Record<string, FieldControl>
   /**
+   * The stored value each field's `quac_not_applicable_<field>` variable
+   * names as meaning the field does not apply, as text. Fields with none are
+   * absent.
+   */
+  fieldNotApplicable?: Record<string, string>
+  /**
    * The fields the layer's Drag and Drop Designer form places, with the
    * visibility expressions around each. Null or absent where the layer's form
    * is not set to the Drag and Drop Designer.
@@ -658,6 +664,8 @@ export interface FieldEditRule {
   icon?: string | null
   /** The control the edit form draws the field's choices with. Null or absent where the source asks for none. */
   control?: FieldControl | null
+  /** The stored value that means the field does not apply, as text. Null or absent where the source names none. */
+  notApplicable?: string | null
   /** True where the source's form puts the field's name above its value: QGIS's Label on top. */
   labelOnTop?: boolean
 }

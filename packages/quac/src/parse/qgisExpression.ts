@@ -103,7 +103,9 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   y: [1, 1],
   z: [1, 1],
   transform: [3, 3],
-  layer_property: [2, 2]
+  layer_property: [2, 2],
+  start_point: [1, 1],
+  end_point: [1, 1]
 }
 
 /**
@@ -118,13 +120,18 @@ const FEATURE_COORDINATES = ['$x', '$y']
 /**
  * The `fnName` of the GeoStyler `custom` function that stands for a coordinate
  * of the record's shape. Its arguments are the coordinate, `x`, `y` or `z`; how
- * it is taken, `feature` for `$x` and `$y` or `shape` for `x()`, `y()` and
- * `z()` of `$geometry`; and the coordinate systems a `transform()` takes the
- * shape from and to, each a code such as `EPSG:28355` or `LAYER_CRS`, or both
- * null where there is no `transform()`. The evaluator works it out from the
- * shape and the layer's coordinate system before it starts.
+ * it is taken, `feature` for `$x` and `$y`, `shape` for `x()`, `y()` and
+ * `z()` of `$geometry`, or `start` or `end` for those of `start_point()` or
+ * `end_point()` of `$geometry`; and the coordinate systems a `transform()`
+ * takes the shape from and to, each a code such as `EPSG:28355` or
+ * `LAYER_CRS`, or both null where there is no `transform()`. The evaluator
+ * works it out from the shape and the layer's coordinate system before it
+ * starts.
  */
 export const SHAPE_COORDINATE = 'shape_coordinate'
+
+/** The functions that take one point of a line, by how a `SHAPE_COORDINATE` says it is taken. */
+const LINE_POINTS: Record<string, 'start' | 'end'> = { start_point: 'start', end_point: 'end' }
 
 /** Stands for the layer's own coordinate system in a `SHAPE_COORDINATE`, written `@layer_crs` or `layer_property(@layer, 'crs')`. */
 export const LAYER_CRS = '@layer_crs'
@@ -183,24 +190,39 @@ function crsOf(node: ExpressionNode): string {
   return node.kind === 'text' ? node.value.trim() : LAYER_CRS
 }
 
-/** `$x`, `$y`, or `x()`, `y()` or `z()` of `$geometry` or of `transform($geometry, from, to)`. */
+/** The shape a coordinate is read from: how it is taken, and the coordinate systems a `transform()` takes it from and to. */
+interface CoordinateShape {
+  taken: 'shape' | 'start' | 'end'
+  from: string | null
+  to: string | null
+}
+
+/**
+ * `$geometry`, with at most one `start_point()` or `end_point()` and at most
+ * one `transform(shape, from, to)` around it, in either order. Null for
+ * anything else.
+ */
+function readCoordinateShape(node: ExpressionNode | undefined): CoordinateShape | null {
+  if (isRecordShape(node)) return { taken: 'shape', from: null, to: null }
+  if (node?.kind !== 'call') return null
+  const inner = readCoordinateShape(node.args[0])
+  if (!inner) return null
+  if (Object.hasOwn(LINE_POINTS, node.name)) return inner.taken === 'shape' ? { ...inner, taken: LINE_POINTS[node.name]! } : null
+  if (node.name !== 'transform' || inner.from !== null) return null
+  const [, from, to] = node.args
+  return isReadableCrs(from) && isReadableCrs(to) ? { ...inner, from: crsOf(from!), to: crsOf(to!) } : null
+}
+
+/** `$x`, `$y`, or `x()`, `y()` or `z()` of a shape `readCoordinateShape` reads. */
 function isReadableCoordinate(call: CallNode): boolean {
-  if (FEATURE_COORDINATES.includes(call.name)) return true
-  const shape = call.args[0]
-  if (isRecordShape(shape)) return true
-  return shape?.kind === 'call' && shape.name === 'transform' && isRecordShape(shape.args[0]) && isReadableCrs(shape.args[1]) && isReadableCrs(shape.args[2])
+  return FEATURE_COORDINATES.includes(call.name) || readCoordinateShape(call.args[0]) !== null
 }
 
 /** The `SHAPE_COORDINATE` a readable coordinate becomes. */
 function coordinateFunction(call: CallNode): unknown {
   if (FEATURE_COORDINATES.includes(call.name)) return { name: 'custom', fnName: SHAPE_COORDINATE, args: [call.name.slice(1), 'feature', null, null] }
-  const shape = call.args[0]!
-  const transformed = shape.kind === 'call' && shape.name === 'transform'
-  return {
-    name: 'custom',
-    fnName: SHAPE_COORDINATE,
-    args: [call.name, 'shape', transformed ? crsOf(shape.args[1]!) : null, transformed ? crsOf(shape.args[2]!) : null]
-  }
+  const shape = readCoordinateShape(call.args[0])!
+  return { name: 'custom', fnName: SHAPE_COORDINATE, args: [call.name, shape.taken, shape.from, shape.to] }
 }
 
 /**
@@ -424,7 +446,9 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * saved (a default value). They are `$x` and `$y`, and `x()`, `y()` and `z()`
  * of `$geometry` or of `transform($geometry, from, to)`, where each
  * coordinate system is a code written as text, `@layer_crs` or
- * `layer_property(@layer, 'crs')`. A read of another layer cannot use one.
+ * `layer_property(@layer, 'crs')`. `start_point()` or `end_point()` around
+ * the `$geometry` or the `transform()` takes the first or last point of a
+ * line. A read of another layer cannot use one.
  */
 export function readQgisExpression(
   expression: string,
@@ -441,7 +465,7 @@ export function readQgisExpression(
   // The rest is checked with each coordinate set aside: its shape, its
   // coordinate systems and `@layer` are read above.
   const parsed = { node: withoutCoordinates(read.node) }
-  if (findCalls(parsed.node, ...FEATURE_COORDINATES, 'transform', 'layer_property').length > 0) return null
+  if (findCalls(parsed.node, ...FEATURE_COORDINATES, 'transform', 'layer_property', ...Object.keys(LINE_POINTS)).length > 0) return null
   if (!options.currentValue && findCalls(parsed.node, 'current_value').length > 0) return null
   const representValueCalls = findCalls(parsed.node, 'represent_value')
   if (representValueCalls.length > 0 && (!options.representValue || !representValueCalls.every((call) => call.args[0]?.kind === 'field'))) return null
