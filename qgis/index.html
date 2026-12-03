@@ -111,7 +111,7 @@
     <div class="way">
       <h3>Export a copy of every layer</h3>
       <p class="when">For web storage, such as an S3 bucket, Cloudflare R2 or MinIO.</p>
-      <p>Copies every layer's data into the catalogue's folder, wherever it's kept, a database or a service that signs in included: vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles, and rasters as cloud-optimised GeoTIFFs. A layer that hasn't changed isn't copied again, and the export can upload just the files that changed to a bucket.</p>
+      <p>Copies every layer's data into the catalogue's folder, wherever it's kept, a database or a service that signs in included: vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles, and rasters as cloud-optimised GeoTIFFs. The copy is laid out as a <a href="https://github.com/portolan-sdi/portolan-spec">Portolan</a> catalogue, with a thumbnail, a README.md and an AGENTS.md for each layer. A layer that hasn't changed isn't copied again, and the export can upload just the files that changed to a bucket.</p>
     </div>
     <div class="way">
       <h3>Serve it from QGIS Server</h3>
@@ -154,7 +154,7 @@
       </ul>
       <h3>Layers</h3>
       <ul>
-        <li>title, abstract, licence, extent and time range</li>
+        <li>title, abstract, licence, contacts, keywords, extent and time range</li>
         <li>style, scale range and opacity</li>
         <li>read-only layers, and locked edits: adding, changing, moving, deleting</li>
         <li>related layers, such as inspections that belong to a tree</li>
