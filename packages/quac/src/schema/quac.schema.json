@@ -347,6 +347,11 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:layer_crs": {
+          "description": "The coordinate system QGIS holds the layer in, which it gives $x, $y and $geometry in, such as EPSG:28355. Written where the Collection's data is an exported copy, whose asset's proj:code names the copy's own coordinate system.",
+          "type": "string",
+          "minLength": 1
+        },
         "quac:primary_key": {
           "description": "The names of the fields whose values identify a feature in the layer's data, its primary key. Written from QGIS, which gives a layer's primary key, where every field of the key is among the columns.",
           "type": "array",

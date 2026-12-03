@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:layer_crs"
+  ],
+  "source": "hand-written",
+  "input": "catalogue.json"
+}

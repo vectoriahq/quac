@@ -1,0 +1,57 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "id": "parks",
+  "title": "Parks",
+  "description": "STAC catalogue generated from QGIS project \"Parks\".",
+  "links": [],
+  "collections": [
+    {
+      "type": "Collection",
+      "stac_version": "1.1.0",
+      "id": "trees_1",
+      "title": "Trees",
+      "description": "Layer \"Trees\" from the QGIS project.",
+      "license": "other",
+      "extent": {
+        "spatial": {
+          "bbox": [
+            [115.8, -32, 115.9, -31.9]
+          ]
+        },
+        "temporal": {
+          "interval": [
+            [null, null]
+          ]
+        }
+      },
+      "summaries": {
+        "quac:geometry_type": ["Point"]
+      },
+      "assets": {
+        "data": {
+          "href": "./trees_1.parquet",
+          "type": "application/vnd.apache.parquet",
+          "roles": ["data"],
+          "proj:code": "EPSG:4326",
+          "file:size": 4096,
+          "file:checksum": "1220abababababababababababababababababababababababababababababababab",
+          "table:primary_geometry": "geometry"
+        }
+      },
+      "links": [],
+      "quac:display_field": "name",
+      "quac:visibility_checked": true,
+      "quac:editable": false,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "stac_extensions": ["https://stac-extensions.github.io/table/v1.3.0/schema.json", "https://stac-extensions.github.io/vector/v0.1.0/schema.json", "https://stac-extensions.github.io/projection/v2.0.0/schema.json", "https://stac-extensions.github.io/file/v2.1.0/schema.json", "https://vectoriahq.github.io/quac/v0.3.0/schema.json"],
+      "vector:geometry_types": ["Point"],
+      "table:columns": [
+        {"name": "id"},
+        {"name": "name"}
+      ],
+      "quac:layer_crs": "EPSG:28355"
+    }
+  ]
+}
