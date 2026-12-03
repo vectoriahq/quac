@@ -115,13 +115,10 @@ class APersonsCatalogue(unittest.TestCase):
 
 
 class LicenceLinks(unittest.TestCase):
-    def test_a_layers_licence_link_is_served_only_with_the_layer(self) -> None:
+    def test_serves_no_licence_link(self) -> None:
         catalogue, _ = served('project-settings', 'settings.qgs')
-        licence = {'rel': 'license', 'href': 'https://example.test/licences/inspections'}
-        self.assertIn(licence, by_id(catalogue)['Inspections']['links'])
-        self.assertEqual([link for collection in collections(catalogue) for link in collection['links'] if link['rel'] == 'license'], [licence])
-        answers = allow_all(catalogue, Inspections=LayerAnswer(read=False))
-        self.assertNotIn('https://example.test/licences/inspections', str(apply_access(catalogue, answers)))
+        self.assertEqual([link for collection in collections(catalogue) for link in collection['links'] if link['rel'] == 'license'], [])
+        self.assertNotIn('https://example.test/licences/inspections', str(catalogue))
 
 
 class Groups(unittest.TestCase):
