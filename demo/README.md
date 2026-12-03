@@ -6,7 +6,8 @@ A small made-up project, published on the site at `https://vectoriahq.github.io/
   - **Street trees**, points in `trees.geojson`;
   - **Inspections**, records with no geometry in `inspections.geojson`, related to a tree by `tree_id`;
   - **Species**, a private lookup table in `species.geojson`.
-- `catalogue.json` is the catalogue `generateStacCatalogue` writes for the project: one document, with its Collections inline.
+- `catalogue.json` is the catalogue `generateCatalogueFiles` writes for the project: one document, with its Collections inline.
+- `styles/<Collection>/<style>.qml` are the layers' styles, as QGIS style documents, which `generateCatalogueFiles` writes beside `catalogue.json`. Each Collection's style asset names its file.
 - `catalog.json` and `collections/<id>.json` are the same catalogue with each Collection in a file of its own, linked by `rel: "child"`, for a STAC client that follows links. The one document's `child` links name these files.
 
 The Street trees layer shows what QUAC carries for a form:
@@ -21,4 +22,4 @@ The Street trees layer shows what QUAC carries for a form:
 | `planted` | Date/Time, and a default of `now()` | `quac:default` |
 | `removal_reason` | In a Drag and Drop Designer group shown while `"condition" = 'D'`, with Label on top | `quac:visible_when` and `quac:label_on_top` |
 
-`packages/quac/src/tests/demoCatalogue.test.ts` generates the catalogue from the project and checks every file here against it and against the schema. After a change to the project or the package, `npx vitest run -u src/tests/demoCatalogue.test.ts` in `packages/quac/` rewrites them, to be read as a diff.
+`packages/quac/src/tests/demoCatalogue.test.ts` generates the catalogue and its style files from the project and checks every file here against them, and each document against the schema. After a change to the project or the package, `npx vitest run -u src/tests/demoCatalogue.test.ts` in `packages/quac/` rewrites them, to be read as a diff.
