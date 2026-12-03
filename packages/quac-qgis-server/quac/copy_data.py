@@ -86,7 +86,7 @@ from qgis.core import (
 
 from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 
-from .publish import CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
+from .publish import GEOPARQUET_GEOMETRY_COLUMN, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
 
 
 # The formats a copy can be written in, by id, in the order a layer's copies are listed: the first ticked is the layer's data.
@@ -186,7 +186,8 @@ def writable_formats() -> dict[str, CopyFormat]:
     formats: dict[str, CopyFormat] = {}
     options = _creation_options('Parquet')
     if 'WRITE_COVERING_BBOX' in options:
-        layer_options = ['WRITE_COVERING_BBOX=YES']
+        # The geometry column is named as the copy's asset declares it, `GEOPARQUET_GEOMETRY_COLUMN`, GDAL's default name.
+        layer_options = ['WRITE_COVERING_BBOX=YES', f'GEOMETRY_NAME={GEOPARQUET_GEOMETRY_COLUMN}']
         if 'SORT_BY_BBOX' in options:
             layer_options.append('SORT_BY_BBOX=YES')
         if 'ZSTD' in options:

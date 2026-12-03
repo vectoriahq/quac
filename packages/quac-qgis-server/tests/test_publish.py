@@ -856,6 +856,7 @@ class AnExport(unittest.TestCase):
             self.assertEqual(resolve(name, data['href']), f'Parks.stac/data/{layer_id}.parquet')
             self.assertEqual({key: value for key, value in data.items() if key != 'href'}, {
                 'type': 'application/vnd.apache.parquet', 'roles': ['data'], 'file:size': 4096, 'file:checksum': '1220' + 'ab' * 32,
+                'table:primary_geometry': 'geometry',
             })
             self.assertFalse(written['quac:editable'])
             self.assertIn(publish.FILE_EXTENSION, written['stac_extensions'])
@@ -868,6 +869,22 @@ class AnExport(unittest.TestCase):
         self.assertEqual(list(parks['assets']), ['data', 'flatgeobuf'])
         extra = parks['assets']['flatgeobuf']
         self.assertEqual((resolve(name, extra['href']), extra['type'], extra['roles']), ('Parks.stac/data/parks_1.fgb', 'application/vnd.flatgeobuf', ['data']))
+
+    def test_names_the_geometry_column_of_a_geoparquet_copy_of_a_layer_with_geometry_alone(self) -> None:
+        copies = {
+            'trails_3': [parquet('trails_3'), publish.CopiedData('Parks.stac/data/trails_3.fgb', 2048, '1220' + 'cd' * 32)],
+            'playgrounds_2': [publish.CopiedData('Parks.stac/data/playgrounds_2.fgb', 2048, '1220' + 'cd' * 32)],
+            'inspections_8': [parquet('inspections_8')],
+        }
+        project = project_xml({}, [TRAILS, PLAYGROUNDS, INSPECTIONS], top=(('trails_3', 'Trails'), ('playgrounds_2', 'Playgrounds'), ('inspections_8', 'Inspections')))
+        publication = copy_plan(project, copies=copies)
+        trails, playgrounds, inspections = (collection(publication, layer_id)[1] for layer_id in ('trails_3', 'playgrounds_2', 'inspections_8'))
+        self.assertEqual(trails['assets']['data']['table:primary_geometry'], publish.GEOPARQUET_GEOMETRY_COLUMN)
+        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertNotIn('table:primary_geometry', trails['assets']['flatgeobuf'])
+        self.assertNotIn('table:primary_geometry', playgrounds['assets']['data'])
+        self.assertNotIn('table:primary_geometry', inspections['assets']['data'])
+        self.assertNotIn('table:primary_geometry', trails)
 
     def test_adds_geopackage_geojson_and_csv_copies_keyed_by_format_the_csv_as_a_table(self) -> None:
         copies = every_copy(*PARKS_LAYERS)

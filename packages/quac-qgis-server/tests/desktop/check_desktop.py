@@ -550,9 +550,11 @@ def check_parent_order(home: Path, processing: Any) -> None:
     GeoParquet, the GeoParquet copy of Visits holds its records in the order
     of their sites in the Sites copy, those with no site last, in row groups
     of `TABLE_ROW_GROUP_SIZE` rows, and its lineage says so; its other copies
-    keep the table's order. Exported again with nothing changed, both are
-    kept as they are. Where it does not, FlatGeobuf is written in
-    GeoParquet's place, in the table's order.
+    keep the table's order, and the GeoParquet copy of Sites alone declares
+    its geometry column, as `table:primary_geometry`, the one its `geo`
+    metadata names. Exported again with nothing changed, both are kept as
+    they are. Where it does not, FlatGeobuf is written in GeoParquet's place,
+    in the table's order, and no asset declares a geometry column.
     """
     import random
     import subprocess
@@ -660,6 +662,14 @@ def check_parent_order(home: Path, processing: Any) -> None:
         if copy_file.suffix in ('.parquet', '.gpkg'):
             kinds = [(field_.name(), field_.typeName().lower()) for field_ in copied.fields() if field_.name() != 'fid']
             check(kinds == source_fields, f'{copy_file.name}: each field keeps its type: {kinds} against {source_fields}')
+    declared = {(name, key): asset['table:primary_geometry'] for name in ('Sites', 'Visits') for key, asset in documents[name][1]['assets'].items() if 'table:primary_geometry' in asset}
+    if geoparquet:
+        sites_parquet = ogr.Open(str(copies_of('Sites')[0]))
+        geo = json.loads(sites_parquet.GetLayer(0).GetMetadataItem('geo', '_PARQUET_METADATA_') or '{}')
+        sites_parquet = None
+        check(list(declared) == [('Sites', 'data')] and declared[('Sites', 'data')] == geo.get('primary_column'), f"the GeoParquet copy of Sites alone declares its geometry column, the one the file holds: {declared} against {geo.get('primary_column')!r}")
+    else:
+        check(declared == {}, f'with no GeoParquet copy, no asset declares a geometry column: {declared}')
     if not geoparquet:
         print('      this QGIS writes no GeoParquet, so the order and row groups are not checked')
         return
