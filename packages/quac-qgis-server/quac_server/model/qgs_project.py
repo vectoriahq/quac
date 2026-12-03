@@ -381,9 +381,10 @@ class LayerEntry:
     # The address of the icon each field's `quac_icon_<field>` variable names, by field name.
     field_icons: dict[str, str] = field(default_factory=dict)
     field_edit_rules: dict[str, FieldEditRule] = field(default_factory=dict)
-    # Each field's Attachment widget, the control its `quac_control_<field>` variable asks for, and its custom comment, by field name; a blank comment, which hides the data's own, is an empty string.
+    # Each field's Attachment widget, the control its `quac_control_<field>` variable asks for, the stored value its `quac_not_applicable_<field>` variable names, and its custom comment, by field name; a blank comment, which hides the data's own, is an empty string.
     field_attachments: dict[str, FieldAttachment] = field(default_factory=dict)
     field_controls: dict[str, str] = field(default_factory=dict)
+    field_not_applicable: dict[str, str] = field(default_factory=dict)
     field_comments: dict[str, str] = field(default_factory=dict)
     # The layer's Drag and Drop Designer form, None where its form is not one or places nothing.
     form_layout: Optional[LayerFormLayout] = None

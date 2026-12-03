@@ -175,6 +175,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
+    fieldNotApplicable: parseFieldNotApplicable(maplayer),
     formLayout: parseFormLayout(maplayer),
     scaleRange: parseScaleRange(maplayer),
     locks: parseQfieldSyncLocks(maplayer),
@@ -1209,6 +1210,23 @@ function parseFieldControls(maplayer: Element): Record<string, FieldControl> {
     if (control === 'buttons' || control === 'dropdown') controls[field] = control
   }
   return controls
+}
+
+/** The start of the name of a layer variable that names the stored value meaning a field does not apply: `quac_not_applicable_height`. */
+const FIELD_NOT_APPLICABLE_VARIABLE_PREFIX = 'quac_not_applicable_'
+
+/**
+ * Reads the value each field's `quac_not_applicable_<field>` variable names,
+ * held in the same lists as the field icons, as text without its surrounding
+ * spaces. A blank one is left out.
+ */
+function parseFieldNotApplicable(maplayer: Element): Record<string, string> {
+  const values = nameRecord<string>()
+  for (const [field, value] of readFieldVariables(maplayer, FIELD_NOT_APPLICABLE_VARIABLE_PREFIX)) {
+    const text = value.trim()
+    if (text) values[field] = text
+  }
+  return values
 }
 
 /** Each of the layer's variables named `prefix` and a field's name, as that field's name and the variable's value. */

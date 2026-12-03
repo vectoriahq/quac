@@ -335,7 +335,8 @@
                   "expression": "\"height\" >= 0",
                   "strength": "enforced"
                 }
-              }
+              },
+              "quac:not_applicable": "-9999"
             },
             {
               "name": "checked_by",
@@ -839,7 +840,8 @@
                   "expression": "\"height\" >= 0",
                   "strength": "enforced"
                 }
-              }
+              },
+              "quac:not_applicable": "-9999"
             },
             {
               "name": "checked_by",
