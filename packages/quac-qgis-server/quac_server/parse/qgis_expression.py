@@ -96,6 +96,8 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'z': (1, 1),
     'transform': (3, 3),
     'layer_property': (2, 2),
+    'start_point': (1, 1),
+    'end_point': (1, 1),
 }
 
 # The functions that take a coordinate of a point: of the point a variable
@@ -107,9 +109,13 @@ FEATURE_COORDINATES = ['$x', '$y']
 
 # The `fnName` of the GeoStyler `custom` function that stands for a coordinate
 # of the record's shape: its arguments are the coordinate, how it is taken
-# (`feature` or `shape`), and the coordinate systems a `transform()` takes the
-# shape from and to, or both None.
+# (`feature`, `shape`, or `start` or `end` for a line's first or last point),
+# and the coordinate systems a `transform()` takes the shape from and to, or
+# both None.
 SHAPE_COORDINATE = 'shape_coordinate'
+
+# The functions that take one point of a line, by how a `SHAPE_COORDINATE` says it is taken.
+LINE_POINTS = {'start_point': 'start', 'end_point': 'end'}
 
 # Stands for the layer's own coordinate system in a `SHAPE_COORDINATE`, written `@layer_crs` or `layer_property(@layer, 'crs')`.
 LAYER_CRS = '@layer_crs'
@@ -185,28 +191,42 @@ def _crs_of(node: ExpressionNode) -> str:
     return js_trim(node['value']) if node['kind'] == 'text' else LAYER_CRS
 
 
+def _read_coordinate_shape(node: Optional[ExpressionNode]) -> Optional[dict[str, Any]]:
+    """
+    The shape a coordinate is read from: how it is taken, and the coordinate
+    systems a `transform()` takes it from and to. It is `$geometry`, with at
+    most one `start_point()` or `end_point()` and at most one
+    `transform(shape, from, to)` around it, in either order. None for
+    anything else.
+    """
+    if _is_record_shape(node):
+        return {'taken': 'shape', 'from': None, 'to': None}
+    if node is None or node['kind'] != 'call':
+        return None
+    inner = _read_coordinate_shape(_arg(node, 0))
+    if not inner:
+        return None
+    if node['name'] in LINE_POINTS:
+        return {**inner, 'taken': LINE_POINTS[node['name']]} if inner['taken'] == 'shape' else None
+    if node['name'] != 'transform' or inner['from'] is not None:
+        return None
+    crs_from, crs_to = _arg(node, 1), _arg(node, 2)
+    if not (_is_readable_crs(crs_from) and _is_readable_crs(crs_to)):
+        return None
+    return {**inner, 'from': _crs_of(crs_from), 'to': _crs_of(crs_to)}
+
+
 def _is_readable_coordinate(call: ExpressionNode) -> bool:
-    """`$x`, `$y`, or `x()`, `y()` or `z()` of `$geometry` or of `transform($geometry, from, to)`."""
-    if call['name'] in FEATURE_COORDINATES:
-        return True
-    shape = _arg(call, 0)
-    if _is_record_shape(shape):
-        return True
-    return (shape is not None and shape['kind'] == 'call' and shape['name'] == 'transform' and _is_record_shape(_arg(shape, 0))
-            and _is_readable_crs(_arg(shape, 1)) and _is_readable_crs(_arg(shape, 2)))
+    """`$x`, `$y`, or `x()`, `y()` or `z()` of a shape `_read_coordinate_shape` reads."""
+    return call['name'] in FEATURE_COORDINATES or _read_coordinate_shape(_arg(call, 0)) is not None
 
 
 def _coordinate_function(call: ExpressionNode) -> Any:
     """The `SHAPE_COORDINATE` a readable coordinate becomes."""
     if call['name'] in FEATURE_COORDINATES:
         return {'name': 'custom', 'fnName': SHAPE_COORDINATE, 'args': [call['name'][1:], 'feature', None, None]}
-    shape = call['args'][0]
-    transformed = shape['kind'] == 'call' and shape['name'] == 'transform'
-    return {
-        'name': 'custom',
-        'fnName': SHAPE_COORDINATE,
-        'args': [call['name'], 'shape', _crs_of(shape['args'][1]) if transformed else None, _crs_of(shape['args'][2]) if transformed else None],
-    }
+    shape = _read_coordinate_shape(call['args'][0])
+    return {'name': 'custom', 'fnName': SHAPE_COORDINATE, 'args': [call['name'], shape['taken'], shape['from'], shape['to']]}
 
 
 def _without_coordinates(node: ExpressionNode) -> ExpressionNode:
@@ -352,7 +372,7 @@ def read_qgis_expression(
         return None
     # The rest is checked with each coordinate set aside: its shape, its coordinate systems and `@layer` are read above.
     parsed = _without_coordinates(root)
-    if _find_calls(parsed, *FEATURE_COORDINATES, 'transform', 'layer_property'):
+    if _find_calls(parsed, *FEATURE_COORDINATES, 'transform', 'layer_property', *LINE_POINTS):
         return None
     if not current_value and _find_calls(parsed, 'current_value'):
         return None

@@ -343,6 +343,10 @@ describe('qgisExpression', () => {
     "y(transform($geometry, layer_property(@layer, 'crs'), 'EPSG:7844'))", "x(transform($geometry, @project_crs, 'EPSG:4326'))",
     "x(transform(geometry(@parent), 'EPSG:28355', 'EPSG:4326'))", "x(transform($geometry, '', 'EPSG:4326'))", "transform($geometry, 'EPSG:28355', 'EPSG:4326')",
     "layer_property(@layer, 'crs')", '$geometry', "array_first(overlay_within('zones', \"name\" || $x))",
+    'x(start_point($geometry))', 'round(x(end_point($geometry)), 3)', "x(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'))",
+    "y(end_point(transform($geometry, @layer_crs, 'EPSG:4326')))", 'x(start_point(end_point($geometry)))', 'x(start_point(geometry(@parent)))',
+    "x(transform(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'), 'EPSG:4326', 'EPSG:7844'))", 'start_point($geometry)',
+    'x(start_point(@position_coordinate))', 'x(start_point($geometry, 1))',
     '"approved" = 1 AND ("status" IN (\'a\', \'b\') OR "approved" IS NULL)', 'CASE WHEN "a" > 1 THEN upper("b") ELSE -"c" END',
     // layerLookups.test.ts
     "array_first(overlay_nearest('depots', \"name\"))", "array_first(overlay_nearest('depots', \"name\", limit:=3))",

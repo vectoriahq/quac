@@ -342,7 +342,8 @@
                 "max": 30,
                 "step": 1,
                 "style": "slider"
-              }
+              },
+              "quac:not_applicable": "-9999"
             },
             {
               "name": "checked_by",
@@ -853,7 +854,8 @@
                 "max": 30,
                 "step": 1,
                 "style": "slider"
-              }
+              },
+              "quac:not_applicable": "-9999"
             },
             {
               "name": "checked_by",

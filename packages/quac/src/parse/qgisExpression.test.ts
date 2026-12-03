@@ -121,6 +121,27 @@ describe('a coordinate of the record\'s shape', () => {
       .toEqual(coordinate('y', 'shape', LAYER_CRS, 'EPSG:7844'))
   })
 
+  it('reads start_point() and end_point() of $geometry as the first and last point of a line', () => {
+    expect(expressionToGeoStylerFunction(readWith('x(start_point($geometry))')!)).toEqual(coordinate('x', 'start', null, null))
+    expect(expressionToGeoStylerFunction(readWith('round(x(end_point($geometry)), 3)')!))
+      .toEqual({ name: 'custom', fnName: 'round', args: [coordinate('x', 'end', null, null), 3] })
+  })
+
+  it('reads a line\'s point inside a transform() or around one', () => {
+    expect(expressionToGeoStylerFunction(readWith("x(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'))")!))
+      .toEqual(coordinate('x', 'start', 'EPSG:28355', 'EPSG:4326'))
+    expect(expressionToGeoStylerFunction(readWith("y(end_point(transform($geometry, @layer_crs, 'EPSG:4326')))")!))
+      .toEqual(coordinate('y', 'end', LAYER_CRS, 'EPSG:4326'))
+  })
+
+  it('leaves out a point of a point, of another shape, or outside a coordinate', () => {
+    expect(readWith('x(start_point(end_point($geometry)))')).toBeNull()
+    expect(readWith('x(start_point(geometry(@parent)))')).toBeNull()
+    expect(readWith('x(start_point(@position_coordinate))')).toBeNull()
+    expect(readWith("x(transform(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'), 'EPSG:4326', 'EPSG:7844'))")).toBeNull()
+    expect(readWith('start_point($geometry)')).toBeNull()
+  })
+
   it('reads one with no variables allowed, as its own @layer is read with it', () => {
     expect(readQgisExpression("x(transform($geometry, @layer_crs, 'EPSG:4326'))", { geometry: true, coordinates: true })).not.toBeNull()
   })

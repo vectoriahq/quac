@@ -216,6 +216,8 @@ export interface TableColumn {
   'quac:filled_by_data'?: true
   /** The control the source asks the edit form to draw the column's choices with. */
   'quac:control'?: 'buttons' | 'dropdown'
+  /** The stored value that means the column does not apply to a feature, as text, such as `-9999`. */
+  'quac:not_applicable'?: string
   /** Written only as `true`: the source's form puts the column's name above its value. */
   'quac:label_on_top'?: true
   /**
