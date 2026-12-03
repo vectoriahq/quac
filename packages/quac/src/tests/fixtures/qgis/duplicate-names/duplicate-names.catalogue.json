@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -73,15 +75,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/roads_main_f8c9d0e5_6a7b_4c8d_9e4f_7a8b9c0d1e07.json"
+          "href": "./collections/roads_main_f8c9d0e5_6a7b_4c8d_9e4f_7a8b9c0d1e07.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -166,15 +171,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/roads_local_a9d0e1f6_7b8c_4d9e_8f5a_8b9c0d1e2f08.json"
+          "href": "./collections/roads_local_a9d0e1f6_7b8c_4d9e_8f5a_8b9c0d1e2f08.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",

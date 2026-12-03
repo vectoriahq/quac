@@ -13,11 +13,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -85,15 +87,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./sites_5c2e9a41_7d3b_4f60_a8e1_2b9c4d6f0a11.json"
+              "href": "./sites_5c2e9a41_7d3b_4f60_a8e1_2b9c4d6f0a11.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -441,15 +446,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22.json"
+              "href": "./site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -509,11 +517,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./surveys.json"
+              "href": "./surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./surveys.json"
+              "href": "./surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -581,15 +591,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./sites_5c2e9a41_7d3b_4f60_a8e1_2b9c4d6f0a11.json"
+              "href": "./sites_5c2e9a41_7d3b_4f60_a8e1_2b9c4d6f0a11.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../surveys.json"
+              "href": "../../surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../surveys.json"
+              "href": "../../surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -937,15 +950,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22.json"
+              "href": "./site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../surveys.json"
+              "href": "../../surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../surveys.json"
+              "href": "../../surveys.json",
+              "type": "application/json"
             },
             {
               "rel": "via",

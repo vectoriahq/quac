@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -70,15 +72,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/parcels_wms.json"
+          "href": "./collections/parcels_wms.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "wms",
@@ -144,15 +149,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/imagery_wmts.json"
+          "href": "./collections/imagery_wmts.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "wmts",
@@ -220,15 +228,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/aerial_quadkey.json"
+          "href": "./collections/aerial_quadkey.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -277,15 +288,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/streets_xyz.json"
+          "href": "./collections/streets_xyz.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "xyz",

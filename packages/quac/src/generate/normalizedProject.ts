@@ -366,8 +366,8 @@ export function generateStacFromNormalized(project: NormalizedProject): StacCata
     title: project.title || undefined,
     description: project.description,
     links: [
-      { rel: 'self', href: './catalog.json' },
-      { rel: 'root', href: './catalog.json' },
+      { rel: 'self', href: './catalog.json', type: 'application/json' },
+      { rel: 'root', href: './catalog.json', type: 'application/json' },
       ...links,
       ...(project.links ?? [])
     ]
@@ -435,9 +435,9 @@ function walkNodes(nodes: NormalizedNode[], defaultProviders: StacProvider[], fo
         title: node.title || undefined,
         description: node.description,
         links: [
-          { rel: 'self', href: `${groupFolder}catalog.json` },
-          { rel: 'parent', href: `${folder}catalog.json` },
-          { rel: 'root', href: './catalog.json' },
+          { rel: 'self', href: `${groupFolder}catalog.json`, type: 'application/json' },
+          { rel: 'parent', href: `${folder}catalog.json`, type: 'application/json' },
+          { rel: 'root', href: './catalog.json', type: 'application/json' },
           ...sub.links
         ]
       }
@@ -485,9 +485,9 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
     summaries: Object.keys(summaries).length > 0 ? summaries : undefined,
     assets: layer.assets,
     links: [
-      { rel: 'self', href: `${folder}collections/${layer.id}.json` },
-      { rel: 'parent', href: `${folder}catalog.json` },
-      { rel: 'root', href: './catalog.json' },
+      { rel: 'self', href: `${folder}collections/${layer.id}.json`, type: 'application/json' },
+      { rel: 'parent', href: `${folder}catalog.json`, type: 'application/json' },
+      { rel: 'root', href: './catalog.json', type: 'application/json' },
       ...(layer.links ?? [])
     ]
   }

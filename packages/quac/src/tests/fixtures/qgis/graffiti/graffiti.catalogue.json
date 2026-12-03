@@ -6,11 +6,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -126,15 +128,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/WA_Municipal_Graffiti_Vandalism_Register_89291f01_c9ba_4931_b24f_93694710eea9.json"
+          "href": "./collections/WA_Municipal_Graffiti_Vandalism_Register_89291f01_c9ba_4931_b24f_93694710eea9.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -300,15 +305,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/esri_Schools_a9cd903d_8448_44d2_86f7_31d0a416be2e.json"
+          "href": "./collections/esri_Schools_a9cd903d_8448_44d2_86f7_31d0a416be2e.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",

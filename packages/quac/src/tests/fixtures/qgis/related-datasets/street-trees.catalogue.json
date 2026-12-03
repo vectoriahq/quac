@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -102,15 +104,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/street_trees_5b1d0a72_4e33_4c1a_9f6d_2c8b7a1e4d90.json"
+          "href": "./collections/street_trees_5b1d0a72_4e33_4c1a_9f6d_2c8b7a1e4d90.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -199,15 +204,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/tree_inspections_0a4f9c81_7b26_4f55_8ad3_16e0f9b25c47.json"
+          "href": "./collections/tree_inspections_0a4f9c81_7b26_4f55_8ad3_16e0f9b25c47.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",

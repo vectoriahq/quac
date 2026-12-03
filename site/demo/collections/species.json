@@ -38,15 +38,18 @@
   "links": [
     {
       "rel": "self",
-      "href": "./species.json"
+      "href": "./species.json",
+      "type": "application/json"
     },
     {
       "rel": "parent",
-      "href": "../catalog.json"
+      "href": "../catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "../catalog.json"
+      "href": "../catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "via",
