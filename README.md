@@ -16,7 +16,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 - read-only layers, and locked edits: adding, changing, moving, deleting
 - private layers, such as lookup tables to keep out of a layer list
 - related layers, such as inspections that belong to a site
-- the field that names each feature in a list
+- the field or expression that names each feature in a list
 - scale range and opacity
 
 **Fields**
@@ -29,6 +29,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 
 **Forms**
 - field order
+- the titles of its tabs and group boxes
 - fields shown only while a condition holds, such as "Cause of damage" once "Damaged" is ticked
 
 **Sources**
