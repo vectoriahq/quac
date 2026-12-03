@@ -131,6 +131,10 @@ class NormalizedLayer:
     assets: dict[str, Any] = field(default_factory=dict)
     links: list[dict[str, Any]] = field(default_factory=list)
     extensions: list[str] = field(default_factory=list)
+    # Free-text keywords the source declares; left off the Collection where empty.
+    keywords: list[str] = field(default_factory=list)
+    # Who produced, licensed or hosts the layer's data, beyond the project-wide providers.
+    providers: list[dict[str, Any]] = field(default_factory=list)
     kind: str = 'layer'
 
 
@@ -162,6 +166,8 @@ class NormalizedProject:
     vendor_fields: dict[str, Any] = field(default_factory=dict)
     # Links the top-level Catalog carries after its own, such as its logo's `icon` links.
     links: list[dict[str, Any]] = field(default_factory=list)
+    # Project-wide providers, the project's own author say, put on every Collection the tree gives before the layer's own.
+    providers: list[dict[str, Any]] = field(default_factory=list)
 
 
 def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
@@ -170,7 +176,7 @@ def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
     in `stac_extensions` where `declare_quac_extension` says: the project is
     the top-level Catalog, a group a nested Catalog and a layer a Collection.
     """
-    collections, catalogs, links = _walk_nodes(project.nodes, './')
+    collections, catalogs, links = _walk_nodes(project.nodes, project.providers, './')
     catalog: dict[str, Any] = {
         'type': 'Catalog',
         'stac_version': STAC_VERSION,
@@ -200,7 +206,7 @@ def _tree_collections(catalog: dict[str, Any]) -> list[dict[str, Any]]:
     return [*(catalog.get('collections') or []), *(collection for child in catalog.get('catalogs') or [] for collection in _tree_collections(child))]
 
 
-def _walk_nodes(nodes: list[NormalizedNode], folder: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+def _walk_nodes(nodes: list[NormalizedNode], default_providers: list[dict[str, Any]], folder: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """
     Every relative href in the catalogue starts from the top-level document,
     the one document that holds the whole tree. `folder` is where the Catalog
@@ -213,12 +219,12 @@ def _walk_nodes(nodes: list[NormalizedNode], folder: str) -> tuple[list[dict[str
     links: list[dict[str, Any]] = []
     for node in nodes:
         if isinstance(node, NormalizedLayer):
-            collection = _build_collection(node, folder)
+            collection = _build_collection(node, default_providers, folder)
             collections.append(collection)
             links.append({'rel': 'child', 'href': f'{folder}collections/{collection["id"]}.json', 'type': 'application/json', 'title': collection['title']})
             continue
         group_folder = f'{folder}catalogs/{node.id}/'
-        sub_collections, sub_catalogs, sub_links = _walk_nodes(node.children, group_folder)
+        sub_collections, sub_catalogs, sub_links = _walk_nodes(node.children, default_providers, group_folder)
         sub_catalog: dict[str, Any] = {
             'type': 'Catalog',
             'stac_version': STAC_VERSION,
@@ -243,7 +249,7 @@ def _walk_nodes(nodes: list[NormalizedNode], folder: str) -> tuple[list[dict[str
     return collections, catalogs, links
 
 
-def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
+def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, Any]], folder: str) -> dict[str, Any]:
     stac_extensions = list(layer.extensions)
     if layer.table_columns:
         stac_extensions.append(TABLE_EXTENSION)
@@ -260,8 +266,11 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
         'title': layer.title,
         'description': layer.description,
         'license': layer.license if layer.license is not None else 'other',
-        'extent': build_stac_extent(layer.bbox, layer.temporal_interval),
     }
+    providers = [*(dict(provider) for provider in default_providers), *(dict(provider) for provider in layer.providers)]
+    if providers:
+        collection['providers'] = providers
+    collection['extent'] = build_stac_extent(layer.bbox, layer.temporal_interval)
     geometry_types = layer.geometry_types if layer.geometry_types is not None else ([layer.geometry_type] if layer.geometry_type else [])
     if geometry_types:
         collection['summaries'] = {'quac:geometry_type': list(geometry_types)}
@@ -272,6 +281,8 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
         {'rel': 'root', 'href': './catalog.json', 'type': 'application/json'},
         *layer.links,
     ]
+    if layer.keywords:
+        collection['keywords'] = list(layer.keywords)
 
     if layer.display_field:
         collection['quac:display_field'] = layer.display_field

@@ -135,6 +135,10 @@ export interface ProjectMetadata {
   abstract: string | null
   /** From `<projectMetadata><author>`; null when blank. */
   author: string | null
+  /** Every `<keyword>` text inside any `<projectMetadata><keywords>` block, deduplicated in order. */
+  keywords: string[]
+  /** Every `<projectMetadata><contact>` with a name or organisation. */
+  contacts: LayerContact[]
 }
 
 /**
@@ -446,10 +450,18 @@ export interface LayerResourceMetadata {
   temporalInterval: [string | null, string | null] | null
 }
 
+/**
+ * A `<contact>` of a project's or a layer's metadata (Metadata ▸ Contact in
+ * QGIS's Project or Layer Properties), its fields trimmed and empty where
+ * blank. `role` is the text QGIS stores for the contact's Role, such as
+ * `distributor` or `originator`, from ISO 19115's CI_RoleCode list
+ * (`QgsAbstractMetadataBase::writeMetadataXml`).
+ */
 export interface LayerContact {
   name: string
   organization: string
   email: string
+  role: string
 }
 
 /** QGIS's per-layer `<attribution href="...">text</attribution>` — a credit line. */

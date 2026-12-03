@@ -11,7 +11,7 @@ from ..js_compat import js_trim
 from ..model.qgs_project import ProjectMetadata, QgsProject
 from .collect_layer_visibility import collect_layer_visibility
 from .parse_extent import parse_map_extent
-from .parse_layers import parse_project_layers
+from .parse_layers import parse_metadata_contacts, parse_metadata_keywords, parse_project_layers
 from .parse_legend_tree import parse_legend_tree
 from .parse_measurement import parse_project_measurement
 from .parse_mergin import parse_mergin_filters
@@ -83,7 +83,15 @@ def _read_project_crs(qgis_root: Element) -> Optional[str]:
 
 
 def _parse_project_metadata(qgis_root: Element) -> ProjectMetadata:
-    """`<qgis><projectMetadata><abstract>`, None where blank or absent."""
+    """`<qgis><projectMetadata>`: its abstract and author, None where blank or absent, its keywords and its contacts."""
     block = direct_child(qgis_root, 'projectMetadata')
-    abstract = direct_child_text(block, 'abstract') if block is not None else None
-    return ProjectMetadata(abstract=abstract or None)
+    if block is None:
+        return ProjectMetadata()
+    abstract = direct_child_text(block, 'abstract')
+    author = direct_child(block, 'author')
+    return ProjectMetadata(
+        abstract=abstract or None,
+        author=(js_trim(text_content(author)) or None) if author is not None else None,
+        keywords=parse_metadata_keywords(block),
+        contacts=parse_metadata_contacts(block),
+    )

@@ -71,6 +71,32 @@ A group Catalog's id is slugified from its name, because a QGIS group has no id 
 
 A field that names another Collection, such as `quac:related_to`, `quac:value_relation` or `quac:active_collection`, names it by this id, never by an id of the source's own.
 
+### Licence, providers and keywords
+
+A Collection's `license`, `providers` and `keywords` are STAC's own fields ([STAC 1.1.0 Collection](https://github.com/radiantearth/stac-spec/blob/v1.1.0/collection-spec/collection-spec.md)). A QGIS project gives them from QGIS's metadata, the Metadata tabs of Layer Properties and Project Properties:
+
+| Field | From a QGIS project |
+|---|---|
+| `license` | The layer's first licence that is not blank, under Metadata ▸ Access ▸ Licenses; a project has no licence of its own. An identifier in the [SPDX License List](https://spdx.org/licenses/) 3.29.0, in any case, is written as the list spells it, such as `CC-BY-4.0`. A web address, http or https, is written as `other` with a `rel: "license"` link to it. Anything else, or no licence, is written as `other` with no link. `proprietary` is never written. |
+| `keywords` | The layer's keywords, from every vocabulary, without repeats; where the layer has none, the project's. |
+| `providers` | The project's author as a `producer`; the layer's attribution as a `licensor`, with its link as `url`; then each contact that has a name or an organisation, the layer's own where it has any and the project's where it has none, named by its organisation, or else its name. A contact whose Role is `distributor`, in any case, is a `host`, with its email as `email`; any other is a `producer`, with its email as a `mailto:` `url`. |
+
+Keywords and contacts are each taken from the layer where it has any, separately: a layer with keywords of its own and no contacts takes the project's contacts. The QUAC plugin for QGIS writes one `host`, the first, listed last, and makes any later one a `producer`, as Portolan asks (PORTO-CORE-047). A QGIS Server catalogue carries the same `license`, `providers` and `keywords`, without the `license` link.
+
+The Inspections layer of [`settings.qgs`](../src/tests/fixtures/qgis/project-settings/settings.qgs), whose project has an author and four contacts, an originator, a distributor with neither a name nor an organisation, and two distributors, as the QUAC plugin for QGIS writes it:
+
+```json
+"license": "other",
+"links": [{ "rel": "license", "href": "https://example.test/licences/inspections" }],
+"keywords": ["environment", "planning", "streets"],
+"providers": [
+  { "name": "Example Council", "roles": ["producer"] },
+  { "name": "Example Council", "roles": ["producer"], "url": "mailto:data@example.test" },
+  { "name": "Example Mirror", "roles": ["producer"], "url": "mailto:mirror@example.test" },
+  { "name": "Example Hosting", "roles": ["host"], "email": "opendata@example.test" }
+]
+```
+
 ## Producers and maturity
 
 **Each field names the kinds of source that write it**, so a reader knows where to expect it:

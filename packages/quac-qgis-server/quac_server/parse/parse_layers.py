@@ -4,7 +4,7 @@ It reads a layer's id, names, geometry, WGS84 extent, coordinate system, data so
 field, identifiable, read-only and Private flags, opacity, scale range, field names, aliases and
 comments, Value Map lists, Value Relations, Attachment widgets and the rest of each field's form
 settings (`FieldEditRule`), its Drag and Drop Designer form (`parse_form_layout.py`), abstract,
-licence and temporal extent, styles (`parse_style.py`), legend placeholder image, the icons,
+licence, keywords, contacts, attribution and temporal extent, styles (`parse_style.py`), legend placeholder image, the icons,
 field controls and added message its variables set, QFieldSync locks, and the fields it hides
 from QGIS Server. It writes none of the notes the JavaScript gives on what a Collection does
 not carry, but keeps each field's rules among them as `field_rules_left_out`, and reads none of
@@ -36,6 +36,8 @@ from ..model.qgs_project import (
     FieldValueMapEntry,
     FieldRelationReference,
     FieldValueRelation,
+    LayerAttribution,
+    LayerContact,
     LayerEntry,
     LayerResourceMetadata,
     LayerScaleRange,
@@ -120,6 +122,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         styles=styles,
         active_style_index=active_style_index,
         resource_metadata=_parse_layer_resource_metadata(maplayer),
+        attribution=_parse_attribution(maplayer),
         is_private=_parse_private(maplayer),
         legend_image=_parse_legend_image(maplayer),
         field_value_relations=field_value_relations,
@@ -214,13 +217,61 @@ def _server_hidden_fields_of(maplayer: Element) -> Optional[ServerHiddenFields]:
 
 
 def _parse_layer_resource_metadata(maplayer: Element) -> LayerResourceMetadata:
-    """A layer's `<resourceMetadata>`: its abstract, its first licence that is not blank, and its temporal extent."""
+    """A layer's `<resourceMetadata>`: its abstract, its first licence that is not blank, its keywords, its contacts and its temporal extent."""
     block = direct_child(maplayer, 'resourceMetadata')
     if block is None:
         return LayerResourceMetadata()
     abstract = direct_child_text(block, 'abstract')
     license_text = next((text for text in (js_trim(text_content(node)) for node in block if node.tag == 'license') if text), None)
-    return LayerResourceMetadata(abstract=abstract or None, license=license_text, temporal_interval=_parse_resource_metadata_temporal(block))
+    return LayerResourceMetadata(
+        abstract=abstract or None,
+        license=license_text,
+        keywords=parse_metadata_keywords(block),
+        contacts=parse_metadata_contacts(block),
+        temporal_interval=_parse_resource_metadata_temporal(block),
+    )
+
+
+def parse_metadata_keywords(block: Element) -> list[str]:
+    """
+    Every `<keyword>` of a project's `<projectMetadata>` or a layer's
+    `<resourceMetadata>` block, in any of its `<keywords>` vocabularies,
+    trimmed, each once, in order.
+    """
+    keywords: dict[str, None] = {}
+    for keyword in (keyword for vocabulary in block if vocabulary.tag == 'keywords' for keyword in vocabulary if keyword.tag == 'keyword'):
+        text = js_trim(text_content(keyword))
+        if text:
+            keywords.setdefault(text, None)
+    return list(keywords)
+
+
+def parse_metadata_contacts(block: Element) -> list[LayerContact]:
+    """Every `<contact>` of a project's `<projectMetadata>` or a layer's `<resourceMetadata>` block that has a name or an organisation."""
+    contacts = []
+    for contact in block:
+        if contact.tag != 'contact':
+            continue
+        name, organization, email, role = (_child_text(contact, tag) for tag in ('name', 'organization', 'email', 'role'))
+        if name or organization:
+            contacts.append(LayerContact(name=name, organization=organization, email=email, role=role))
+    return contacts
+
+
+def _child_text(parent: Element, tag: str) -> str:
+    """The first child named `tag`'s text, trimmed as JavaScript trims, or empty where there is none."""
+    child = direct_child(parent, tag)
+    return js_trim(text_content(child)) if child is not None else ''
+
+
+def _parse_attribution(maplayer: Element) -> Optional[LayerAttribution]:
+    """`<attribution href="...">text</attribution>`, a direct child of `<maplayer>`; None where its text is blank."""
+    node = direct_child(maplayer, 'attribution')
+    text = js_trim(text_content(node)) if node is not None else ''
+    if node is None or not text:
+        return None
+    href = js_trim(node.get('href') or '')
+    return LayerAttribution(text=text, href=href or None)
 
 
 def _parse_resource_metadata_temporal(block: Element) -> Optional[list[Optional[str]]]:

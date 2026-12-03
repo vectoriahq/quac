@@ -20,7 +20,7 @@ from dataclasses import replace
 from typing import Any, Optional, Union
 
 
-from ..js_compat import js_trim
+from ..js_compat import JS_SPACE, js_trim
 from ..model.qgs_project import (
     BoundingBox,
     EditLock,
@@ -32,6 +32,7 @@ from ..model.qgs_project import (
     FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
+    LayerContact,
     LayerEntry,
     LayerFormLayout,
     LayerGroup,
@@ -52,6 +53,7 @@ from ..model.stac_xyz import build_xyz_link
 from ..parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
 from ..parse.parse_brand_colour import brand_color_of
 from ..parse.project_notes import find_relation_reference_relation, find_value_relation_lookup, is_filter_in_project, is_relation_in_project
+from ..util.spdx_license_ids import SPDX_LICENSE_IDS
 from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_type_for_file, is_layer_file_of_format
 from .arcgis_stac_catalogue import arcgis_query_asset
 from .normalized_project import (
@@ -130,6 +132,9 @@ class _LayerContext:
         self.relations_by_child_layer_id = _collect_relations_by_child_layer_id(project.relations, layers_by_id, siblings_by_id)
         # The filters the project sets up, by the id of the Collection each goes onto.
         self.filters_by_collection_id = _collect_filters_by_collection_id(project.mergin_filters, layers_by_id, siblings_by_id)
+        # The project's own keywords and contacts, which a layer with none of its own takes.
+        self.project_keywords = project.metadata.keywords
+        self.project_contacts = project.metadata.contacts
 
 
 def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[str, BoundingBox], initial_view: Optional[BoundingBox]) -> NormalizedProject:
@@ -171,6 +176,7 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         nodes=nodes,
         vendor_fields=_project_vendor_fields(project, logos_left_out),
         links=logo_links,
+        providers=[{'name': project.metadata.author, 'roles': ['producer']}] if project.metadata.author else [],
     )
 
 
@@ -380,6 +386,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         else build_xyz_link(source.url or '', source.tiles or 'image') if source.kind == 'xyz'
         else None
     )
+    license_value, license_link = stac_license(metadata.license)
     return NormalizedLayer(
         id=layer.id,
         title=layer.name,
@@ -404,7 +411,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             context.relation_references_by_layer_id.get(layer.id, {}),
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
-        license=metadata.license,
+        license=license_value,
         temporal_interval=metadata.temporal_interval,
         display_field=layer.display_field,
         display_expression=layer.display_expression,
@@ -423,9 +430,65 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         filters=context.filters_by_collection_id.get(layer.id, []),
         vendor_fields=_build_vendor_fields(layer, context.measurement),
         assets=_build_assets(layer, geometry_filter),
-        links=[web_map_link] if web_map_link else [],
+        links=[link for link in (web_map_link, license_link) if link],
         extensions=[WEB_MAP_LINKS_EXTENSION] if web_map_link else [],
+        # A layer's own keywords, or else the project's.
+        keywords=list(metadata.keywords or context.project_keywords),
+        providers=_build_layer_providers(layer, context.project_contacts),
     )
+
+
+def _build_layer_providers(layer: LayerEntry, project_contacts: list[LayerContact]) -> list[dict[str, Any]]:
+    """
+    A layer's providers beyond the project-wide author: its `<attribution>`
+    credit line as a `licensor`, then each contact identifying an
+    organisation or a person, the layer's own where it has any and the
+    project's where it has none. A contact whose Role is `distributor` is a
+    `host`, with its email as `email`, the field Portolan reads for a host's
+    maintainer address (PORTO-CORE-051); any other is a `producer`, with its
+    email as a `mailto:` url.
+    """
+    providers: list[dict[str, Any]] = []
+    if layer.attribution is not None:
+        providers.append({'name': layer.attribution.text, 'roles': ['licensor'], **({'url': layer.attribution.href} if layer.attribution.href else {})})
+    for contact in layer.resource_metadata.contacts or project_contacts:
+        name = contact.organization or contact.name
+        if not name:
+            continue
+        if _is_distributor(contact):
+            providers.append({'name': name, 'roles': ['host'], **({'email': contact.email} if contact.email else {})})
+        else:
+            providers.append({'name': name, 'roles': ['producer'], **({'url': f'mailto:{contact.email}'} if contact.email else {})})
+    return providers
+
+
+def _is_distributor(contact: LayerContact) -> bool:
+    """Whether a contact's Role is QGIS's `distributor`, the party that distributes the data, whatever its case."""
+    return contact.role.lower() == 'distributor'
+
+
+# A licence that is a web address: http or https, a host with no user name or password, and no space.
+_LICENSE_ADDRESS = re.compile(f'^https?://[^{JS_SPACE}/?#@]+(?:[/?#][^{JS_SPACE}]*)?\\Z', re.IGNORECASE)
+
+_SPDX_IDS_BY_LOWER_CASE = {spdx_id.lower(): spdx_id for spdx_id in SPDX_LICENSE_IDS}
+
+
+def stac_license(text: Optional[str]) -> tuple[str, Optional[dict[str, Any]]]:
+    """
+    The `license` a Collection takes from the licence its QGIS layer gives,
+    and the `rel: "license"` link that goes with it, as the JavaScript's
+    `stacLicense` gives them: an SPDX License List identifier, in any case,
+    as the list spells it, with no link; a web address as `other`, with a
+    `license` link to it; anything else, or no licence, as `other` with no
+    link.
+    """
+    value = js_trim(text or '')
+    spdx = _SPDX_IDS_BY_LOWER_CASE.get(value.lower())
+    if spdx:
+        return spdx, None
+    if _LICENSE_ADDRESS.match(value):
+        return 'other', {'rel': 'license', 'href': value}
+    return 'other', None
 
 
 def _build_vendor_fields(layer: LayerEntry, measurement: Optional[ProjectMeasurement]) -> dict[str, Any]:

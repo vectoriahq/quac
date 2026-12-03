@@ -56,12 +56,38 @@ class LayerScaleRange:
 
 
 @dataclass
+class LayerContact:
+    """
+    A `<contact>` of a project's or a layer's metadata, its fields trimmed and
+    empty where blank. `role` is the text QGIS stores for the contact's Role,
+    such as `distributor` or `originator`.
+    """
+
+    name: str = ''
+    organization: str = ''
+    email: str = ''
+    role: str = ''
+
+
+@dataclass
 class LayerResourceMetadata:
     """The parts of a layer's `<resourceMetadata>` the catalogues read."""
 
     abstract: Optional[str] = None
     license: Optional[str] = None
+    # Every `<keyword>` text inside any `<keywords>` block, each once, in order.
+    keywords: list[str] = field(default_factory=list)
+    # Every `<contact>` with a name or organisation.
+    contacts: list[LayerContact] = field(default_factory=list)
     temporal_interval: Optional[list[Optional[str]]] = None
+
+
+@dataclass
+class LayerAttribution:
+    """QGIS's per-layer `<attribution href="...">text</attribution>`: a credit line."""
+
+    text: str
+    href: Optional[str] = None
 
 
 @dataclass
@@ -319,6 +345,8 @@ class LayerEntry:
     field_value_relations: dict[str, FieldValueRelation] = field(default_factory=dict)
     field_relation_references: dict[str, FieldRelationReference] = field(default_factory=dict)
     resource_metadata: LayerResourceMetadata = field(default_factory=LayerResourceMetadata)
+    # The layer's `<attribution>` element, a credit line beside its `<resourceMetadata>`.
+    attribution: Optional[LayerAttribution] = None
     scale_range: Optional[LayerScaleRange] = None
     locks: dict[str, EditLock] = field(default_factory=dict)
     # The layer's named styles, and the index of the one applied, -1 where there is none.
@@ -432,6 +460,11 @@ class ProjectMetadata:
     """The parts of `<projectMetadata>` the catalogues read."""
 
     abstract: Optional[str] = None
+    author: Optional[str] = None
+    # Every `<keyword>` text inside any `<keywords>` block, each once, in order.
+    keywords: list[str] = field(default_factory=list)
+    # Every `<contact>` with a name or organisation.
+    contacts: list[LayerContact] = field(default_factory=list)
 
 
 @dataclass

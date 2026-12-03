@@ -274,6 +274,21 @@ function parseLayerResourceMetadata(maplayer: Element): LayerResourceMetadata {
     .map((node) => node.textContent?.trim() ?? '')
     .find((text) => text.length > 0) ?? null
 
+  return {
+    abstract: abstractText && abstractText.length > 0 ? abstractText : null,
+    license,
+    keywords: parseMetadataKeywords(block),
+    contacts: parseMetadataContacts(block),
+    temporalInterval: parseResourceMetadataTemporal(block)
+  }
+}
+
+/**
+ * Every `<keyword>` of a project's `<projectMetadata>` or a layer's
+ * `<resourceMetadata>` block, in any of its `<keywords>` vocabularies, trimmed,
+ * each once, in order.
+ */
+export function parseMetadataKeywords(block: Element): string[] {
   const keywords: string[] = []
   const seenKeywords = new Set<string>()
   for (const keyword of block.querySelectorAll(':scope > keywords > keyword')) {
@@ -282,23 +297,21 @@ function parseLayerResourceMetadata(maplayer: Element): LayerResourceMetadata {
     seenKeywords.add(text)
     keywords.push(text)
   }
+  return keywords
+}
 
+/** Every `<contact>` of a project's `<projectMetadata>` or a layer's `<resourceMetadata>` block that has a name or an organisation. */
+export function parseMetadataContacts(block: Element): LayerContact[] {
   const contacts: LayerContact[] = []
   for (const contact of block.querySelectorAll(':scope > contact')) {
     const contactName = directChildText(contact, 'name') ?? ''
     const organization = directChildText(contact, 'organization') ?? ''
     const email = directChildText(contact, 'email') ?? ''
+    const role = directChildText(contact, 'role') ?? ''
     if (!contactName && !organization) continue
-    contacts.push({ name: contactName, organization, email })
+    contacts.push({ name: contactName, organization, email, role })
   }
-
-  return {
-    abstract: abstractText && abstractText.length > 0 ? abstractText : null,
-    license,
-    keywords,
-    contacts,
-    temporalInterval: parseResourceMetadataTemporal(block)
-  }
+  return contacts
 }
 
 /**

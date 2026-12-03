@@ -47,7 +47,22 @@
       "id": "Trees",
       "title": "Trees",
       "description": "Layer \"Trees\" from the QGIS project.",
-      "license": "other",
+      "license": "CC-BY-4.0",
+      "providers": [
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ]
+        },
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ],
+          "url": "mailto:trees@example.test"
+        }
+      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -87,6 +102,10 @@
           "wms:transparent": true,
           "quac:wms_crs": "EPSG:3857"
         }
+      ],
+      "keywords": [
+        "street trees",
+        "canopy"
       ],
       "quac:visibility_checked": true,
       "quac:editable": false,
@@ -144,6 +163,35 @@
       "title": "Inspections",
       "description": "Layer \"Inspections\" from the QGIS project.",
       "license": "other",
+      "providers": [
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ]
+        },
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ],
+          "url": "mailto:data@example.test"
+        },
+        {
+          "name": "Example Hosting",
+          "roles": [
+            "host"
+          ],
+          "email": "opendata@example.test"
+        },
+        {
+          "name": "Example Mirror",
+          "roles": [
+            "host"
+          ],
+          "email": "mirror@example.test"
+        }
+      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -183,6 +231,11 @@
           "wms:transparent": true,
           "quac:wms_crs": "EPSG:3857"
         }
+      ],
+      "keywords": [
+        "environment",
+        "planning",
+        "streets"
       ],
       "quac:visibility_checked": true,
       "quac:editable": false,
@@ -248,7 +301,35 @@
       "id": "Parcels",
       "title": "Parcels",
       "description": "Layer \"Parcels\" from the QGIS project.",
-      "license": "other",
+      "license": "CC-BY-SA-4.0",
+      "providers": [
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ]
+        },
+        {
+          "name": "Example Lands Office",
+          "roles": [
+            "licensor"
+          ],
+          "url": "https://example.test/parcels"
+        },
+        {
+          "name": "Example Lands Office",
+          "roles": [
+            "host"
+          ]
+        },
+        {
+          "name": "Example Lands Office",
+          "roles": [
+            "producer"
+          ],
+          "url": "mailto:lands@example.test"
+        }
+      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -289,6 +370,11 @@
           "quac:wms_crs": "EPSG:3857"
         }
       ],
+      "keywords": [
+        "environment",
+        "planning",
+        "streets"
+      ],
       "quac:visibility_checked": true,
       "quac:editable": false,
       "quac:identifiable": true,
@@ -325,6 +411,35 @@
       "title": "Parks",
       "description": "Layer \"Parks\" from the QGIS project.",
       "license": "other",
+      "providers": [
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ]
+        },
+        {
+          "name": "Example Council",
+          "roles": [
+            "producer"
+          ],
+          "url": "mailto:data@example.test"
+        },
+        {
+          "name": "Example Hosting",
+          "roles": [
+            "host"
+          ],
+          "email": "opendata@example.test"
+        },
+        {
+          "name": "Example Mirror",
+          "roles": [
+            "host"
+          ],
+          "email": "mirror@example.test"
+        }
+      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -364,6 +479,9 @@
           "wms:transparent": true,
           "quac:wms_crs": "EPSG:3857"
         }
+      ],
+      "keywords": [
+        "parks"
       ],
       "quac:visibility_checked": false,
       "quac:editable": false,
