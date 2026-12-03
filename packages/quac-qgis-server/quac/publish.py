@@ -65,6 +65,8 @@ The folder rules:
   named in a warning saying how to keep it.
 - Each Collection's `via` link to the project file is written only where the
   project file is in the chosen folder or below it.
+- Each Collection's providers hold one `host`, listed last, as Portolan asks
+  (`portolan.with_one_host_last`).
 - A table with no geometry takes the area of the parent layer of its first
   relation written (`_place_table_areas`), following a parent that is a table
   in turn, or the catalogue's area where none has one, in place of the whole
@@ -83,6 +85,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
+from .portolan import with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
@@ -534,6 +537,8 @@ def plan_publication(
             primary_key = primary_key_of(kept, types)
             if primary_key:
                 collection['quac:primary_key'] = primary_key
+        if isinstance(collection.get('providers'), list):
+            collection['providers'] = with_one_host_last(collection['providers'])
         if project_href is not None:
             collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
