@@ -134,6 +134,8 @@ class NormalizedLayer:
     extensions: list[str] = field(default_factory=list)
     # Free-text keywords the source declares; left off the Collection where empty.
     keywords: list[str] = field(default_factory=list)
+    # The licence's text where `license` is `other` and no `license` link carries it; left off where None.
+    license_text: Optional[str] = None
     # Who produced, licensed or hosts the layer's data, beyond the project-wide providers.
     providers: list[dict[str, Any]] = field(default_factory=list)
     kind: str = 'layer'
@@ -284,6 +286,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
     ]
     if layer.keywords:
         collection['keywords'] = list(layer.keywords)
+    if layer.license_text:
+        collection['quac:license_text'] = layer.license_text
 
     if layer.display_field:
         collection['quac:display_field'] = layer.display_field

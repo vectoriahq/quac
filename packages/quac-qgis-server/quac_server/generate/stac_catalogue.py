@@ -386,7 +386,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         else build_xyz_link(source.url or '', source.tiles or 'image') if source.kind == 'xyz'
         else None
     )
-    license_value, license_link = stac_license(metadata.license)
+    license_value, license_link, license_text = stac_license(metadata.license)
     return NormalizedLayer(
         id=layer.id,
         title=layer.name,
@@ -413,6 +413,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
         license=license_value,
+        license_text=license_text,
         temporal_interval=metadata.temporal_interval,
         display_field=layer.display_field,
         display_expression=layer.display_expression,
@@ -471,25 +472,30 @@ def _is_distributor(contact: LayerContact) -> bool:
 # A licence that is a web address: http or https, a host with no user name or password, and no space.
 _LICENSE_ADDRESS = re.compile(f'^https?://[^{JS_SPACE}/?#@]+(?:[/?#][^{JS_SPACE}]*)?\\Z', re.IGNORECASE)
 
+# Text that starts as an address does, such as `https://` or `ftp://`, which may hold a user name and password.
+_ADDRESS_SCHEME = re.compile(r'^[a-z][a-z0-9+.-]*://', re.IGNORECASE)
+
 _SPDX_IDS_BY_LOWER_CASE = {spdx_id.lower(): spdx_id for spdx_id in SPDX_LICENSE_IDS}
 
 
-def stac_license(text: Optional[str]) -> tuple[str, Optional[dict[str, Any]]]:
+def stac_license(text: Optional[str]) -> tuple[str, Optional[dict[str, Any]], Optional[str]]:
     """
     The `license` a Collection takes from the licence its QGIS layer gives,
-    and the `rel: "license"` link that goes with it, as the JavaScript's
-    `stacLicense` gives them: an SPDX License List identifier, in any case,
-    as the list spells it, with no link; a web address as `other`, with a
-    `license` link to it; anything else, or no licence, as `other` with no
-    link.
+    the `rel: "license"` link that goes with it, and the licence's text where
+    neither carries it, as the JavaScript's `stacLicense` gives them: an SPDX
+    License List identifier, in any case, as the list spells it, with no link;
+    a web address as `other`, with a `license` link to it; any other text as
+    `other` with no link and the text, trimmed; an address that is no licence
+    link, such as one with a user name and password, and no licence, as
+    `other` with no link and no text.
     """
     value = js_trim(text or '')
     spdx = _SPDX_IDS_BY_LOWER_CASE.get(value.lower())
     if spdx:
-        return spdx, None
+        return spdx, None, None
     if _LICENSE_ADDRESS.match(value):
-        return 'other', {'rel': 'license', 'href': value}
-    return 'other', None
+        return 'other', {'rel': 'license', 'href': value}, None
+    return 'other', None, value if value and not _ADDRESS_SCHEME.match(value) else None
 
 
 def _build_vendor_fields(layer: LayerEntry, measurement: Optional[ProjectMeasurement]) -> dict[str, Any]:

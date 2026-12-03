@@ -170,6 +170,27 @@ describe('generateStacCatalogueFromArcgisLayers — geometry types', () => {
   })
 })
 
+describe('generateStacCatalogueFromArcgisLayers — licence', () => {
+  function collectionWithLicense(license: string): Record<string, unknown> {
+    const set: ArcgisLayerSet = {
+      ...layerSet,
+      layers: [{ ...base, id: 'l', title: 'L', status: 'shown', source: { layerUrl: BOTANICAL, where: null }, styleHref: null, license }]
+    }
+    return collectCatalogueCollections(generateStacCatalogueFromArcgisLayers(set))[0]! as unknown as Record<string, unknown>
+  }
+
+  it('reads an item\'s licence as a QGIS layer\'s is', () => {
+    expect(collectionWithLicense('cc-by-4.0')).toMatchObject({ license: 'CC-BY-4.0' })
+    expect(collectionWithLicense('cc-by-4.0')).not.toHaveProperty('quac:license_text')
+
+    const linked = collectionWithLicense('https://example.test/licence')
+    expect(linked).toMatchObject({ license: 'other' })
+    expect(linked.links).toContainEqual({ rel: 'license', href: 'https://example.test/licence' })
+
+    expect(collectionWithLicense(' Free to reuse with credit. ')).toMatchObject({ license: 'other', 'quac:license_text': 'Free to reuse with credit.' })
+  })
+})
+
 describe('a Web Map\'s groups', () => {
   const property = { id: 'Property-Group', title: 'Property' }
   const easements = { id: 'easements-group', title: 'Easements' }

@@ -228,6 +228,8 @@ export interface NormalizedLayer {
   keywords?: string[]
   /** SPDX identifier or free text the source declares; falls back to `'other'` when absent. */
   license?: string | null
+  /** The licence's text where `license` is `other` and no `license` link carries it; omitted where null or absent. */
+  licenseText?: string | null
   /** Who produced, licensed or hosts this layer's data, beyond the project-wide defaults. */
   providers?: StacProvider[]
   /** When the source says its description of the layer was created, as an ISO 8601 UTC time; omitted when it does not. */
@@ -493,6 +495,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   }
 
   if (layer.keywords && layer.keywords.length > 0) collection['keywords'] = layer.keywords
+  if (layer.licenseText) collection['quac:license_text'] = layer.licenseText
   if (layer.created) collection['created'] = layer.created
   if (layer.updated) collection['updated'] = layer.updated
 
