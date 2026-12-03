@@ -369,9 +369,16 @@ describe('the project’s keywords and contacts, and a layer’s own', () => {
      ${contactXml('Data team', 'Example Council', 'data@example.test', 'originator')}
      ${contactXml('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')}
      ${contactXml('', '', 'nobody@example.test', 'distributor')}
-     <author>Example Council</author>`,
+     <author>Example Council</author>
+     <links>
+       <link name=" Street register " type="WWW:LINK" url=" https://example.test/streets " format="HTML" mimeType="text/html" description="" size=""/>
+       <link name="Nothing" type="WWW:LINK" url=" " format="" mimeType="" description="" size=""/>
+     </links>`,
     {
       trees: '<license>CC-BY-4.0</license>',
+      lakes: `${contactXml('Lake team', ' example council ', 'lakes@example.test', 'owner')}
+        ${contactXml('Survey', 'Example Survey', '', 'processor')}
+        <links><link name="" type="OGC:WMS" url="https://example.test/wms" format="" mimeType="image/png" description="" size=""/></links>`,
       kerbs: `<keywords vocabulary="Keywords"><keyword>kerbs</keyword></keywords>
         ${contactXml('Kerb data', '', '', 'Distributor')}`,
       parks: contactXml('Parks team', 'Example Parks', 'parks@example.test', 'owner')
@@ -392,10 +399,26 @@ describe('the project’s keywords and contacts, and a layer’s own', () => {
     const trees = collections.get('trees')!
     expect(trees.keywords).toEqual(['environment', 'streets'])
     expect(trees.providers).toEqual([
-      { name: 'Example Council', roles: ['producer'] },
       { name: 'Example Council', roles: ['producer'], url: 'mailto:data@example.test' },
       { name: 'Example Hosting', roles: ['host'], email: 'opendata@example.test' }
     ])
+  })
+
+  it('lists a contact named as the author, in any case, once, as the author’s producer with the contact’s url', () => {
+    expect(collections.get('lakes')!.providers).toEqual([
+      { name: 'Example Council', roles: ['producer'], url: 'mailto:lakes@example.test' },
+      { name: 'Example Survey', roles: ['producer'] }
+    ])
+  })
+
+  it('reads each link with a url, from the project and from a layer', () => {
+    expect(project.metadata.links).toEqual([
+      { name: 'Street register', url: 'https://example.test/streets', format: 'HTML', mimeType: 'text/html' }
+    ])
+    expect(project.layers.find((layer) => layer.id === 'lakes')!.resourceMetadata.links).toEqual([
+      { name: '', url: 'https://example.test/wms', format: '', mimeType: 'image/png' }
+    ])
+    expect(project.layers.find((layer) => layer.id === 'trees')!.resourceMetadata.links).toEqual([])
   })
 
   it('gives a layer its own keywords and contacts in place of the project’s, a Role in any case', () => {

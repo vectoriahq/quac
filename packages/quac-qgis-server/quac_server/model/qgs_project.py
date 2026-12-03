@@ -69,6 +69,21 @@ class LayerContact:
     role: str = ''
 
 
+@dataclass(frozen=True)
+class MetadataLink:
+    """
+    One link of QGIS's Metadata ▸ Links, a project's or a layer's, as
+    `<links><link name type url format mimeType>` holds it
+    (`QgsAbstractMetadataBase::writeMetadataXml`). Each is its attribute's
+    text, trimmed, or empty.
+    """
+
+    name: str = ''
+    url: str = ''
+    format: str = ''
+    mime_type: str = ''
+
+
 @dataclass
 class LayerResourceMetadata:
     """The parts of a layer's `<resourceMetadata>` the catalogues read."""
@@ -79,6 +94,8 @@ class LayerResourceMetadata:
     keywords: list[str] = field(default_factory=list)
     # Every `<contact>` with a name or organisation.
     contacts: list[LayerContact] = field(default_factory=list)
+    # Every `<links><link>` with a url.
+    links: list[MetadataLink] = field(default_factory=list)
     temporal_interval: Optional[list[Optional[str]]] = None
 
 
@@ -465,6 +482,8 @@ class ProjectMetadata:
     keywords: list[str] = field(default_factory=list)
     # Every `<contact>` with a name or organisation.
     contacts: list[LayerContact] = field(default_factory=list)
+    # Every `<links><link>` with a url.
+    links: list[MetadataLink] = field(default_factory=list)
 
 
 @dataclass

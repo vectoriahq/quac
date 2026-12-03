@@ -53,12 +53,6 @@
           "name": "Example Council",
           "roles": [
             "producer"
-          ]
-        },
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
           ],
           "url": "mailto:trees@example.test"
         }
@@ -168,12 +162,6 @@
           "name": "Example Council",
           "roles": [
             "producer"
-          ]
-        },
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
           ],
           "url": "mailto:data@example.test"
         },
@@ -230,6 +218,10 @@
           ],
           "wms:transparent": true,
           "quac:wms_crs": "EPSG:3857"
+        },
+        {
+          "rel": "license",
+          "href": "https://example.test/licences/inspections"
         }
       ],
       "keywords": [
@@ -412,12 +404,6 @@
       "description": "Layer \"Parks\" from the QGIS project.",
       "license": "other",
       "providers": [
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
-          ]
-        },
         {
           "name": "Example Council",
           "roles": [

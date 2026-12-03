@@ -53,12 +53,6 @@
           "name": "Example Council",
           "roles": [
             "producer"
-          ]
-        },
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
           ],
           "url": "mailto:trees@example.test"
         }
@@ -209,12 +203,6 @@
       "description": "Layer \"Inspections\" from the QGIS project.",
       "license": "other",
       "providers": [
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
-          ]
-        },
         {
           "name": "Example Council",
           "roles": [
@@ -497,12 +485,6 @@
       "description": "Layer \"Parks\" from the QGIS project.",
       "license": "other",
       "providers": [
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
-          ]
-        },
         {
           "name": "Example Council",
           "roles": [

@@ -471,7 +471,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   const geometryTypes = layer.geometryTypes ?? (layer.geometryType ? [layer.geometryType] : [])
   if (geometryTypes.length > 0) summaries['quac:geometry_type'] = [...geometryTypes]
 
-  const providers = [...defaultProviders, ...(layer.providers ?? [])]
+  const providers = withProducersMerged([...defaultProviders, ...(layer.providers ?? [])])
 
   const collection: StacCollection = {
     type: 'Collection',
@@ -1443,4 +1443,31 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
+}
+
+/**
+ * `providers` with each producer whose name, trimmed and in any case, an
+ * earlier producer already has merged into that one: its roles are added to
+ * the earlier one's, and each of its fields the earlier one lacks, such as a
+ * `url`, is kept. So a project's author and a contact of the same
+ * organisation are one producer.
+ */
+function withProducersMerged(providers: StacProvider[]): StacProvider[] {
+  const merged: StacProvider[] = []
+  const producers = new Map<string, number>()
+  for (const provider of providers) {
+    const isProducer = provider.roles?.includes('producer') ?? false
+    const key = provider.name.trim().toLowerCase()
+    const earlier = isProducer ? producers.get(key) : undefined
+    if (earlier === undefined) {
+      if (isProducer) producers.set(key, merged.length)
+      merged.push({ ...provider })
+      continue
+    }
+    const kept = merged[earlier]
+    const roles = [...(kept.roles ?? [])]
+    for (const role of provider.roles ?? []) if (!roles.includes(role)) roles.push(role)
+    merged[earlier] = { ...provider, ...kept, roles }
+  }
+  return merged
 }

@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional, Union
 
+from ..js_compat import js_trim
 from ..model.qgs_project import BoundingBox, EditLock, LayerScaleRange
 from ..model.quac_extension import declare_quac_extension
 from ..model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION
@@ -267,7 +268,7 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         'description': layer.description,
         'license': layer.license if layer.license is not None else 'other',
     }
-    providers = [*(dict(provider) for provider in default_providers), *(dict(provider) for provider in layer.providers)]
+    providers = _with_producers_merged([*default_providers, *layer.providers])
     if providers:
         collection['providers'] = providers
     collection['extent'] = build_stac_extent(layer.bbox, layer.temporal_interval)
@@ -438,3 +439,29 @@ def slugify(text: str) -> str:
     slug = re.sub(r'[^a-z0-9_-]+', '-', text.lower())
     slug = re.sub(r'-+', '-', slug)
     return re.sub(r'^-|-$', '', slug)
+
+
+def _with_producers_merged(providers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    `providers`, each copied, with each producer whose name, trimmed and in any
+    case, an earlier producer already has merged into that one: its roles are
+    added to the earlier one's, and each of its fields the earlier one lacks,
+    such as a `url`, is kept. So a project's author and a contact of the same
+    organisation are one producer.
+    """
+    merged: list[dict[str, Any]] = []
+    producers: dict[str, int] = {}
+    for provider in providers:
+        is_producer = 'producer' in (provider.get('roles') or [])
+        key = js_trim(provider.get('name') or '').lower()
+        earlier = producers.get(key) if is_producer else None
+        if earlier is None:
+            if is_producer:
+                producers[key] = len(merged)
+            merged.append(dict(provider))
+            continue
+        kept = merged[earlier]
+        roles = list(kept.get('roles') or [])
+        roles += [role for role in provider.get('roles') or [] if role not in roles]
+        merged[earlier] = {**provider, **kept, 'roles': roles}
+    return merged

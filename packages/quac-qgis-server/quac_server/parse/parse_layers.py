@@ -38,6 +38,7 @@ from ..model.qgs_project import (
     FieldValueRelation,
     LayerAttribution,
     LayerContact,
+    MetadataLink,
     LayerEntry,
     LayerResourceMetadata,
     LayerScaleRange,
@@ -228,6 +229,7 @@ def _parse_layer_resource_metadata(maplayer: Element) -> LayerResourceMetadata:
         license=license_text,
         keywords=parse_metadata_keywords(block),
         contacts=parse_metadata_contacts(block),
+        links=parse_metadata_links(block),
         temporal_interval=_parse_resource_metadata_temporal(block),
     )
 
@@ -256,6 +258,21 @@ def parse_metadata_contacts(block: Element) -> list[LayerContact]:
         if name or organization:
             contacts.append(LayerContact(name=name, organization=organization, email=email, role=role))
     return contacts
+
+
+def parse_metadata_links(block: Element) -> list[MetadataLink]:
+    """Every `<links><link>` of a project's `<projectMetadata>` or a layer's `<resourceMetadata>` block that has a url."""
+    links = []
+    for wrapper in block:
+        if wrapper.tag != 'links':
+            continue
+        for link in wrapper:
+            if link.tag != 'link':
+                continue
+            url = js_trim(link.get('url') or '')
+            if url:
+                links.append(MetadataLink(name=js_trim(link.get('name') or ''), url=url, format=js_trim(link.get('format') or ''), mime_type=js_trim(link.get('mimeType') or '')))
+    return links
 
 
 def _child_text(parent: Element, tag: str) -> str:

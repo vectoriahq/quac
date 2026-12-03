@@ -72,7 +72,10 @@
       <email>mirror@example.test</email>
       <role>Distributor</role>
     </contact>
-    <links/>
+    <links>
+      <link name="Map service" type="OGC:WMS" url="https://example.test/wms" format="" mimeType="image/png" description="" size=""/>
+      <link name="Council open data" type="WWW:LINK" url="https://example.test/open-data" format="HTML" mimeType="" description="" size=""/>
+    </links>
     <dates/>
     <author>Example Council</author>
     <creation>2026-12-01T09:00:00</creation>
@@ -296,7 +299,9 @@
         <keywords vocabulary="Keywords">
           <keyword>parks</keyword>
         </keywords>
-        <links/>
+        <links>
+          <link name="Parks register" type="WWW:LINK" url="https://example.test/parks" format="" mimeType="text/html; charset=utf-8" description="" size=""/>
+        </links>
         <dates/>
         <fees></fees>
         <license></license>

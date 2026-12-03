@@ -13,7 +13,8 @@ QGIS Server settings, as GetProjectSettings does:
 - Its data is reached through the server only: a WFS GetFeature data asset
   where the project publishes the layer for WFS, and a WMS link always, to
   `server_wms_endpoint`, in the CRS `choose_wms_crs` picks from
-  `server_wms_crs_list`.
+  `server_wms_crs_list`. A layer's `rel: "license"` link, the web address
+  of its licence's text, is kept.
 - The top-level Catalog's extent covers the served layers only.
 - A field the project hides from WMS or from WFS is left out of
   `table:columns`, and dropped as the display field; a lock whose expression
@@ -238,6 +239,8 @@ def _serve_collection(source: dict[str, Any], context: _ServeContext) -> dict[st
         'wms:transparent': True,
         'quac:wms_crs': context.wms_crs,
     }]
+    # The layer's licence link, its own metadata's web address for the licence's text, stays as the project file's catalogue gives it.
+    collection['links'] += [dict(link) for link in source.get('links') or [] if link.get('rel') == 'license']
 
     if isinstance(wfs_type_name, str):
         collection['assets'] = {'data': wfs_get_feature_asset(context.server_address, wfs_type_name, wms_name)}

@@ -36,7 +36,8 @@ import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, Tab
  *   file path, style asset, `via` link or detail of the layer's own data source
  *   is written, nor an Attachment widget's default folder, nor the logo's
  *   `icon` links, which name files beside the project, nor so
- *   `quac:logo_left_out`.
+ *   `quac:logo_left_out`. A layer's `rel: "license"` link, the web address of
+ *   its licence's text, is kept.
  * - A field the project hides from WMS or from WFS is left out of
  *   `table:columns`, and every mention of it is dropped: from the form order,
  *   the preset filters, the display field, a relation's join, and any
@@ -232,7 +233,11 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
   const collection: StacCollection = { ...source, id: wmsName, links: [], assets: {} }
   for (const field of SOURCE_FIELDS) delete collection[field]
 
-  const links: StacLink[] = [{ rel: 'wms', href: context.wmsHref, type: 'image/png', 'wms:layers': [wmsName], 'wms:styles': [''], 'wms:transparent': true, 'quac:wms_crs': context.wmsCrs }]
+  // The layer's licence link, its own metadata's web address for the licence's text, stays as the project file's catalogue gives it.
+  const links: StacLink[] = [
+    { rel: 'wms', href: context.wmsHref, type: 'image/png', 'wms:layers': [wmsName], 'wms:styles': [''], 'wms:transparent': true, 'quac:wms_crs': context.wmsCrs },
+    ...source.links.filter((link) => link.rel === 'license').map((link) => ({ ...link }))
+  ]
   collection.links = links
 
   if (typeof wfsTypeName === 'string') {

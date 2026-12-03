@@ -139,6 +139,8 @@ export interface ProjectMetadata {
   keywords: string[]
   /** Every `<projectMetadata><contact>` with a name or organisation. */
   contacts: LayerContact[]
+  /** Every `<projectMetadata><links><link>` with a url. */
+  links: MetadataLink[]
 }
 
 /**
@@ -440,6 +442,8 @@ export interface LayerResourceMetadata {
   keywords: string[]
   /** Every `<resourceMetadata><contact>` with a name or organisation. */
   contacts: LayerContact[]
+  /** Every `<resourceMetadata><links><link>` with a url. */
+  links: MetadataLink[]
   /**
    * `<resourceMetadata><extent><temporal>`'s declared range, as ISO text —
    * a `<period><start>`/`<end>`, or a single `<instant>` read as both ends
@@ -462,6 +466,19 @@ export interface LayerContact {
   organization: string
   email: string
   role: string
+}
+
+/**
+ * One link of QGIS's Metadata ▸ Links, a project's or a layer's, as
+ * `<links><link name type url format mimeType>` holds it
+ * (`QgsAbstractMetadataBase::writeMetadataXml`). Each is its attribute's text,
+ * trimmed, or empty.
+ */
+export interface MetadataLink {
+  name: string
+  url: string
+  format: string
+  mimeType: string
 }
 
 /** QGIS's per-layer `<attribution href="...">text</attribution>` — a credit line. */
