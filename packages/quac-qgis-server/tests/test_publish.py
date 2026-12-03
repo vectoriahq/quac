@@ -564,6 +564,77 @@ class Styles(unittest.TestCase):
         self.assertNotIn('default', collection(publication, 'parks_1')[1]['assets'])
 
 
+def table_xml(layer_id: str, name: str, source: str) -> str:
+    """A `<maplayer>` with no geometry and so no box, as QGIS writes a table."""
+    return layer_xml(layer_id, name, source).replace('geometry="Point" wkbType="Point"', 'wkbType="NoGeometry"').replace(
+        '<wgs84extent><xmin>115.8</xmin><ymin>-32.0</ymin><xmax>115.9</xmax><ymax>-31.9</ymax></wgs84extent>', '')
+
+
+def with_box(layer: str, box: tuple[float, float, float, float]) -> str:
+    """A `<maplayer>` from `layer_xml` with another WGS84 box."""
+    return layer.replace('<xmin>115.8</xmin><ymin>-32.0</ymin><xmax>115.9</xmax><ymax>-31.9</ymax>', '<xmin>{}</xmin><ymin>{}</ymin><xmax>{}</xmax><ymax>{}</ymax>'.format(*box))
+
+
+INSPECTIONS = table_xml('inspections_8', 'Inspections', './publish/tables/inspections.csv')
+VISITS = table_xml('visits_9', 'Visits', './publish/tables/visits.csv')
+KINDS_ELSEWHERE = with_box(KINDS, (116.0, -33.0, 116.1, -32.9))
+
+
+class TableAreas(unittest.TestCase):
+    """A table's area, which Portolan asks to be the area the table is about rather than the whole world."""
+
+    def project(self, layers: list[str], top: tuple[tuple[str, str], ...], relations: str = '') -> bytes:
+        return with_parts(project_xml({}, layers, top=top), f'<relations>{relations}</relations>')
+
+    def area(self, publication, layer_id: str) -> list[list[float]]:
+        return collection(publication, layer_id)[1]['extent']['spatial']['bbox']
+
+    def test_gives_a_table_the_area_of_its_first_relations_parent(self) -> None:
+        project = self.project(
+            [PARKS, KINDS_ELSEWHERE, INSPECTIONS],
+            (('parks_1', 'Parks'), ('kinds_4', 'Kinds'), ('inspections_8', 'Inspections')),
+            relation_xml('kind_inspections', 'Inspections', 'kinds_4', 'inspections_8') + relation_xml('park_inspections', 'Inspections', 'parks_1', 'inspections_8'),
+        )
+        publication = plan(project)
+        self.assertEqual(self.area(publication, 'inspections_8'), [[116.0, -33.0, 116.1, -32.9]])
+        self.assertEqual(documents(publication)['Parks.stac.json']['extent']['spatial']['bbox'], [[115.8, -33.0, 116.1, -31.9]])
+
+    def test_follows_a_parent_that_is_a_table_to_its_own_parent(self) -> None:
+        project = self.project(
+            [PARKS, KINDS_ELSEWHERE, INSPECTIONS, VISITS],
+            (('parks_1', 'Parks'), ('kinds_4', 'Kinds'), ('inspections_8', 'Inspections'), ('visits_9', 'Visits')),
+            relation_xml('inspection_visits', 'Visits', 'inspections_8', 'visits_9') + relation_xml('kind_inspections', 'Inspections', 'kinds_4', 'inspections_8'),
+        )
+        self.assertEqual(self.area(plan(project), 'visits_9'), [[116.0, -33.0, 116.1, -32.9]])
+
+    def test_gives_a_table_whose_relations_are_left_out_the_catalogues_area(self) -> None:
+        project = self.project(
+            [PARKS, KINDS_ELSEWHERE, TRAILS, INSPECTIONS],
+            (('parks_1', 'Parks'), ('kinds_4', 'Kinds'), ('trails_3', 'Trails'), ('inspections_8', 'Inspections')),
+            relation_xml('trail_inspections', 'Inspections', 'trails_3', 'inspections_8'),
+        )
+        publication = plan(project)
+        self.assertNotIn('trails_3', beyond_left_out(publication))
+        self.assertEqual(self.area(publication, 'inspections_8'), [[115.8, -33.0, 116.1, -31.9]])
+
+    def test_leaves_the_whole_world_where_no_layer_has_an_area(self) -> None:
+        project = self.project(
+            [INSPECTIONS, web_layer_xml('streets_6', 'Streets', 'type=xyz&url=https://tiles.example.test/%7Bz%7D/%7Bx%7D/%7By%7D.png')],
+            (('inspections_8', 'Inspections'), ('streets_6', 'Streets')),
+        )
+        publication = plan(project)
+        self.assertEqual(self.area(publication, 'inspections_8'), [[-180, -90, 180, 90]])
+        self.assertEqual(self.area(publication, 'streets_6'), [[-180, -90, 180, 90]])
+        self.assertNotIn('extent', documents(publication)['Parks.stac.json'])
+
+    def test_keeps_the_whole_world_for_a_layer_with_geometry_and_no_area(self) -> None:
+        project = self.project(
+            [PARKS, web_layer_xml('streets_6', 'Streets', 'type=xyz&url=https://tiles.example.test/%7Bz%7D/%7Bx%7D/%7By%7D.png')],
+            (('parks_1', 'Parks'), ('streets_6', 'Streets')),
+        )
+        self.assertEqual(self.area(plan(project), 'streets_6'), [[-180, -90, 180, 90]])
+
+
 class ProjectSettings(unittest.TestCase):
     """The settings that name another layer, and those that hold an address, under the folder rules."""
 
