@@ -34,8 +34,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
    read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
-   when nothing changed, and removed with its layer; a save writing nothing;
-   and the copies and thumbnails removed once the project links its data
+   when nothing changed, and removed with its layer's folder; a save writing
+   nothing; and the export left as it is once the project links its data
    again. It prints the formats this QGIS writes; then a project of a parent
    layer and a table of its related records with no geometry, checking the
    table has no thumbnail, the parent's is drawn though its scale range
@@ -299,6 +299,18 @@ def files_under(folder: Path) -> set[str]:
     return {path.relative_to(folder).as_posix() for path in folder.rglob('*') if path.is_file()}
 
 
+def export_documents(publish: Path, stem: str) -> dict[str, dict[str, Any]]:
+    """The documents an export's root, `<stem>.stac/catalog.json`, links as its children, by their paths under `publish`."""
+    root = json.loads((publish / f'{stem}.stac' / 'catalog.json').read_text(encoding='utf-8'))
+    paths = [posixpath.normpath(posixpath.join(f'{stem}.stac', link['href'])) for link in root['links'] if link['rel'] == 'child']
+    return {path: json.loads((publish / path).read_text(encoding='utf-8')) for path in paths}
+
+
+def export_copies(folder: Path) -> list[Path]:
+    """The copies in an export's `<stem>.stac` folder: each file in a layer's folder but its Collection document and thumbnail."""
+    return sorted(path for path in folder.glob('*/*') if path.is_file() and path.parent.name != '_assets' and path.name not in ('collection.json', 'catalog.json', 'thumbnail.png'))
+
+
 def layer(project: Any, path: Path, name: str, group: Any) -> QgsVectorLayer:
     added = QgsVectorLayer(str(path), name, 'ogr')
     assert added.isValid(), name
@@ -411,7 +423,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
     project.writeEntry('quac', 'catalogue/write_on_save', True)
     check(project.write(str(home / 'Roads.qgz')), 'the export project saves, set to export a copy of every layer')
-    check(not (publish / 'Roads.stac.json').exists(), 'a save of a project set to export writes nothing')
+    check(not (publish / 'Roads.stac').exists() and not (publish / 'Roads.stac.json').exists(), 'a save of a project set to export writes nothing')
     extensions = [extension for format_id, extension in (('geoparquet', 'parquet'), ('flatgeobuf', 'fgb'), ('geopackage', 'gpkg'), ('geojson', 'geojson')) if format_id in writable]
     check(
         is_point_layer(QgsVectorLayer('PointZ?crs=EPSG:4326', 'p', 'memory'))
@@ -421,12 +433,8 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(coordinate_columns(['id', 'name']) == ('X', 'Y') and coordinate_columns(['id', 'x']) == ('X_WGS84', 'Y_WGS84') and coordinate_columns(['Y']) == ('X_WGS84', 'Y_WGS84'), 'the coordinate columns are X and Y, or X_WGS84 and Y_WGS84 where the layer has a field named X or Y')
 
     def check_copies(how: str) -> None:
-        root = json.loads((publish / 'Roads.stac.json').read_text(encoding='utf-8'))
-        documents = {}
-        for link in root['links']:
-            if link['rel'] == 'child':
-                path = posixpath.normpath(link['href'])
-                documents[path] = json.loads((publish / path).read_text(encoding='utf-8'))
+        documents = export_documents(publish, 'Roads')
+        check(not (publish / 'Roads.stac.json').exists(), f'{how}: the export writes no Roads.stac.json')
         for name, copied_layer in (('Roads', roads), ('Benches', benches)):
             document_path, collection = next((path, document) for path, document in documents.items() if document.get('title') == name)
             check(collection['quac:editable'] is False, f'{how}: {name} is read-only')
@@ -438,7 +446,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
             files = [publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(asset['href']))) for asset in assets]
             check([file_.suffix[1:] for file_ in files] == extensions, f'{how}: {name} is copied as {extensions}, the data first: {[file_.name for file_ in files]}')
             for asset, file_ in zip(assets, files):
-                check(file_.is_file() and asset['file:size'] == file_.stat().st_size and asset['file:checksum'] == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(), f'{how}: {file_.name} is in Roads.stac/data, with its size and checksum')
+                check(file_.is_file() and file_.parent == (publish / document_path).parent and asset['file:size'] == file_.stat().st_size and asset['file:checksum'] == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(), f'{how}: {file_.name} is in the folder of {name}\'s Collection, with its size and checksum')
                 copied = QgsVectorLayer(str(file_), 'copy', 'ogr')
                 names = [field_.name() for field_ in copied.fields()]
                 check(copied.isValid() and copied.crs().authid() == 'EPSG:4326', f'{how}: {file_.name} opens, in WGS84')
@@ -472,7 +480,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
         file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(data['href'])))
         check(collection['quac:editable'] is False and 'pmtiles' not in collection['assets'] and 'table:row_count' not in collection, f'{how}: Elevation is read-only, with no PMTiles copy and no feature count')
         check(file_.name == f'{elevation.id()}.tif' and data['type'] == 'image/tiff; application=geotiff; profile=cloud-optimized', f'{how}: Elevation is copied as a COG: {file_.name}, {data["type"]}')
-        check(file_.is_file() and data['file:size'] == file_.stat().st_size and data['file:checksum'] == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(), f'{how}: {file_.name} is in Roads.stac/data, with its size and checksum')
+        check(file_.is_file() and file_.parent == (publish / document_path).parent and data['file:size'] == file_.stat().st_size and data['file:checksum'] == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(), f'{how}: {file_.name} is in the folder of Elevation\'s Collection, with its size and checksum')
         check_cog(how, file_)
 
     if os.environ.get('QUAC_EXPECT_GEOPARQUET'):
@@ -486,7 +494,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     print('      message:', iface.bar.messages[-1][1] if iface.bar.messages else None)
     check(plugin._task is None, 'the export task finishes')
     check_copies('from the menu')
-    expected = 'Exported the STAC catalogue Roads.stac.json. Copied the data of 3 layers.'
+    expected = 'Exported the STAC catalogue Roads.stac/catalog.json. Copied the data of 3 layers.'
     if 'geoparquet' not in writable:
         expected += " The vector layers were copied as FlatGeobuf, because this version of QGIS can't write GeoParquet."
     check(bool(iface.bar.messages) and iface.bar.messages[-1][1] == expected, f'the message bar says what was exported: {expected}')
@@ -496,7 +504,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(not page.link_settings.isVisibleTo(page) and page.export_settings.isVisibleTo(page), "while exporting, the page shows the export's settings and hides linking's")
     page.close()
 
-    for file_ in (publish / 'Roads.stac' / 'data').iterdir():
+    for file_ in export_copies(publish / 'Roads.stac'):
         file_.unlink()
     # The algorithm's run writes PMTiles with GDAL, as where tippecanoe is not installed.
     import quac.copy_data
@@ -509,13 +517,14 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check_copies('from the algorithm' + (' (GDAL)' if with_tippecanoe() else ''))
     quac.copy_data.tippecanoe = with_tippecanoe
 
-    thumbnails = publish / 'Roads.stac' / 'thumbnails'
-    kept = sorted(path.name for path in thumbnails.iterdir() if not path.name.startswith(benches.id()))
+    exported = publish / 'Roads.stac'
+    kept = sorted(path.parent.name for path in exported.glob('*/thumbnail.png') if not path.parent.name.startswith(benches.id()))
     project.removeMapLayer(benches.id())
     check(project.write(), 'the project saves with Benches removed')
     processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
-    left = sorted(path.name for path in thumbnails.iterdir())
-    check(left == kept and len(kept) == 2, f"with Benches removed, its thumbnail is removed and the others' are kept: {left}")
+    left = sorted(path.parent.name for path in exported.glob('*/thumbnail.png'))
+    folders = sorted(path.name for path in exported.iterdir() if path.is_dir())
+    check(left == kept and len(kept) == 2 and folders == kept, f"with Benches removed, its folder is removed with its thumbnail, and the others' are kept: {folders}, thumbnails in {left}")
 
     before = files_under(publish)
     check(project.write(), 'the project saves')
@@ -531,10 +540,11 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check('no format is ticked' in refused and files_under(publish) == before, f'with no format ticked, the export is refused and nothing changes: {refused}')
     project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
 
+    export = {name: (publish / name).read_bytes() for name in files_under(publish) if name.startswith('Roads.stac/')}
     project.writeEntry('quac', 'catalogue/mode', 'link')
     check(project.write(), 'the project saves, set to link its data')
-    check(not (publish / 'Roads.stac' / 'data').exists() or not any((publish / 'Roads.stac' / 'data').iterdir()), 'the copies are removed once the project links its data')
-    check(not (publish / 'Roads.stac' / 'thumbnails').exists(), 'and so are the thumbnails, and their folder')
+    check(all((publish / name).is_file() and (publish / name).read_bytes() == data for name, data in export.items()), 'the export is left as it is once the project links its data')
+    check((publish / 'Roads.stac.json').is_file(), 'and the linked catalogue is written beside it, as Roads.stac.json')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
     project.clear()
 
@@ -613,12 +623,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
     print('      result:', result)
     check(result['LAYERS_COPIED'] == 2, 'Sites and Visits are copied')
 
-    root = json.loads((publish / 'Sites.stac.json').read_text(encoding='utf-8'))
-    documents = {}
-    for link in root['links']:
-        if link['rel'] == 'child':
-            path = posixpath.normpath(link['href'])
-            documents[json.loads((publish / path).read_text(encoding='utf-8'))['title']] = (path, json.loads((publish / path).read_text(encoding='utf-8')))
+    documents = {document['title']: (path, document) for path, document in export_documents(publish, 'Sites').items()}
 
     def copies_of(name: str) -> list[Path]:
         path, collection = documents[name]
@@ -627,7 +632,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
 
     check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
-    sites_thumbnail = publish / 'Sites.stac' / 'thumbnails' / f'{posixpath.basename(documents["Sites"][0])[:-len(".json")]}.png'
+    sites_thumbnail = (publish / documents['Sites'][0]).parent / 'thumbnail.png'
     drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
     import quac
     plugins = str(Path(quac.__file__).resolve().parent.parent)
@@ -683,7 +688,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
         check(len(sizes) == 3 and max(sizes) == TABLE_ROW_GROUP_SIZE, f'the GeoParquet copy of Visits is in row groups of {TABLE_ROW_GROUP_SIZE} rows: {sizes}')
 
     def files() -> dict[str, int]:
-        return {path.name: path.stat().st_mtime_ns for path in (publish / 'Sites.stac' / 'data').iterdir()}
+        return {path.name: path.stat().st_mtime_ns for path in export_copies(publish / 'Sites.stac')}
 
     before = files()
     result = processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Sites.qgz')}, feedback=Feedback())
@@ -736,7 +741,7 @@ def bucket_files(endpoint: str) -> dict[str, bytes]:
             size = gdal.VSIStatL(f'{prefix}/{name}').size
             found[name] = bytes(gdal.VSIFReadL(1, size, handle)) if size else b''
             gdal.VSIFCloseL(handle)
-        headers = {name.lower(): value for name, value in (gdal.GetFileMetadata(f'{prefix}/Benches.stac.json', 'HEADERS') or {}).items()}
+        headers = {name.lower(): value for name, value in (gdal.GetFileMetadata(f'{prefix}/Benches.stac/catalog.json', 'HEADERS') or {}).items()}
         found['(root content type)'] = headers.get('content-type', '').encode()
         return found
     finally:
@@ -744,7 +749,7 @@ def bucket_files(endpoint: str) -> dict[str, bytes]:
 
 
 def exported_files(publish: Path) -> dict[str, bytes]:
-    return {name: (publish / name).read_bytes() for name in files_under(publish) if name == 'Benches.stac.json' or (name.startswith('Benches.stac/') and '/.' not in name)}
+    return {name: (publish / name).read_bytes() for name in files_under(publish) if name.startswith('Benches.stac/') and '/.' not in name}
 
 
 VIEWER_OPEN_BUCKET = 'quac-viewer-cors'
@@ -917,7 +922,8 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     uploaded = bucket_files(endpoint)
     check({name: data for name, data in uploaded.items() if not name.startswith('(')} == exported, f'the bucket holds the export, byte for byte: {sorted(uploaded)}')
     check(uploaded['(root content type)'] == b'application/json', f'the root is served as JSON: {uploaded["(root content type)"]!r}')
-    check((publish / record_name('Benches.stac.json')).is_file() and record_name('Benches.stac.json') not in uploaded, 'the record of the upload is beside the export, and not uploaded')
+    record = record_name('Benches.stac/catalog.json')
+    check(record == 'Benches.stac/.catalog.upload.json' and (publish / record).is_file() and record not in uploaded, f'the record of the upload is beside the export\'s root, and not uploaded: {record}')
 
     def run(**parameters: Any) -> Any:
         return processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Benches.qgz'), **parameters}, feedback=Feedback())
@@ -1021,13 +1027,13 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
     import quac.desktop
 
     def files() -> dict[str, int]:
-        return {path.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac' / 'data').iterdir()}
+        return {path.name: path.stat().st_mtime_ns for path in export_copies(publish / 'Roads.stac')}
 
     def export() -> dict[str, Any]:
         return processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
 
     def thumbnails() -> dict[str, int]:
-        return {path.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac' / 'thumbnails').iterdir()}
+        return {path.parent.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac').glob('*/thumbnail.png')}
 
     before = files()
     drawn = thumbnails()
@@ -1093,15 +1099,12 @@ def check_versions(home: Path, processing: Any, publish: Path, files: Any) -> No
 
     def made_by() -> dict[str, list[tuple[str, str, str, str]]]:
         """Each layer's copies, by its title, as the plugin version, GDAL version, copy format version and lineage they give."""
-        root = json.loads((publish / 'Roads.stac.json').read_text(encoding='utf-8'))
         found = {}
-        for link in root['links']:
-            if link['rel'] == 'child':
-                document = json.loads((publish / posixpath.normpath(link['href'])).read_text(encoding='utf-8'))
-                found[document.get('title')] = [
-                    (asset['processing:software'].get('QUAC plugin for QGIS'), asset['processing:software'].get('GDAL'), asset.get('processing:version'), asset.get('processing:lineage'))
-                    for asset in document.get('assets', {}).values() if 'processing:software' in asset
-                ]
+        for document in export_documents(publish, 'Roads').values():
+            found[document.get('title')] = [
+                (asset['processing:software'].get('QUAC plugin for QGIS'), asset['processing:software'].get('GDAL'), asset.get('processing:version'), asset.get('processing:lineage'))
+                for asset in document.get('assets', {}).values() if 'processing:software' in asset
+            ]
         return found
 
     def made_with(plugin: str, gdal_version: str, format_version: str, layers: tuple[str, ...] = ('Roads', 'Benches', 'Elevation')) -> bool:
@@ -1193,8 +1196,8 @@ def check_pmtiles(how: str, name: str, collection: dict[str, Any], document_path
 def check_thumbnail(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> None:
     """
     Checks a layer's thumbnail: an asset with the `thumbnail` role, `image/png`
-    and a title, naming a PNG under `<project>.stac/thumbnails/` named like the
-    Collection's file, with its size and checksum, 256 pixels on its long
+    and a title, naming `thumbnail.png` in the folder of the Collection's
+    document, with its size and checksum, 256 pixels on its long
     edge and drawing more than its background.
     """
     import hashlib
@@ -1205,9 +1208,9 @@ def check_thumbnail(how: str, name: str, collection: dict[str, Any], document_pa
     file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(asset.get('href', 'missing'))))
     check(
         asset.get('roles') == ['thumbnail'] and asset.get('type') == 'image/png' and bool(asset.get('title'))
-        and file_.is_file() and file_.parent.name == 'thumbnails' and file_.name == posixpath.basename(document_path)[:-len('.json')] + '.png'
+        and file_.is_file() and file_.name == 'thumbnail.png' and file_.parent == (publish / document_path).parent
         and asset.get('file:size') == file_.stat().st_size and asset.get('file:checksum') == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(),
-        f'{how}: {name} has a thumbnail asset, with its size and checksum, in the thumbnails folder: {asset}',
+        f'{how}: {name} has a thumbnail asset, with its size and checksum, beside its Collection: {asset}',
     )
     image = QImage(str(file_))
     colours = {image.pixel(x, y) for x in range(image.width()) for y in range(image.height())}
@@ -1462,6 +1465,8 @@ def main() -> int:
         from quac.copy_data import GEOPARQUET, writable_formats
 
         page.export.setChecked(True)
+        check(page.root_file.text() == 'Parks.stac/catalog.json, with a folder for each layer beside it', f'while exporting, the page names the root file in its folder: {page.root_file.text()}')
+        check(page.catalogue_address() == 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac/catalog.json', f'and the catalogue is that root under the web address: {page.catalogue_address()}')
         for box in (*page._format_boxes.values(), page.pmtiles):
             box.setChecked(False)
         check(page.format_note.isVisibleTo(page) and page.format_note.text() == 'Tick a format to export.', f'with no format ticked, the page says to tick one: {page.format_note.text()}')
