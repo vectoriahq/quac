@@ -812,10 +812,10 @@ class AnEarlierCatalogue(unittest.TestCase):
         self.assertEqual(publication.removals, [])
 
 
-def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, styles: Optional[dict[str, Any]] = None, thumbnail: Any = None, read_file: Any = None):
+def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, styles: Optional[dict[str, Any]] = None, thumbnail: Any = None, read_file: Any = None, **portolan: Any):
     return publish.plan_publication(
         'Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, styles or {}, (existing or {}).get, posixpath,
-        opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged, thumbnail=thumbnail, read_file=read_file or (lambda _path: None),
+        opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged, thumbnail=thumbnail, read_file=read_file or (lambda _path: None), **portolan,
     )
 
 
@@ -1196,6 +1196,36 @@ class AnExportsLayout(unittest.TestCase):
     def test_names_the_root_in_the_catalogues_folder(self) -> None:
         self.assertEqual(publish.catalogue_names('Parks.qgz', exported=True), ('Parks.stac/catalog.json', 'Parks.stac'))
         self.assertEqual(publish.catalogue_names('Parks: north.qgz', exported=True), ('Parks_ north.stac/catalog.json', 'Parks_ north.stac'))
+
+
+class APortolanDeclaration(unittest.TestCase):
+    """An export lists Portolan's schema on every Catalog and Collection (PORTO-CORE-006) only with GeoParquet ticked and nothing lacking in the project's metadata."""
+
+    def declared_on(self, publication: Any) -> dict[str, bool]:
+        return {name: publish.PORTOLAN_SCHEMA_URL in document.get('stac_extensions', []) for name, document in documents(publication).items()}
+
+    def test_declares_it_on_every_catalog_and_collection_where_nothing_lacks(self) -> None:
+        declared = self.declared_on(copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=[]))
+        self.assertEqual(len(declared), 7)
+        self.assertTrue(all(declared.values()), declared)
+
+    def test_declares_it_nowhere_when_linked_without_geoparquet_or_with_a_gap(self) -> None:
+        linked = publish.plan_publication('Parks.qgz', qgz(parks_project()), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, {}.get, posixpath, geoparquet=True, portolan_gaps=[])
+        for publication in (
+            linked,
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=False, portolan_gaps=[]),
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['No licence link for any layer.']),
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True),
+        ):
+            self.assertFalse(any(self.declared_on(publication).values()))
+
+    def test_writes_each_document_again_when_a_gap_comes_or_goes(self) -> None:
+        declared = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=[], updated_at='2026-12-01T00:00:00Z')
+        with_gap = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['A gap.'], existing=dict(declared.files), updated_at='2026-12-02T00:00:00Z')
+        changed = {name for name, data in with_gap.files if dict(declared.files)[name] != data}
+        self.assertEqual(changed, set(documents(declared)))
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['A gap.'], existing=dict(with_gap.files), updated_at='2026-12-03T00:00:00Z')
+        self.assertEqual(again.files, with_gap.files)
 
 
 thumbnails = installed_module('thumbnails')

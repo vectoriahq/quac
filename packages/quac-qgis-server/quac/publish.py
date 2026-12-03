@@ -35,7 +35,9 @@ is written as separate documents (`split_catalogue`), in one of two layouts
   files are copied into `<project>.stac/_assets/`, where Portolan's core.md
   § Catalog Logo keeps a catalogue's logo. Each Catalog and Collection has a
   README.md and an AGENTS.md beside it, which it links
-  (`readme.place_documentation`).
+  (`readme.place_documentation`). Where `portolan.declares_portolan` says,
+  each Catalog and Collection lists Portolan's schema in its
+  `stac_extensions` (PORTO-CORE-006).
 
 Each style asset carries the `quac:categorised_field` that style has in the
 project file. A Collection made from QGIS's per-shape layers over one file has
@@ -109,7 +111,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
-from .portolan import is_mirror, source_page, source_page_link, with_one_host_last
+from .portolan import PORTOLAN_SCHEMA_URL, declares_portolan, is_mirror, source_page, source_page_link, with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
@@ -457,6 +459,8 @@ def plan_publication(
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
     updated_at: Optional[str] = None,
     thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
+    geoparquet: bool = False,
+    portolan_gaps: Optional[list[str]] = None,
 ) -> Publication:
     """
     What to write into `folder`, the chosen folder, for a saved project.
@@ -501,6 +505,12 @@ def plan_publication(
     where it cannot draw them (`thumbnails.render_thumbnail`). In an export,
     each copied Collection that `thumbnails.draws_thumbnail` names is given
     it, as `thumbnail.png` in the Collection's folder.
+
+    `geoparquet` says GeoParquet is ticked and this QGIS writes it, and
+    `portolan_gaps` is what the project's metadata lacks for Portolan
+    (`portolan.portolan_gaps`), None where it was not read. Where
+    `portolan.declares_portolan` takes them as a Portolan catalogue, every
+    Catalog and Collection lists `PORTOLAN_SCHEMA_URL` in its `stac_extensions`.
 
     `removals` names the files under `children_folder` the previous
     catalogue linked that this one does not write. Where the chosen folder
@@ -695,6 +705,9 @@ def plan_publication(
             style_files.append((style_path, style.qml))
 
     documentation_files = place_documentation(documents, layers_by_id, lambda collection_id, file_name: copy_crs(layers_by_id.get(collection_id), file_name)) if publication.exported else []
+    if declares_portolan(publication.exported, geoparquet, portolan_gaps):
+        for entry in documents:
+            entry['document']['stac_extensions'] = [*entry['document'].get('stac_extensions', []), PORTOLAN_SCHEMA_URL]
 
     stamp = updated_at or datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     for entry in documents:

@@ -95,7 +95,7 @@ from .publish import (
     same_style_document,
     unchanged_copies,
 )
-from .portolan import LayerMetadata, portolan_gaps
+from .portolan import LayerMetadata, declares_portolan, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
@@ -246,6 +246,8 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         unchanged=unchanged,
         row_counts=row_counts,
         thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
+        geoparquet=GEOPARQUET in read_formats(project) and GEOPARQUET in writable_formats(),
+        portolan_gaps=metadata_gaps(project) if copies is not None else None,
     )
     return folder, publication
 
@@ -739,6 +741,8 @@ NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 NOT_PORTOLAN_NOTE = "Not a Portolan catalogue: Portolan needs GeoParquet for each vector layer's data."
 NOT_PORTOLAN_HERE_NOTE = "Not a Portolan catalogue: this version of QGIS can't write GeoParquet, which Portolan needs for each vector layer's data."
+PORTOLAN_NOTE = 'QUAC exports a Portolan catalogue.'
+NOT_PORTOLAN_YET_NOTE = "Not a Portolan catalogue until the project's metadata has what Portolan needs:"
 
 PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
 STAC_ADDRESS = 'https://stacspec.org/'
@@ -1008,7 +1012,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self.format_note = QLabel()
         self.format_note.setWordWrap(True)
         self.format_note.setOpenExternalLinks(True)
-        # What the project's metadata lacks for Portolan, where GeoParquet is ticked.
+        # Whether the export is a Portolan catalogue, or what the project's metadata lacks for one, where GeoParquet is ticked.
         self.portolan_note = QLabel()
         self.portolan_note.setTextFormat(Qt.TextFormat.RichText)
         self.portolan_note.setWordWrap(True)
@@ -1019,6 +1023,7 @@ class SettingsPage(QgsOptionsPageWidget):
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
         format_choice.addWidget(self.format_note)
+        format_choice.addWidget(self.portolan_note)
 
         upload_on, _found = project.readBoolEntry(SETTINGS_SCOPE, UPLOAD_KEY, False)
         self.upload = QCheckBox('Upload to an S3 bucket after each export')
@@ -1049,8 +1054,6 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
-        # A row of its own, so the form gives the note the height its lines wrap to.
-        export_form.addRow('', self.portolan_note)
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
@@ -1290,8 +1293,8 @@ class SettingsPage(QgsOptionsPageWidget):
         Says what the ticked formats leave out, while exporting: no format at
         all, no format for the vector layers' data, or no GeoParquet, which
         Portolan needs for each vector layer's data, linked to Portolan's site.
-        Where GeoParquet is ticked, the note under it says what the project's
-        metadata lacks for Portolan (`_show_portolan_note`).
+        Where GeoParquet is ticked, the note under it says whether the export
+        is a Portolan catalogue (`_show_portolan_note`).
         """
         sentences = []
         data_ticked = any(box.isChecked() for format_id, box in self._format_boxes.items() if format_id != CSV)
@@ -1307,17 +1310,18 @@ class SettingsPage(QgsOptionsPageWidget):
 
     def _show_portolan_note(self) -> None:
         """
-        Says what the project's metadata lacks for Portolan, each on a line of
-        its own, linked to Portolan's site: only while exporting with
-        GeoParquet ticked, since without it the line above says the export is
-        not a Portolan catalogue.
+        Says the export is a Portolan catalogue where `declares_portolan` says
+        so, or else that it is not one until the project's metadata has what
+        Portolan needs, with what it lacks each on a line of its own; linked
+        to Portolan's site. Only while exporting with GeoParquet ticked, since
+        without it the line above says the export is not a Portolan catalogue.
         """
-        gaps = self._portolan_gaps
-        lines = [escape(gap, quote=False) for gap in gaps]
-        if lines:
-            lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
+        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps)
+        lines = [PORTOLAN_NOTE] if declared else [NOT_PORTOLAN_YET_NOTE, *self._portolan_gaps]
+        lines = [escape(line, quote=False) for line in lines]
+        lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
         self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
-        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(gaps))
+        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked())
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
         """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""

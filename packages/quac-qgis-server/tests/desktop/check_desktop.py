@@ -45,8 +45,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, then by the
-   algorithm with nothing changed, after a layer changes and after one is
-   removed; to a bucket that does not exist; through a separate process given
+   algorithm with nothing changed, with GeoParquet ticked and the metadata
+   Portolan needs given, where this QGIS writes GeoParquet, which declares
+   every document a Portolan catalogue's and uploads it again, after a layer
+   changes and after one is removed; to a bucket that does not exist; through a separate process given
    the master password by `QGIS_AUTH_PASSWORD_FILE`, and one given none; and,
    where `QUAC_S3_REFUSING_ENDPOINT` gives an emulator that checks
    credentials, refused by it;
@@ -67,7 +69,9 @@ as a PNG, with a web address given, its menu of viewers as
 `<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. Exporting
 with GeoParquet ticked, it draws the page's note on what the project's
 metadata lacks for Portolan, for a project with no metadata as
-`<name>-portolan-empty.png` and for one lacking some as `<name>-portolan.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-portolan-empty.png` and for one lacking some as `<name>-portolan.png`,
+and for one lacking none, saying the export is a Portolan catalogue, as
+`<name>-portolan-declared.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -155,11 +159,11 @@ def set_licence(layer: Any, licence: str, contacts: Any = None) -> None:
 
 def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     """
-    The note under the formats on what the project's metadata lacks for
-    Portolan, read again each time the page is shown: for the project with no
-    metadata, for one lacking some, a mirror's source page among them, and for
-    one lacking none. It shows only
-    while exporting with GeoParquet ticked.
+    The note under the formats on whether the export is a Portolan catalogue,
+    read again each time the page is shown: what the project's metadata lacks
+    for one, for the project with no metadata and for one lacking some, a
+    mirror's source page among them, and for one lacking none, that it is one.
+    It shows only while exporting with GeoParquet ticked.
     """
     def shown_again() -> str:
         page.hide()
@@ -177,6 +181,7 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     note = shown_again()
     print('      Portolan note:', note)
     check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked, the page says what the metadata lacks for Portolan')
+    check(note.startswith("<p style=\"margin: 0 0 6px 0\">Not a Portolan catalogue until the project's metadata has what Portolan needs:</p>"), 'the note first says the export is not a Portolan catalogue until the metadata has what it needs')
     check('No contact has the role distributor. ' in note and 'No licence link for any layer. ' in note, 'for a project with no metadata, no layer has a distributor or a licence link')
     check('Benches' not in note and 'href="https://portolan-sdi.org/"' in note, 'the note leaves out Benches, which QGIS could not open, and links to Portolan\'s site')
     drawn('portolan-empty')
@@ -203,8 +208,9 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     project.setMetadata(metadata)
     set_licence(layers['Kinds'], 'cc0-1.0', [])
     set_licence(layers['Parcels WMS'], 'https://example.test/licence')
-    shown_again()
-    check(not page.portolan_note.isVisibleTo(page), f'with nothing lacking, a web page among the project\'s links among it, the note is hidden: {page.portolan_note.text()}')
+    note = shown_again()
+    check(page.portolan_note.isVisibleTo(page) and 'QUAC exports a Portolan catalogue. <a href="https://portolan-sdi.org/">' in note and 'Not a Portolan' not in note, f'with nothing lacking, a web page among the project\'s links among it, the note says the export is a Portolan catalogue: {note}')
+    drawn('portolan-declared')
     metadata.setLinks([])
     project.removeEntry('WMSRestrictedLayers', '/')
     metadata.setContacts([])
@@ -949,6 +955,31 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
 
     result = run()
     check(result['FILES_UPLOADED'] == 0 and result['FILES_REMOVED'] == 0, f'by the algorithm with nothing changed, nothing is uploaded: {result}')
+
+    from quac.copy_data import writable_formats
+    from quac.portolan import PORTOLAN_SCHEMA_URL
+
+    def declared() -> list[bool]:
+        root = json.loads((publish / 'Benches.stac' / 'catalog.json').read_text(encoding='utf-8'))
+        return [PORTOLAN_SCHEMA_URL in document.get('stac_extensions', []) for document in [root, *export_documents(publish, 'Benches').values()]]
+
+    if 'geoparquet' in writable_formats():
+        project.writeEntry('quac', 'catalogue/formats', ['geoparquet'])
+        check(project.write(), 'the project saves with GeoParquet ticked')
+        run()
+        check(not any(declared()), 'with GeoParquet and no metadata, the export is not declared a Portolan catalogue')
+        metadata = QgsProjectMetadata(project.metadata())
+        metadata.setAuthor('Example Council')
+        metadata.setContacts([contact('Open data', 'Example Council', 'opendata@example.test', 'distributor')])
+        project.setMetadata(metadata)
+        for each in project.mapLayers().values():
+            set_licence(each, 'CC-BY-4.0')
+        check(project.write(), 'the project saves with the metadata Portolan needs')
+        result = run()
+        check(all(declared()) and result['FILES_UPLOADED'] >= len(declared()) and result['FILES_REMOVED'] == 0, f'once the metadata has what Portolan needs, every document declares it and is uploaded again: {result}')
+        check({name: data for name, data in bucket_files(endpoint).items() if not name.startswith('(')} == exported_files(publish), 'and the bucket holds the export')
+        result = run()
+        check(result['FILES_UPLOADED'] == 0 and result['FILES_REMOVED'] == 0, f'exported again unchanged, nothing is uploaded: {result}')
 
     write(benches_file, points([{'id': 1, 'name': 'Bench by the lake'}, {'id': 2, 'name': 'Bench by the gate'}, {'id': 3, 'name': 'Bench by the hill'}]))
     later = os.stat(benches_file).st_mtime + 2
