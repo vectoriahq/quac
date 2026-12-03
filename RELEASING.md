@@ -14,7 +14,7 @@ The [Publish to npm](.github/workflows/npm-publish.yml) workflow then checks the
 To try a change before it is released, publish a test version from its pull request's branch:
 
 1. On the branch, set the version to a test version, such as `0.2.0-next.1`.
-2. Publish a GitHub release from that branch, tagged `@vectoriahq/quac@0.2.0-next.1`, with **Set as a pre-release** ticked.
+2. Publish a GitHub release from that branch, tagged `@vectoriahq/quac@0.2.0-next.1`, with **Set as a pre-release** picked.
 
 npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac` still installs the last full release, and `npm install @vectoriahq/quac@0.2.0-next.1` installs the test version. Before the pull request merges, set the version to the release it will become.
 
@@ -28,12 +28,13 @@ The workflow checks the tag against the version and runs the plugin's tests befo
 
 ## The title and the notes
 
-Every release, test version and plugin release alike, is published with two things filled in by hand:
+Every release, test version and plugin release alike, is published with three things filled in by hand:
 
 - **The title is the tag**, typed out, such as `@vectoriahq/quac@0.6.0`. Left blank, GitHub shows the tag with the last commit's message, such as a merge commit's.
 - **The notes are plain bullets** saying what changed for someone using the package, each ending in its pull request number, such as `(#51)`. Say what a user has to do, if anything.
+- **The release option is picked**, one of a set of radio buttons: **Set as a pre-release** for a test version, **Set as the latest release** for a release of the package or the plugin. Name the one to pick, not one to leave unpicked.
 
-A link can fill in the form. GitHub's new-release form reads the tag, the target, the title and the notes from the query parameters `tag`, `target`, `title` and `body`, and ticks **Set as a pre-release** from `prerelease=1` ([GitHub's documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/automation-for-release-forms-with-query-parameters), read 2026-11-24). Encode each value, the notes' line breaks included (`%0A`), as in `https://github.com/vectoriahq/quac/releases/new?tag=%40vectoriahq%2Fquac%400.6.0&target=main&title=%40vectoriahq%2Fquac%400.6.0&body=...`. No parameter ticks **Set as the latest release**.
+A link can fill in the form. GitHub's new-release form reads the tag, the target, the title and the notes from the query parameters `tag`, `target`, `title` and `body`, and picks **Set as a pre-release** from `prerelease=1` ([GitHub's documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/automation-for-release-forms-with-query-parameters), read 2026-11-24). Encode each value, the notes' line breaks included (`%0A`), as in `https://github.com/vectoriahq/quac/releases/new?tag=%40vectoriahq%2Fquac%400.6.0&target=main&title=%40vectoriahq%2Fquac%400.6.0&body=...`. No parameter picks **Set as the latest release**.
 
 ## The schema and the site
 
