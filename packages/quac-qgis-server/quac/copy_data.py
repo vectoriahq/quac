@@ -242,14 +242,15 @@ def checksum(file_path: str) -> str:
 def copy_layers(
     sources: list[LayerSource],
     folder: str,
-    children_folder: str,
+    layer_folders: dict[str, str],
     formats: list[CopyFormat],
     transform_context: Optional[QgsCoordinateTransformContext] = None,
     feedback: Any = None,
 ) -> Copies:
     """
     Copies each vector layer in each format, and each raster layer as a COG,
-    to a temporary file beside where its copy goes under `folder`, and keeps
+    to a temporary file beside where its copy goes under `folder`, in the
+    folder `layer_folders` gives its Collection by layer id (`copy_path`), and keeps
     the earlier file where the copy is identical to it. Stops between copies
     where `feedback` is cancelled, and removes what it made then.
 
@@ -273,8 +274,8 @@ def copy_layers(
         if source.parent_order is not None and not source.raster and any(format_.id == GEOPARQUET for format_ in formats):
             parent = source.parent_order.parent_id
             parent_copy = data_copies.get(parent)
-            if parent_copy is None and parent not in copied_ids and data_format is not None:
-                earlier = os.path.join(folder, *copy_path(children_folder, parent, data_format.extension).split('/'))
+            if parent_copy is None and parent not in copied_ids and parent in layer_folders and data_format is not None:
+                earlier = os.path.join(folder, *copy_path(layer_folders[parent], parent, data_format.extension).split('/'))
                 parent_copy = earlier if os.path.isfile(earlier) else None
             try:
                 ordered = _in_parent_order(source, source.parent_order, parent_copy) if parent_copy is not None else None
@@ -286,7 +287,7 @@ def copy_layers(
             if feedback is not None and feedback.isCanceled():
                 copies.cancelled = True
                 break
-            relative = copy_path(children_folder, source.layer_id, format_.extension)
+            relative = copy_path(layer_folders[source.layer_id], source.layer_id, format_.extension)
             target = os.path.join(folder, *relative.split('/'))
             try:
                 if format_.id == COG:
