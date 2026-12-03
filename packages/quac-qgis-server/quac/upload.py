@@ -2,19 +2,21 @@
 Uploading an exported catalogue to an S3 bucket, or to an S3-compatible store
 reached at another endpoint, after each export (`desktop.py`, `algorithm.py`).
 
-What is uploaded is the export in the folder: the root document and every file
-under `<project>.stac/`, other than a file or folder whose name starts with a
-dot, which is how the export names its temporary files. Each file goes to the
-same path under the bucket's folder.
+What is uploaded is the export in the folder: every file under
+`<project>.stac/`, its root document `<project>.stac/catalog.json` among them,
+other than a file or folder whose name starts with a dot, which is how the
+export names its temporary files. Each file goes to the same path under the
+bucket's folder.
 
-- **Changed files only.** A record beside the export,
-  `.<project>.stac.upload.json`, holds the bucket it was uploaded to and each
-  file's checksum as uploaded. A file whose checksum matches is not uploaded
-  again; where the record names another bucket, folder or endpoint, every file
-  is.
-- **In order.** The copies under `<project>.stac/data/` first, then the other
-  documents and styles, then the root, so a reader never finds a document
-  naming a file that is not there yet. Then each file the record names and the
+- **Changed files only.** A record beside the root document,
+  `<project>.stac/.catalog.upload.json`, holds the bucket it was uploaded to
+  and each file's checksum as uploaded. A file whose checksum matches is not
+  uploaded again; where the record names another bucket, folder or endpoint,
+  every file is.
+- **In order.** The files that are not Catalogs or Collections first, such as
+  each layer's copies, thumbnail and styles, then the Catalogs and
+  Collections, the deepest first, then the root, so a reader never finds a
+  document naming a file that is not there yet. Then each file the record names and the
   export no longer holds is removed. A file the record does not name is never
   removed, so files put in the bucket another way are left alone.
 - **The first failure stops the upload**, so the root is not uploaded before
@@ -42,7 +44,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Optional, Protocol, Union
 from urllib.parse import urlsplit
 
-from .publish import COPIES_FOLDER, SETTINGS_SCOPE
+from .publish import EXPORT_ROOT_FILE_NAME, SETTINGS_SCOPE
 
 # Where the project keeps the upload's settings (`QgsProject.writeEntry`).
 UPLOAD_KEY = 'upload/enabled'
@@ -182,9 +184,14 @@ def gdal_options(target: UploadTarget, credentials: Credentials) -> dict[str, st
 
 
 def record_name(root_file_name: str) -> str:
-    """The record's name beside the root document: `.Parks.stac.upload.json` for `Parks.stac.json`."""
-    stem = root_file_name[:-len('.json')] if root_file_name.lower().endswith('.json') else root_file_name
-    return f'.{stem}.upload.json'
+    """
+    The record's path beside the root document, relative to the folder and
+    joined by `/`: `Parks.stac/.catalog.upload.json` for
+    `Parks.stac/catalog.json`.
+    """
+    folder, _slash, name = root_file_name.rpartition('/')
+    stem = name[:-len('.json')] if name.lower().endswith('.json') else name
+    return f'{folder}/.{stem}.upload.json' if folder else f'.{stem}.upload.json'
 
 
 def checksum(path: str) -> str:
@@ -196,9 +203,9 @@ def checksum(path: str) -> str:
     return f'1220{digest.hexdigest()}'
 
 
-def export_files(folder: str, root_file_name: str, children_folder: str) -> list[str]:
-    """The export's files by their paths relative to `folder`, joined by `/`: the root document, where there is one, and every file under the children's folder, leaving out a name that starts with a dot."""
-    found = [root_file_name] if os.path.isfile(os.path.join(folder, root_file_name)) else []
+def export_files(folder: str, children_folder: str) -> list[str]:
+    """The export's files by their paths relative to `folder`, joined by `/`: every file under the children's folder, which holds the root document, leaving out a name that starts with a dot."""
+    found: list[str] = []
     children = os.path.join(folder, children_folder)
     for directory, folders, files in os.walk(children):
         folders[:] = sorted(name for name in folders if not name.startswith('.'))
@@ -207,22 +214,30 @@ def export_files(folder: str, root_file_name: str, children_folder: str) -> list
     return found
 
 
-def upload_order(paths: list[str], root_file_name: str, children_folder: str) -> list[str]:
-    """The copies under `<project>.stac/data/` first, then the other files under `<project>.stac/`, then the root."""
-    copies = f'{children_folder}/{COPIES_FOLDER}/'
+# The file names of a Catalog's and a Collection's documents in an export.
+_DOCUMENT_NAMES = (EXPORT_ROOT_FILE_NAME, 'collection.json')
 
-    def rank(path: str) -> tuple[int, str]:
+
+def upload_order(paths: list[str], root_file_name: str) -> list[str]:
+    """
+    The files that are not a Catalog's or a Collection's document first, then
+    those documents, the deepest first, then the root, `root_file_name`.
+    """
+
+    def rank(path: str) -> tuple[int, int, str]:
         if path == root_file_name:
-            return 2, path
-        return (0 if path.startswith(copies) else 1), path
+            return 2, 0, path
+        if path.rpartition('/')[2] in _DOCUMENT_NAMES:
+            return 1, -path.count('/'), path
+        return 0, 0, path
 
     return sorted(paths, key=rank)
 
 
-def plan_upload(target: UploadTarget, files: dict[str, str], record: Optional[dict[str, Any]], root_file_name: str, children_folder: str) -> UploadPlan:
+def plan_upload(target: UploadTarget, files: dict[str, str], record: Optional[dict[str, Any]], root_file_name: str) -> UploadPlan:
     """The files to upload, in order, being those whose checksum the record does not hold for this target, and the files the record names that the export no longer holds."""
     previous = recorded_files(target, record)
-    uploads = [path for path in upload_order(list(files), root_file_name, children_folder) if previous.get(path) != files[path]]
+    uploads = [path for path in upload_order(list(files), root_file_name) if previous.get(path) != files[path]]
     removals = sorted(path for path in previous if path not in files)
     return UploadPlan(uploads, removals)
 
@@ -239,7 +254,7 @@ def recorded_files(target: UploadTarget, record: Optional[dict[str, Any]]) -> di
 
 def read_record(folder: str, root_file_name: str) -> Optional[dict[str, Any]]:
     try:
-        with open(os.path.join(folder, record_name(root_file_name)), 'rb') as handle:
+        with open(os.path.join(folder, *record_name(root_file_name).split('/')), 'rb') as handle:
             record = json.loads(handle.read().decode('utf-8'))
     except (OSError, ValueError):
         return None
@@ -249,11 +264,12 @@ def read_record(folder: str, root_file_name: str) -> Optional[dict[str, Any]]:
 def write_record(folder: str, root_file_name: str, target: UploadTarget, files: dict[str, str]) -> None:
     """Writes the record to a temporary file beside it and renames it into place."""
     data = json.dumps({'version': RECORD_VERSION, 'target': target.key(), 'files': dict(sorted(files.items()))}, indent=2).encode('utf-8')
-    handle, temporary = tempfile.mkstemp(prefix=f'{record_name(root_file_name)}.', suffix='.tmp', dir=folder)
+    record = os.path.join(folder, *record_name(root_file_name).split('/'))
+    handle, temporary = tempfile.mkstemp(prefix=f'{os.path.basename(record)}.', suffix='.tmp', dir=os.path.dirname(record))
     try:
         with os.fdopen(handle, 'wb') as stream:
             stream.write(data)
-        os.replace(temporary, os.path.join(folder, record_name(root_file_name)))
+        os.replace(temporary, record)
     except BaseException:
         try:
             os.remove(temporary)
@@ -290,11 +306,11 @@ def upload_export(
     module's description says, and writes the record. Raises `UploadFailed`
     for the first file the store refuses, once the record holds what was done.
     """
-    files = {path: checksum(os.path.join(folder, *path.split('/'))) for path in export_files(folder, root_file_name, children_folder)}
+    files = {path: checksum(os.path.join(folder, *path.split('/'))) for path in export_files(folder, children_folder)}
     if root_file_name not in files:
         raise UploadFailed(f'{NOT_UPLOADED} to {target.where()}, because the folder holds no {root_file_name}. Export the catalogue again.')
     record = read_record(folder, root_file_name)
-    plan = plan_upload(target, files, record, root_file_name, children_folder)
+    plan = plan_upload(target, files, record, root_file_name)
     done = recorded_files(target, record)
     result = UploadResult()
     steps = len(plan.uploads) + len(plan.removals)

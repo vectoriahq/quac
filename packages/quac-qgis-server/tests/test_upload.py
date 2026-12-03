@@ -16,8 +16,14 @@ from .installed_plugin import installed_module
 
 upload = installed_module('upload')
 
-ROOT = 'Parks.stac.json'
+ROOT = 'Parks.stac/catalog.json'
 CHILDREN = 'Parks.stac'
+RECORD = 'Parks.stac/.catalog.upload.json'
+# The files of one layer's folder.
+COLLECTION = f'{CHILDREN}/parks/collection.json'
+STYLE = f'{CHILDREN}/parks/styles/parks.qml'
+DATA = f'{CHILDREN}/parks/parks.parquet'
+TILES = f'{CHILDREN}/parks/parks.pmtiles'
 TARGET = upload.UploadTarget('parks-catalogue', 'catalogues/parks', '', 'abc1234')
 
 
@@ -52,12 +58,12 @@ class Export(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.store = MemoryStore()
         self.write(ROOT, '{"type": "Catalog"}')
-        self.write(f'{CHILDREN}/Parks/collection.json', '{"type": "Collection"}')
-        self.write(f'{CHILDREN}/styles/Parks.qml', '<qgis/>')
-        self.write(f'{CHILDREN}/data/parks.parquet', 'parquet')
-        self.write(f'{CHILDREN}/data/parks.pmtiles', 'pmtiles')
-        self.write(f'{CHILDREN}/data/.parks.fgb.0a1b.tmp.fgb', 'half a copy')
-        self.write(f'{CHILDREN}/data/.quac-0a1b/work.txt', 'working')
+        self.write(COLLECTION, '{"type": "Collection"}')
+        self.write(STYLE, '<qgis/>')
+        self.write(DATA, 'parquet')
+        self.write(TILES, 'pmtiles')
+        self.write(f'{CHILDREN}/parks/.parks.fgb.0a1b.tmp.fgb', 'half a copy')
+        self.write(f'{CHILDREN}/parks/.quac-0a1b/work.txt', 'working')
 
     def write(self, path: str, text: str) -> None:
         target = os.path.join(self.folder, *path.split('/'))
@@ -73,20 +79,14 @@ class Export(unittest.TestCase):
         return upload.upload_export(self.folder, ROOT, CHILDREN, target, self.store)
 
     def record(self) -> dict:
-        with open(os.path.join(self.folder, '.Parks.stac.upload.json'), encoding='utf-8') as handle:
+        with open(os.path.join(self.folder, *RECORD.split('/')), encoding='utf-8') as handle:
             return json.load(handle)
 
 
 class TheFirstUpload(Export):
-    def test_uploads_the_copies_then_the_documents_then_the_root(self) -> None:
+    def test_uploads_the_copies_and_styles_then_the_documents_then_the_root(self) -> None:
         result = self.run_upload()
-        self.assertEqual([path for _call, path in self.store.calls], [
-            f'{CHILDREN}/data/parks.parquet',
-            f'{CHILDREN}/data/parks.pmtiles',
-            f'{CHILDREN}/Parks/collection.json',
-            f'{CHILDREN}/styles/Parks.qml',
-            ROOT,
-        ])
+        self.assertEqual([path for _call, path in self.store.calls], [DATA, TILES, STYLE, COLLECTION, ROOT])
         self.assertEqual(result.uploaded, [path for _call, path in self.store.calls])
         self.assertEqual(result.removed, [])
 
@@ -97,25 +97,52 @@ class TheFirstUpload(Export):
     def test_gives_each_file_the_media_type_a_browser_reads_it_by(self) -> None:
         self.run_upload()
         self.assertEqual(self.store.media_types[ROOT], 'application/json')
-        self.assertEqual(self.store.media_types[f'{CHILDREN}/data/parks.pmtiles'], 'application/vnd.pmtiles')
-        self.assertEqual(self.store.media_types[f'{CHILDREN}/data/parks.parquet'], 'application/vnd.apache.parquet')
-        self.assertEqual(self.store.media_types[f'{CHILDREN}/styles/Parks.qml'], 'application/x-qgis-qml+xml')
+        self.assertEqual(self.store.media_types[TILES], 'application/vnd.pmtiles')
+        self.assertEqual(self.store.media_types[DATA], 'application/vnd.apache.parquet')
+        self.assertEqual(self.store.media_types[STYLE], 'application/x-qgis-qml+xml')
 
     def test_records_the_target_and_each_files_checksum(self) -> None:
         self.run_upload()
         record = self.record()
         self.assertEqual(record['target'], {'endpoint': '', 'bucket': 'parks-catalogue', 'folder': 'catalogues/parks'})
         self.assertEqual(set(record['files']), set(self.store.files))
-        self.assertEqual(record['files'][ROOT], upload.checksum(os.path.join(self.folder, ROOT)))
+        self.assertEqual(record['files'][ROOT], upload.checksum(os.path.join(self.folder, *ROOT.split('/'))))
+        self.assertNotIn(RECORD, self.store.files)
         self.assertTrue(record['files'][ROOT].startswith('1220'))
 
     def test_a_folder_with_no_root_is_not_uploaded(self) -> None:
         self.remove(ROOT)
         with self.assertRaises(upload.UploadFailed) as failed:
             self.run_upload()
-        self.assertIn('holds no Parks.stac.json', failed.exception.message)
+        self.assertIn('holds no Parks.stac/catalog.json', failed.exception.message)
         self.assertTrue(failed.exception.message.startswith('The STAC catalogue was exported, but not uploaded to s3://parks-catalogue/catalogues/parks,'))
         self.assertEqual(self.store.calls, [])
+
+
+class TheOrder(unittest.TestCase):
+    def test_puts_each_document_after_the_files_it_names_and_after_the_documents_below_it(self) -> None:
+        paths = [
+            ROOT,
+            f'{CHILDREN}/_assets/logo.png',
+            f'{CHILDREN}/recreation/catalog.json',
+            f'{CHILDREN}/recreation/parks_1/collection.json',
+            f'{CHILDREN}/recreation/parks_1/parks_1.parquet',
+            f'{CHILDREN}/recreation/parks_1/styles/parks_1.qml',
+            f'{CHILDREN}/recreation/parks_1/thumbnail.png',
+            f'{CHILDREN}/kinds_4/collection.json',
+            f'{CHILDREN}/kinds_4/kinds_4.geojson',
+        ]
+        self.assertEqual(upload.upload_order(paths, ROOT), [
+            f'{CHILDREN}/_assets/logo.png',
+            f'{CHILDREN}/kinds_4/kinds_4.geojson',
+            f'{CHILDREN}/recreation/parks_1/parks_1.parquet',
+            f'{CHILDREN}/recreation/parks_1/styles/parks_1.qml',
+            f'{CHILDREN}/recreation/parks_1/thumbnail.png',
+            f'{CHILDREN}/recreation/parks_1/collection.json',
+            f'{CHILDREN}/kinds_4/collection.json',
+            f'{CHILDREN}/recreation/catalog.json',
+            ROOT,
+        ])
 
 
 class ALaterUpload(Export):
@@ -129,82 +156,82 @@ class ALaterUpload(Export):
         self.assertEqual(upload.result_message(TARGET, result), 'Nothing to upload: s3://parks-catalogue/catalogues/parks already holds this export.')
 
     def test_uploads_a_changed_layer_and_the_root_alone(self) -> None:
-        self.write(f'{CHILDREN}/data/parks.parquet', 'parquet, edited')
+        self.write(DATA, 'parquet, edited')
         self.write(ROOT, '{"type": "Catalog", "updated": true}')
         result = self.run_upload()
-        self.assertEqual(result.uploaded, [f'{CHILDREN}/data/parks.parquet', ROOT])
-        self.assertEqual(self.store.files[f'{CHILDREN}/data/parks.parquet'], b'parquet, edited')
+        self.assertEqual(result.uploaded, [DATA, ROOT])
+        self.assertEqual(self.store.files[DATA], b'parquet, edited')
 
     def test_removes_a_removed_layers_files_after_the_uploads(self) -> None:
-        self.remove(f'{CHILDREN}/data/parks.pmtiles')
-        self.remove(f'{CHILDREN}/Parks/collection.json')
+        self.remove(TILES)
+        self.remove(COLLECTION)
         self.write(ROOT, '{"type": "Catalog", "links": []}')
         result = self.run_upload()
-        self.assertEqual(self.store.calls, [('put', ROOT), ('remove', f'{CHILDREN}/Parks/collection.json'), ('remove', f'{CHILDREN}/data/parks.pmtiles')])
-        self.assertEqual(result.removed, [f'{CHILDREN}/Parks/collection.json', f'{CHILDREN}/data/parks.pmtiles'])
-        self.assertNotIn(f'{CHILDREN}/data/parks.pmtiles', self.record()['files'])
+        self.assertEqual(self.store.calls, [('put', ROOT), ('remove', COLLECTION), ('remove', TILES)])
+        self.assertEqual(result.removed, [COLLECTION, TILES])
+        self.assertNotIn(TILES, self.record()['files'])
         self.assertEqual(upload.result_message(TARGET, result), 'Uploaded 1 file to s3://parks-catalogue/catalogues/parks. Removed 2 files the catalogue no longer names.')
 
     def test_a_file_already_gone_from_the_bucket_counts_as_removed(self) -> None:
-        self.remove(f'{CHILDREN}/styles/Parks.qml')
-        self.store.refuse = {f'{CHILDREN}/styles/Parks.qml'}
+        self.remove(STYLE)
+        self.store.refuse = {STYLE}
         self.store.error = upload.StoreError('NoSuchKey')
         result = self.run_upload()
-        self.assertEqual(result.removed, [f'{CHILDREN}/styles/Parks.qml'])
-        self.assertNotIn(f'{CHILDREN}/styles/Parks.qml', self.record()['files'])
+        self.assertEqual(result.removed, [STYLE])
+        self.assertNotIn(STYLE, self.record()['files'])
 
     def test_never_removes_a_file_it_did_not_upload(self) -> None:
         self.store.files['notes/readme.txt'] = b'put there another way'
-        self.remove(f'{CHILDREN}/styles/Parks.qml')
+        self.remove(STYLE)
         self.run_upload()
         self.assertIn('notes/readme.txt', self.store.files)
-        self.assertEqual([call for call in self.store.calls if call[0] == 'remove'], [('remove', f'{CHILDREN}/styles/Parks.qml')])
+        self.assertEqual([call for call in self.store.calls if call[0] == 'remove'], [('remove', STYLE)])
 
     def test_uploads_everything_to_another_folder_and_removes_nothing(self) -> None:
         elsewhere = upload.UploadTarget('parks-catalogue', 'catalogues/parks-2', '', 'abc1234')
-        self.remove(f'{CHILDREN}/styles/Parks.qml')
+        self.remove(STYLE)
         result = self.run_upload(elsewhere)
         self.assertEqual(len(result.uploaded), 4)
         self.assertEqual(result.removed, [])
         self.assertEqual(self.record()['target']['folder'], 'catalogues/parks-2')
 
     def test_an_unreadable_record_uploads_everything(self) -> None:
-        with open(os.path.join(self.folder, '.Parks.stac.upload.json'), 'w', encoding='utf-8') as handle:
+        with open(os.path.join(self.folder, *RECORD.split('/')), 'w', encoding='utf-8') as handle:
             handle.write('not json')
         self.assertEqual(len(self.run_upload().uploaded), 5)
 
 
 class ARefusedUpload(Export):
     def test_stops_at_the_first_refusal_before_the_root(self) -> None:
-        self.store.refuse = {f'{CHILDREN}/Parks/collection.json'}
+        self.store.refuse = {COLLECTION}
         with self.assertRaises(upload.UploadFailed) as failed:
             self.run_upload()
         self.assertNotIn(ROOT, self.store.files)
-        self.assertEqual(self.store.calls[-1], ('put', f'{CHILDREN}/Parks/collection.json'))
+        self.assertEqual(self.store.calls[-1], ('put', COLLECTION))
         self.assertEqual(
             failed.exception.message,
-            'The STAC catalogue was exported, but not uploaded in full to s3://parks-catalogue/catalogues/parks: the store refused Parks.stac/Parks/collection.json with "Access Denied". '
-            '2 files were uploaded before it. Check that the chosen credentials may write to the bucket. The next export uploads what was missed.',
+            'The STAC catalogue was exported, but not uploaded in full to s3://parks-catalogue/catalogues/parks: the store refused Parks.stac/parks/collection.json with "Access Denied". '
+            '3 files were uploaded before it. Check that the chosen credentials may write to the bucket. The next export uploads what was missed.',
         )
 
     def test_the_next_run_uploads_what_was_missed_and_nothing_twice(self) -> None:
-        self.store.refuse = {f'{CHILDREN}/Parks/collection.json'}
+        self.store.refuse = {COLLECTION}
         with self.assertRaises(upload.UploadFailed):
             self.run_upload()
         self.store.refuse = set()
         result = self.run_upload()
-        self.assertEqual(result.uploaded, [f'{CHILDREN}/Parks/collection.json', f'{CHILDREN}/styles/Parks.qml', ROOT])
+        self.assertEqual(result.uploaded, [COLLECTION, ROOT])
 
     def test_a_missing_bucket_is_named(self) -> None:
         self.store.error = upload.StoreError('NoSuchBucket', 'The specified bucket does not exist')
-        self.store.refuse = {f'{CHILDREN}/data/parks.parquet'}
+        self.store.refuse = {DATA}
         with self.assertRaises(upload.UploadFailed) as failed:
             self.run_upload()
         self.assertTrue(failed.exception.message.startswith('The STAC catalogue was exported, but not uploaded to s3://parks-catalogue/catalogues/parks, because the bucket parks-catalogue does not exist.'))
 
     def test_no_answer_names_the_endpoint(self) -> None:
         self.store.error = upload.StoreError()
-        self.store.refuse = {f'{CHILDREN}/data/parks.parquet'}
+        self.store.refuse = {DATA}
         target = upload.UploadTarget('parks-catalogue', '', 'https://storage.example.test', 'abc1234')
         with self.assertRaises(upload.UploadFailed) as failed:
             self.run_upload(target)
@@ -263,7 +290,7 @@ class TheSettings(unittest.TestCase):
         self.assertTrue(problem.message.startswith('The STAC catalogue was exported, but not uploaded. s3://parks-catalogue is not a bucket name.'))
 
     def test_the_record_is_named_after_the_root(self) -> None:
-        self.assertEqual(upload.record_name('Parks.stac.json'), '.Parks.stac.upload.json')
+        self.assertEqual(upload.record_name('Parks.stac/catalog.json'), 'Parks.stac/.catalog.upload.json')
 
 
 if __name__ == '__main__':

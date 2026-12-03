@@ -22,6 +22,12 @@ class CatalogueAddressTest(unittest.TestCase):
     def test_encodes_a_name_with_a_space(self) -> None:
         self.assertEqual(viewers.catalogue_address('https://maps.example.test', 'Car Parks.stac.json'), 'https://maps.example.test/Car%20Parks.stac.json')
 
+    def test_names_an_exports_root_in_its_catalogues_folder(self) -> None:
+        for folder in ('https://parks-catalogue.s3.amazonaws.com/catalogues/parks', 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/'):
+            self.assertEqual(viewers.catalogue_address(folder, 'Parks.stac/catalog.json'), 'https://parks-catalogue.s3.amazonaws.com/catalogues/parks/Parks.stac/catalog.json')
+        self.assertEqual(viewers.catalogue_address('https://maps.example.test/Parks.stac/catalog.json', 'Parks.stac/catalog.json'), 'https://maps.example.test/Parks.stac/catalog.json')
+        self.assertEqual(viewers.catalogue_address('https://maps.example.test', 'Car Parks.stac/catalog.json'), 'https://maps.example.test/Car%20Parks.stac/catalog.json')
+
     def test_has_none_without_a_web_address(self) -> None:
         for address in ('', 'maps.example.test/parks', 'file:///C:/Maps/parks', 'C:\\Maps\\parks', 'https://', 'https://maps.example.test/?x=1'):
             self.assertIsNone(viewers.catalogue_address(address, ROOT), address)

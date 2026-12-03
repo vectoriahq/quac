@@ -58,8 +58,9 @@ HELP = (
     'or from the command line with qgis_process.\n\n'
     'A layer is left out where its data file is outside the folder, where its data is held in a database, '
     'where QGIS could not open its data (a WMS, WMTS or XYZ layer is written all the same), or where its web address holds a user name or password. '
-    'Where the project\'s QUAC page is set to export a copy of every layer, it copies every layer\'s data into the Parks.stac/data folder first, '
-    'in the formats ticked there, and the layer is not left out for where its data is. '
+    'Where the project\'s QUAC page is set to export a copy of every layer, it writes the Parks.stac folder as a Portolan catalogue instead: '
+    'its root is Parks.stac/catalog.json, and each layer has a folder of its own there, holding its collection.json, a copy of its data in each format ticked on the QUAC page, its thumbnail and its style. '
+    'A layer is then not left out for where its data is. '
     'The log names each layer left out, and what to do to include it.\n\n'
     'An export is then uploaded to an S3 bucket, or an S3-compatible store at another endpoint, '
     'where a bucket is given here, or where the QUAC page turns an upload on and none is given here. '
@@ -158,7 +159,6 @@ class WriteCatalogue(QgsProcessingAlgorithm):
             ) if bucket.strip() else None
         except UploadFailed as failed:
             raise QgsProcessingException(failed.message) from None
-        root_file_name, children_folder = catalogue_names(file_name)
         if not file_name or not file_name.lower().endswith(('.qgs', '.qgz')) or not os.path.isfile(file_name):
             raise QgsProcessingException(f'{file_name or "No project file was given"} is not a QGIS project file. Choose a .qgz or .qgs file.')
         try:
@@ -169,6 +169,7 @@ class WriteCatalogue(QgsProcessingAlgorithm):
                 exporting = read_mode(project) == EXPORT
                 if given_target is not None and not exporting:
                     raise QgsProcessingException(f'The STAC catalogue was not written: an upload to {given_target.where()} needs an export, and this project links its data. Choose Export a copy of every layer on the QUAC page of its Project Properties, or leave the bucket empty.')
+                root_file_name, children_folder = catalogue_names(file_name, exported=exporting)
                 written_to, publication = write_as_set(project, target, feedback)
                 upload = pending_upload(project, written_to, root_file_name, children_folder, given_target) if exporting else None
         except ProjectUnreadable as unreadable:
@@ -199,7 +200,7 @@ class WriteCatalogue(QgsProcessingAlgorithm):
                 raise QgsProcessingException(result_message(upload.target, result))
             uploaded, removed = len(result.uploaded), len(result.removed)
         return {
-            ROOT_FILE: os.path.join(written_to, root_file_name),
+            ROOT_FILE: os.path.join(written_to, *publication.root_file_name.split('/')),
             LAYERS_WRITTEN: publication.layer_count,
             LAYERS_LEFT_OUT: len(publication.left_out),
             LAYERS_COPIED: len(publication.copied),
