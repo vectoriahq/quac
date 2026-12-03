@@ -93,6 +93,7 @@ from .publish import (
     same_style_document,
     unchanged_copies,
 )
+from .maplibre_style import translations as maplibre_translations
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
 from .upload import (
     AUTHCFG_KEY,
@@ -232,6 +233,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         copy_failures=copy_failures,
         unchanged=unchanged,
         row_counts=row_counts,
+        maplibre_styles=maplibre_translations(project),
     )
     return folder, publication
 
