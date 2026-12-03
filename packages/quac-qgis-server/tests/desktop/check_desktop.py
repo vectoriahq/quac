@@ -219,6 +219,42 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked again, it shows again')
 
 
+def check_plain_style_note(page: Any, project: Any, screenshot: Any) -> None:
+    """
+    The note naming each layer whose style the export cannot write as a
+    MapLibre style, with why, read again each time the page is shown: Parks
+    given a rule-based style. It shows only while exporting with PMTiles
+    ticked, and not once the style can be translated again.
+    """
+    from qgis.core import QgsRuleBasedRenderer
+
+    def shown_again() -> None:
+        page.hide()
+        page.show()
+        QgsApplication.processEvents()
+
+    parks = next(layer for layer in project.mapLayers().values() if layer.name() == 'Parks')
+    renderer = parks.renderer().clone()
+    page.pmtiles.setChecked(True)
+    shown_again()
+    check(not page.plain_style_note.isVisibleTo(page), f'with every style translated, the note is hidden: {page.plain_style_note.text()}')
+    parks.setRenderer(QgsRuleBasedRenderer.convertFromRenderer(renderer))
+    shown_again()
+    note = page.plain_style_note.text()
+    print('      plain style note:', note)
+    check(page.plain_style_note.isVisibleTo(page) and '<b>Parks</b>: its style is rule-based.' in note, 'Parks, with a rule-based style, is named with why')
+    if screenshot:
+        show_whole(page)
+        check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-plain-style.png'))), 'the page with the note is saved as -plain-style.png')
+    page.pmtiles.setChecked(False)
+    check(not page.plain_style_note.isVisibleTo(page), 'without PMTiles, the note is hidden')
+    parks.setRenderer(renderer)
+    page.pmtiles.setChecked(True)
+    shown_again()
+    check(not page.plain_style_note.isVisibleTo(page), 'with the style translated again, the note is hidden')
+    page.pmtiles.setChecked(False)
+
+
 def show_whole(page: Any, width: int = 640) -> None:
     """
     Shows `page` `width` pixels wide and as tall as its contents at that
@@ -1509,8 +1545,9 @@ def main() -> int:
             page.geoparquet.setChecked(True)
             check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the format note says nothing more')
             check_portolan_note(page, project, screenshot)
+        check_plain_style_note(page, project, screenshot)
         page.link.setChecked(True)
-        check(not page.format_note.isVisibleTo(page) and not page.portolan_note.isVisibleTo(page), 'the notes are hidden while linking')
+        check(not page.format_note.isVisibleTo(page) and not page.portolan_note.isVisibleTo(page) and not page.plain_style_note.isVisibleTo(page), 'the notes are hidden while linking')
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")

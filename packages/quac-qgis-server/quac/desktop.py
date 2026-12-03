@@ -93,6 +93,7 @@ from .publish import (
     same_style_document,
     unchanged_copies,
 )
+from .maplibre_style import drawn_plainly
 from .maplibre_style import translations as maplibre_translations
 from .portolan import LayerMetadata, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
@@ -724,6 +725,8 @@ NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 NOT_PORTOLAN_NOTE = "Not a Portolan catalogue: Portolan needs GeoParquet for each vector layer's data."
 NOT_PORTOLAN_HERE_NOTE = "Not a Portolan catalogue: this version of QGIS can't write GeoParquet, which Portolan needs for each vector layer's data."
+PLAIN_STYLE_NOTE = "These layers' styles can't be written as a MapLibre style, so a web map draws their PMTiles copies in one colour:"
+PLAIN_STYLE_ADVICE = "A single symbol, categorised or graduated style with simple markers, lines and fills is drawn in its own colours."
 
 PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
 STAC_ADDRESS = 'https://stacspec.org/'
@@ -769,6 +772,12 @@ def _links(metadata: Any) -> list[MetadataLink]:
     """The links of a project's or a layer's QGIS metadata that have a URL, trimmed."""
     links = [MetadataLink(name=js_trim(link.name or ''), url=js_trim(link.url or ''), format=js_trim(link.format or ''), mime_type=js_trim(link.mimeType or '')) for link in metadata.links()]
     return [link for link in links if link.url]
+
+
+def _drawn_plainly_by_name(project: Any) -> list[tuple[str, str]]:
+    """Each layer whose PMTiles copy a web map would draw plainly (`maplibre_style.drawn_plainly`), by its name in QGIS and in name order, with why."""
+    plain = drawn_plainly(project)
+    return sorted((project.mapLayer(layer_id).name(), reason) for layer_id, reason in plain.items())
 
 
 def metadata_gaps(project: Any) -> list[str]:
@@ -1004,6 +1013,12 @@ class SettingsPage(QgsOptionsPageWidget):
         self.portolan_note.setOpenExternalLinks(True)
         self.portolan_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._portolan_gaps = metadata_gaps(project)
+        # The layers whose PMTiles copies a web map draws plainly, where PMTiles is ticked.
+        self.plain_style_note = QLabel()
+        self.plain_style_note.setTextFormat(Qt.TextFormat.RichText)
+        self.plain_style_note.setWordWrap(True)
+        self.plain_style_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._drawn_plainly = _drawn_plainly_by_name(project)
         format_choice = QVBoxLayout()
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
@@ -1038,8 +1053,9 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
-        # A row of its own, so the form gives the note the height its lines wrap to.
+        # Rows of their own, so the form gives each note the height its lines wrap to.
         export_form.addRow('', self.portolan_note)
+        export_form.addRow('', self.plain_style_note)
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
@@ -1291,10 +1307,24 @@ class SettingsPage(QgsOptionsPageWidget):
             lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
         self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
         self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(gaps))
+        self._show_plain_style_note()
+
+    def _show_plain_style_note(self) -> None:
+        """
+        Names each layer whose style cannot be translated, with why, and what
+        is drawn in its own colours: only while exporting with PMTiles ticked,
+        since the MapLibre style is written beside a PMTiles copy only.
+        """
+        lines = [escape(PLAIN_STYLE_NOTE, quote=False)]
+        lines += [f'<b>{escape(name, quote=False)}</b>: {escape(reason, quote=False)}.' for name, reason in self._drawn_plainly]
+        lines.append(escape(PLAIN_STYLE_ADVICE, quote=False))
+        self.plain_style_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
+        self.plain_style_note.setVisible(self.export.isChecked() and self.pmtiles.isChecked() and bool(self._drawn_plainly))
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
         """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""
         self._portolan_gaps = metadata_gaps(QgsProject.instance())
+        self._drawn_plainly = _drawn_plainly_by_name(QgsProject.instance())
         self._show_portolan_note()
         super().showEvent(event)
 
