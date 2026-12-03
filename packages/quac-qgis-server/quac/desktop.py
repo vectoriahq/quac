@@ -97,6 +97,7 @@ from .portolan import LayerMetadata, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
+from .thumbnails import render_thumbnail
 from .upload import (
     AUTHCFG_KEY,
     AWS_S3_PROVIDER,
@@ -235,6 +236,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         copy_failures=copy_failures,
         unchanged=unchanged,
         row_counts=row_counts,
+        thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
     )
     return folder, publication
 

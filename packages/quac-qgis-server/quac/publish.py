@@ -109,6 +109,7 @@ from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
+from .thumbnails import THUMBNAIL_ROLE, THUMBNAILS_FOLDER, draws_thumbnail, place_thumbnail
 
 # Where the project keeps the settings (`QgsProject.writeEntry`): on or off, and the folder relative to the project file.
 SETTINGS_SCOPE = 'quac'
@@ -404,6 +405,7 @@ def plan_publication(
     row_counts: Optional[dict[str, int]] = None,
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
     updated_at: Optional[str] = None,
+    thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
 ) -> Publication:
     """
     What to write into `folder`, the chosen folder, for a saved project.
@@ -440,6 +442,11 @@ def plan_publication(
     time now, as RFC 3339 in UTC, where it is new or says anything other than
     the document of that path in the chosen folder says; where it says the
     same, it keeps that document's `updated` (`_place_updated`).
+
+    `thumbnail` gives the PNG of a Collection's layers by their ids, or None
+    where it cannot draw them (`thumbnails.render_thumbnail`). In an export,
+    each copied Collection that `thumbnails.draws_thumbnail` names is given
+    it, as `<project>.stac/thumbnails/<the Collection's file name stem>.png`.
 
     Where the chosen folder already holds a root document of that name that is
     not a QUAC Catalog, nothing is written and `refusal` says why.
@@ -571,6 +578,8 @@ def plan_publication(
     style_folders = [path.normpath(project_folder), folder]
     style_names: set[str] = set()
     style_files: list[tuple[str, bytes]] = []
+    thumbnail_names: set[str] = set()
+    thumbnail_files: list[tuple[str, bytes]] = []
     siblings_by_id = find_geometry_siblings(project)
     for entry in documents:
         document = entry['document']
@@ -579,13 +588,19 @@ def plan_publication(
         # A Collection made from per-shape layers draws each shape with its own layer's style.
         siblings = siblings_by_id.get(document['id'])
         parts = [(layer.id, shape) for layer, shape in zip(siblings, read_sibling_shapes(siblings))] if siblings else [(document['id'], None)]
+        stem = posixpath.basename(entry['path'])[:-len('.json')]
+        if thumbnail is not None and copies and copies.get(document['id']) and draws_thumbnail([layers_by_id.get(layer_id) for layer_id, _shape in parts]):
+            png = thumbnail([layer_id for layer_id, _shape in parts])
+            if png is not None:
+                thumbnail_path = f'{children_folder}/{THUMBNAILS_FOLDER}/{_unclaimed(stem, ".png", thumbnail_names)}'
+                place_thumbnail(document, entry['path'], thumbnail_path, png)
+                thumbnail_files.append((thumbnail_path, png))
         layer_styles = [styles.get(layer_id) for layer_id, _shape in parts]
         if any(style is None for style in layer_styles):
             continue
         if any(_names_a_folder(style.qml, style_folders) for style in layer_styles if style is not None):
             publication.skipped_styles.append(document.get('title', document['id']))
             continue
-        stem = posixpath.basename(entry['path'])[:-len('.json')]
         assets = document.setdefault('assets', {})
         name = layer_styles[0].name if layer_styles[0] is not None else 'default'
         for (layer_id, shape), style in zip(parts, layer_styles):
@@ -610,7 +625,7 @@ def plan_publication(
     for entry in documents:
         _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
-    publication.files = [*logo_files, *style_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
+    publication.files = [*logo_files, *style_files, *thumbnail_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     if previous is not None:
         written = {name.lower() for name, _data in publication.files} | copy_paths
         linked = _previously_linked(root_file_name, previous, children_folder, read_existing)
@@ -1305,9 +1320,9 @@ def _previous_documents(root_file_name: str, root: dict[str, Any], children_fold
 def _previously_linked(root_file_name: str, root: dict[str, Any], children_folder: str, read_existing: Callable[[str], Optional[bytes]]) -> set[str]:
     """
     The files under `children_folder` the previous catalogue linked: each
-    document a `child` link names, from the root down, each style asset and
-    copied data, PMTiles and CSV asset of a Collection among them, and each
-    logo copy an `icon` link names.
+    document a `child` link names, from the root down, each style asset,
+    thumbnail and copied data, PMTiles and CSV asset of a Collection among
+    them, and each logo copy an `icon` link names.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
@@ -1321,7 +1336,7 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
         if document is not None and document.get('type') == 'Collection' and isinstance(document.get('assets'), dict):
             for asset in document['assets'].values():
                 roles = (asset.get('roles') or []) if isinstance(asset, dict) else []
-                if any(role in roles for role in ('style', 'data', 'visual', 'table')):
+                if any(role in roles for role in ('style', 'data', 'visual', 'table', THUMBNAIL_ROLE)):
                     target = _resolve_inside(asset.get('href'), document_path, children_folder)
                     if target is not None:
                         linked.add(target)

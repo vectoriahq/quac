@@ -33,12 +33,15 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the Processing algorithm, checking each layer is copied in each format
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
-   read-only; a save writing nothing; and the copies removed once the project
-   links its data again. It prints the formats this QGIS writes; then a
-   project of a parent layer and a table of its related records with no
-   geometry, checking the table's GeoParquet copy follows the parent copy's
-   order in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS
-   writes GeoParquet;
+   read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
+   when nothing changed, and removed with its layer; a save writing nothing;
+   and the copies and thumbnails removed once the project links its data
+   again. It prints the formats this QGIS writes; then a project of a parent
+   layer and a table of its related records with no geometry, checking the
+   table has no thumbnail, the parent's is drawn though its scale range
+   hides it at its whole extent, and drawn the same in another process, and the table's GeoParquet copy follows the parent copy's order
+   in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
+   GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, then by the
@@ -462,7 +465,9 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
                 check('owner' not in [column['name'] for column in collection.get('table:columns', [])], f'{how}: the catalogue leaves the excluded field out')
             if 'pmtiles' in writable:
                 check_pmtiles(how, name, collection, document_path, publish)
+            check_thumbnail(how, name, collection, document_path, publish)
         document_path, collection = next((path, document) for path, document in documents.items() if document.get('title') == 'Elevation')
+        check_thumbnail(how, 'Elevation', collection, document_path, publish)
         data = collection['assets']['data']
         file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(data['href'])))
         check(collection['quac:editable'] is False and 'pmtiles' not in collection['assets'] and 'table:row_count' not in collection, f'{how}: Elevation is read-only, with no PMTiles copy and no feature count')
@@ -504,6 +509,14 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check_copies('from the algorithm' + (' (GDAL)' if with_tippecanoe() else ''))
     quac.copy_data.tippecanoe = with_tippecanoe
 
+    thumbnails = publish / 'Roads.stac' / 'thumbnails'
+    kept = sorted(path.name for path in thumbnails.iterdir() if not path.name.startswith(benches.id()))
+    project.removeMapLayer(benches.id())
+    check(project.write(), 'the project saves with Benches removed')
+    processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+    left = sorted(path.name for path in thumbnails.iterdir())
+    check(left == kept and len(kept) == 2, f"with Benches removed, its thumbnail is removed and the others' are kept: {left}")
+
     before = files_under(publish)
     check(project.write(), 'the project saves')
     check(files_under(publish) == before, 'a save of a project set to export changes nothing')
@@ -521,6 +534,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.writeEntry('quac', 'catalogue/mode', 'link')
     check(project.write(), 'the project saves, set to link its data')
     check(not (publish / 'Roads.stac' / 'data').exists() or not any((publish / 'Roads.stac' / 'data').iterdir()), 'the copies are removed once the project links its data')
+    check(not (publish / 'Roads.stac' / 'thumbnails').exists(), 'and so are the thumbnails, and their folder')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
     project.clear()
 
@@ -541,6 +555,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
     GeoParquet's place, in the table's order.
     """
     import random
+    import subprocess
 
     from osgeo import ogr
 
@@ -577,6 +592,9 @@ def check_parent_order(home: Path, processing: Any) -> None:
     sites = layer(project, sites_file, 'Sites', project.layerTreeRoot())
     visits_layer = layer(project, visits_file, 'Visits', project.layerTreeRoot())
     check(not visits_layer.isSpatial() and visits_layer.featureCount() == 20_000, 'Visits is a table of 20,000 records with no geometry')
+    # Sites is shown only closer than 1:1,000, which hides it at its whole extent.
+    sites.setScaleBasedVisibility(True)
+    sites.setMinimumScale(1000)
     relation = QgsRelation()
     relation.setId('site_visits')
     relation.setName('Visits')
@@ -604,6 +622,16 @@ def check_parent_order(home: Path, processing: Any) -> None:
         path, collection = documents[name]
         assets = [collection['assets']['data'], *(asset for key, asset in collection['assets'].items() if key != 'data' and ('data' in asset.get('roles', []) or asset.get('roles') == ['table']))]
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
+
+    check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
+    check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
+    sites_thumbnail = publish / 'Sites.stac' / 'thumbnails' / f'{posixpath.basename(documents["Sites"][0])[:-len(".json")]}.png'
+    drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
+    import quac
+    plugins = str(Path(quac.__file__).resolve().parent.parent)
+    elsewhere = subprocess.run([sys.executable, __file__, '--unattended', plugins, str(home / 'Sites.qgz')], capture_output=True, text=True, timeout=300)
+    print('      in another process:', elsewhere.stdout.strip().splitlines()[-1:] or elsewhere.stderr[-400:])
+    check(elsewhere.returncode == 0 and (sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns) == drawn, "exported again in another process, Sites's thumbnail is drawn byte for byte the same and left as it is")
 
     geoparquet = 'geoparquet' in writable_formats()
     check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
@@ -988,10 +1016,15 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
     def export() -> dict[str, Any]:
         return processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
 
+    def thumbnails() -> dict[str, int]:
+        return {path.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac' / 'thumbnails').iterdir()}
+
     before = files()
+    drawn = thumbnails()
     result = export()
     print('      again:', result)
     check(result['LAYERS_COPIED'] == 0 and result['LAYERS_UNCHANGED'] == 3 and files() == before, 'exported again with nothing changed, every copy is kept as it is')
+    check(len(drawn) == 3 and thumbnails() == drawn, 'and every thumbnail, drawn the same, is left as it is')
     with_last_edit = quac.desktop.source_last_edit
     quac.desktop.source_last_edit = lambda _layer: None
     try:
@@ -1145,6 +1178,30 @@ def check_pmtiles(how: str, name: str, collection: dict[str, Any], document_path
     tile_layer = archive.GetLayerByName(links[0]['pmtiles:layers'][0]) if archive is not None else None
     count = tile_layer.GetFeatureCount() if tile_layer is not None else -1
     check(file_.suffix == '.pmtiles' and count == {'Roads': 1, 'Benches': 3}.get(name, count), f'{how}: {name}\'s PMTiles holds its tile layer with its features at the largest zoom: {count}')
+
+
+def check_thumbnail(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> None:
+    """
+    Checks a layer's thumbnail: an asset with the `thumbnail` role, `image/png`
+    and a title, naming a PNG under `<project>.stac/thumbnails/` named like the
+    Collection's file, with its size and checksum, 256 pixels on its long
+    edge and drawing more than its background.
+    """
+    import hashlib
+
+    from qgis.PyQt.QtGui import QImage
+
+    asset = collection['assets'].get('thumbnail', {})
+    file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(asset.get('href', 'missing'))))
+    check(
+        asset.get('roles') == ['thumbnail'] and asset.get('type') == 'image/png' and bool(asset.get('title'))
+        and file_.is_file() and file_.parent.name == 'thumbnails' and file_.name == posixpath.basename(document_path)[:-len('.json')] + '.png'
+        and asset.get('file:size') == file_.stat().st_size and asset.get('file:checksum') == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(),
+        f'{how}: {name} has a thumbnail asset, with its size and checksum, in the thumbnails folder: {asset}',
+    )
+    image = QImage(str(file_))
+    colours = {image.pixel(x, y) for x in range(image.width()) for y in range(image.height())}
+    check(not image.isNull() and max(image.width(), image.height()) == 256 and len(colours) > 1, f'{how}: {name}\'s thumbnail is a PNG of {image.width()} by {image.height()} pixels drawing the layer, in {len(colours)} colours')
 
 
 def check_geoparquet(copy_file: Path) -> None:
