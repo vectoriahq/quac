@@ -1195,6 +1195,420 @@
       "conditionInHectares": null
     },
     {
+      "expression": "x(start_point($geometry))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "defaults",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "x",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "start_point",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "$geometry",
+                      "args": []
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "shape_coordinate",
+              "args": [
+                "x",
+                "start",
+                null,
+                null
+              ]
+            },
+            "template": null,
+            "fields": [],
+            "currentValueFields": [],
+            "lookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "round(x(end_point($geometry)), 3)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "defaults",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "round",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "x",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "end_point",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "$geometry",
+                          "args": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "number",
+                  "value": 3
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "round",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "shape_coordinate",
+                  "args": [
+                    "x",
+                    "end",
+                    null,
+                    null
+                  ]
+                },
+                3
+              ]
+            },
+            "template": null,
+            "fields": [],
+            "currentValueFields": [],
+            "lookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "defaults",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "x",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "transform",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "start_point",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "$geometry",
+                          "args": []
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "value": "EPSG:28355"
+                    },
+                    {
+                      "kind": "text",
+                      "value": "EPSG:4326"
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "shape_coordinate",
+              "args": [
+                "x",
+                "start",
+                "EPSG:28355",
+                "EPSG:4326"
+              ]
+            },
+            "template": null,
+            "fields": [],
+            "currentValueFields": [],
+            "lookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "y(end_point(transform($geometry, @layer_crs, 'EPSG:4326')))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "defaults",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "y",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "end_point",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "transform",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "$geometry",
+                          "args": []
+                        },
+                        {
+                          "kind": "call",
+                          "name": "@layer_crs",
+                          "args": []
+                        },
+                        {
+                          "kind": "text",
+                          "value": "EPSG:4326"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "shape_coordinate",
+              "args": [
+                "y",
+                "end",
+                "@layer_crs",
+                "EPSG:4326"
+              ]
+            },
+            "template": null,
+            "fields": [],
+            "currentValueFields": [],
+            "lookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(start_point(end_point($geometry)))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(start_point(geometry(@parent)))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(transform(transform(start_point($geometry), 'EPSG:28355', 'EPSG:4326'), 'EPSG:4326', 'EPSG:7844'))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "start_point($geometry)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(start_point(@position_coordinate))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "x(start_point($geometry, 1))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
       "expression": "\"approved\" = 1 AND (\"status\" IN ('a', 'b') OR \"approved\" IS NULL)",
       "reads": [
         {
