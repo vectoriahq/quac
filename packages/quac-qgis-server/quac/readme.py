@@ -353,10 +353,10 @@ def _provenance(collection: dict[str, Any], path: str) -> list[str]:
 
 
 def _project_link(collection: dict[str, Any], collection_path: str, from_path: str) -> Optional[str]:
-    """The Collection's `via` link to the project file, as a Markdown link from the document at `from_path`."""
+    """The Collection's `related` link to the project file, as a Markdown link from the document at `from_path`."""
     for link in collection.get('links') or []:
         href = link.get('href')
-        if link.get('rel') == 'via' and isinstance(href, str) and _PROJECT_FILE.search(href) and not re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', href):
+        if link.get('rel') == 'related' and isinstance(href, str) and _PROJECT_FILE.search(href) and not re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', href):
             target = _resolve(collection_path, href)
             return f'[{_code(posixpath.basename(unquote(target)))}]({_relative(from_path, target)})'
     return None

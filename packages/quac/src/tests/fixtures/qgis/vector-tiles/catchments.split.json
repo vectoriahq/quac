@@ -145,7 +145,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../catchments.qgs",
               "title": "QGIS project"
             }
@@ -240,7 +240,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../catchments.qgs",
               "title": "QGIS project"
             }
@@ -322,7 +322,7 @@
               "type": "application/vnd.mapbox-vector-tile"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../catchments.qgs",
               "title": "QGIS project"
             }
@@ -401,7 +401,7 @@
               "type": "application/vnd.mapbox-vector-tile"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../catchments.qgs",
               "title": "QGIS project"
             }
@@ -569,7 +569,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../catchments.qgs",
               "title": "QGIS project"
             }
@@ -664,7 +664,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../catchments.qgs",
               "title": "QGIS project"
             }
@@ -746,7 +746,7 @@
               "type": "application/vnd.mapbox-vector-tile"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../catchments.qgs",
               "title": "QGIS project"
             }
@@ -825,7 +825,7 @@
               "type": "application/vnd.mapbox-vector-tile"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../catchments.qgs",
               "title": "QGIS project"
             }

@@ -83,7 +83,7 @@
           "quac:wmts_style": "default"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./tiles.qgs",
           "title": "QGIS project"
         }
@@ -147,7 +147,7 @@
           "href": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./tiles.qgs",
           "title": "QGIS project"
         }

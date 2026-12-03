@@ -125,7 +125,7 @@
           "href": "./catalog.json"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./project.qgs",
           "title": "QGIS project"
         }

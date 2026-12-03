@@ -805,19 +805,19 @@ describe('generateStacCatalogue — the project a layer came from', () => {
     .find((collection) => collection.title === 'Inspections')!
 
   it('links each layer to its project file, by its path where the caller gives one', () => {
-    expect(inspectionsOf({ projectPath: 'street trees.qgs' }).links).toContainEqual({ rel: 'via', href: './street%20trees.qgs', title: 'QGIS project' })
+    expect(inspectionsOf({ projectPath: 'street trees.qgs' }).links).toContainEqual({ rel: 'related', href: './street%20trees.qgs', title: 'QGIS project' })
   })
 
   it('links each layer to its project file by name alone, leaving its style addresses bare', () => {
     const inspections = inspectionsOf({ projectFileName: 'street-trees.qgs' })
-    expect(inspections.links).toContainEqual({ rel: 'via', href: './street-trees.qgs', title: 'QGIS project' })
+    expect(inspections.links).toContainEqual({ rel: 'related', href: './street-trees.qgs', title: 'QGIS project' })
     const styleHrefs = Object.values(inspections.assets ?? {}).filter((asset) => asset.roles?.includes('style')).map((asset) => asset.href)
     expect(styleHrefs.length).toBeGreaterThan(0)
     expect(styleHrefs.every((href) => href.startsWith('#'))).toBe(true)
   })
 
   it('writes no link where the caller knows no project file', () => {
-    expect(inspectionsOf({}).links?.some((link) => link.rel === 'via')).toBe(false)
+    expect(inspectionsOf({}).links?.some((link) => link.rel === 'related')).toBe(false)
   })
 })
 

@@ -82,14 +82,14 @@ The folder rules:
   `quac:attachment`) that is not a path relative to the project, such as an
   absolute path or a drive, which `generate_stac_catalogue` leaves out, is
   named in a warning saying how to keep it.
-- Each Collection's `via` link to the project file is written only where the
+- Each Collection's `related` link to the project file is written only where the
   project file is in the chosen folder or below it.
 - Each Collection's providers hold one `host`, listed last, as Portolan asks
   (`portolan.with_one_host_last`). A Collection Portolan counts as a mirror,
   whose producers do not include its host (`portolan.is_mirror`), gets a `via`
   link with the type `text/html` to the first web page among the layer's
   Metadata ▸ Links, or else the project's (`portolan.source_page`), beside
-  its `via` link to the project file.
+  its `related` link to the project file.
 - Each Catalog and Collection carries `updated`, the time it was written,
   kept from the document already in the chosen folder where nothing else in
   it changed (`_place_updated`).
@@ -180,7 +180,7 @@ _NEXT_STEPS = {
 # The kinds of source written as a web map link, which a reader contacts itself: written whether or not QGIS opened the layer.
 _WEB_MAP_KINDS = ('wms', 'wmts', 'xyz')
 
-# The title of the `via` link to the project file, as the JavaScript's `QGIS_PROJECT_LINK_TITLE` writes it.
+# The title of the `related` link to the project file, as the JavaScript's `QGIS_PROJECT_LINK_TITLE` writes it.
 QGIS_PROJECT_LINK_TITLE = 'QGIS project'
 
 # The names QGIS Server would give a layer, which the served catalogue reads and this one does not carry.
@@ -641,7 +641,7 @@ def plan_publication(
                 if page is not None:
                     collection['links'] = [*collection['links'], source_page_link(page)]
         if project_href is not None:
-            collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
+            collection['links'] = [*collection['links'], {'rel': 'related', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
     logo_folder = f'{children_folder}/{PORTOLAN_ASSETS_FOLDER}' if publication.exported else children_folder
     logo_files = _place_logos(catalogue, project_folder, logo_folder, path, read_file or read_file_bytes, publication)

@@ -153,7 +153,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../sample.qgs",
               "title": "QGIS project"
             }
@@ -276,7 +276,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../sample.qgs",
               "title": "QGIS project"
             }
@@ -399,7 +399,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../sample.qgs",
               "title": "QGIS project"
             }
@@ -620,7 +620,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../sample.qgs",
               "title": "QGIS project"
             }
@@ -743,7 +743,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../sample.qgs",
               "title": "QGIS project"
             }
@@ -866,7 +866,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../sample.qgs",
               "title": "QGIS project"
             }

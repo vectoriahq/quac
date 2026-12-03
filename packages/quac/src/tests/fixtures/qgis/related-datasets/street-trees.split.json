@@ -130,7 +130,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../street-trees.qgs",
               "title": "QGIS project"
             }
@@ -232,7 +232,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../street-trees.qgs",
               "title": "QGIS project"
             }
@@ -416,7 +416,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../street-trees.qgs",
               "title": "QGIS project"
             }
@@ -518,7 +518,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../street-trees.qgs",
               "title": "QGIS project"
             }
@@ -701,7 +701,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../street-trees.qgs",
               "title": "QGIS project"
             }
@@ -803,7 +803,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../street-trees.qgs",
               "title": "QGIS project"
             }

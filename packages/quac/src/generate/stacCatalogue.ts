@@ -782,12 +782,16 @@ function qgsLayerToNormalized(
   }
 }
 
-/** The title of the `via` link to the QGIS project a layer's Collection was written from. */
+/** The title of the `related` link to the QGIS project a layer's Collection was written from. */
 export const QGIS_PROJECT_LINK_TITLE = 'QGIS project'
 
-/** A `via` link to the project file, beside the Collection: where its details came from. */
+/**
+ * A `related` link to the project file, beside the Collection: where its
+ * details came from. Not `via`, which Portolan keeps for a mirror's link to the
+ * original data.
+ */
 function projectLink(projectFileName: string): StacLink {
-  return { rel: 'via', href: `./${encodeAssetPath(projectFileName)}`, title: QGIS_PROJECT_LINK_TITLE }
+  return { rel: 'related', href: `./${encodeAssetPath(projectFileName)}`, title: QGIS_PROJECT_LINK_TITLE }
 }
 
 const PLACEHOLDER_DESCRIPTION = /^Layer (group )?"[\s\S]*" from the QGIS project\.$/

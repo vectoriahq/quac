@@ -119,7 +119,7 @@
           "type": "application/json"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./kinders.qgs",
           "title": "QGIS project"
         }

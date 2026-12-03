@@ -101,7 +101,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../duplicate-names.qgs",
               "title": "QGIS project"
             }
@@ -200,7 +200,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../duplicate-names.qgs",
               "title": "QGIS project"
             }
@@ -344,7 +344,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../duplicate-names.qgs",
               "title": "QGIS project"
             }
@@ -443,7 +443,7 @@
               "type": "application/json"
             },
             {
-              "rel": "via",
+              "rel": "related",
               "href": "../../duplicate-names.qgs",
               "title": "QGIS project"
             }
