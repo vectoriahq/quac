@@ -238,6 +238,9 @@ def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]
     `gaps` is metadata not read, which is not declared.
     """
     # Portolan needs a MapLibre style beside each PMTiles copy (PORTO-FMT-014,
-    # PORTO-FMT-015), which the export does not write. Once it does (#132),
-    # this condition follows whatever #132 settles on the style's roles.
+    # PORTO-FMT-015), which the export does not write. #132 writes and lists
+    # it, and waits on portolan-spec#317 (a QGIS style beside it fails
+    # PTL-VIZ-005). If #317 allows both styles, finish #132 and drop the
+    # `pmtiles` condition. If it does not, keep the condition until #132
+    # settles which style a PMTiles copy carries.
     return exported and geoparquet and not pmtiles and gaps is not None and not gaps
