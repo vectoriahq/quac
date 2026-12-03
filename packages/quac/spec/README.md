@@ -687,9 +687,9 @@ How the edit form draws the field's list of choices: `buttons` or `dropdown`. Fr
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"buttons"`.
 
-### `quac:not_applicable`
+### `quac:no_data`
 
-The stored value that means the field does not apply to a feature, such as `-9999` in a number field or `NA` in a text field that may not be left empty. From a layer variable named `quac_not_applicable_` followed by the field's name, held in the same lists as `quac:icon`'s. The value is text, written as the variable holds it without its surrounding spaces, and a blank variable writes nothing. A reader compares a field's value with it as text, and a number field's value as a number, so `-9999` is also `-9999.0`. QGIS's own form has no such setting.
+The value the data uses to mean the field holds no value, such as `-9999` in a number field or `NA` in a text field that may not be left empty. A reader treats a field holding it as empty, and a writer writes it back for a field left empty. From a layer variable named `quac_no_data_` followed by the field's name, held in the same lists as `quac:icon`'s. The value is text, written as the variable holds it without its surrounding spaces, and a blank variable writes nothing. A reader compares a field's value with it as text, and a number field's value as a number, so `-9999` is also `-9999.0`. QGIS's own form has no such setting.
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"-9999"`.
 

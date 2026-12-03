@@ -1,6 +1,6 @@
 <!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
-<qgis projectname="Not applicable" version="3.44.8-Solothurn">
-  <title>Not applicable</title>
+<qgis projectname="No data" version="3.44.8-Solothurn">
+  <title>No data</title>
   <projectCrs>
     <spatialrefsys nativeFormat="Wkt">
       <authid>EPSG:4326</authid>
@@ -24,7 +24,7 @@
         <field configurationFlags="NoFlag" name="tree_id"/>
         <field configurationFlags="NoFlag" name="height"/>
       </fieldConfiguration>
-      <customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_not_applicable_height"/></Option><Option name="variableValues" type="StringList"><Option type="QString" value="-9999"/></Option></Option></customproperties>
+      <customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_no_data_height"/></Option><Option name="variableValues" type="StringList"><Option type="QString" value="-9999"/></Option></Option></customproperties>
     </maplayer>
   </projectlayers>
 </qgis>

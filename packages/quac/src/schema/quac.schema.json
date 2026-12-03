@@ -704,8 +704,8 @@
             "dropdown"
           ]
         },
-        "quac:not_applicable": {
-          "description": "The stored value that means the field does not apply to a feature, as text, such as -9999. A reader compares a field's value with it as text, and a number field's as a number. Written from the layer variable named quac_not_applicable_ followed by the field's name.",
+        "quac:no_data": {
+          "description": "The value the data uses to mean the field holds no value, as text, such as -9999. A reader treats a field holding it as empty and a writer writes it back for a field left empty. A reader compares a field's value with it as text, and a number field's as a number. Written from the layer variable named quac_no_data_ followed by the field's name.",
           "type": "string",
           "minLength": 1
         },
