@@ -239,6 +239,6 @@ describe('splitCatalogue', () => {
   })
 
   it('gives the saved documents of the awkward ids, which the Python must give too', async () => {
-    await expect(savedSplit(catalogue, 'awkward-ids')).toMatchFileSnapshot('../tests/fixtures/split/awkward-ids.split.json')
+    await expect(savedSplit(catalogue, 'awkward-ids', true)).toMatchFileSnapshot('../tests/fixtures/split/awkward-ids.split.json')
   })
 })
