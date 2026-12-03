@@ -706,9 +706,9 @@ export interface FieldCheckbox {
 }
 
 /**
- * A number field's limits and format. Each member is set only where the source
- * sets it: an absent one takes QGIS's default of 1 for the step, none for the
- * decimal places and none for the suffix.
+ * A number field's limits and format. Each member but `style` is set only
+ * where the source sets it: an absent one takes QGIS's default of 1 for the
+ * step, none for the decimal places and none for the suffix.
  */
 export interface FieldRange {
   min?: number
@@ -718,7 +718,12 @@ export interface FieldRange {
   precision?: number
   /** Text shown after the number in the edit form. */
   suffix?: string
+  /** The control a QGIS Range widget edits the number with. Set for every Range widget; absent for an ArcGIS range domain. */
+  style?: FieldRangeStyle
 }
+
+/** A QGIS Range widget's control: a `spin_box` (QGIS's **Editable**), a `slider` or a `dial`. */
+export type FieldRangeStyle = 'spin_box' | 'slider' | 'dial'
 
 /**
  * A default value: `now` is the moment the feature is created, or saved where

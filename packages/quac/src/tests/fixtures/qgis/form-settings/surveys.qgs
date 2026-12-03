@@ -165,7 +165,16 @@
           </editWidget>
         </field>
         <field configurationFlags="NoFlag" name="height">
-          <editWidget type="TextEdit"><config><Option/></config></editWidget>
+          <editWidget type="Range">
+            <config>
+              <Option type="Map">
+                <Option type="int" value="30" name="Max"/>
+                <Option type="int" value="0" name="Min"/>
+                <Option type="int" value="1" name="Step"/>
+                <Option type="QString" value="Slider" name="Style"/>
+              </Option>
+            </config>
+          </editWidget>
         </field>
         <field configurationFlags="NoFlag" name="checked_by">
           <editWidget type="Hidden"><config><Option/></config></editWidget>

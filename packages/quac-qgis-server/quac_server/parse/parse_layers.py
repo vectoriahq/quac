@@ -709,6 +709,15 @@ def _is_integer(value: float) -> bool:
     return is_finite(value) and value == int(value)
 
 
+def _read_range_style(style: Optional[str]) -> str:
+    """A Range widget's `Style`: QGIS draws a slider for `Slider`, a dial for `Dial` and a spin box for any other value or none."""
+    if style == 'Slider':
+        return 'slider'
+    if style == 'Dial':
+        return 'dial'
+    return 'spin_box'
+
+
 def _read_widget_options(
     edit_widget: Optional[Element],
     name: str,
@@ -751,8 +760,8 @@ def _read_widget_options(
         suffix = options.get('Suffix')
         if suffix:
             field_range['suffix'] = suffix
-        if field_range:
-            rule_for(name).range = field_range
+        field_range['style'] = _read_range_style(options.get('Style'))
+        rule_for(name).range = field_range
         if not _read_flag(options, 'AllowNull', True):
             allow_null_off.add(name)
         return

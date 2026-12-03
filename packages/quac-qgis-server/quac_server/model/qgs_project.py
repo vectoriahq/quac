@@ -243,7 +243,7 @@ class FieldEditRule:
     """
     What a field's form settings say about changing it, as `parseLayers.ts`'s
     `FieldEditRule` holds it. `range` holds only the members the source sets,
-    of `min`, `max`, `step`, `precision` and `suffix`.
+    of `min`, `max`, `step`, `precision` and `suffix`, and always `style`.
     """
 
     read_only: bool = False
