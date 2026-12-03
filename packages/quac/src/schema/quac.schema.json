@@ -694,6 +694,11 @@
             "dropdown"
           ]
         },
+        "quac:not_applicable": {
+          "description": "The stored value that means the field does not apply to a feature, as text, such as -9999. A reader compares a field's value with it as text, and a number field's as a number. Written from the layer variable named quac_not_applicable_ followed by the field's name.",
+          "type": "string",
+          "minLength": 1
+        },
         "quac:length": {
           "description": "The most characters a text field holds, or the most digits a number field holds, as the field's data defines it. Written from QGIS, which gives a field's length.",
           "type": "integer",
@@ -1003,6 +1008,14 @@
         "suffix": {
           "type": "string",
           "description": "Text shown after the number."
+        },
+        "style": {
+          "description": "The control a QGIS Range widget edits the number with: a spin box (QGIS's Editable), a slider or a dial. Written for every Range widget; never written for an ArcGIS range domain.",
+          "enum": [
+            "spin_box",
+            "slider",
+            "dial"
+          ]
         }
       },
       "additionalProperties": false

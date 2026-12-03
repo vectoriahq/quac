@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:not_applicable"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

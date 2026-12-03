@@ -405,6 +405,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.form_layout,
             layer.field_icons,
             layer.field_controls,
+            layer.field_not_applicable,
             layer.field_comments,
             layer.server_hidden_fields,
             _field_rules_left_out_of(layer, context.value_relations_by_layer_id.get(layer.id, {}), context.relation_references_by_layer_id.get(layer.id, {})),
@@ -690,6 +691,7 @@ def _derive_table_columns(
     form_layout: Optional[LayerFormLayout],
     field_icons: dict[str, str],
     field_controls: dict[str, str],
+    field_not_applicable: dict[str, str],
     field_comments: dict[str, str],
     server_hidden_fields: Optional[ServerHiddenFields] = None,
     field_rules_left_out: Optional[dict[str, list[FieldRuleLeftOut]]] = None,
@@ -706,8 +708,8 @@ def _derive_table_columns(
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
     `quac:range`, `quac:date_format`, `quac:color` and `quac:label_on_top`,
-    the icon and control its layer variables name as `quac:icon` and
-    `quac:control`, and where the layer has a Drag and Drop Designer form,
+    the icon, control and not-applicable value its layer variables name as
+    `quac:icon`, `quac:control` and `quac:not_applicable`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section` and
     `quac:editable_when`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
@@ -745,6 +747,9 @@ def _derive_table_columns(
         control = field_controls.get(name)
         if control:
             column['quac:control'] = control
+        not_applicable = field_not_applicable.get(name)
+        if not_applicable:
+            column['quac:not_applicable'] = not_applicable
         if rule is not None and rule.label_on_top:
             column['quac:label_on_top'] = True
         if form_layout is not None:

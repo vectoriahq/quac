@@ -1107,7 +1107,9 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
  * `quac:searchable: false` keeps it out of a search, and only
  * `quac:hidden: true`, `quac:reuse_last_value: true`, `quac:color: true` and
  * `quac:label_on_top: true` set theirs. A `quac:icon` that is not an `https://` address is left out, as
- * is a `quac:control` other than `buttons` or `dropdown`.
+ * is a `quac:control` other than `buttons` or `dropdown`. A
+ * `quac:not_applicable` is read without its surrounding spaces, and a blank
+ * one is left out.
  * A default of an unrecognised `kind`, or a `fixed` one without a `value`, is
  * left out; a `uuid` one of an omitted or unrecognised `format` reads as
  * `with_braces`. A `not_null` or `unique` other than `enforced` or `warn` reads
@@ -1137,12 +1139,13 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const notSearchable = candidate['quac:searchable'] === false
     const icon = readHttpsAddress(candidate['quac:icon'])
     const control = candidate['quac:control'] === 'buttons' || candidate['quac:control'] === 'dropdown' ? candidate['quac:control'] : null
+    const notApplicable = readNonBlank(candidate['quac:not_applicable'])
     const labelOnTop = candidate['quac:label_on_top'] === true
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || labelOnTop) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || notApplicable || labelOnTop) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1154,6 +1157,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(notSearchable ? { notSearchable } : {}),
         ...(icon ? { icon } : {}),
         ...(control ? { control } : {}),
+        ...(notApplicable ? { notApplicable } : {}),
         ...(labelOnTop ? { labelOnTop } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
@@ -1233,7 +1237,7 @@ function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
   }
 }
 
-/** A `quac:range`; a member that is not a finite number, or a suffix that is not text, is left out. */
+/** A `quac:range`; a member that is not a finite number, a suffix that is not text, or a style it does not name, is left out. */
 function readColumnRange(declared: unknown): FieldRange | null {
   const fields = readObject(declared)
   if (!fields) return null
@@ -1245,6 +1249,7 @@ function readColumnRange(declared: unknown): FieldRange | null {
   const precision = fields.precision
   if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0) range.precision = precision
   if (typeof fields.suffix === 'string' && fields.suffix) range.suffix = fields.suffix
+  if (fields.style === 'spin_box' || fields.style === 'slider' || fields.style === 'dial') range.style = fields.style
   return Object.keys(range).length > 0 ? range : null
 }
 

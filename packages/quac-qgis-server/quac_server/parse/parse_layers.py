@@ -137,6 +137,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         map_tip=_parse_map_tip(maplayer),
         field_icons=_parse_field_icons(maplayer),
         field_controls=_parse_field_controls(maplayer),
+        field_not_applicable=_parse_field_not_applicable(maplayer),
         form_layout=parse_form_layout(maplayer),
         scale_range=_parse_scale_range(maplayer),
         locks=parse_qfield_sync_locks(maplayer),
@@ -708,6 +709,15 @@ def _is_integer(value: float) -> bool:
     return is_finite(value) and value == int(value)
 
 
+def _read_range_style(style: Optional[str]) -> str:
+    """A Range widget's `Style`: QGIS draws a slider for `Slider`, a dial for `Dial` and a spin box for any other value or none."""
+    if style == 'Slider':
+        return 'slider'
+    if style == 'Dial':
+        return 'dial'
+    return 'spin_box'
+
+
 def _read_widget_options(
     edit_widget: Optional[Element],
     name: str,
@@ -750,8 +760,8 @@ def _read_widget_options(
         suffix = options.get('Suffix')
         if suffix:
             field_range['suffix'] = suffix
-        if field_range:
-            rule_for(name).range = field_range
+        field_range['style'] = _read_range_style(options.get('Style'))
+        rule_for(name).range = field_range
         if not _read_flag(options, 'AllowNull', True):
             allow_null_off.add(name)
         return
@@ -971,6 +981,23 @@ def _parse_field_controls(maplayer: Element) -> dict[str, str]:
         if control in ('buttons', 'dropdown'):
             controls[field] = control
     return controls
+
+
+# The start of the name of a layer variable that names the stored value meaning a field does not apply: `quac_not_applicable_height`.
+_FIELD_NOT_APPLICABLE_VARIABLE_PREFIX = 'quac_not_applicable_'
+
+
+def _parse_field_not_applicable(maplayer: Element) -> dict[str, str]:
+    """
+    The value each field's `quac_not_applicable_<field>` variable names, as
+    text without its surrounding spaces. A blank one is left out.
+    """
+    values: dict[str, str] = {}
+    for field, value in _read_field_variables(maplayer, _FIELD_NOT_APPLICABLE_VARIABLE_PREFIX):
+        text = js_trim(value)
+        if text:
+            values[field] = text
+    return values
 
 
 def _read_layer_variable(maplayer: Element, variable: str) -> Optional[str]:

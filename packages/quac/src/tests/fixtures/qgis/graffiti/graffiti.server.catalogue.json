@@ -310,7 +310,10 @@
       "quac:qgis_server_wfs_type_name": "Schools",
       "table:columns": [
         {
-          "name": "objectid"
+          "name": "objectid",
+          "quac:range": {
+            "style": "spin_box"
+          }
         },
         {
           "name": "code"

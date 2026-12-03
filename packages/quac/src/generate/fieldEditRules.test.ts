@@ -450,6 +450,37 @@ describe('quac:control', () => {
   })
 })
 
+describe('quac:not_applicable', () => {
+  function variables(names: string[], values: string[]): string {
+    const list = (key: string, entries: string[]) => `<Option name="${key}" type="StringList">`
+      + entries.map((entry) => `<Option type="QString" value="${entry}"/>`).join('')
+      + '</Option>'
+    return `<customproperties><Option type="Map">${list('variableNames', names)}${list('variableValues', values)}</Option></customproperties>`
+  }
+
+  it('writes the value a layer variable names as text, without its surrounding spaces, and reads it back', () => {
+    const collection = collectionFor(variables(['quac_not_applicable_notes'], [' -9999.99 ']))
+
+    expect(column(collection, 'notes')?.['quac:not_applicable']).toBe('-9999.99')
+    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:not_applicable')
+    expect(readCollectionFieldEditRules(collection)).toEqual({ notes: { ...NO_RULE, notApplicable: '-9999.99' } })
+  })
+
+  it('writes nothing for a blank variable or one naming a field the layer does not have', () => {
+    const collection = collectionFor(variables(['quac_not_applicable_notes', 'quac_not_applicable_missing'], [' ', 'NA']))
+
+    expect(column(collection, 'notes')).not.toHaveProperty('quac:not_applicable')
+    expect(column(collection, 'missing')).toBeUndefined()
+    expect(readCollectionFieldEditRules(collection)).toEqual({})
+  })
+
+  it('reads no value from a catalogue entry that is blank or not text', () => {
+    const collection = { ...collectionFor(''), 'table:columns': [{ name: 'notes', 'quac:not_applicable': ' ' }, { name: 'last_edited', 'quac:not_applicable': -9999 }] } as unknown as StacCollection
+
+    expect(readCollectionFieldEditRules(collection)).toEqual({})
+  })
+})
+
 describe('quac:hidden', () => {
   it('writes the Hidden widget and reads it back', () => {
     const collection = collectionFor('', '<fieldConfiguration>' + widget('notes', 'Hidden') + widget('last_edited', 'DateTime') + '</fieldConfiguration>')

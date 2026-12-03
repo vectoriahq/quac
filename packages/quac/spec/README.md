@@ -563,7 +563,7 @@ A value the field is filled with: `{ kind, value?, format?, expression?, on_upda
 
 `on_update` set means every save that adds or changes the feature fills the field again, over whatever it held; unset, only a blank field of a new feature is filled, as its form opens.
 
-A variable is worked out by the reader as the record is created or saved, as the field app that sets it would: QField and Mergin Maps set `@position_` variables from the device's position and name the signed-in person in `@cloud_useremail` and `@mm_user_email`. A variable the reader has no value for is NULL, as QGIS gives NULL for a variable it does not know. `x()`, `y()` and `z()` are read with a variable as their point, as in `x(@position_coordinate)`, or with the record's shape: `$geometry`, or `transform($geometry, from, to)` where each coordinate system is a code written as text, `@layer_crs` or `layer_property(@layer, 'crs')`. `$x` and `$y` are read too. A shape's coordinates are worked out in the coordinate system of the layer's data asset (`proj:code`), as QGIS works them out in the layer's.
+A variable is worked out by the reader as the record is created or saved, as the field app that sets it would: QField and Mergin Maps set `@position_` variables from the device's position and name the signed-in person in `@cloud_useremail` and `@mm_user_email`. A variable the reader has no value for is NULL, as QGIS gives NULL for a variable it does not know. `x()`, `y()` and `z()` are read with a variable as their point, as in `x(@position_coordinate)`, or with the record's shape: `$geometry`, or `transform($geometry, from, to)` where each coordinate system is a code written as text, `@layer_crs` or `layer_property(@layer, 'crs')`. `start_point()` or `end_point()` around the `$geometry` or the `transform()` reads the first or last point of a line, as in `x(end_point($geometry))`. `$x` and `$y` are read too. A shape's coordinates are worked out in the coordinate system of the layer's data asset (`proj:code`), as QGIS works them out in the layer's.
 
 From a field's default value expression and **Apply default value on update** (`<defaults><default expression applyOnUpdate>`). `now()`, `$now`, `to_date(now())` and `to_datetime(now())` become `now`. `uuid()` and `$uuid` become `uuid`, with `uuid()`'s `format` argument by position or by name, and a `version` other than 4 left out (`fcnUuid`, `src/core/expression/qgsexpressionfunction.cpp`). A lone literal becomes `fixed`, read as QGIS's lexer reads it (`src/core/qgsexpressionlexer.ll`): a single-quoted string with `''` or a backslash escaping a quote, a number, and `TRUE`, `FALSE` or `NULL` in any case. Another expression the producer can read becomes `expression`, as the project wrote it; one it cannot read is left out. The overwrite on update is QGIS's own rule (`QgsVectorLayer::updateDefaultValues`, `src/core/vector/qgsvectorlayer.cpp`). A **UUID Generator** widget (`<editWidget type="UuidGenerator">`) gives a `uuid` default with braces, applied on creation only, unless a default expression on the field fills it first (`QgsUuidWidgetWrapper`, `src/gui/editorwidgets/qgsuuidwidgetwrapper.cpp`).
 
@@ -621,9 +621,9 @@ Written by: QGIS project. Stable. Example: `{"checked": "Y", "unchecked": "N", "
 
 ### `quac:range`
 
-A number's limits and format: `{ min?, max?, step?, precision?, suffix? }`, each written only where the source sets it. `step` is the spin box's step, `precision` a whole number of decimal places and `suffix` the text after the number. From a **Range** widget (`<editWidget type="Range">`), whose `Style` is not read, or an ArcGIS range domain on a numeric column, which writes `min` and `max`.
+A number's limits, format and control: `{ min?, max?, step?, precision?, suffix?, style? }`. `step` is the spin box's step, `precision` a whole number of decimal places and `suffix` the text after the number, each written only where the source sets it. `style` is the control the number is edited with: `spin_box` (QGIS's **Editable**), `slider` or `dial`, from the widget's `Style`, where QGIS draws a slider for `Slider`, a dial for `Dial` and a spin box for any other value or none (`QgsRangeWidgetWrapper::createWidget`, `src/gui/editorwidgets/qgsrangewidgetwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-03). From a **Range** widget (`<editWidget type="Range">`), which writes `style` every time, so `{"style": "spin_box"}` is a Range widget that sets nothing else, or an ArcGIS range domain on a numeric column, which writes `min` and `max` and no `style`.
 
-Written by: QGIS project, ArcGIS. Stable. Example: `{"min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m"}`.
+Written by: QGIS project, ArcGIS. Stable. Example: `{"min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m", "style": "spin_box"}`.
 
 ### `quac:date_format`
 
@@ -672,6 +672,12 @@ Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"h
 How the edit form draws the field's list of choices: `buttons` or `dropdown`. From a layer variable named `quac_control_` followed by the field's name, held in the same lists as `quac:icon`'s, compared without regard to case or surrounding spaces; any other value writes nothing. QGIS's own form has no such setting: a Value Map is always a combo box (`src/ui/editorwidgets/qgsvaluemapconfigdlgbase.ui`, read 2026-10-26).
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"buttons"`.
+
+### `quac:not_applicable`
+
+The stored value that means the field does not apply to a feature, such as `-9999` in a number field or `NA` in a text field that may not be left empty. From a layer variable named `quac_not_applicable_` followed by the field's name, held in the same lists as `quac:icon`'s. The value is text, written as the variable holds it without its surrounding spaces, and a blank variable writes nothing. A reader compares a field's value with it as text, and a number field's value as a number, so `-9999` is also `-9999.0`. QGIS's own form has no such setting.
+
+Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"-9999"`.
 
 ### `quac:length` and `quac:precision`
 

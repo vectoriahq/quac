@@ -19,6 +19,7 @@ import type {
   FieldEditRule,
   FieldFixedValue,
   FieldRange,
+  FieldRangeStyle,
   FieldUuidFormat,
   FieldValueMapEntry,
   FieldRelationReference,
@@ -175,6 +176,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
+    fieldNotApplicable: parseFieldNotApplicable(maplayer),
     formLayout: parseFormLayout(maplayer),
     scaleRange: parseScaleRange(maplayer),
     locks: parseQfieldSyncLocks(maplayer),
@@ -793,6 +795,18 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
 }
 
 /**
+ * A Range widget's `Style`. QGIS draws a slider for `Slider`, a dial for
+ * `Dial` and a spin box for any other value, an absent one included
+ * (`QgsRangeWidgetWrapper::createWidget`, `src/gui/editorwidgets/`,
+ * `qgis/QGIS@master`, read 2026-12-03).
+ */
+function readRangeStyle(style: string | undefined): FieldRangeStyle {
+  if (style === 'Slider') return 'slider'
+  if (style === 'Dial') return 'dial'
+  return 'spin_box'
+}
+
+/**
  * Reads a Checkbox, Range or Date/Time widget's config into the field's rule.
  * QGIS writes the config as a flat `<Option type="Map">` and an untouched
  * widget writes an empty `<Option/>`, which reads as every default
@@ -837,7 +851,8 @@ function readWidgetOptions(
       if (step !== undefined) range.step = step
       if (precision !== undefined && Number.isInteger(precision) && precision >= 0) range.precision = precision
       if (suffix) range.suffix = suffix
-      if (Object.keys(range).length > 0) ruleFor(name).range = range
+      range.style = readRangeStyle(options.get('Style'))
+      ruleFor(name).range = range
       if (!readFlag(options, 'AllowNull', true)) allowNullOff.add(name)
       return
     }
@@ -1209,6 +1224,23 @@ function parseFieldControls(maplayer: Element): Record<string, FieldControl> {
     if (control === 'buttons' || control === 'dropdown') controls[field] = control
   }
   return controls
+}
+
+/** The start of the name of a layer variable that names the stored value meaning a field does not apply: `quac_not_applicable_height`. */
+const FIELD_NOT_APPLICABLE_VARIABLE_PREFIX = 'quac_not_applicable_'
+
+/**
+ * Reads the value each field's `quac_not_applicable_<field>` variable names,
+ * held in the same lists as the field icons, as text without its surrounding
+ * spaces. A blank one is left out.
+ */
+function parseFieldNotApplicable(maplayer: Element): Record<string, string> {
+  const values = nameRecord<string>()
+  for (const [field, value] of readFieldVariables(maplayer, FIELD_NOT_APPLICABLE_VARIABLE_PREFIX)) {
+    const text = value.trim()
+    if (text) values[field] = text
+  }
+  return values
 }
 
 /** Each of the layer's variables named `prefix` and a field's name, as that field's name and the variable's value. */

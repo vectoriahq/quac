@@ -177,7 +177,10 @@
           "name": "RoadName"
         },
         {
-          "name": "ogr_fid"
+          "name": "ogr_fid",
+          "quac:range": {
+            "style": "spin_box"
+          }
         }
       ]
     },
@@ -294,7 +297,10 @@
           "name": "Provider"
         },
         {
-          "name": "ogr_fid"
+          "name": "ogr_fid",
+          "quac:range": {
+            "style": "spin_box"
+          }
         }
       ]
     },
@@ -423,10 +429,16 @@
           "name": "What"
         },
         {
-          "name": "id"
+          "name": "id",
+          "quac:range": {
+            "style": "spin_box"
+          }
         },
         {
-          "name": "ogr_fid"
+          "name": "ogr_fid",
+          "quac:range": {
+            "style": "spin_box"
+          }
         }
       ]
     }

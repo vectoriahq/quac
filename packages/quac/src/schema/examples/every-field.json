@@ -80,7 +80,8 @@
           "type": "double",
           "quac:length": 5,
           "quac:precision": 2,
-          "quac:range": { "min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m" },
+          "quac:not_applicable": "-9999",
+          "quac:range": { "min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m", "style": "spin_box" },
           "quac:constraints": {
             "not_null": "warn",
             "expression": { "expression": "\"height\" < 80", "description": "Taller than any tree in the city", "strength": "warn" }

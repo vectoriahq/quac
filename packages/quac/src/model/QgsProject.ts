@@ -360,6 +360,12 @@ export interface LayerEntry {
    */
   fieldControls?: Record<string, FieldControl>
   /**
+   * The stored value each field's `quac_not_applicable_<field>` variable
+   * names as meaning the field does not apply, as text. Fields with none are
+   * absent.
+   */
+  fieldNotApplicable?: Record<string, string>
+  /**
    * The fields the layer's Drag and Drop Designer form places, with the
    * visibility expressions around each. Null or absent where the layer's form
    * is not set to the Drag and Drop Designer.
@@ -658,6 +664,8 @@ export interface FieldEditRule {
   icon?: string | null
   /** The control the edit form draws the field's choices with. Null or absent where the source asks for none. */
   control?: FieldControl | null
+  /** The stored value that means the field does not apply, as text. Null or absent where the source names none. */
+  notApplicable?: string | null
   /** True where the source's form puts the field's name above its value: QGIS's Label on top. */
   labelOnTop?: boolean
 }
@@ -698,9 +706,9 @@ export interface FieldCheckbox {
 }
 
 /**
- * A number field's limits and format. Each member is set only where the source
- * sets it: an absent one takes QGIS's default of 1 for the step, none for the
- * decimal places and none for the suffix.
+ * A number field's limits and format. Each member but `style` is set only
+ * where the source sets it: an absent one takes QGIS's default of 1 for the
+ * step, none for the decimal places and none for the suffix.
  */
 export interface FieldRange {
   min?: number
@@ -710,7 +718,12 @@ export interface FieldRange {
   precision?: number
   /** Text shown after the number in the edit form. */
   suffix?: string
+  /** The control a QGIS Range widget edits the number with. Set for every Range widget; absent for an ArcGIS range domain. */
+  style?: FieldRangeStyle
 }
+
+/** A QGIS Range widget's control: a `spin_box` (QGIS's **Editable**), a `slider` or a `dial`. */
+export type FieldRangeStyle = 'spin_box' | 'slider' | 'dial'
 
 /**
  * A default value: `now` is the moment the feature is created, or saved where
