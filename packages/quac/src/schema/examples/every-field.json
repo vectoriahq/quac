@@ -29,6 +29,7 @@
       "extent": { "spatial": { "bbox": [[144.9, -37.9, 145.0, -37.8]] }, "temporal": { "interval": [[null, null]] } },
       "links": [],
       "summaries": { "quac:geometry_type": ["Point"] },
+      "quac:license_text": "Free to reuse with credit.",
       "quac:display_field": "species",
       "quac:qgis_server_wms_name": "trees",
       "quac:qgis_server_wfs_type_name": "trees",

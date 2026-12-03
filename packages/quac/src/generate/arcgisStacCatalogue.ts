@@ -1,6 +1,7 @@
 import { generateStacFromNormalized, slugify, unionBboxes } from './normalizedProject.ts'
 import { DEFAULT_STYLE_ROLE, styleAssetKey } from '../model/stacStyles.ts'
 import { GEOJSON_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
+import { stacLicense } from '../util/stacLicense.ts'
 
 import type { NormalizedBbox, NormalizedLayer, NormalizedNode, NormalizedProject } from './normalizedProject.ts'
 import type { ArcgisField, ArcgisLayerGroup, ArcgisLayerSet, ArcgisLayerSource, ArcgisNotShownReason, ArcgisResolvedLayer } from '../model/arcgis.ts'
@@ -170,6 +171,8 @@ function arcgisLayerToNormalized(layer: ArcgisResolvedLayer, bbox: NormalizedBbo
       }
     }
   }
+  // An ArcGIS item's licence is read as a QGIS layer's is.
+  const license = layer.status === 'shown' && layer.license ? stacLicense(layer.license) : null
 
   return {
     kind: 'layer',
@@ -185,10 +188,10 @@ function arcgisLayerToNormalized(layer: ArcgisResolvedLayer, bbox: NormalizedBbo
     assets,
     ...(layer.status === 'shown' && layer.keywords?.length ? { keywords: layer.keywords } : {}),
     ...(layer.status === 'shown' && layer.credit ? { providers: [{ name: layer.credit, roles: ['licensor'] }] } : {}),
-    ...(layer.status === 'shown' && layer.license ? { license: layer.license } : {}),
+    ...(license ? { license: license.license, licenseText: license.text } : {}),
     ...(layer.status === 'shown' && layer.created ? { created: layer.created } : {}),
     ...(layer.status === 'shown' && layer.updated ? { updated: layer.updated } : {}),
-    links: describeLayerLinks(layer),
+    links: [...describeLayerLinks(layer), ...(license?.link ? [license.link] : [])],
     displayField: layer.status === 'shown' ? layer.metadata?.displayField ?? null : null,
     visibilityChecked: hasAuthor ? layer.visible : null,
     editable: null,

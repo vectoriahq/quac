@@ -2,7 +2,8 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { generateStacCatalogue, stacLicense } from './stacCatalogue.ts'
+import { generateStacCatalogue } from './stacCatalogue.ts'
+import { stacLicense } from '../util/stacLicense.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import graffitiFixtureXml from '../tests/fixtures/qgis/graffiti/graffiti.qgs?raw'
 
@@ -314,7 +315,7 @@ describe('the licence a layer gives, as a Collection’s license', () => {
     ['mit', 'MIT'],
     ['GPL-2.0', 'GPL-2.0']
   ])('writes the SPDX identifier %j as the list spells it, with no link', (text, license) => {
-    expect(stacLicense(text)).toEqual({ license, link: null })
+    expect(stacLicense(text)).toEqual({ license, link: null, text: null })
   })
 
   it.each([
@@ -322,22 +323,27 @@ describe('the licence a layer gives, as a Collection’s license', () => {
     'http://example.test/licences/open?version=2#terms',
     'HTTPS://Example.test/licence'
   ])('writes the web address %j as other, with a license link to it', (text) => {
-    expect(stacLicense(` ${text} `)).toEqual({ license: 'other', link: { rel: 'license', href: text } })
+    expect(stacLicense(` ${text} `)).toEqual({ license: 'other', link: { rel: 'license', href: text }, text: null })
+  })
+
+  it.each([
+    'proprietary',
+    'Licensed to council staff only',
+    'MIT OR Apache-2.0',
+    'www.example.test/licence'
+  ])('writes %j as other, with no link, and keeps its text', (text) => {
+    expect(stacLicense(` ${text} `)).toEqual({ license: 'other', link: null, text })
   })
 
   it.each([
     null,
     '',
     '   ',
-    'proprietary',
-    'Licensed to council staff only',
-    'MIT OR Apache-2.0',
     'https://reader:example-secret@example.test/licence',
     'https://example.test/a licence',
-    'ftp://example.test/licence',
-    'www.example.test/licence'
-  ])('writes %j as other, with no link', (text) => {
-    expect(stacLicense(text)).toEqual({ license: 'other', link: null })
+    'ftp://example.test/licence'
+  ])('writes %j as other, with no link and no text', (text) => {
+    expect(stacLicense(text)).toEqual({ license: 'other', link: null, text: null })
   })
 })
 

@@ -465,6 +465,7 @@
       "keywords": [
         "parks"
       ],
+      "quac:license_text": "Licensed to council staff only",
       "quac:visibility_checked": false,
       "quac:editable": false,
       "quac:identifiable": true,

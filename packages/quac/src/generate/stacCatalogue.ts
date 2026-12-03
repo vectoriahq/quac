@@ -26,7 +26,7 @@ import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '..
 import { findRelationReferenceRelation, findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
-import { SPDX_LICENSE_IDS } from '../util/spdxLicenseIds.ts'
+import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
 import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
@@ -756,6 +756,7 @@ function qgsLayerToNormalized(
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: keywords.length > 0 ? [...keywords] : undefined,
     license: license.license,
+    licenseText: license.text,
     providers: buildLayerProviders(layer, context.projectContacts),
     temporalInterval: metadata.temporalInterval,
     displayField: layer.displayField,
@@ -880,35 +881,6 @@ function buildLayerProviders(layer: LayerEntry, projectContacts: readonly LayerC
 /** Whether a contact's Role is QGIS's `distributor`, the party that distributes the data, whatever its case. */
 function isDistributor(contact: LayerContact): boolean {
   return contact.role.toLowerCase() === 'distributor'
-}
-
-/**
- * A licence that is a web address: http or https, a host with no user name
- * or password, and no space.
- */
-const LICENSE_ADDRESS = /^https?:\/\/[^\s/?#@]+(?:[/?#]\S*)?$/i
-
-const SPDX_IDS_BY_LOWER_CASE = new Map(SPDX_LICENSE_IDS.map((id) => [id.toLowerCase(), id]))
-
-/**
- * The `license` a Collection takes from the licence its QGIS layer gives
- * (Layer Properties ▸ Metadata ▸ Access), and the `rel: "license"` link that
- * goes with it. QGIS gives a project no licence, so a layer's is its own.
- *
- * - An SPDX License List identifier, in any case, is written as the list
- *   spells it, such as `CC-BY-4.0`, with no link.
- * - A web address is written as `other`, with a `license` link to it, as STAC
- *   asks of `other`.
- * - Anything else, or no licence, is written as `other` with no link: free
- *   text is not a value STAC's `license` takes, and Portolan forbids the
- *   deprecated `proprietary` (PORTO-CORE-060).
- */
-export function stacLicense(text: string | null): { license: string, link: StacLink | null } {
-  const value = text?.trim() ?? ''
-  const spdx = SPDX_IDS_BY_LOWER_CASE.get(value.toLowerCase())
-  if (spdx) return { license: spdx, link: null }
-  if (LICENSE_ADDRESS.test(value)) return { license: 'other', link: { rel: 'license', href: value } }
-  return { license: 'other', link: null }
 }
 
 /**

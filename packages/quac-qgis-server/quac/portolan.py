@@ -203,7 +203,7 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
                 no_email.setdefault(_contact_name(host), None)
             if _is_mirror_of(author, contacts, host) and source_page(layer.links, project_links or []) is None:
                 no_source.append(layer.name)
-        license_id, link = stac_license(layer.licence)
+        license_id, link, _text = stac_license(layer.licence)
         if license_id == 'other' and link is None:
             no_link.append(layer.name)
     gaps = []

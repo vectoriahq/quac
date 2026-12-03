@@ -225,6 +225,11 @@
           "description": "For a layer from ArcGIS Online that cannot be read as features: why. not-queryable is a layer whose service does not answer queries as GeoJSON, not-a-feature-layer a layer that is not a FeatureServer feature layer, such as imagery, and layer-unavailable a layer whose service could not be read. Absent on a layer that can be read.",
           "enum": ["not-queryable", "not-a-feature-layer", "layer-unavailable"]
         },
+        "quac:license_text": {
+          "description": "The licence the source gives, as text, where it is neither an SPDX identifier nor a web address, so `license` is `other` with no license link. Written from a QGIS layer's licence under Metadata, or an ArcGIS item's licence. Never written for text that starts as an address does, such as https:// or ftp://.",
+          "type": "string",
+          "minLength": 1
+        },
         "quac:display_field": {
           "description": "The field whose value names each feature, such as in a list of features. Written from a QGIS layer's Display Name where it names one field, or from an ArcGIS layer's display field.",
           "type": "string",
