@@ -58,7 +58,7 @@ HELP = (
     'or from the command line with qgis_process.\n\n'
     'A layer is left out where its data file is outside the folder, where its data is held in a database, '
     'where QGIS could not open its data (a WMS, WMTS or XYZ layer is written all the same), or where its web address holds a user name or password. '
-    'Where the project\'s QUAC page is set to export a copy of every layer, it writes the Parks.stac folder as a Portolan catalogue instead: '
+    'Where the project\'s QUAC page is set to export a copy of every layer, it writes the Parks.stac folder in Portolan\'s layout instead: '
     'its root is Parks.stac/catalog.json, and each layer has a folder of its own there, holding its collection.json, a copy of its data in each format ticked on the QUAC page, its thumbnail and its style. '
     'A layer is then not left out for where its data is. '
     'The log names each layer left out, and what to do to include it.\n\n'
