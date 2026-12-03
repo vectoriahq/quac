@@ -968,14 +968,31 @@ class AnExport(unittest.TestCase):
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.COPY_FAILED)])
         self.assertIn('The QUAC tab of the Log Messages panel says why each copy failed.', publish.message(publication)[1])
 
-    def test_leaves_a_linked_catalogue_in_the_folder_as_it_is_and_a_linked_catalogue_leaves_an_export(self) -> None:
-        linked = plan(parks_project())
-        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=dict(linked.files))
-        self.assertEqual(exported.removals, [])
-        self.assertFalse({name for name, _data in linked.files} & {name for name, _data in exported.files})
-        linked_again = plan(parks_project(), existing={**dict(linked.files), **dict(exported.files)})
-        self.assertEqual(linked_again.left_out, [publish.LeftOutLayer('Trails', publish.OUTSIDE_FOLDER)])
-        self.assertEqual(linked_again.removals, [])
+    def test_removes_a_linked_catalogue_in_the_folder(self) -> None:
+        styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
+        linked = plan(parks_project(), styles=styles)
+        self.assertIn('Parks.stac.json', dict(linked.files))
+        self.assertIn('Parks.stac/styles/parks_1.qml', dict(linked.files))
+        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles=styles, existing=dict(linked.files))
+        self.assertEqual(exported.refusal, None)
+        self.assertEqual(exported.removals, sorted(name for name, _data in linked.files))
+        self.assertEqual(publish.emptied_folders(exported.removals, 'Parks.stac'), ['Parks.stac/catalogs/recreation/collections', 'Parks.stac/catalogs/recreation', 'Parks.stac/catalogs', 'Parks.stac/collections', 'Parks.stac/styles'])
+
+    def test_is_removed_by_a_linked_catalogue_written_in_the_folder(self) -> None:
+        styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
+        copies = every_copy(*PARKS_LAYERS)
+        exported = copy_plan(parks_project(), copies=copies, styles=styles, thumbnail=lambda _ids: PNG)
+        self.assertIn('Parks.stac/recreation/parks_1/thumbnail.png', dict(exported.files))
+        linked = plan(parks_project(), styles=styles, existing=dict(exported.files))
+        self.assertEqual(linked.refusal, None)
+        self.assertEqual(linked.removals, sorted({name for name, _data in exported.files} | {copy.path for layer_copies in copies.values() for copy in layer_copies}))
+        self.assertFalse({name for name, _data in linked.files} & set(linked.removals))
+
+    def test_leaves_the_other_ways_root_where_it_is_not_a_quac_catalogue(self) -> None:
+        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing={'Parks.stac.json': b'{"type": "Catalog"}'})
+        self.assertEqual((exported.refusal, exported.removals), (None, []))
+        linked = plan(parks_project(), existing={'Parks.stac/catalog.json': b'not JSON'})
+        self.assertEqual((linked.refusal, linked.removals), (None, []))
 
     def test_copies_a_database_layer_but_not_a_web_map_or_a_layer_qgis_could_not_open(self) -> None:
         owners = database_layer('owners_5', 'Owners', {'owner': 'NoFlag'})
@@ -1139,6 +1156,19 @@ class AnExportsLayout(unittest.TestCase):
         again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=written)
         self.assertEqual(again.removals, ['Parks.stac/_assets/logo-dark.png', 'Parks.stac/_assets/logo.svg'])
         self.assertEqual(publish.emptied_folders(again.removals, 'Parks.stac'), ['Parks.stac/_assets'])
+
+    def test_keeps_a_layers_folder_when_a_layer_whose_folder_it_clashed_with_is_left_out(self) -> None:
+        lakes = layer_xml('lakes_1', 'Lakes', './publish/vector/lakes.geojson')
+        upper = layer_xml('LAKES_1', 'Upper lakes', './publish/vector/upper.geojson')
+        project = project_xml({}, [lakes, upper], top=(('lakes_1', 'Lakes'), ('LAKES_1', 'Upper lakes')))
+        planned = publish.export_layer_folders('Parks.qgz', qgz(project))
+        self.assertEqual(planned, {'lakes_1': 'Parks.stac/lakes_1', 'LAKES_1': 'Parks.stac/LAKES_1-2'})
+        publication = copy_plan(project, copies=every_copy('LAKES_1', folders=planned))
+        self.assertEqual(publication.left_out, [publish.LeftOutLayer('Lakes', publish.NOT_COPIED, 'lakes_1')])
+        self.assertEqual(publication.layer_folders, planned)
+        name, upper_lakes = collection(publication, 'LAKES_1')
+        self.assertEqual(name, 'Parks.stac/LAKES_1-2/collection.json')
+        self.assertEqual(resolve(name, upper_lakes['assets']['data']['href']), 'Parks.stac/LAKES_1-2/LAKES_1.parquet')
 
     def test_changes_nothing_when_exported_again_unchanged(self) -> None:
         again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}, existing=dict(self.publication.files))

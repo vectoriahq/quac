@@ -150,13 +150,13 @@ publish/                             the chosen folder
 - A layer whose source's last change cannot be told, such as a database table or a web service, or that changed, is copied again, and each copy the same as the one in place is not moved, so a sync sees nothing to upload: the same by checksum, or for FlatGeobuf and GeoPackage, whose headers hold the coordinate system as GDAL writes it on that thread and the time of writing, the same layer, coordinate system, fields and features. So that an unchanged layer gives an identical file, GDAL's PMTiles is named by the layer id and tippecanoe runs on fixed file names, as both write a name into the file.
 - The message bar says how many layers were copied and how many were unchanged and kept: "Exported the STAC catalogue Parks.stac/catalog.json. Copied the data of one layer. 3 layers were unchanged and kept as they were."
 - Each layer's current style is written as `styles/<layer id>.qml` in its folder, as § "What it writes" says of a linked catalogue's.
-- An export and a linked catalogue in the same folder are separate: once the project links its data again, the export is left as it is, and an export leaves a linked catalogue's files as they are.
+- Once the project links its data again, the export is removed, its copies and thumbnails among its files, and an export removes a linked catalogue, as § "How it writes" says.
 
 ### How it writes
 
 - Each file is written to a temporary file in its own folder and then renamed over the old one, so a sync client never uploads half a file. A file whose bytes have not changed is left as it is.
 - An existing root document, `<project>.stac.json` or an export's `<project>.stac/catalog.json`, that is not a QUAC Catalog, because it is not JSON, is not `type: Catalog` or lists no QUAC schema in `stac_extensions`, is left as it is, nothing is written, and the message bar says so.
-- After writing, the documents and styles under `<project>.stac/` that the previous catalogue linked and the new one does not are removed, found by walking the previous root's documents' `child` links, style, data and thumbnail assets and the root's logo links. Nothing else is removed, and nothing outside `<project>.stac/`. A folder under `<project>.stac/` left empty is removed.
+- After writing, the documents and styles under `<project>.stac/` that the previous catalogue linked and the new one does not are removed, found by walking the previous root's documents' `child` links, style, data and thumbnail assets and the root's logo links. Where the folder also holds the other way's root, `<project>.stac/catalog.json` while linking or `<project>.stac.json` while exporting, and it is a QUAC Catalog, that root is removed with what it links, found the same way. Nothing else is removed, and nothing else outside `<project>.stac/`. A folder under `<project>.stac/` left empty is removed.
 - A failure never stops the save. The message bar says what happened and what to do, and the details go to the QGIS log under the tag `QUAC`. A save that leaves layers out shows one warning listing them; any other shows a short message naming the root file.
 
 ### Writing on demand

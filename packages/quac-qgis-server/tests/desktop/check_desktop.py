@@ -35,8 +35,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    WGS84, each copy's size and checksum in the catalogue and the layer made
    read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
    when nothing changed, and removed with its layer's folder; a save writing
-   nothing; and the export left as it is once the project links its data
-   again. It prints the formats this QGIS writes; then a project of a parent
+   nothing; the export removed once the project links its data again, and
+   the linked catalogue once it exports again. It prints the formats this QGIS writes; then a project of a parent
    layer and a table of its related records with no geometry, checking the
    table has no thumbnail, the parent's is drawn though its scale range
    hides it at its whole extent, and drawn the same in another process, and the table's GeoParquet copy follows the parent copy's order
@@ -540,12 +540,24 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check('no format is ticked' in refused and files_under(publish) == before, f'with no format ticked, the export is refused and nothing changes: {refused}')
     project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
 
-    export = {name: (publish / name).read_bytes() for name in files_under(publish) if name.startswith('Roads.stac/')}
+    exported = sorted(name for name in files_under(publish) if name.startswith('Roads.stac/'))
+    layer_folders = sorted(path.name for path in (publish / 'Roads.stac').iterdir() if path.is_dir())
     project.writeEntry('quac', 'catalogue/mode', 'link')
-    check(project.write(), 'the project saves, set to link its data')
-    check(all((publish / name).is_file() and (publish / name).read_bytes() == data for name, data in export.items()), 'the export is left as it is once the project links its data')
-    check((publish / 'Roads.stac.json').is_file(), 'and the linked catalogue is written beside it, as Roads.stac.json')
+    layer(project, benches_file, 'Benches', project.layerTreeRoot())
+    check(project.write(), 'the project saves, set to link its data, with Benches in the folder again')
+    # QGIS tells a plugin a .qgz is saved before the file holds the save, so the save above wrote the catalogue of the project as saved before it.
+    processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+    left = [name for name in exported if (publish / name).exists()] + [name for name in layer_folders if (publish / 'Roads.stac' / name).exists()]
+    check(not left, f'the export and its layers\' folders are removed once the project links its data: {left}')
+    linked = sorted(name for name in files_under(publish) if name == 'Roads.stac.json' or name.startswith('Roads.stac/'))
+    check('Roads.stac.json' in linked and any(name.startswith('Roads.stac/collections/') for name in linked) and any(name.startswith('Roads.stac/styles/') for name in linked), f'and the linked catalogue is written in its place: {linked}')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
+    project.writeEntry('quac', 'catalogue/mode', 'export')
+    check(project.write(), 'the project saves, set to export again')
+    processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+    left = [name for name in linked if (publish / name).exists()]
+    check(not left and (publish / 'Roads.stac' / 'catalog.json').is_file() and not (publish / 'Roads.stac' / 'collections').exists(), f'exported again, the linked catalogue is removed and the export written: {left}')
+    check((publish / 'benches.geojson').is_file(), 'and the data in the folder is untouched')
     project.clear()
 
 

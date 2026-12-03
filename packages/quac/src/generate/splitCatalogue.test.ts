@@ -213,6 +213,26 @@ describe('splitCatalogue', () => {
       expect(splitCatalogue(clashing, { layout: 'portolan', childrenFolder: 'layers' }).map((document) => document.path).slice(1, 3)).toEqual(['layers/Catalog.json/collection.json', 'layers/_assets/collection.json'])
     })
 
+    it('gives each child the folder a Map holds for it, so a child taken out moves no other child\'s folder', () => {
+      const childFolders = new Map<StacCatalog | StacCollection, string>()
+      expect(splitCatalogue(catalogue, { layout: 'portolan', childFolders }).map((document) => document.path)).toEqual(portolan.map((document) => document.path))
+      const [roads] = catalogue.collections ?? []
+      const [water] = catalogue.catalogs ?? []
+      const takenOut = new Set([roads, water].map((node) => node.links.find((link) => link.rel === 'self')?.href))
+      const fewer: StacCatalog = {
+        ...catalogue,
+        links: catalogue.links.filter((link) => !(link.rel === 'child' && takenOut.has(link.href))),
+        collections: (catalogue.collections ?? []).slice(1),
+        catalogs: (catalogue.catalogs ?? []).slice(1)
+      }
+      const paths = (options = {}) => splitCatalogue(fewer, { layout: 'portolan', ...options }).map((document) => document.path)
+      expect([roads.id, water.id]).toEqual(['survey/roads.geojson', 'water'])
+      expect(paths()).toContain('Survey_Roads.geojson/collection.json')
+      expect(paths({ childFolders })).toEqual(portolan.map((document) => document.path).filter((path) => !/^(survey_roads\.geojson|water)\//.test(path)))
+      expect(paths({ childFolders })).toContain('Survey_Roads.geojson-2/collection.json')
+      expect(paths({ childFolders })).toContain('Water-2/catalog.json')
+    })
+
     it('refuses another layout', () => {
       expect(() => splitCatalogue(catalogue, { layout: 'flat' as 'portolan' })).toThrow()
     })

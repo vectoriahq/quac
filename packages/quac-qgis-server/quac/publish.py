@@ -111,7 +111,7 @@ from .portolan import is_mirror, source_page, source_page_link, with_one_host_la
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
-from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, _is_path_href, _resolve_path, _safe_name, split_catalogue
+from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, FolderNames, _is_path_href, _resolve_path, _safe_name, split_catalogue
 from .quac_server.generate.stac_catalogue import LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
@@ -316,7 +316,7 @@ class Publication:
     children_folder: str
     # Each file's path relative to the chosen folder, joined by `/`, and its bytes, in the order to write them: the root last.
     files: list[tuple[str, bytes]] = field(default_factory=list)
-    # Files the previous catalogue linked under `children_folder` that this one does not.
+    # Files under `children_folder` that the previous catalogue linked, or the other way of publishing's catalogue in the folder did, with that catalogue's root, and that this one does not write.
     removals: list[str] = field(default_factory=list)
     left_out: list[LeftOutLayer] = field(default_factory=list)
     dropped_choices: list[DroppedChoices] = field(default_factory=list)
@@ -400,11 +400,11 @@ def export_layer_folders(project_file_name: str, project_bytes: bytes) -> dict[s
     return {layer.id: folders[sibling_collection_id(siblings, layer.id)] for layer in project.layers if sibling_collection_id(siblings, layer.id) in folders}
 
 
-def _collection_folders(catalogue: dict[str, Any], children_folder: str) -> dict[str, str]:
-    """The folder of each Collection, by its id, where an export writes `catalogue`: `children_folder` laid out as Portolan lays a catalogue out."""
+def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
+    """The folder of each Collection, by its id, where an export writes `catalogue`: `children_folder` laid out as Portolan lays a catalogue out, each child's folder name added to `child_folders`."""
     return {
         entry['document']['id']: posixpath.dirname(f'{children_folder}/{entry["path"]}')
-        for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN)
+        for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN, child_folders)
         if entry['document'].get('type') == 'Collection'
     }
 
@@ -498,6 +498,12 @@ def plan_publication(
     each copied Collection that `thumbnails.draws_thumbnail` names is given
     it, as `thumbnail.png` in the Collection's folder.
 
+    `removals` names the files under `children_folder` the previous
+    catalogue linked that this one does not write. Where the chosen folder
+    also holds the other way of publishing's root, an export's while linking
+    or a linked catalogue's while exporting, and it is a QUAC Catalog, that
+    root and the files it links are among them.
+
     Where the chosen folder already holds a root document of that name that is
     not a QUAC Catalog, nothing is written and `refusal` says why.
     """
@@ -522,9 +528,11 @@ def plan_publication(
     folder = path.normpath(folder)
 
     publication.exported = copies is not None
+    # Each group's and layer's folder in an export is decided here, once, from every layer before any is left out, and the
+    # export's split below takes each as given, so the copies and the documents are in the same folder whatever is left out.
+    child_folders = FolderNames()
     if publication.exported:
-        # Each layer's folder from every layer, before any is left out, so it does not move with what the export leaves out.
-        publication.layer_folders = _collection_folders(catalogue, children_folder)
+        publication.layer_folders = _collection_folders(catalogue, children_folder, child_folders)
 
     left_out_ids: set[str] = set()
     copied_hidden: dict[str, set[str]] = {}
@@ -630,7 +638,7 @@ def plan_publication(
 
     if publication.exported:
         _rebase_hrefs(catalogue, children_folder)
-        documents = [{'path': f'{children_folder}/{entry["path"]}', 'document': entry['document']} for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN)]
+        documents = [{'path': f'{children_folder}/{entry["path"]}', 'document': entry['document']} for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN, child_folders)]
     else:
         documents = split_catalogue(catalogue, root_file_name, children_folder)
     style_folders = [path.normpath(project_folder), folder]
@@ -687,10 +695,15 @@ def plan_publication(
         _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
     publication.files = [*logo_files, *style_files, *thumbnail_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
-    if previous is not None:
-        written = {name.lower() for name, _data in publication.files} | copy_paths
-        linked = _previously_linked(root_file_name, previous, children_folder, read_existing)
-        publication.removals = sorted(name for name in linked if name.lower() not in written)
+    linked = _previously_linked(root_file_name, previous, children_folder, read_existing) if previous is not None else set()
+    # Linking and exporting name their roots apart, so a switch from one to the other removes the other's catalogue.
+    other_root_file_name, _children_folder = catalogue_names(project_file_name, exported=not publication.exported)
+    other_root = read_existing(other_root_file_name)
+    other = _json_object(other_root) if other_root is not None else None
+    if other is not None and _is_quac_catalog(other):
+        linked |= {other_root_file_name, *_previously_linked(other_root_file_name, other, children_folder, read_existing)}
+    written = {name.lower() for name, _data in publication.files} | copy_paths
+    publication.removals = sorted(name for name in linked if name.lower() not in written)
     return publication
 
 

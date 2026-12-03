@@ -32,7 +32,9 @@ The save, the menu action and the Processing algorithm all write through
   bytes have not changed is left as it is.
 - After writing, the documents and styles the previous catalogue linked under
   `<project>.stac/` and this one does not are removed, and so is each folder
-  under `<project>.stac/` they leave empty.
+  under `<project>.stac/` they leave empty. So is the other way of
+  publishing's catalogue, a linked one's root or an export's, where the folder
+  holds one, with what it links (`plan_publication`).
 
 On save, and from the menu, any error is caught, so the save itself is never
 affected: the message bar says what happened and what to do, and the details
