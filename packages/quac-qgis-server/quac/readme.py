@@ -138,7 +138,7 @@ def _collection_readme(context: _Context, path: str, collection: dict[str, Any])
         lines += ['## Files', '', '| File | Format | Coordinate system |', '| --- | --- | --- |']
         for asset in copies:
             name = _file_name(asset['href'])
-            lines.append(f"| [{_cell(name)}]({asset['href']}) | {_cell(_format_name(asset))} | {_cell(context.crs_of(collection['id'], name) or '')} |")
+            lines.append(f"| [{_cell(name)}]({asset['href']}) | {_cell(_format_name(asset))} | {_cell(context.crs_of(collection['id'], name) or 'None')} |")
         lines.append('')
     lines += _fields_table(collection)
     lines += _related_readme(context, path, collection)

@@ -1323,6 +1323,7 @@ class Documentation(unittest.TestCase):
     def test_a_related_tables_readme_gives_the_join_and_a_duckdb_query_by_the_files_paths(self) -> None:
         readme = self.text('Parks.stac/inspections_8/README.md')
         self.assertIn('90 records with no geometry: a table.', readme)
+        self.assertIn('| [inspections_8.parquet](./inspections_8.parquet) | Parquet | None |', readme)
         self.assertIn('The records here relate to the features of [Parks](../parks_1/README.md), through the relation Inspections in the QGIS project: `id` here matches `id` in Parks.', readme)
         self.assertIn(
             "```sql\nSELECT *\nFROM read_parquet('inspections_8.parquet') AS child\nJOIN read_parquet('../parks_1/parks_1.parquet') AS parent\n  ON child.\"id\" = parent.\"id\";\n```",
