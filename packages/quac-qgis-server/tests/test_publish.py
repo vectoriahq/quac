@@ -1179,7 +1179,10 @@ class AnExportsLayout(unittest.TestCase):
         project = project_xml({'Base maps': [('trails_3', 'Trails')]}, [PARKS, TRAILS], top=(('parks_1', 'Parks'),))
         first = copy_plan(project, copies=every_copy('parks_1', 'trails_3', folders={}) | {'trails_3': [publish.CopiedData('Parks.stac/base-maps/trails_3/trails_3.parquet', 4096, '1220' + 'ab' * 32)]})
         second = copy_plan(project_xml({}, [PARKS], top=(('parks_1', 'Parks'),)), copies=every_copy('parks_1', folders={}), existing=dict(first.files))
-        self.assertEqual(second.removals, ['Parks.stac/base-maps/catalog.json', 'Parks.stac/base-maps/trails_3/collection.json', 'Parks.stac/base-maps/trails_3/trails_3.parquet'])
+        self.assertEqual(second.removals, [
+            'Parks.stac/base-maps/AGENTS.md', 'Parks.stac/base-maps/README.md', 'Parks.stac/base-maps/catalog.json',
+            'Parks.stac/base-maps/trails_3/AGENTS.md', 'Parks.stac/base-maps/trails_3/README.md', 'Parks.stac/base-maps/trails_3/collection.json', 'Parks.stac/base-maps/trails_3/trails_3.parquet',
+        ])
         self.assertEqual(publish.emptied_folders(second.removals, 'Parks.stac'), ['Parks.stac/base-maps/trails_3', 'Parks.stac/base-maps'])
 
     def test_keeps_a_layers_folder_where_another_is_left_out(self) -> None:
@@ -1250,7 +1253,7 @@ class Thumbnails(unittest.TestCase):
     def test_removes_the_folder_of_a_layer_removed_with_its_thumbnail(self) -> None:
         first = self.export([PARKS, KINDS], (('parks_1', 'Parks'), ('kinds_4', 'Kinds')))
         second = self.export([PARKS], (('parks_1', 'Parks'),), existing=dict(first.files))
-        self.assertEqual(second.removals, ['Parks.stac/kinds_4/collection.json', 'Parks.stac/kinds_4/kinds_4.parquet', 'Parks.stac/kinds_4/thumbnail.png'])
+        self.assertEqual(second.removals, ['Parks.stac/kinds_4/AGENTS.md', 'Parks.stac/kinds_4/README.md', 'Parks.stac/kinds_4/collection.json', 'Parks.stac/kinds_4/kinds_4.parquet', 'Parks.stac/kinds_4/thumbnail.png'])
         self.assertEqual(publish.emptied_folders(second.removals, 'Parks.stac'), ['Parks.stac/kinds_4'])
 
     def test_sizes_a_thumbnail_by_its_extent_256_pixels_on_its_long_edge(self) -> None:
@@ -1259,6 +1262,93 @@ class Thumbnails(unittest.TestCase):
         self.assertEqual(thumbnails.output_size(1000, 10), (256, 64))
         self.assertEqual(thumbnails.output_size(1000, 0), (256, 64))
         self.assertEqual(thumbnails.output_size(0, 0), (256, 256))
+
+
+def with_metadata(layer: str, *, aliases: dict[str, str], comments: dict[str, str], licence: str, producer: str) -> str:
+    """A `<maplayer>` from `layer_xml` with field aliases, field comments, and a licence and a producer in its metadata."""
+    return with_layer_parts(layer, (
+        '<aliases>' + ''.join(f'<alias field={quoteattr(field)} name={quoteattr(name)}/>' for field, name in aliases.items()) + '</aliases>'
+        '<customComments>' + ''.join(f'<customComment field={quoteattr(field)} value={quoteattr(value)}/>' for field, value in comments.items()) + '</customComments>'
+        f'<resourceMetadata><abstract>Parks the council looks after.</abstract><license>{escape(licence)}</license>'
+        f'<contact><organization>{escape(producer)}</organization><role>owner</role></contact></resourceMetadata>'
+    ))
+
+
+class Documentation(unittest.TestCase):
+    """The README.md and AGENTS.md an export writes beside each Catalog and Collection, which Portolan asks of each (PORTO-CORE-005)."""
+
+    def setUp(self) -> None:
+        parks = with_metadata(PARKS, aliases={'name': 'Park name'}, comments={'name': 'As signposted'}, licence='CC-BY-4.0', producer='Example Council')
+        project = with_parts(
+            project_xml({'Base maps': [('trails_3', 'Trails')]}, [parks, TRAILS, INSPECTIONS], top=(('parks_1', 'Parks'), ('inspections_8', 'Inspections'))),
+            f'<relations>{relation_xml("park_inspections", "Inspections", "parks_1", "inspections_8")}</relations>',
+        )
+        copies = every_copy('parks_1', 'trails_3', 'inspections_8', folders={'trails_3': 'Parks.stac/base-maps/trails_3'})
+        copies['parks_1'].append(publish.CopiedData('Parks.stac/parks_1/parks_1.pmtiles', 1024, '1220' + 'cd' * 32))
+        self.publication = publish.plan_publication(
+            'Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath, copies=copies, row_counts={'parks_1': 1234, 'inspections_8': 90},
+        )
+        self.files = dict(self.publication.files)
+
+    def text(self, path: str) -> str:
+        return self.files[path].decode('utf-8')
+
+    def test_writes_both_beside_each_document_and_links_them_with_their_size_and_checksum(self) -> None:
+        written = documents(self.publication)
+        self.assertEqual(sorted(posixpath.dirname(name) for name in written), ['Parks.stac', 'Parks.stac/base-maps', 'Parks.stac/base-maps/trails_3', 'Parks.stac/inspections_8', 'Parks.stac/parks_1'])
+        for name, document in written.items():
+            for file_name, rel in (('README.md', 'describedby'), ('AGENTS.md', 'agents')):
+                data = self.files[f'{posixpath.dirname(name)}/{file_name}']
+                self.assertEqual([link for link in document['links'] if link['rel'] == rel], [{
+                    'rel': rel, 'href': f'./{file_name}', 'type': 'text/markdown', 'title': 'README' if rel == 'describedby' else 'Notes for agents',
+                    'file:size': len(data), 'file:checksum': '1220' + hashlib.sha256(data).hexdigest(),
+                }], f'{name} {rel}')
+            self.assertIn(publish.FILE_EXTENSION, document['stac_extensions'])
+        self.assertEqual(self.publication.files[-1][0], 'Parks.stac/catalog.json')
+
+    def test_a_layers_readme_gives_its_title_description_licence_provenance_files_and_fields(self) -> None:
+        readme = self.text('Parks.stac/parks_1/README.md')
+        for expected in (
+            '# Parks\n\nParks the council looks after.\n',
+            '1,234 features with Point geometry.',
+            '| [parks_1.parquet](./parks_1.parquet) | GeoParquet | EPSG:4326 |',
+            '| [parks_1.pmtiles](./parks_1.pmtiles) | PMTiles | EPSG:3857 |',
+            '| `name` | Park name | As signposted |',
+            '## Licence\n\nLicensed under CC-BY-4.0, by its SPDX identifier.',
+            '## Provenance\n\nProduced by Example Council. Exported from the QGIS project [`Parks.qgz`](../../Parks.qgz) by the QUAC plugin for QGIS.',
+            '[Inspections](../inspections_8/README.md) holds records related to these: its `id` matches `id` here.',
+        ):
+            self.assertIn(expected, readme)
+
+    def test_a_related_tables_readme_gives_the_join_and_a_duckdb_query_by_the_files_paths(self) -> None:
+        readme = self.text('Parks.stac/inspections_8/README.md')
+        self.assertIn('90 records with no geometry: a table.', readme)
+        self.assertIn('| [inspections_8.parquet](./inspections_8.parquet) | Parquet | None |', readme)
+        self.assertIn('The records here relate to the features of [Parks](../parks_1/README.md), through the relation Inspections in the QGIS project: `id` here matches `id` in Parks.', readme)
+        self.assertIn(
+            "```sql\nSELECT *\nFROM read_parquet('inspections_8.parquet') AS child\nJOIN read_parquet('../parks_1/parks_1.parquet') AS parent\n  ON child.\"id\" = parent.\"id\";\n```",
+            readme,
+        )
+        self.assertIn('The project gives no description of these fields.', readme)
+        self.assertIn('## Licence\n\nThe project gives no licence for this layer.', readme)
+        self.assertIn("```sql\nSELECT *\nFROM read_parquet('inspections_8.parquet')\nLIMIT 10;\n```", self.text('Parks.stac/inspections_8/AGENTS.md'))
+
+    def test_a_catalogs_readme_lists_its_layers_and_groups(self) -> None:
+        readme = self.text('Parks.stac/README.md')
+        self.assertIn('| [Parks](parks_1/README.md) | 1,234 features with Point geometry | CC-BY-4.0 |', readme)
+        self.assertIn('| [Inspections](inspections_8/README.md) | 90 records with no geometry: a table | None given |', readme)
+        self.assertIn('| [Base maps](base-maps/README.md) | A group of layers | |', readme)
+        self.assertIn('Exported from the QGIS project [`Parks.qgz`](../Parks.qgz) by the QUAC plugin for QGIS. The project names Example Council as the producer of its layers.', readme)
+        self.assertIn('| Trails | `trails_3/` | `trails_3/trails_3.parquet` |', self.text('Parks.stac/base-maps/AGENTS.md'))
+
+    def test_a_layers_agents_names_its_data_coordinate_system_and_query(self) -> None:
+        agents = self.text('Parks.stac/parks_1/AGENTS.md')
+        self.assertIn('- The data is `parks_1.parquet`, in GeoParquet, with its geometry in the column `geometry`.', agents)
+        self.assertIn('longitude and latitude in degrees (EPSG:4326)', agents)
+        self.assertIn('- `parks_1.pmtiles` is a copy in PMTiles, in EPSG:3857, for a web map, with the tile layer `parks_1`.', agents)
+
+    def test_a_linked_catalogue_writes_none(self) -> None:
+        self.assertFalse([name for name, _data in plan(parks_project()).files if name.endswith('.md')])
 
 
 class Message(unittest.TestCase):

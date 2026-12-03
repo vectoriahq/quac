@@ -33,7 +33,9 @@ is written as separate documents (`split_catalogue`), in one of two layouts
   named by its id, `<stem>`, holding the layer's copies, its thumbnail and,
   in `styles/`, its style, `<stem>.qml` (`export_layer_folders`). The logo
   files are copied into `<project>.stac/_assets/`, where Portolan's core.md
-  § Catalog Logo keeps a catalogue's logo.
+  § Catalog Logo keeps a catalogue's logo. Each Catalog and Collection has a
+  README.md and an AGENTS.md beside it, which it links
+  (`readme.place_documentation`).
 
 Each style asset carries the `quac:categorised_field` that style has in the
 project file. A Collection made from QGIS's per-shape layers over one file has
@@ -112,10 +114,11 @@ from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
 from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, FolderNames, _is_path_href, _resolve_path, _safe_name, split_catalogue
-from .quac_server.generate.stac_catalogue import LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
+from .quac_server.generate.stac_catalogue import _layer_crs_field, LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
 from .quac_server.model.stac_href import encode_asset_path
+from .quac_server.model.stac_projection import PROJ_CODE
 from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD, TABLE_ROW_COUNT_FIELD
 from .quac_server.model.stac_styles import DEFAULT_STYLE_ROLE, style_asset_key
 from .quac_server.model.stac_wms import WEB_MAP_LINKS_EXTENSION
@@ -124,6 +127,7 @@ from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
+from .readme import AGENTS_REL, README_REL, place_documentation
 from .thumbnails import THUMBNAIL_FILE_NAME, THUMBNAIL_ROLE, draws_thumbnail, place_thumbnail
 
 # Where the project keeps the settings (`QgsProject.writeEntry`): on or off, and the folder relative to the project file.
@@ -690,11 +694,13 @@ def plan_publication(
             assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
             style_files.append((style_path, style.qml))
 
+    documentation_files = place_documentation(documents, layers_by_id, lambda collection_id, file_name: copy_crs(layers_by_id.get(collection_id), file_name)) if publication.exported else []
+
     stamp = updated_at or datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     for entry in documents:
         _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
-    publication.files = [*logo_files, *style_files, *thumbnail_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
+    publication.files = [*logo_files, *style_files, *thumbnail_files, *documentation_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     linked = _previously_linked(root_file_name, previous, children_folder, read_existing) if previous is not None else set()
     # Linking and exporting name their roots apart, so a switch from one to the other removes the other's catalogue.
     other_root_file_name, _children_folder = catalogue_names(project_file_name, exported=not publication.exported)
@@ -1080,6 +1086,28 @@ def _place_row_count(collection: dict[str, Any], count: int) -> None:
         extensions.append(TABLE_EXTENSION)
 
 
+# The coordinate systems `copy_data` writes a vector layer's copies in: WGS84, and Web Mercator for PMTiles, as tiles are.
+COPY_CRS = 'EPSG:4326'
+PMTILES_CRS = 'EPSG:3857'
+
+
+def copy_crs(layer: Optional[LayerEntry], file_name: str) -> Optional[str]:
+    """
+    The coordinate system of a layer's copy, by the copy's file name: a
+    vector layer's `COPY_CRS`, or `PMTILES_CRS` for its PMTiles copy, and a
+    raster layer's its own, as QGIS holds it. None for a table with no
+    geometry, and for a raster layer whose coordinate system has no
+    authority code.
+    """
+    if layer is None:
+        return None
+    if layer.type == 'raster':
+        return _layer_crs_field(layer).get(PROJ_CODE)
+    if layer.type != 'vector' or layer.wkb_type == 'NoGeometry':
+        return None
+    return PMTILES_CRS if file_name.lower().endswith('.pmtiles') else COPY_CRS
+
+
 def _format_id(file_path: str) -> str:
     """The id of a data file's format by its extension, such as `flatgeobuf` for a `.fgb`."""
     extension = file_path.rsplit('.', 1)[-1].lower()
@@ -1418,14 +1446,15 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
     The files under `children_folder` the previous catalogue linked: each
     document a `child` link names, from the root down, each style asset,
     thumbnail and copied data, PMTiles and CSV asset of a Collection among
-    them, and each logo copy an `icon` link names.
+    them, each logo copy an `icon` link names, and each README.md and
+    AGENTS.md a document links.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
         if document_path != root_file_name:
             linked.add(document_path)
         for link in (document or {}).get('links') or []:
-            if isinstance(link, dict) and link.get('rel') == 'icon':
+            if isinstance(link, dict) and link.get('rel') in _FILE_LINK_RELS:
                 target = _resolve_inside(link.get('href'), document_path, children_folder)
                 if target is not None:
                     linked.add(target)
@@ -1437,6 +1466,10 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
                     if target is not None:
                         linked.add(target)
     return linked
+
+
+# The links naming a file the export writes: a logo, and the README.md and AGENTS.md beside each document.
+_FILE_LINK_RELS = ('icon', README_REL, AGENTS_REL)
 
 
 def _resolve_inside(href: Any, document_path: str, children_folder: str) -> Optional[str]:

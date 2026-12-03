@@ -100,6 +100,7 @@ class TheFirstUpload(Export):
         self.assertEqual(self.store.media_types[TILES], 'application/vnd.pmtiles')
         self.assertEqual(self.store.media_types[DATA], 'application/vnd.apache.parquet')
         self.assertEqual(self.store.media_types[STYLE], 'application/x-qgis-qml+xml')
+        self.assertEqual(upload.media_type(f'{CHILDREN}/parks/README.md'), 'text/markdown; charset=utf-8')
 
     def test_records_the_target_and_each_files_checksum(self) -> None:
         self.run_upload()

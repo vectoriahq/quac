@@ -25,7 +25,7 @@ catalogue records of it.
   thins tile by tile.
 - A copy holds what the project shows: the layer's filter applies, as QGIS
   reads the layer, and the fields QGIS Server excludes are left out. Its
-  geometry is in WGS84 (EPSG:4326).
+  geometry is in WGS84 (`publish.COPY_CRS`).
 - A raster layer is copied as a cloud-optimised GeoTIFF whatever the formats
   ticked (`_write_cog`): its cell values as QGIS reads them, in its own
   coordinate system, with overviews and each band's statistics in the file.
@@ -86,7 +86,7 @@ from qgis.core import (
 
 from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 
-from .publish import GEOPARQUET_GEOMETRY_COLUMN, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
+from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
 
 
 # The formats a copy can be written in, by id, in the order a layer's copies are listed: the first ticked is the layer's data.
@@ -365,7 +365,7 @@ def _copy_one(source: LayerSource, target: str, format_: CopyFormat, context: Qg
         layer_options = ['SPATIAL_INDEX=NO' if option == 'SPATIAL_INDEX=YES' else option for option in layer_options]
     if ordered is not None:
         layer_options.append(f'ROW_GROUP_SIZE={TABLE_ROW_GROUP_SIZE}')
-    return _write(layer, source, temporary, format_.driver, layer_options, [], 'EPSG:4326', context, feedback, copy_layer_name(source.layer_id))
+    return _write(layer, source, temporary, format_.driver, layer_options, [], COPY_CRS, context, feedback, copy_layer_name(source.layer_id))
 
 
 def _parents_first(sources: list[LayerSource]) -> list[LayerSource]:
@@ -499,7 +499,7 @@ def _write_points_csv(layer: QgsVectorLayer, source: LayerSource, target: str, t
     points = _temporary_beside(target, 'fgb')
     try:
         # Without a spatial index, which would sort the points by place, so the rows keep the layer's order.
-        if _write(layer, source, points, 'FlatGeobuf', ['SPATIAL_INDEX=NO'], [], 'EPSG:4326', context, feedback) is None:
+        if _write(layer, source, points, 'FlatGeobuf', ['SPATIAL_INDEX=NO'], [], COPY_CRS, context, feedback) is None:
             return None
         located = QgsVectorLayer(points, source.name, 'ogr')
         if not located.isValid():
@@ -507,7 +507,7 @@ def _write_points_csv(layer: QgsVectorLayer, source: LayerSource, target: str, t
         x, y = coordinate_columns(located.fields().names())
         located.addExpressionField('x($geometry)', QgsField(x, _DOUBLE))
         located.addExpressionField('y($geometry)', QgsField(y, _DOUBLE))
-        return _write(located, source, temporary, format_.driver, list(format_.layer_options), [], 'EPSG:4326', context, feedback)
+        return _write(located, source, temporary, format_.driver, list(format_.layer_options), [], COPY_CRS, context, feedback)
     finally:
         _remove(points)
 
@@ -614,7 +614,7 @@ def _write_pmtiles(source: LayerSource, target: str, context: QgsCoordinateTrans
     program = tippecanoe()
     if program is None:
         smallest, largest = fitting_zooms(_feature_boxes(layer, source, context))
-        return _write(layer, source, temporary, 'PMTiles', [], [f'MINZOOM={smallest}', f'MAXZOOM={largest}', f'NAME={name}'], 'EPSG:3857', context, feedback, name)
+        return _write(layer, source, temporary, 'PMTiles', [], [f'MINZOOM={smallest}', f'MAXZOOM={largest}', f'NAME={name}'], PMTILES_CRS, context, feedback, name)
     # tippecanoe writes its command line into the file, so it runs on the same file names each time, in a folder of its own.
     work = tempfile.mkdtemp(prefix='.quac-', dir=os.path.dirname(temporary))
     features = os.path.join(work, 'features.fgb')
