@@ -16,8 +16,15 @@ from ..js_compat import encode_uri_component
 
 _DEFAULT_ROOT_FILE_NAME = 'catalog.json'
 
+# The layouts `split_catalogue` writes, as the JavaScript's `SplitCatalogueOptions.layout` names them.
+BY_KIND = 'by-kind'
+PORTOLAN = 'portolan'
 
-def split_catalogue(catalogue: dict[str, Any], root_file_name: str = _DEFAULT_ROOT_FILE_NAME, children_folder: str = '') -> list[dict[str, Any]]:
+# The folder beside a Portolan catalogue's root `catalog.json` that holds its logo (Portolan's core.md § Catalog Logo).
+PORTOLAN_ASSETS_FOLDER = '_assets'
+
+
+def split_catalogue(catalogue: dict[str, Any], root_file_name: str = _DEFAULT_ROOT_FILE_NAME, children_folder: str = '', layout: str = BY_KIND) -> list[dict[str, Any]]:
     """
     The catalogue `catalogue` holds, one document holding the whole tree, as
     separate documents, each `{'path': ..., 'document': ...}`: the root first
@@ -30,12 +37,20 @@ def split_catalogue(catalogue: dict[str, Any], root_file_name: str = _DEFAULT_RO
     `.json`, and `children_folder` the folder every other document goes in,
     relative to the root document's folder; empty puts them beside it.
 
-    A Catalog's Collections go in a `collections` folder beside it and its
-    nested Catalogs in a `catalogs` folder, each in a folder of its own holding
-    its `catalog.json`. The root's go in `children_folder`. A document's file
-    or folder name is its id, made safe as a file name on any system
-    (`_safe_name`), and where two in one folder would take the same name, in
-    any case, the later one is given `-2`, `-3` and so on.
+    `layout` is `BY_KIND`, the default, or `PORTOLAN`. By kind, a Catalog's
+    Collections go in a `collections` folder beside it, each as a file named
+    by its id, and its nested Catalogs in a `catalogs` folder, each in a
+    folder of its own holding its `catalog.json`. In Portolan's layout, each
+    child of a Catalog goes in a folder of its own beside the Catalog's
+    document, named by its id: a Collection's holds its `collection.json` and
+    a nested Catalog's its `catalog.json` (Portolan's core.md § Collections
+    and § Nested Catalogs, Flat Collections). No child takes the name of the
+    Catalog's own document beside it, nor, beside the root, `_assets`, where
+    Portolan keeps a catalogue's logo. The root's children go in
+    `children_folder`. A document's file or folder name is its id, made safe
+    as a file name on any system (`_safe_name`), and where two in one folder
+    would take the same name, in any case, the later one is given `-2`, `-3`
+    and so on.
 
     Every relative href, in each link and asset, is rewritten from the
     document's own path. A `self`, `root` or `parent` link names that
@@ -47,8 +62,10 @@ def split_catalogue(catalogue: dict[str, Any], root_file_name: str = _DEFAULT_RO
     they are. A child that no `child` link names is given one.
 
     Raises ValueError where `root_file_name` or `children_folder` is not a
-    safe relative path.
+    safe relative path, or `layout` is not one of the two.
     """
+    if layout not in (BY_KIND, PORTOLAN):
+        raise ValueError(f'The layout must be {BY_KIND!r} or {PORTOLAN!r}: {layout!r}')
     if not _is_safe_name(root_file_name) or not re.search(r'\.json\Z', root_file_name, re.IGNORECASE):
         raise ValueError(f"The root document's file name must be one safe file name ending in .json: {root_file_name!r}")
     folder = re.sub(r'/\Z', '', children_folder)
@@ -56,7 +73,8 @@ def split_catalogue(catalogue: dict[str, Any], root_file_name: str = _DEFAULT_RO
     if not all(_is_safe_name(name) for name in folder_names) or (folder_names and folder_names[0].lower() == root_file_name.lower()):
         raise ValueError(f"The children's folder must be a relative path of safe folder names, apart from the root document: {children_folder!r}")
 
-    root = _place_catalog(catalogue, root_file_name, folder_names)
+    reserved = [root_file_name, PORTOLAN_ASSETS_FOLDER] if not folder_names else []
+    root = _place_catalog(catalogue, root_file_name, folder_names, layout, reserved)
     documents: list[dict[str, Any]] = []
     _write_documents(root, None, root, documents)
     return documents
@@ -71,8 +89,12 @@ class _Placed:
     children: list[tuple['_Placed', int]] = field(default_factory=list)
 
 
-def _place_catalog(catalog: dict[str, Any], path: str, folder: list[str]) -> _Placed:
-    """Places a Catalog at `path` and its children in `folder`, so every path is known before any href is written."""
+def _place_catalog(catalog: dict[str, Any], path: str, folder: list[str], layout: str, reserved: list[str]) -> _Placed:
+    """
+    Places a Catalog at `path` and its children in `folder`, so every path is
+    known before any href is written. In Portolan's layout, no child takes a
+    name in `reserved`.
+    """
     candidates = [*(catalog.get('collections') or []), *(catalog.get('catalogs') or [])]
     claimed: set[int] = set()
     ordered: list[tuple[dict[str, Any], int]] = []
@@ -89,13 +111,23 @@ def _place_catalog(catalog: dict[str, Any], path: str, folder: list[str]) -> _Pl
     file_names: set[str] = set()
     folder_names: set[str] = set()
     children: list[tuple[_Placed, int]] = []
+    if layout == PORTOLAN:
+        # Every child's folder and the files beside them share one folder, so one set of names.
+        taken = {name.lower() for name in reserved}
+        for node, link_index in ordered:
+            child_folder = [*folder, _unclaimed_name(_safe_name(node['id']), '', taken)]
+            if node.get('type') == 'Collection':
+                children.append((_Placed(node, '/'.join([*child_folder, 'collection.json'])), link_index))
+            else:
+                children.append((_place_catalog(node, '/'.join([*child_folder, 'catalog.json']), child_folder, layout, ['catalog.json']), link_index))
+        return _Placed(catalog, path, children)
     for node, link_index in ordered:
         if node.get('type') == 'Collection':
             file_name = _unclaimed_name(_safe_name(node['id']), '.json', file_names)
             children.append((_Placed(node, '/'.join([*folder, 'collections', file_name])), link_index))
             continue
         child_folder = [*folder, 'catalogs', _unclaimed_name(_safe_name(node['id']), '', folder_names)]
-        children.append((_place_catalog(node, '/'.join([*child_folder, 'catalog.json']), child_folder), link_index))
+        children.append((_place_catalog(node, '/'.join([*child_folder, 'catalog.json']), child_folder, layout, []), link_index))
     return _Placed(catalog, path, children)
 
 

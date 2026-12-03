@@ -36,7 +36,7 @@ class SplitMatchesTheJavaScript(unittest.TestCase):
             for form in json.loads(path.read_text(encoding='utf-8')):
                 options = form['options']
                 with self.subTest(fixture=path.name, options=options):
-                    documents = split_catalogue(catalogue, options.get('rootFileName', 'catalog.json'), options.get('childrenFolder', ''))
+                    documents = split_catalogue(catalogue, options.get('rootFileName', 'catalog.json'), options.get('childrenFolder', ''), options.get('layout', 'by-kind'))
                     self.assertEqual(documents, form['documents'])
 
     def test_refuses_an_unsafe_path(self) -> None:
@@ -46,6 +46,11 @@ class SplitMatchesTheJavaScript(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     split_catalogue(catalogue, root_file_name, children_folder)
 
+
+    def test_refuses_another_layout(self) -> None:
+        catalogue = json.loads((SPLIT_FIXTURES / 'awkward-ids.catalogue.json').read_text(encoding='utf-8'))
+        with self.assertRaises(ValueError):
+            split_catalogue(catalogue, layout='flat')
 
     def test_makes_a_long_run_of_spaces_safe_in_linear_time(self) -> None:
         # A pattern for the dots and spaces ending a name took time growing with the square of a run of spaces inside it.
