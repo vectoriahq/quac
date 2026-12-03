@@ -526,7 +526,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
         assets = [collection['assets']['data'], *(asset for key, asset in collection['assets'].items() if key != 'data' and ('data' in asset.get('roles', []) or asset.get('roles') == ['table']))]
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
 
-    check_thumbnail('Sites and Visits', 'Sites, hidden at its whole extent by its scale range,', documents['Sites'][1], documents['Sites'][0], publish)
+    check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
     sites_thumbnail = publish / 'Sites.stac' / 'thumbnails' / f'{posixpath.basename(documents["Sites"][0])[:-len(".json")]}.png'
     drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
