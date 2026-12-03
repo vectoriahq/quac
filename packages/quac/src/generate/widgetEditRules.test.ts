@@ -123,7 +123,7 @@ describe('quac:range', () => {
       option('Suffix', ' days')
     ]))
 
-    const expected = { min: 7, max: 56, step: 7, precision: 1, suffix: ' days' }
+    const expected = { min: 7, max: 56, step: 7, precision: 1, suffix: ' days', style: 'spin_box' }
     expect(column(collection, 'mow_cycle_days')?.['quac:range']).toEqual(expected)
     expect(readCollectionFieldEditRules(collection).mow_cycle_days?.range).toEqual(expected)
   })
@@ -131,28 +131,41 @@ describe('quac:range', () => {
   it('keeps Min and Max only where the config sets them', () => {
     const collection = collectionFor(widget('depth', 'Range', [option('Min', 0), option('Style', 'Slider')]))
 
-    expect(column(collection, 'depth')?.['quac:range']).toEqual({ min: 0 })
+    expect(column(collection, 'depth')?.['quac:range']).toEqual({ min: 0, style: 'slider' })
   })
 
   it('keeps a negative and a decimal limit', () => {
     const collection = collectionFor(widget('offset', 'Range', [option('Min', -2.5, 'double'), option('Max', 2.5, 'double')]))
 
-    expect(readCollectionFieldEditRules(collection).offset?.range).toEqual({ min: -2.5, max: 2.5 })
+    expect(readCollectionFieldEditRules(collection).offset?.range).toEqual({ min: -2.5, max: 2.5, style: 'spin_box' })
+  })
+
+  // QGIS draws a slider for Slider, a dial for Dial and a spin box for anything else.
+  it.each([
+    ['Slider', 'slider'],
+    ['Dial', 'dial'],
+    ['SpinBox', 'spin_box'],
+    ['slider', 'spin_box'],
+    [null, 'spin_box']
+  ])('writes the style %s as %s', (style, expected) => {
+    const collection = collectionFor(widget('count', 'Range', [option('Style', style)]))
+
+    expect(column(collection, 'count')?.['quac:range']).toEqual({ style: expected })
+    expect(readCollectionFieldEditRules(collection).count?.range).toEqual({ style: expected })
   })
 
   it.each([
     ['an empty config', null],
-    ['no limits, step or suffix', [option('Style', 'SpinBox'), option('Suffix', '')]]
-  ])('writes nothing for %s', (_label, options) => {
+    ['no limits, step or suffix', [option('Suffix', '')]]
+  ])('writes only the spin box style for %s', (_label, options) => {
     const collection = collectionFor(widget('count', 'Range', options))
 
-    expect(column(collection, 'count')).not.toHaveProperty('quac:range')
-    expect(readCollectionFieldEditRules(collection)).toEqual({})
+    expect(column(collection, 'count')?.['quac:range']).toEqual({ style: 'spin_box' })
   })
 
   it('leaves out a member that is not a number', () => {
     const collection = {
-      'table:columns': [{ name: 'a', 'quac:range': { min: '7', max: null, step: 0.5, precision: -1, suffix: 4 } }]
+      'table:columns': [{ name: 'a', 'quac:range': { min: '7', max: null, step: 0.5, precision: -1, suffix: 4, style: 'Slider' } }]
     } as unknown as StacCollection
 
     expect(readCollectionFieldEditRules(collection).a?.range).toEqual({ step: 0.5 })

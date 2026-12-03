@@ -1003,6 +1003,14 @@
         "suffix": {
           "type": "string",
           "description": "Text shown after the number."
+        },
+        "style": {
+          "description": "The control a QGIS Range widget edits the number with: a spin box (QGIS's Editable), a slider or a dial. Written for every Range widget; never written for an ArcGIS range domain.",
+          "enum": [
+            "spin_box",
+            "slider",
+            "dial"
+          ]
         }
       },
       "additionalProperties": false

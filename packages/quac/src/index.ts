@@ -28,6 +28,7 @@ export type {
   LayerFormLayout,
   FieldFixedValue,
   FieldRange,
+  FieldRangeStyle,
   FieldUuidFormat,
   FieldValueMapEntry,
   DataSource,
