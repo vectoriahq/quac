@@ -451,7 +451,7 @@ class FolderRules(unittest.TestCase):
         for layer_id, (_source, _provider, link) in layers.items():
             with self.subTest(layer=layer_id):
                 written = collection(publication, layer_id)[1]
-                self.assertEqual([item for item in written['links'] if item['rel'] not in ('self', 'parent', 'root')], [link, {'rel': 'via', 'href': '../../Parks.qgs', 'title': 'QGIS project'}])
+                self.assertEqual([item for item in written['links'] if item['rel'] not in ('self', 'parent', 'root')], [link, {'rel': 'related', 'href': '../../Parks.qgs', 'title': 'QGIS project'}])
                 self.assertIn('https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json', written['stac_extensions'])
                 self.assertEqual(written['assets'], {})
                 self.assertFalse(written['quac:editable'])
@@ -460,7 +460,7 @@ class FolderRules(unittest.TestCase):
         project = project_xml({}, [web_layer_xml('aerial_5', 'Aerial', 'type=xyz&url=https://tiles.example.test/a%7Bq%7D.jpeg&zmax=19&zmin=1')], top=(('aerial_5', 'Aerial'),))
         written = collection(publish.plan_publication('Parks.qgs', project, {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath), 'aerial_5')[1]
         self.assertEqual(written['assets']['data'], {'href': 'https://tiles.example.test/a{quadkey}.jpeg', 'title': 'XYZ tile template', 'roles': ['data']})
-        self.assertEqual([item['rel'] for item in written['links']], ['self', 'parent', 'root', 'via'])
+        self.assertEqual([item['rel'] for item in written['links']], ['self', 'parent', 'root', 'related'])
 
     def test_leaves_out_a_web_map_layer_whose_source_holds_credentials(self) -> None:
         for source, provider in (
@@ -520,13 +520,13 @@ class FolderRules(unittest.TestCase):
     def test_writes_the_project_link_only_where_the_project_is_in_the_chosen_folder(self) -> None:
         inside = plan(parks_project(), folder=PROJECT_FOLDER)
         name, parks = collection(inside, 'parks_1')
-        via = [link for link in parks['links'] if link['rel'] == 'via']
-        self.assertEqual(len(via), 1)
-        self.assertEqual(resolve(name, via[0]['href']), 'Parks.qgz')
-        self.assertEqual(via[0]['title'], 'QGIS project')
+        related = [link for link in parks['links'] if link['rel'] == 'related']
+        self.assertEqual(len(related), 1)
+        self.assertEqual(resolve(name, related[0]['href']), 'Parks.qgz')
+        self.assertEqual(related[0]['title'], 'QGIS project')
         outside = plan(parks_project())
         for document in documents(outside).values():
-            self.assertFalse([link for link in document['links'] if link['rel'] == 'via'])
+            self.assertFalse([link for link in document['links'] if link['rel'] == 'related'])
             self.assertNotIn('qgz', json.dumps(document))
 
 
@@ -1155,9 +1155,9 @@ class AnExportsLayout(unittest.TestCase):
     def test_links_the_project_file_from_the_folder_it_is_in(self) -> None:
         publication = publish.plan_publication('Parks.qgz', qgz(parks_project()), {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath, copies=every_copy(*PARKS_LAYERS))
         name, parks = collection(publication, 'parks_1')
-        via = [link['href'] for link in parks['links'] if link['rel'] == 'via']
-        self.assertEqual(via, ['../../../Parks.qgz'])
-        self.assertEqual(resolve(name, via[0]), 'Parks.qgz')
+        related = [link['href'] for link in parks['links'] if link['rel'] == 'related']
+        self.assertEqual(related, ['../../../Parks.qgz'])
+        self.assertEqual(resolve(name, related[0]), 'Parks.qgz')
 
     def test_copies_the_logos_into_the_assets_folder_beside_the_root(self) -> None:
         project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg', quac_logo_dark='images/Dark Logo.PNG'))

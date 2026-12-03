@@ -99,7 +99,7 @@ describe('splitCatalogue', () => {
     const roads = documentAt(documents, 'collections/survey_roads.geojson.json')
     expect(assetHref(roads, 'data')).toBe('../survey/roads.geojson')
     expect(assetHref(roads, 'style')).toBe('../project.qgs#survey%2Froads.geojson/default')
-    expect(hrefOf(roads, 'via')).toEqual(['../project.qgs'])
+    expect(hrefOf(roads, 'related')).toEqual(['../project.qgs'])
     expect(assetHref(documentAt(documents, 'collections/_CON.json'), 'data')).toBe('../data/a%20b.csv?type=csv#top')
     expect(assetHref(documentAt(documents, 'collections/unlinked.json'), 'data')).toBe('../unlinked.geojson')
     expect(assetHref(documentAt(documents, 'catalogs/water/catalogs/deep_er/collections/lakes.json'), 'data')).toBe('../../../../../water/lakes.geojson')

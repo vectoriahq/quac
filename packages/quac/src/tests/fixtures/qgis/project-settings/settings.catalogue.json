@@ -137,7 +137,7 @@
           "type": "application/json"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./settings.qgs",
           "title": "QGIS project"
         }
@@ -281,7 +281,7 @@
           "href": "https://example.test/licences/inspections"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./settings.qgs",
           "title": "QGIS project"
         }
@@ -436,7 +436,7 @@
           "type": "application/json"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./settings.qgs",
           "title": "QGIS project"
         }
@@ -559,7 +559,7 @@
           "type": "application/json"
         },
         {
-          "rel": "via",
+          "rel": "related",
           "href": "./settings.qgs",
           "title": "QGIS project"
         }

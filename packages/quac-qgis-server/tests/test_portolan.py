@@ -175,8 +175,8 @@ class Mirrors(unittest.TestCase):
 
     def test_the_desktop_catalogue_links_each_mirror_to_its_source_page(self) -> None:
         collections = desktop_collections(SETTINGS.read_bytes())
-        vias = {document['title']: [link for link in document['links'] if link['rel'] == 'via'] for document in collections.values()}
-        project_file = {'rel': 'via', 'href': '../../settings.qgs', 'title': 'QGIS project'}
+        vias = {document['title']: [link for link in document['links'] if link['rel'] in ('via', 'related')] for document in collections.values()}
+        project_file = {'rel': 'related', 'href': '../../settings.qgs', 'title': 'QGIS project'}
         self.assertEqual(vias, {
             'Trees': [project_file],
             'Inspections': [{'rel': 'via', 'href': 'https://example.test/open-data', 'type': 'text/html', 'title': 'Council open data'}, project_file],
