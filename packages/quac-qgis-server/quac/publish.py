@@ -65,6 +65,10 @@ The folder rules:
   named in a warning saying how to keep it.
 - Each Collection's `via` link to the project file is written only where the
   project file is in the chosen folder or below it.
+- A table with no geometry takes the area of the parent layer of its first
+  relation written (`_place_table_areas`), following a parent that is a table
+  in turn, or the catalogue's area where none has one, in place of the whole
+  world: the bounds of the area a table is about, as Portolan asks of a table.
 """
 
 from __future__ import annotations
@@ -534,7 +538,10 @@ def plan_publication(
             collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
     logo_files = _place_logos(catalogue, project_folder, children_folder, path, read_file or read_file_bytes, publication)
+    tables = {layer.id for layer in project.layers if layer.type == 'vector' and layer.wkb_type == 'NoGeometry'}
+    _place_table_areas(catalogue, tables)
     _refit_extent(catalogue)
+    _place_table_areas(catalogue, tables, catalogue.get('extent', {}).get('spatial', {}).get('bbox', [None])[0])
     _declare_quac_again(catalogue)
 
     documents = split_catalogue(catalogue, root_file_name, children_folder)
@@ -1066,6 +1073,36 @@ def _leave_out(catalog: dict[str, Any], ids: set[str]) -> bool:
         else:
             catalog.pop(key, None)
     return bool(collections or catalogs) or not held
+
+
+def _place_table_areas(catalogue: dict[str, Any], tables: set[str], fallback: Optional[list[float]] = None) -> None:
+    """
+    Gives each Collection in `tables` that has the whole world as its area the
+    area of the parent of its first relation that has one, a parent that is a
+    table taking its own parent's in turn, or `fallback` where none has one.
+    """
+    by_id = {collection['id']: collection for collection in _collections(catalogue)}
+
+    def area(collection_id: Any, seen: frozenset[str]) -> Optional[list[float]]:
+        collection = by_id.get(collection_id)
+        if collection is None or collection_id in seen:
+            return None
+        box = collection['extent']['spatial']['bbox'][0]
+        if box != _WHOLE_WORLD:
+            return box
+        if collection_id not in tables:
+            return None
+        relations = collection.get('quac:related_to')
+        for relation in relations if isinstance(relations, list) else []:
+            found = area(relation.get('parent_collection_id'), seen | {collection_id}) if isinstance(relation, dict) else None
+            if found is not None:
+                return found
+        return None
+
+    for collection_id in tables & set(by_id):
+        box = area(collection_id, frozenset()) or fallback
+        if box is not None:
+            by_id[collection_id]['extent']['spatial']['bbox'] = [list(box)]
 
 
 def _refit_extent(catalogue: dict[str, Any]) -> None:
