@@ -33,15 +33,18 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the Processing algorithm, checking each layer is copied in each format
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
-   read-only; a save writing nothing; and the copies removed once the project
-   links its data again; and the MapLibre style written beside each PMTiles
-   copy, after running `test_maplibre_style.py`, the translator's tests, for
-   each renderer and symbol layer it translates, opacity and the styles it
-   draws plainly. It prints the formats this QGIS writes; then a
-   project of a parent layer and a table of its related records with no
-   geometry, checking the table's GeoParquet copy follows the parent copy's
-   order in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS
-   writes GeoParquet;
+   read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
+   when nothing changed, and removed with its layer; a save writing nothing;
+   and the copies and thumbnails removed once the project links its data
+   again; and the MapLibre style written beside each PMTiles copy, after
+   running `test_maplibre_style.py`, the translator's tests, for each renderer
+   and symbol layer it translates, opacity and the styles it draws plainly. It
+   prints the formats this QGIS writes; then a project of a parent layer and a
+   table of its related records with no geometry, checking the table has no
+   thumbnail, the parent's is drawn though its scale range hides it at its
+   whole extent, and drawn the same in another process, and the table's
+   GeoParquet copy follows the parent copy's order in row groups of
+   `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, then by the
@@ -64,7 +67,10 @@ It also draws the QUAC page of Project Properties and, given a path, saves it
 as a PNG, with a web address given, its menu of viewers as
 `<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
-`<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. Exporting
+with GeoParquet ticked, it draws the page's note on what the project's
+metadata lacks for Portolan, for a project with no metadata as
+`<name>-portolan-empty.png` and for one lacking some as `<name>-portolan.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -95,6 +101,7 @@ from build_plugin import CATALOGUE_PLUGIN, lay_out_plugin, read_metadata  # noqa
 
 from qgis.core import (  # noqa: E402
     Qgis,
+    QgsAbstractMetadataBase,
     QgsApplication,
     QgsAttributeEditorContainer,
     QgsAttributeEditorField,
@@ -107,11 +114,13 @@ from qgis.core import (  # noqa: E402
     QgsFeature,
     QgsField,
     QgsGeometry,
+    QgsLayerMetadata,
     QgsOptionalExpression,
     QgsPointXY,
     QgsProcessingException,
     QgsProcessingFeedback,
     QgsProject,
+    QgsProjectMetadata,
     QgsRasterLayer,
     QgsRectangle,
     QgsRelation,
@@ -129,14 +138,105 @@ except ImportError:
 FAILURES: list[str] = []
 
 
+def contact(name: str, organization: str, email: str, role: str) -> Any:
+    """A contact of QGIS's metadata."""
+    found = QgsAbstractMetadataBase.Contact(name)
+    found.organization = organization
+    found.email = email
+    found.role = role
+    return found
+
+
+def set_licence(layer: Any, licence: str, contacts: Any = None) -> None:
+    """Gives `layer` a licence, and contacts where given, in its QGIS metadata."""
+    metadata = QgsLayerMetadata(layer.metadata())
+    metadata.setLicenses([licence])
+    if contacts is not None:
+        metadata.setContacts(contacts)
+    layer.setMetadata(metadata)
+
+
+def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
+    """
+    The note under the formats on what the project's metadata lacks for
+    Portolan, read again each time the page is shown: for the project with no
+    metadata, for one lacking some, a mirror's source page among them, and for
+    one lacking none. It shows only
+    while exporting with GeoParquet ticked.
+    """
+    def shown_again() -> str:
+        page.hide()
+        page.show()
+        QgsApplication.processEvents()
+        return page.portolan_note.text()
+
+    def drawn(suffix: str) -> None:
+        if screenshot:
+            show_whole(page)
+            check(page.portolan_note.height() >= page.portolan_note.heightForWidth(page.portolan_note.width()), 'the note has the height its lines wrap to')
+            check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-{suffix}.png'))), f'the page with the Portolan note is saved as -{suffix}.png')
+
+    layers = {layer.name(): layer for layer in project.mapLayers().values()}
+    note = shown_again()
+    print('      Portolan note:', note)
+    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked, the page says what the metadata lacks for Portolan')
+    check('No contact has the role distributor. ' in note and 'No licence link for any layer. ' in note, 'for a project with no metadata, no layer has a distributor or a licence link')
+    check('Benches' not in note and 'href="https://portolan-sdi.org/"' in note, 'the note leaves out Benches, which QGIS could not open, and links to Portolan\'s site')
+    drawn('portolan-empty')
+
+    metadata = QgsProjectMetadata(project.metadata())
+    metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', '', 'distributor')])
+    project.setMetadata(metadata)
+    set_licence(layers['Parks'], 'CC-BY-4.0')
+    set_licence(layers['Trails'], 'https://example.test/licence')
+    set_licence(layers['Kinds'], 'cc0-1.0', [contact('Lookups', 'Example Council', 'lookups@example.test', 'owner')])
+    project.writeEntry('WMSRestrictedLayers', '/', ['Streets'])
+    note = shown_again()
+    print('      Portolan note:', note)
+    check('No contact has the role distributor for Kinds. ' in note, 'Kinds, whose own contacts have no distributor, is named')
+    check('Example Hosting, the contact with the role distributor, has no email.' in note, 'the distributor with no email is named')
+    check('No licence link for Parcels WMS. ' in note, f'only Parcels WMS lacks a licence link; Streets, left out of WMS, is not named: {note}')
+    check('No source page for ' in note and 'with the MIME type text/html' in note and 'No source page for Kinds' not in note, 'the layers Example Hosting distributes for Example Council have no source page; Kinds, with no distributor, is not named')
+    drawn('portolan')
+
+    page_link = QgsAbstractMetadataBase.Link('Council open data', 'WWW:LINK', 'https://example.test/open-data')
+    page_link.mimeType = 'text/html'
+    metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')])
+    metadata.setLinks([page_link])
+    project.setMetadata(metadata)
+    set_licence(layers['Kinds'], 'cc0-1.0', [])
+    set_licence(layers['Parcels WMS'], 'https://example.test/licence')
+    shown_again()
+    check(not page.portolan_note.isVisibleTo(page), f'with nothing lacking, a web page among the project\'s links among it, the note is hidden: {page.portolan_note.text()}')
+    metadata.setLinks([])
+    project.removeEntry('WMSRestrictedLayers', '/')
+    metadata.setContacts([])
+    project.setMetadata(metadata)
+    shown_again()
+    page.geoparquet.setChecked(False)
+    check(not page.portolan_note.isVisibleTo(page), 'without GeoParquet, the note is hidden')
+    page.geoparquet.setChecked(True)
+    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked again, it shows again')
+
+
 def show_whole(page: Any, width: int = 640) -> None:
     """
     Shows `page` `width` pixels wide and as tall as its contents at that
     width, as QGIS's scroll area for a plugin's page lets it be, so that a
     drawing of it shows the whole page as it scrolls in Project Properties.
+    A label's new text reaches the page's height only once the events it
+    posts have run, so the page is laid out and resized again until its
+    height holds.
     """
-    page.resize(width, max(page.heightForWidth(width), page.minimumSizeHint().height()))
-    page.show()
+    height = None
+    for _ in range(5):
+        QgsApplication.processEvents()
+        wanted = max(page.heightForWidth(width), page.minimumSizeHint().height())
+        if wanted == height:
+            break
+        height = wanted
+        page.resize(width, height)
+        page.show()
     QgsApplication.processEvents()
 
 
@@ -368,7 +468,9 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
                 check('owner' not in [column['name'] for column in collection.get('table:columns', [])], f'{how}: the catalogue leaves the excluded field out')
             if 'pmtiles' in writable:
                 check_pmtiles(how, name, collection, document_path, publish)
+            check_thumbnail(how, name, collection, document_path, publish)
         document_path, collection = next((path, document) for path, document in documents.items() if document.get('title') == 'Elevation')
+        check_thumbnail(how, 'Elevation', collection, document_path, publish)
         data = collection['assets']['data']
         file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(data['href'])))
         check(collection['quac:editable'] is False and 'pmtiles' not in collection['assets'] and 'table:row_count' not in collection, f'{how}: Elevation is read-only, with no PMTiles copy and no feature count')
@@ -410,6 +512,14 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check_copies('from the algorithm' + (' (GDAL)' if with_tippecanoe() else ''))
     quac.copy_data.tippecanoe = with_tippecanoe
 
+    thumbnails = publish / 'Roads.stac' / 'thumbnails'
+    kept = sorted(path.name for path in thumbnails.iterdir() if not path.name.startswith(benches.id()))
+    project.removeMapLayer(benches.id())
+    check(project.write(), 'the project saves with Benches removed')
+    processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+    left = sorted(path.name for path in thumbnails.iterdir())
+    check(left == kept and len(kept) == 2, f"with Benches removed, its thumbnail is removed and the others' are kept: {left}")
+
     before = files_under(publish)
     check(project.write(), 'the project saves')
     check(files_under(publish) == before, 'a save of a project set to export changes nothing')
@@ -428,6 +538,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check(project.write(), 'the project saves, set to link its data')
     check(not (publish / 'Roads.stac' / 'data').exists() or not any((publish / 'Roads.stac' / 'data').iterdir()), 'the copies are removed once the project links its data')
     check(not list((publish / 'Roads.stac').rglob('*.maplibre.json')), 'and so are the MapLibre styles beside them')
+    check(not (publish / 'Roads.stac' / 'thumbnails').exists(), 'and so are the thumbnails, and their folder')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
     project.clear()
 
@@ -448,6 +559,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
     GeoParquet's place, in the table's order.
     """
     import random
+    import subprocess
 
     from osgeo import ogr
 
@@ -484,6 +596,9 @@ def check_parent_order(home: Path, processing: Any) -> None:
     sites = layer(project, sites_file, 'Sites', project.layerTreeRoot())
     visits_layer = layer(project, visits_file, 'Visits', project.layerTreeRoot())
     check(not visits_layer.isSpatial() and visits_layer.featureCount() == 20_000, 'Visits is a table of 20,000 records with no geometry')
+    # Sites is shown only closer than 1:1,000, which hides it at its whole extent.
+    sites.setScaleBasedVisibility(True)
+    sites.setMinimumScale(1000)
     relation = QgsRelation()
     relation.setId('site_visits')
     relation.setName('Visits')
@@ -511,6 +626,16 @@ def check_parent_order(home: Path, processing: Any) -> None:
         path, collection = documents[name]
         assets = [collection['assets']['data'], *(asset for key, asset in collection['assets'].items() if key != 'data' and ('data' in asset.get('roles', []) or asset.get('roles') == ['table']))]
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
+
+    check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
+    check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
+    sites_thumbnail = publish / 'Sites.stac' / 'thumbnails' / f'{posixpath.basename(documents["Sites"][0])[:-len(".json")]}.png'
+    drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
+    import quac
+    plugins = str(Path(quac.__file__).resolve().parent.parent)
+    elsewhere = subprocess.run([sys.executable, __file__, '--unattended', plugins, str(home / 'Sites.qgz')], capture_output=True, text=True, timeout=300)
+    print('      in another process:', elsewhere.stdout.strip().splitlines()[-1:] or elsewhere.stderr[-400:])
+    check(elsewhere.returncode == 0 and (sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns) == drawn, "exported again in another process, Sites's thumbnail is drawn byte for byte the same and left as it is")
 
     geoparquet = 'geoparquet' in writable_formats()
     check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
@@ -895,10 +1020,15 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
     def export() -> dict[str, Any]:
         return processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
 
+    def thumbnails() -> dict[str, int]:
+        return {path.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac' / 'thumbnails').iterdir()}
+
     before = files()
+    drawn = thumbnails()
     result = export()
     print('      again:', result)
     check(result['LAYERS_COPIED'] == 0 and result['LAYERS_UNCHANGED'] == 3 and files() == before, 'exported again with nothing changed, every copy is kept as it is')
+    check(len(drawn) == 3 and thumbnails() == drawn, 'and every thumbnail, drawn the same, is left as it is')
     with_last_edit = quac.desktop.source_last_edit
     quac.desktop.source_last_edit = lambda _layer: None
     try:
@@ -1092,6 +1222,30 @@ def _tests_in(suite: Any) -> list[Any]:
     import unittest
 
     return [test for item in suite for test in (_tests_in(item) if isinstance(item, unittest.TestSuite) else [item])]
+
+
+def check_thumbnail(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> None:
+    """
+    Checks a layer's thumbnail: an asset with the `thumbnail` role, `image/png`
+    and a title, naming a PNG under `<project>.stac/thumbnails/` named like the
+    Collection's file, with its size and checksum, 256 pixels on its long
+    edge and drawing more than its background.
+    """
+    import hashlib
+
+    from qgis.PyQt.QtGui import QImage
+
+    asset = collection['assets'].get('thumbnail', {})
+    file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(asset.get('href', 'missing'))))
+    check(
+        asset.get('roles') == ['thumbnail'] and asset.get('type') == 'image/png' and bool(asset.get('title'))
+        and file_.is_file() and file_.parent.name == 'thumbnails' and file_.name == posixpath.basename(document_path)[:-len('.json')] + '.png'
+        and asset.get('file:size') == file_.stat().st_size and asset.get('file:checksum') == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(),
+        f'{how}: {name} has a thumbnail asset, with its size and checksum, in the thumbnails folder: {asset}',
+    )
+    image = QImage(str(file_))
+    colours = {image.pixel(x, y) for x in range(image.width()) for y in range(image.height())}
+    check(not image.isNull() and max(image.width(), image.height()) == 256 and len(colours) > 1, f'{how}: {name}\'s thumbnail is a PNG of {image.width()} by {image.height()} pixels drawing the layer, in {len(colours)} colours')
 
 
 def check_geoparquet(copy_file: Path) -> None:
@@ -1353,9 +1507,10 @@ def main() -> int:
         check(page.format_note.text().startswith("No format holds the vector layers' data."), f'with CSV alone, the page says no format holds the data: {page.format_note.text()}')
         if GEOPARQUET in writable_formats():
             page.geoparquet.setChecked(True)
-            check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the page says nothing more')
+            check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the format note says nothing more')
+            check_portolan_note(page, project, screenshot)
         page.link.setChecked(True)
-        check(not page.format_note.isVisibleTo(page), 'the note is hidden while linking')
+        check(not page.format_note.isVisibleTo(page) and not page.portolan_note.isVisibleTo(page), 'the notes are hidden while linking')
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")

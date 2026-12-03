@@ -10,6 +10,11 @@ style asset pointing into the project file, is compared with the style of the
 same name the Python reads (`parse_layer_styles`), which the QGIS Desktop part
 writes on its QML style asset (`test_publish.py`). The served catalogue gives
 none of these fields (`test_catalogues.py`).
+
+Each Collection's STAC metadata a project's and its layers' QGIS metadata
+give, its `license` and the `rel: "license"` link that goes with it, its
+`providers` and its `keywords`, is compared with each fixture's too. An
+example's `expected.json` shows only the `quac:` fields, so not with those.
 """
 
 from __future__ import annotations
@@ -73,6 +78,20 @@ def settings(catalog: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+METADATA_FIELDS = ('license', 'providers', 'keywords')
+
+
+def metadata(catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Each Collection's `license`, `rel: "license"` links, `providers` and `keywords`, by Collection id."""
+    return {
+        collection['id']: {
+            **_pick(collection, METADATA_FIELDS),
+            'license links': [link for link in collection.get('links') or [] if link.get('rel') == 'license'],
+        }
+        for collection in _collections(catalog)
+    }
+
+
 def _style_fields(catalog: dict[str, Any]) -> dict[str, dict[str, Optional[str]]]:
     """Each Collection's style assets' `quac:categorised_field`, by Collection id and style title."""
     return {
@@ -113,6 +132,18 @@ class ProjectSettingsMatchTheJavaScript(unittest.TestCase):
                 self.assertEqual(settings(generate_stac_catalogue(project)), settings(saved))
                 styles = _style_fields(saved)
                 self.assertEqual(_parsed_style_fields(project, styles), styles)
+
+    def test_the_metadata_of_every_fixture(self) -> None:
+        projects = sorted(FIXTURES.glob('*/*.qgs'))
+        written: set[str] = set()
+        for path in projects:
+            with self.subTest(project=str(path.relative_to(FIXTURES))):
+                saved = metadata(json.loads(path.with_suffix('.catalogue.json').read_text(encoding='utf-8')))
+                self.assertEqual(metadata(generate_stac_catalogue(_project_of(path))), saved)
+                for fields in saved.values():
+                    written.update(name for name, value in fields.items() if value and value != 'other')
+        # Each is written somewhere among the fixtures, so one the Python stopped writing fails above.
+        self.assertEqual(written, {*METADATA_FIELDS, 'license links'})
 
     def test_every_qgis_example(self) -> None:
         checked = 0

@@ -1,7 +1,7 @@
 """
 What the plugin's QGIS Desktop part writes when a project is saved
 (`quac/publish.py`): the documents and their paths, the data hrefs
-and the folder rules, the styles, the settings' paths, what an earlier
+and the folder rules, the styles, the thumbnails, the settings' paths, what an earlier
 catalogue leaves to remove, and the message shown. The projects are made up,
 apart from the whole-project fixtures, every one of which is checked for an
 absolute path or a password in what it would write, an Attachment widget's
@@ -10,6 +10,7 @@ default folder among them.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import json
@@ -1079,6 +1080,74 @@ class AnExport(unittest.TestCase):
     def test_writes_each_copy_under_the_documents_folder_by_layer_id(self) -> None:
         self.assertEqual(publish.copy_path('Parks.stac', 'trails_3', 'parquet'), 'Parks.stac/data/trails_3.parquet')
         self.assertEqual(publish.copy_path('Parks.stac', 'a:b', 'fgb'), 'Parks.stac/data/a_b.fgb')
+
+
+thumbnails = installed_module('thumbnails')
+
+ELEVATION = web_layer_xml('elevation_8', 'Elevation', '../Shared data/elevation.tif', provider='gdal')
+
+
+class Thumbnails(unittest.TestCase):
+    """The thumbnail an export writes for each copied layer with geometry and each copied raster layer, which Portolan asks of every Collection."""
+
+    def setUp(self) -> None:
+        self.drawn: list[list[str]] = []
+
+    def draw(self, layer_ids: list[str]) -> bytes:
+        self.drawn.append(layer_ids)
+        return b'\x89PNG ' + ' '.join(layer_ids).encode()
+
+    def export(self, layers: list[str], top: tuple[tuple[str, str], ...], existing: Optional[dict[str, bytes]] = None, draw: Any = None):
+        project = project_xml({}, layers, top=top)
+        copies = every_copy(*(layer_id for layer_id, _name in top))
+        return publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, (existing or {}).get, posixpath, copies=copies, thumbnail=draw or self.draw)
+
+    def test_gives_each_copied_layer_with_geometry_and_each_raster_a_thumbnail_and_a_table_none(self) -> None:
+        publication = self.export([PARKS, INSPECTIONS, ELEVATION], (('parks_1', 'Parks'), ('inspections_8', 'Inspections'), ('elevation_8', 'Elevation')))
+        self.assertEqual(self.drawn, [['parks_1'], ['elevation_8']])
+        name, parks = collection(publication, 'parks_1')
+        png = b'\x89PNG parks_1'
+        self.assertEqual(parks['assets']['thumbnail'], {
+            'href': '../thumbnails/parks_1.png',
+            'type': 'image/png',
+            'title': 'Thumbnail',
+            'description': 'Parks, drawn in its QGIS style with no basemap.',
+            'roles': ['thumbnail'],
+            'file:size': len(png),
+            'file:checksum': '1220' + hashlib.sha256(png).hexdigest(),
+        })
+        self.assertIn(publish.FILE_EXTENSION, parks['stac_extensions'])
+        files = dict(publication.files)
+        self.assertEqual(files[resolve(name, parks['assets']['thumbnail']['href'])], png)
+        self.assertEqual(files['Parks.stac/thumbnails/elevation_8.png'], b'\x89PNG elevation_8')
+        self.assertNotIn('thumbnail', collection(publication, 'inspections_8')[1]['assets'])
+        self.assertEqual(sorted(name for name in files if name.endswith('.png')), ['Parks.stac/thumbnails/elevation_8.png', 'Parks.stac/thumbnails/parks_1.png'])
+
+    def test_writes_no_thumbnail_where_the_project_links_its_data(self) -> None:
+        project = project_xml({}, [PARKS], top=(('parks_1', 'Parks'),))
+        publication = publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, {}.get, posixpath, thumbnail=self.draw)
+        self.assertEqual(self.drawn, [])
+        self.assertNotIn('thumbnail', collection(publication, 'parks_1')[1]['assets'])
+
+    def test_writes_no_thumbnail_where_none_could_be_drawn(self) -> None:
+        publication = self.export([PARKS], (('parks_1', 'Parks'),), draw=lambda _layer_ids: None)
+        self.assertNotIn('thumbnail', collection(publication, 'parks_1')[1]['assets'])
+        self.assertFalse([name for name, _data in publication.files if name.endswith('.png')])
+
+    def test_removes_the_thumbnail_of_a_layer_removed_and_every_one_once_the_project_links_its_data(self) -> None:
+        first = self.export([PARKS, KINDS], (('parks_1', 'Parks'), ('kinds_4', 'Kinds')))
+        second = self.export([PARKS], (('parks_1', 'Parks'),), existing=dict(first.files))
+        self.assertEqual([name for name in second.removals if not name.startswith('Parks.stac/data/')], ['Parks.stac/collections/kinds_4.json', 'Parks.stac/thumbnails/kinds_4.png'])
+        linked = plan(project_xml({}, [PARKS], top=(('parks_1', 'Parks'),)), existing=dict(second.files))
+        self.assertIn('Parks.stac/thumbnails/parks_1.png', linked.removals)
+        self.assertIn('Parks.stac/thumbnails', publish.emptied_folders(linked.removals, 'Parks.stac'))
+
+    def test_sizes_a_thumbnail_by_its_extent_256_pixels_on_its_long_edge(self) -> None:
+        self.assertEqual(thumbnails.output_size(1000, 500), (256, 128))
+        self.assertEqual(thumbnails.output_size(10, 20), (128, 256))
+        self.assertEqual(thumbnails.output_size(1000, 10), (256, 64))
+        self.assertEqual(thumbnails.output_size(1000, 0), (256, 64))
+        self.assertEqual(thumbnails.output_size(0, 0), (256, 256))
 
 
 class Message(unittest.TestCase):

@@ -94,7 +94,11 @@ from .publish import (
     unchanged_copies,
 )
 from .maplibre_style import translations as maplibre_translations
+from .portolan import LayerMetadata, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
+from .quac_server.js_compat import js_trim
+from .quac_server.model.qgs_project import LayerContact, MetadataLink
+from .thumbnails import render_thumbnail
 from .upload import (
     AUTHCFG_KEY,
     AWS_S3_PROVIDER,
@@ -234,6 +238,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         unchanged=unchanged,
         row_counts=row_counts,
         maplibre_styles=maplibre_translations(project),
+        thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
     )
     return folder, publication
 
@@ -755,6 +760,45 @@ MAKER_LOGO_ON_DARK = os.path.join(_ICONS, 'vectoria-logo-dark.svg')
 _MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
 
 
+def _contacts(metadata: Any) -> list[LayerContact]:
+    """The contacts of a project's or a layer's QGIS metadata, trimmed."""
+    return [LayerContact(name=js_trim(contact.name or ''), organization=js_trim(contact.organization or ''), email=js_trim(contact.email or ''), role=js_trim(contact.role or '')) for contact in metadata.contacts()]
+
+
+def _links(metadata: Any) -> list[MetadataLink]:
+    """The links of a project's or a layer's QGIS metadata that have a URL, trimmed."""
+    links = [MetadataLink(name=js_trim(link.name or ''), url=js_trim(link.url or ''), format=js_trim(link.format or ''), mime_type=js_trim(link.mimeType or '')) for link in metadata.links()]
+    return [link for link in links if link.url]
+
+
+def metadata_gaps(project: Any) -> list[str]:
+    """
+    What the project's metadata lacks for Portolan (`portolan.portolan_gaps`),
+    from the project's author, contacts and links and each layer's licence,
+    contacts and links, as QGIS
+    holds them now: every layer in the layers panel, less those QGIS could not
+    open, other than a WMS, WMTS or XYZ layer, and those the project leaves
+    out of WMS, by its name or a group's, which the catalogue leaves out.
+    """
+    restricted = set(project.readListEntry('WMSRestrictedLayers', '/')[0] or [])
+    layers = []
+    for tree_layer in project.layerTreeRoot().findLayers():
+        layer = tree_layer.layer()
+        if layer is None or (not layer.isValid() and layer.providerType() != 'wms'):
+            continue
+        group, excluded = tree_layer.parent(), layer.name() in restricted
+        while group is not None and group.parent() is not None and not excluded:
+            excluded = group.name() in restricted
+            group = group.parent()
+        if excluded:
+            continue
+        metadata = layer.metadata()
+        licence = next((js_trim(text) for text in metadata.licenses() if js_trim(text)), None)
+        layers.append(LayerMetadata(layer.name(), licence, _contacts(metadata), _links(metadata)))
+    project_metadata = project.metadata()
+    return portolan_gaps(_contacts(project_metadata), layers, author=project_metadata.author() or '', project_links=_links(project_metadata))
+
+
 def last_change(folder: str, root_file_name: str, exported: bool) -> Optional[str]:
     """
     When the catalogue in `folder` last changed, in local time, such as
@@ -953,6 +997,13 @@ class SettingsPage(QgsOptionsPageWidget):
         self.format_note = QLabel()
         self.format_note.setWordWrap(True)
         self.format_note.setOpenExternalLinks(True)
+        # What the project's metadata lacks for Portolan, where GeoParquet is ticked.
+        self.portolan_note = QLabel()
+        self.portolan_note.setTextFormat(Qt.TextFormat.RichText)
+        self.portolan_note.setWordWrap(True)
+        self.portolan_note.setOpenExternalLinks(True)
+        self.portolan_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self._portolan_gaps = metadata_gaps(project)
         format_choice = QVBoxLayout()
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
@@ -987,6 +1038,8 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
+        # A row of its own, so the form gives the note the height its lines wrap to.
+        export_form.addRow('', self.portolan_note)
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
@@ -1210,8 +1263,8 @@ class SettingsPage(QgsOptionsPageWidget):
         Says what the ticked formats leave out, while exporting: no format at
         all, no format for the vector layers' data, or no GeoParquet, which
         Portolan needs for each vector layer's data, linked to Portolan's site.
-        Nothing where GeoParquet is ticked: the plugin does not check Portolan's
-        other rules.
+        Where GeoParquet is ticked, the note under it says what the project's
+        metadata lacks for Portolan (`_show_portolan_note`).
         """
         sentences = []
         data_ticked = any(box.isChecked() for format_id, box in self._format_boxes.items() if format_id != CSV)
@@ -1223,6 +1276,27 @@ class SettingsPage(QgsOptionsPageWidget):
             sentences.append(f'{NOT_PORTOLAN_NOTE if self._geoparquet_writable else NOT_PORTOLAN_HERE_NOTE} <a href="{PORTOLAN_ADDRESS}">About Portolan</a>')
         self.format_note.setText(' '.join(sentences))
         self.format_note.setVisible(self.export.isChecked() and bool(sentences))
+        self._show_portolan_note()
+
+    def _show_portolan_note(self) -> None:
+        """
+        Says what the project's metadata lacks for Portolan, each on a line of
+        its own, linked to Portolan's site: only while exporting with
+        GeoParquet ticked, since without it the line above says the export is
+        not a Portolan catalogue.
+        """
+        gaps = self._portolan_gaps
+        lines = [escape(gap, quote=False) for gap in gaps]
+        if lines:
+            lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
+        self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
+        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(gaps))
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
+        """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""
+        self._portolan_gaps = metadata_gaps(QgsProject.instance())
+        self._show_portolan_note()
+        super().showEvent(event)
 
     def apply(self) -> None:
         if not self._saved_as_file:

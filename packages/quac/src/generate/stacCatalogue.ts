@@ -26,9 +26,10 @@ import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '..
 import { findRelationReferenceRelation, findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
 import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
+import { SPDX_LICENSE_IDS } from '../util/spdxLicenseIds.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
 import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
@@ -248,7 +249,9 @@ function qgsProjectToNormalized(
     measurement: project.measurement ?? null,
     wfsTransactionLayers: project.wfsTransactionLayers ?? null,
     wmsPublishing: project.wmsPublishing ?? null,
-    filtersByCollectionId: collectFiltersByCollectionId(project.merginFilters ?? [], layersById, collectionIdOf)
+    filtersByCollectionId: collectFiltersByCollectionId(project.merginFilters ?? [], layersById, collectionIdOf),
+    projectKeywords: project.metadata.keywords ?? [],
+    projectContacts: project.metadata.contacts ?? []
   }
   const nodes = walkQgsGroup(project.layerTree, layersById, context)
 
@@ -406,6 +409,10 @@ interface LayerContext {
   wmsPublishing: WmsPublishing | null
   /** The filters the project sets up, by the id of the Collection each goes onto. */
   filtersByCollectionId: Map<string, CollectionFilter[]>
+  /** The project's own keywords, which a layer with none of its own takes. */
+  projectKeywords: readonly string[]
+  /** The project's own contacts, which a layer with none of its own takes. */
+  projectContacts: readonly LayerContact[]
 }
 
 /**
@@ -709,6 +716,14 @@ function qgsLayerToNormalized(
   const metadata = layer.resourceMetadata
   const ds = layer.dataSource
   const webMapLink = ds.kind === 'wms' ? buildWmsLink(ds) : ds.kind === 'wmts' ? buildWmtsLink(ds) : ds.kind === 'xyz' ? buildXyzLink(ds.url, ds.tiles) : null
+  const license = stacLicense(metadata.license)
+  const links = [
+    ...(webMapLink ? [webMapLink] : []),
+    ...(license.link ? [license.link] : []),
+    ...(context.projectFileName ? [projectLink(context.projectFileName)] : [])
+  ]
+  // A layer's own keywords, or else the project's.
+  const keywords = metadata.keywords.length > 0 ? metadata.keywords : context.projectKeywords
 
   return {
     kind: 'layer',
@@ -738,9 +753,9 @@ function qgsLayerToNormalized(
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
-    keywords: metadata.keywords.length > 0 ? metadata.keywords : undefined,
-    license: metadata.license,
-    providers: buildLayerProviders(layer),
+    keywords: keywords.length > 0 ? [...keywords] : undefined,
+    license: license.license,
+    providers: buildLayerProviders(layer, context.projectContacts),
     temporalInterval: metadata.temporalInterval,
     displayField: layer.displayField,
     displayExpression: layer.displayExpression,
@@ -761,12 +776,7 @@ function qgsLayerToNormalized(
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
     filters: context.filtersByCollectionId.get(layer.id),
     vendorFields: buildVendorFields(layer, context.measurement),
-    ...(webMapLink || context.projectFileName ? {
-      links: [
-        ...(webMapLink ? [webMapLink] : []),
-        ...(context.projectFileName ? [projectLink(context.projectFileName)] : [])
-      ]
-    } : {}),
+    ...(links.length > 0 ? { links } : {}),
     ...(webMapLink ? { extensions: [WEB_MAP_LINKS_EXTENSION] } : {})
   }
 }
@@ -823,13 +833,17 @@ function combineLocks(first: LayerLocks, second: LayerLocks): LayerLocks {
 }
 
 /**
- * A layer's own providers: its `<attribution>` credit line as a `licensor`,
- * and each `<resourceMetadata><contact>` identifying an organisation or a person as
- * a `producer`. Neither is the project-wide author, which
- * `qgsProjectToNormalized` puts on the Catalog and `buildCollection` merges
+ * A layer's providers beyond the project-wide author: its `<attribution>`
+ * credit line as a `licensor`, then each contact identifying an organisation
+ * or a person, the layer's own `<resourceMetadata><contact>`s where it has
+ * any and the project's `<projectMetadata><contact>`s where it has none. A
+ * contact whose Role is `distributor` is a `host`, with its email as `email`,
+ * the field Portolan reads for a host's maintainer address (PORTO-CORE-051);
+ * any other is a `producer`, with its email as a `mailto:` url. The author,
+ * which `qgsProjectToNormalized` puts on the Catalog, `buildCollection` merges
  * onto every layer's providers separately.
  */
-function buildLayerProviders(layer: LayerEntry): StacProvider[] | undefined {
+function buildLayerProviders(layer: LayerEntry, projectContacts: readonly LayerContact[]): StacProvider[] | undefined {
   const providers: StacProvider[] = []
 
   if (layer.attribution) {
@@ -840,17 +854,56 @@ function buildLayerProviders(layer: LayerEntry): StacProvider[] | undefined {
     })
   }
 
-  for (const contact of layer.resourceMetadata.contacts) {
+  const contacts = layer.resourceMetadata.contacts.length > 0 ? layer.resourceMetadata.contacts : projectContacts
+  for (const contact of contacts) {
     const name = contact.organization || contact.name
     if (!name) continue
-    providers.push({
-      name,
-      roles: ['producer'],
-      ...(contact.email ? { url: `mailto:${contact.email}` } : {})
-    })
+    if (isDistributor(contact)) {
+      providers.push({ name, roles: ['host'], ...(contact.email ? { email: contact.email } : {}) })
+    } else {
+      providers.push({
+        name,
+        roles: ['producer'],
+        ...(contact.email ? { url: `mailto:${contact.email}` } : {})
+      })
+    }
   }
 
   return providers.length > 0 ? providers : undefined
+}
+
+/** Whether a contact's Role is QGIS's `distributor`, the party that distributes the data, whatever its case. */
+function isDistributor(contact: LayerContact): boolean {
+  return contact.role.toLowerCase() === 'distributor'
+}
+
+/**
+ * A licence that is a web address: http or https, a host with no user name
+ * or password, and no space.
+ */
+const LICENSE_ADDRESS = /^https?:\/\/[^\s/?#@]+(?:[/?#]\S*)?$/i
+
+const SPDX_IDS_BY_LOWER_CASE = new Map(SPDX_LICENSE_IDS.map((id) => [id.toLowerCase(), id]))
+
+/**
+ * The `license` a Collection takes from the licence its QGIS layer gives
+ * (Layer Properties ▸ Metadata ▸ Access), and the `rel: "license"` link that
+ * goes with it. QGIS gives a project no licence, so a layer's is its own.
+ *
+ * - An SPDX License List identifier, in any case, is written as the list
+ *   spells it, such as `CC-BY-4.0`, with no link.
+ * - A web address is written as `other`, with a `license` link to it, as STAC
+ *   asks of `other`.
+ * - Anything else, or no licence, is written as `other` with no link: free
+ *   text is not a value STAC's `license` takes, and Portolan forbids the
+ *   deprecated `proprietary` (PORTO-CORE-060).
+ */
+export function stacLicense(text: string | null): { license: string, link: StacLink | null } {
+  const value = text?.trim() ?? ''
+  const spdx = SPDX_IDS_BY_LOWER_CASE.get(value.toLowerCase())
+  if (spdx) return { license: spdx, link: null }
+  if (LICENSE_ADDRESS.test(value)) return { license: 'other', link: { rel: 'license', href: value } }
+  return { license: 'other', link: null }
 }
 
 /**
