@@ -34,7 +34,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    this QGIS writes, the filter, the field QGIS Server excludes left out,
    WGS84, each copy's size and checksum in the catalogue and the layer made
    read-only; a save writing nothing; and the copies removed once the project
-   links its data again. It prints the formats this QGIS writes; then a
+   links its data again; and the MapLibre style written beside each PMTiles
+   copy, after running `test_maplibre_style.py`, the translator's tests, for
+   each renderer and symbol layer it translates, opacity and the styles it
+   draws plainly. It prints the formats this QGIS writes; then a
    project of a parent layer and a table of its related records with no
    geometry, checking the table's GeoParquet copy follows the parent copy's
    order in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS
@@ -424,6 +427,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.writeEntry('quac', 'catalogue/mode', 'link')
     check(project.write(), 'the project saves, set to link its data')
     check(not (publish / 'Roads.stac' / 'data').exists() or not any((publish / 'Roads.stac' / 'data').iterdir()), 'the copies are removed once the project links its data')
+    check(not list((publish / 'Roads.stac').rglob('*.maplibre.json')), 'and so are the MapLibre styles beside them')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
     project.clear()
 
@@ -1037,7 +1041,13 @@ EVERY_FORMAT = ['geoparquet', 'flatgeobuf', 'geopackage', 'geojson', 'csv', 'pmt
 
 
 def check_pmtiles(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> None:
-    """Checks a layer's PMTiles copy: registered by a `pmtiles` link naming its tile layer and a `visual` asset, both naming a file GDAL reads with the layer's features."""
+    """
+    Checks a layer's PMTiles copy: registered by a `pmtiles` link naming its
+    tile layer and a `visual` asset, both naming a file GDAL reads with the
+    layer's features; and the MapLibre style beside the layer's QML style,
+    drawing the copy's tile layer from the copy by its path from the style,
+    which no asset names.
+    """
     from osgeo import ogr
 
     links = [link for link in collection['links'] if link['rel'] == 'pmtiles']
@@ -1048,6 +1058,40 @@ def check_pmtiles(how: str, name: str, collection: dict[str, Any], document_path
     tile_layer = archive.GetLayerByName(links[0]['pmtiles:layers'][0]) if archive is not None else None
     count = tile_layer.GetFeatureCount() if tile_layer is not None else -1
     check(file_.suffix == '.pmtiles' and count == {'Roads': 1, 'Benches': 3}.get(name, count), f'{how}: {name}\'s PMTiles holds its tile layer with its features at the largest zoom: {count}')
+    style_file = file_.parent.parent / 'styles' / f'{file_.stem}.maplibre.json'
+    style = json.loads(style_file.read_text(encoding='utf-8')) if style_file.is_file() else {}
+    source = style.get('sources', {}).get('data', {})
+    url = source.get('url', '')
+    check(style.get('version') == 8 and style.get('name') == name and source.get('type') == 'vector' and url.startswith('pmtiles://') and (style_file.parent / unquote(url[len('pmtiles://'):])).resolve() == file_.resolve(), f'{how}: {name} has a MapLibre style beside its QML style, naming its PMTiles copy by its path from the style: {url}')
+    layers = style.get('layers') or [{}]
+    check(all(layer.get('source') == 'data' and layer.get('source-layer') == links[0]['pmtiles:layers'][0] and layer.get('type') == 'circle' for layer in layers), f"{how}: {name}'s MapLibre style draws the copy's tile layer as circles: {[(layer.get('type'), layer.get('source-layer')) for layer in layers]}")
+    check(not any(style_file.name in json.dumps(asset) for asset in collection['assets'].values()), f'{how}: no asset of {name} names its MapLibre style')
+
+
+def check_maplibre_styles() -> None:
+    """
+    Runs the MapLibre style translator's tests, `test_maplibre_style.py`, in
+    this QGIS: each renderer and kind of symbol layer it translates, opacity,
+    and each style it draws plainly.
+    """
+    import unittest
+
+    suite = unittest.defaultTestLoader.loadTestsFromName('tests.desktop.test_maplibre_style')
+    # A suite lets go of each test once it has run, so they are listed first.
+    names = [test.id() for test in _tests_in(suite)]
+    result = unittest.TestResult()
+    suite.run(result)
+    failed = {test.id(): detail for test, detail in [*result.failures, *result.errors]}
+    for name in names:
+        kind, test = name.rsplit('.', 2)[-2:]
+        check(name not in failed, f'MapLibre style: {kind}: {test.removeprefix("test_").replace("_", " ")}' + (f'\n{failed[name]}' if name in failed else ''))
+    check(result.testsRun > 0 and not result.unexpectedSuccesses, f'the MapLibre style tests ran: {result.testsRun}')
+
+
+def _tests_in(suite: Any) -> list[Any]:
+    import unittest
+
+    return [test for item in suite for test in (_tests_in(item) if isinstance(item, unittest.TestSuite) else [item])]
 
 
 def check_geoparquet(copy_file: Path) -> None:
@@ -1401,7 +1445,8 @@ def main() -> int:
         # 7. A GeoPackage layer, in a project of its own.
         check_field_facts(work / 'Sites Project')
 
-        # 8. A project that copies the data of a layer outside its folder.
+        # 8. A project that copies the data of a layer outside its folder, and the MapLibre style beside each PMTiles copy.
+        check_maplibre_styles()
         check_export(work / 'Export Project', processing, iface, plugin, write_now)
         check(project.read(str(project_file)), 'the Parks project reads again after the export')
         check_parent_order(work / 'Visits Project', processing)

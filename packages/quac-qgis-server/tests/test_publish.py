@@ -29,6 +29,7 @@ from .declared import FIXTURES, QUAC_PACKAGE
 from .installed_plugin import installed_module
 
 publish = installed_module('publish')
+maplibre_style = installed_module('maplibre_style')
 
 PROJECT_FOLDER = '/work/Parks Project'
 PUBLISH_FOLDER = '/work/Parks Project/publish'
@@ -811,8 +812,8 @@ class AnEarlierCatalogue(unittest.TestCase):
         self.assertEqual(publication.removals, [])
 
 
-def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None):
-    return publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, (existing or {}).get, posixpath, opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged)
+def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, styles: Optional[dict[str, Any]] = None, maplibre_styles: Optional[dict[str, Any]] = None):
+    return publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, styles or {}, (existing or {}).get, posixpath, opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged, maplibre_styles=maplibre_styles)
 
 
 def parquet(layer_id: str, size: int = 4096) -> Any:
@@ -914,6 +915,49 @@ class AnExport(unittest.TestCase):
         trails = collection(publication, 'trails_3')[1]
         self.assertEqual(list(trails['assets']), ['pmtiles'])
         self.assertEqual([link['rel'] for link in trails['links'] if link['rel'] == 'pmtiles'], ['pmtiles'])
+
+    def test_writes_a_maplibre_style_beside_each_pmtiles_copy(self) -> None:
+        copies = every_copy(*PARKS_LAYERS)
+        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'ef' * 32)]
+        copies['trails_3'] = [parquet('trails_3'), publish.CopiedData('Parks.stac/data/trails_3.pmtiles', 1024, '1220' + 'ef' * 32)]
+        circles = maplibre_style.Translation(({'type': 'circle', 'paint': {'circle-color': '#2e7d32', 'circle-radius': 3}},))
+        publication = copy_plan(parks_project(), copies=copies, styles={'parks_1': publish.LayerStyle('default', QML)}, maplibre_styles={'parks_1': circles})
+        written = dict(publication.files)
+        self.assertEqual(sorted(name for name in written if name.endswith('.maplibre.json')), ['Parks.stac/styles/parks_1.maplibre.json', 'Parks.stac/styles/trails_3.maplibre.json'])
+        self.assertIn('Parks.stac/styles/parks_1.qml', written)
+        parks_style = json.loads(written['Parks.stac/styles/parks_1.maplibre.json'])
+        self.assertEqual(parks_style, {
+            'version': 8,
+            'name': 'Parks',
+            'sources': {'data': {'type': 'vector', 'url': 'pmtiles://../data/parks_1.pmtiles'}},
+            'layers': [{'id': 'parks_1', 'type': 'circle', 'source': 'data', 'source-layer': 'parks_1', 'paint': {'circle-color': '#2e7d32', 'circle-radius': 3}}],
+        })
+        # Trails has no translation given, so it is drawn plainly, by the points its project file says it holds.
+        trails_style = json.loads(written['Parks.stac/styles/trails_3.maplibre.json'])
+        self.assertEqual([(layer['type'], layer['source'], layer['source-layer']) for layer in trails_style['layers']], [('circle', 'data', 'trails_3')])
+        self.assertEqual(trails_style['sources']['data']['url'], 'pmtiles://../data/trails_3.pmtiles')
+        # The style is not yet an asset: the Collection's one style asset is its QML style, with its roles.
+        name, parks = collection(publication, 'parks_1')
+        self.assertEqual([(resolve(name, asset['href']), asset['roles']) for asset in parks['assets'].values() if 'style' in asset.get('roles', [])], [('Parks.stac/styles/parks_1.qml', ['style', 'default'])])
+        self.assertNotIn('maplibre', json.dumps(documents(publication)[name]))
+
+    def test_removes_a_maplibre_style_with_its_pmtiles_copy(self) -> None:
+        copies = every_copy(*PARKS_LAYERS)
+        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'ef' * 32)]
+        exported = copy_plan(parks_project(), copies=copies)
+        again = copy_plan(parks_project(), copies=copies, existing=dict(exported.files))
+        self.assertEqual(again.removals, [])
+        without_tiles = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=dict(exported.files))
+        self.assertEqual(without_tiles.removals, ['Parks.stac/data/parks_1.pmtiles', 'Parks.stac/styles/parks_1.maplibre.json'])
+        linked = plan(parks_project(), existing=dict(exported.files))
+        self.assertIn('Parks.stac/styles/parks_1.maplibre.json', linked.removals)
+
+    def test_names_a_pmtiles_copy_from_its_style_by_an_encoded_path(self) -> None:
+        path, data = maplibre_style.style_file('Parks.stac', 'Parks.stac/data/old parks#1.pmtiles', 'Old parks', 'old parks#1', maplibre_style.plain_translation('polygon', 'its style is rule-based'))
+        style = json.loads(data)
+        self.assertEqual(path, 'Parks.stac/styles/old parks#1.maplibre.json')
+        self.assertEqual(style['sources']['data']['url'], 'pmtiles://../data/old%20parks%231.pmtiles')
+        self.assertEqual([(layer['id'], layer['type']) for layer in style['layers']], [('old parks#1-1', 'fill'), ('old parks#1-2', 'line')])
 
     def test_says_where_geoparquet_could_not_be_written(self) -> None:
         publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS))

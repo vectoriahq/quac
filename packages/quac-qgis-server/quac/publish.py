@@ -83,6 +83,9 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
+from .maplibre_style import Translation, geometry_of_wkb_type, plain_translation
+from .maplibre_style import style_file as maplibre_style_file
+from .maplibre_style import style_path as maplibre_style_path
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
@@ -393,6 +396,7 @@ def plan_publication(
     unchanged: Optional[set[str]] = None,
     row_counts: Optional[dict[str, int]] = None,
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
+    maplibre_styles: Optional[dict[str, Translation]] = None,
 ) -> Publication:
     """
     What to write into `folder`, the chosen folder, for a saved project.
@@ -424,6 +428,10 @@ def plan_publication(
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
     variables name, which are copied into the documents' folder.
+
+    Each layer with a PMTiles copy gets a MapLibre style beside its QML style
+    (`maplibre_style.style_file`), from its translation in `maplibre_styles`
+    by layer id, or drawn plainly where it has none there.
 
     Where the chosen folder already holds a root document of that name that is
     not a QUAC Catalog, nothing is written and `refusal` says why.
@@ -582,6 +590,13 @@ def plan_publication(
                 asset[QUAC_CATEGORISED_FIELD] = categorised_field
             assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
             style_files.append((style_path, style.qml))
+    for entry in documents:
+        document = entry['document']
+        pmtiles = [copy.path for copy in (copies or {}).get(document['id'], []) if copy.path.lower().endswith('.pmtiles')] if document.get('type') == 'Collection' else []
+        if pmtiles:
+            parsed = layers_by_id.get(document['id'])
+            translation = (maplibre_styles or {}).get(document['id']) or plain_translation(geometry_of_wkb_type(parsed.wkb_type if parsed is not None else None), 'its style was not read')
+            style_files.append(maplibre_style_file(children_folder, pmtiles[0], document.get('title', document['id']), copy_layer_name(document['id']), translation))
 
     publication.files = [*logo_files, *style_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     if previous is not None:
@@ -1263,8 +1278,9 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
     """
     The files under `children_folder` the previous catalogue linked: each
     document a `child` link names, from the root down, each style asset and
-    copied data, PMTiles and CSV asset of a Collection among them, and each
-    logo copy an `icon` link names.
+    copied data, PMTiles and CSV asset of a Collection among them, the MapLibre
+    style written beside each PMTiles copy, and each logo copy an `icon` link
+    names.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
@@ -1282,6 +1298,8 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
                     target = _resolve_inside(asset.get('href'), document_path, children_folder)
                     if target is not None:
                         linked.add(target)
+                        if 'visual' in roles and target.lower().endswith('.pmtiles'):
+                            linked.add(maplibre_style_path(children_folder, target))
     return linked
 
 
