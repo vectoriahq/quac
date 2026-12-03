@@ -14,7 +14,7 @@ import time
 import unittest
 from pathlib import Path
 
-from quac_server.generate.split_catalogue import split_catalogue
+from quac_server.generate.split_catalogue import PORTOLAN, FolderNames, split_catalogue
 
 from .declared import FIXTURES, QUAC_PACKAGE
 
@@ -36,7 +36,7 @@ class SplitMatchesTheJavaScript(unittest.TestCase):
             for form in json.loads(path.read_text(encoding='utf-8')):
                 options = form['options']
                 with self.subTest(fixture=path.name, options=options):
-                    documents = split_catalogue(catalogue, options.get('rootFileName', 'catalog.json'), options.get('childrenFolder', ''))
+                    documents = split_catalogue(catalogue, options.get('rootFileName', 'catalog.json'), options.get('childrenFolder', ''), options.get('layout', 'by-kind'))
                     self.assertEqual(documents, form['documents'])
 
     def test_refuses_an_unsafe_path(self) -> None:
@@ -46,6 +46,27 @@ class SplitMatchesTheJavaScript(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     split_catalogue(catalogue, root_file_name, children_folder)
 
+
+    def test_refuses_another_layout(self) -> None:
+        catalogue = json.loads((SPLIT_FIXTURES / 'awkward-ids.catalogue.json').read_text(encoding='utf-8'))
+        with self.assertRaises(ValueError):
+            split_catalogue(catalogue, layout='flat')
+
+    def test_gives_each_child_the_folder_its_folder_names_hold_so_a_child_taken_out_moves_no_other(self) -> None:
+        catalogue = json.loads((SPLIT_FIXTURES / 'awkward-ids.catalogue.json').read_text(encoding='utf-8'))
+        child_folders = FolderNames()
+        every = [entry['path'] for entry in split_catalogue(catalogue, layout=PORTOLAN, child_folders=child_folders)]
+        roads, water = catalogue['collections'][0], catalogue['catalogs'][0]
+        self.assertEqual((roads['id'], water['id']), ('survey/roads.geojson', 'water'))
+        taken_out = {link['href'] for node in (roads, water) for link in node['links'] if link['rel'] == 'self'}
+        catalogue['links'] = [link for link in catalogue['links'] if not (link['rel'] == 'child' and link['href'] in taken_out)]
+        catalogue['collections'] = catalogue['collections'][1:]
+        catalogue['catalogs'] = catalogue['catalogs'][1:]
+        self.assertIn('Survey_Roads.geojson/collection.json', [entry['path'] for entry in split_catalogue(catalogue, layout=PORTOLAN)])
+        fewer = [entry['path'] for entry in split_catalogue(catalogue, layout=PORTOLAN, child_folders=child_folders)]
+        self.assertEqual(fewer, [path for path in every if not path.startswith(('survey_roads.geojson/', 'water/'))])
+        self.assertIn('Survey_Roads.geojson-2/collection.json', fewer)
+        self.assertIn('Water-2/catalog.json', fewer)
 
     def test_makes_a_long_run_of_spaces_safe_in_linear_time(self) -> None:
         # A pattern for the dots and spaces ending a name took time growing with the square of a run of spaces inside it.

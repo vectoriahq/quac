@@ -32,7 +32,9 @@ The save, the menu action and the Processing algorithm all write through
   bytes have not changed is left as it is.
 - After writing, the documents and styles the previous catalogue linked under
   `<project>.stac/` and this one does not are removed, and so is each folder
-  under `<project>.stac/` they leave empty.
+  under `<project>.stac/` they leave empty. So is the other way of
+  publishing's catalogue, a linked one's root or an export's, where the folder
+  holds one, with what it links (`plan_publication`).
 
 On save, and from the menu, any error is caught, so the save itself is never
 affected: the message bar says what happened and what to do, and the details
@@ -51,7 +53,7 @@ import traceback
 from datetime import datetime
 from contextlib import contextmanager
 from html import escape
-from typing import Any, Iterator, Optional, Union
+from typing import Any, Callable, Iterator, Optional, Union
 
 from dataclasses import dataclass, field
 
@@ -74,7 +76,6 @@ from .publish import (
     FOLDER_KEY,
     FORMATS_KEY,
     LINK,
-    COPIES_FOLDER,
     MODE_KEY,
     SETTINGS_SCOPE,
     WRITE_ON_SAVE_KEY,
@@ -85,6 +86,7 @@ from .publish import (
     chosen_folder,
     copy_path,
     emptied_folders,
+    export_layer_folders,
     folder_setting,
     message,
     plan_publication,
@@ -93,7 +95,7 @@ from .publish import (
     same_style_document,
     unchanged_copies,
 )
-from .portolan import LayerMetadata, portolan_gaps
+from .portolan import LayerMetadata, declares_portolan, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
@@ -170,11 +172,12 @@ def project_folder(project: Any) -> str:
     return os.path.dirname(os.path.abspath(project.fileName()))
 
 
-def export_styles(project: Any, styles_folder: str) -> dict[str, LayerStyle]:
+def export_styles(project: Any, styles_folder: Callable[[str], str]) -> dict[str, LayerStyle]:
     """
     Each layer's current style as QML, by layer id, as QGIS writes it to a
     `.qml` file. A path a style names, such as a marker's SVG, is written
-    relative to `styles_folder`, where the file goes.
+    relative to the folder `styles_folder` gives by layer id, where the file
+    goes.
     """
     categories = None
     for name in _STYLE_CATEGORIES:
@@ -186,7 +189,7 @@ def export_styles(project: Any, styles_folder: str) -> dict[str, LayerStyle]:
             continue
         document = QDomDocument('qgis')
         context = QgsReadWriteContext()
-        context.setPathResolver(QgsPathResolver(os.path.join(styles_folder, 'style.qml')))
+        context.setPathResolver(QgsPathResolver(os.path.join(styles_folder(layer.id()), 'style.qml')))
         error = layer.exportNamedStyle(document, context, categories)
         if error:
             QgsMessageLog.logMessage(f'The style of {layer.name()} could not be read: {error}', LOG_TAG, _level('Warning'))
@@ -216,10 +219,16 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
     _write_on_save, setting = read_settings(project)
     home = os.path.realpath(project_folder(project))
     folder = os.path.realpath(chosen_folder(home, setting) if folder is None else folder)
-    _root_file_name, children_folder = catalogue_names(project.fileName())
+    _root_file_name, children_folder = catalogue_names(project.fileName(), exported=copies is not None)
     if not os.path.isdir(folder):
         raise FolderMissing(folder)
     file_name, data = stored_project(project)
+    # An export writes each layer's style into its Collection's folder, a linked catalogue all of them into one.
+    layer_folders = export_layer_folders(file_name, data) if copies is not None else {}
+
+    def styles_folder(layer_id: str) -> str:
+        return os.path.join(folder, *layer_folders.get(layer_id, children_folder).split('/'), 'styles')
+
     publication = plan_publication(
         file_name,
         data,
@@ -227,7 +236,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         layer_extents(project),
         home,
         folder,
-        export_styles(project, os.path.join(folder, children_folder, 'styles')),
+        export_styles(project, styles_folder),
         lambda name: _read_inside(folder, name),
         opened_layer_ids={layer_id for layer_id, layer in project.mapLayers().items() if layer.isValid()},
         wgs84_box=wgs84_box(project),
@@ -237,6 +246,8 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         unchanged=unchanged,
         row_counts=row_counts,
         thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
+        geoparquet=GEOPARQUET in read_formats(project) and GEOPARQUET in writable_formats(),
+        portolan_gaps=metadata_gaps(project) if copies is not None else None,
     )
     return folder, publication
 
@@ -245,7 +256,8 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
 class ExportJob:
     """
     What an export copies, worked out on the main thread from the project as
-    saved: the folder, the documents' folder, each layer to copy, the
+    saved: the folder, the folder of each layer's Collection, by its id,
+    where its copies go (`Publication.layer_folders`), each layer to copy, the
     formats, whether GeoParquet was ticked and cannot be written, the
     project's datum transformations, the earlier copies kept, by layer id,
     of each layer whose data has not changed (`unchanged_copies`), the
@@ -254,7 +266,7 @@ class ExportJob:
     """
 
     folder: str
-    children_folder: str
+    layer_folders: dict[str, str]
     formats: list[CopyFormat]
     geoparquet_fallback: bool = False
     sources: list[LayerSource] = field(default_factory=list)
@@ -274,7 +286,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
     if not formats:
         raise NoFormatTicked()
     planned_folder, publication = plan_catalogue(project, folder, copies={})
-    job = ExportJob(planned_folder, publication.children_folder, formats, fallback, transform_context=QgsCoordinateTransformContext(project.transformContext()))
+    job = ExportJob(planned_folder, publication.layer_folders, formats, fallback, transform_context=QgsCoordinateTransformContext(project.transformContext()))
     if publication.refusal is not None:
         return job
     previous = previous_copies(publication.root_file_name, publication.children_folder, lambda name: _read_inside(job.folder, name))
@@ -295,7 +307,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
         processing = copy_processing(layer, request.hidden_fields, parent_order)
         earlier = previous.get(request.layer_id, {})
         extensions = [COG_EXTENSION] if raster else [format_.extension for format_ in formats if format_.id != PMTILES or layer.isSpatial()]
-        expected = [copy_path(job.children_folder, request.layer_id, extension) for extension in extensions]
+        expected = [copy_path(job.layer_folders[request.layer_id], request.layer_id, extension) for extension in extensions]
         kept = unchanged_copies(earlier, expected, last_edit, processing, lambda path: _size_inside(job.folder, path))
         if kept is not None:
             job.kept[request.layer_id] = kept
@@ -317,6 +329,13 @@ def finish_export(project: Any, job: ExportJob, copies: Copies) -> Publication:
         QgsMessageLog.logMessage(f'{project.baseName()}: the data of {layer.name() if layer is not None else layer_id} could not be copied: {reason}', LOG_TAG, _level('Warning'))
     placed = {**job.kept, **place_copies(copies, job.folder)}
     publication = write_catalogue(project, job.folder, copies=placed, copy_failures=set(copies.failed), unchanged=set(job.kept) | copies.unchanged, row_counts=job.row_counts)[1]
+    # A failed copy leaves its layer's folder empty where nothing else was in it.
+    for layer_id in copies.failed:
+        if layer_id in job.layer_folders:
+            try:
+                os.rmdir(_path_inside(job.folder, job.layer_folders[layer_id]))
+            except (OSError, ValueError):
+                pass
     publication.geoparquet_fallback = job.geoparquet_fallback and any(layer_id not in job.rasters for layer_id in placed)
     return publication
 
@@ -328,7 +347,7 @@ def export_catalogue(project: Any, folder: Optional[str] = None, feedback: Any =
     or None where `feedback` was cancelled, which leaves the folder as it was.
     """
     job = prepare_export(project, folder)
-    copies = copy_layers(job.sources, job.folder, job.children_folder, job.formats, job.transform_context, feedback)
+    copies = copy_layers(job.sources, job.folder, job.layer_folders, job.formats, job.transform_context, feedback)
     if copies.cancelled:
         return job.folder, None
     return job.folder, finish_export(project, job, copies)
@@ -552,7 +571,7 @@ class QuacDesktop:
                 if read_mode(saved) != EXPORT:
                     return write_catalogue(saved)[1]
                 job = prepare_export(saved)
-                upload = pending_upload(saved, job.folder, *catalogue_names(file_name))
+                upload = pending_upload(saved, job.folder, *catalogue_names(file_name, exported=True))
                 if not job.sources:
                     return finish_export(saved, job, Copies())
             return None
@@ -659,7 +678,7 @@ class ExportTask(QgsTask):
         super().cancel()
 
     def run(self) -> bool:
-        self.copies = copy_layers(self.job.sources, self.job.folder, self.job.children_folder, self.job.formats, self.job.transform_context, self.feedback)
+        self.copies = copy_layers(self.job.sources, self.job.folder, self.job.layer_folders, self.job.formats, self.job.transform_context, self.feedback)
         return not self.copies.cancelled
 
     def finished(self, result: bool) -> None:
@@ -722,6 +741,8 @@ NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 NOT_PORTOLAN_NOTE = "Not a Portolan catalogue: Portolan needs GeoParquet for each vector layer's data."
 NOT_PORTOLAN_HERE_NOTE = "Not a Portolan catalogue: this version of QGIS can't write GeoParquet, which Portolan needs for each vector layer's data."
+PORTOLAN_NOTE = 'QUAC exports a Portolan catalogue.'
+NOT_PORTOLAN_YET_NOTE = "Not a Portolan catalogue until the project's metadata has what Portolan needs:"
 
 PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
 STAC_ADDRESS = 'https://stacspec.org/'
@@ -797,23 +818,19 @@ def metadata_gaps(project: Any) -> list[str]:
     return portolan_gaps(_contacts(project_metadata), layers, author=project_metadata.author() or '', project_links=_links(project_metadata))
 
 
-def last_change(folder: str, root_file_name: str, exported: bool) -> Optional[str]:
+def last_change(folder: str, root_file_name: str) -> Optional[str]:
     """
     When the catalogue in `folder` last changed, in local time, such as
-    `today at 2:05 pm` or `27 Nov 2026 at 2:05 am`: its root document's last
-    change, where the folder holds it, and for an export, where the folder
-    also holds a copy under `<project>.stac/data/`. None otherwise.
+    `today at 2:05 pm` or `27 Nov 2026 at 2:05 am`: the last change of its
+    root document, at `root_file_name`, a path relative to `folder` joined by
+    `/`, where the folder holds it. None otherwise.
     """
     if not folder:
         return None
-    root = os.path.join(folder, root_file_name)
+    root = os.path.join(folder, *root_file_name.split('/'))
     try:
         if not os.path.isfile(root):
             return None
-        if exported:
-            with os.scandir(os.path.join(folder, root_file_name[:-len('.json')], COPIES_FOLDER)) as entries:
-                if not any(entry.is_file() for entry in entries):
-                    return None
         when = datetime.fromtimestamp(os.path.getmtime(root))
     except OSError:
         return None
@@ -889,7 +906,7 @@ class SettingsPage(QgsOptionsPageWidget):
         project = QgsProject.instance()
         self._saved_as_file = saved_as_file(project)
         write_on_save, setting = read_settings(project)
-        root_file_name, children_folder = catalogue_names(project.fileName() or 'project.qgz')
+        self._project_file_name = project.fileName() or 'project.qgz'
         palette = self.palette()
         window = palette.color(QPalette.ColorRole.Window)
         text = palette.color(QPalette.ColorRole.WindowText)
@@ -995,7 +1012,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self.format_note = QLabel()
         self.format_note.setWordWrap(True)
         self.format_note.setOpenExternalLinks(True)
-        # What the project's metadata lacks for Portolan, where GeoParquet is ticked.
+        # Whether the export is a Portolan catalogue, or what the project's metadata lacks for one, where GeoParquet is ticked.
         self.portolan_note = QLabel()
         self.portolan_note.setTextFormat(Qt.TextFormat.RichText)
         self.portolan_note.setWordWrap(True)
@@ -1006,6 +1023,7 @@ class SettingsPage(QgsOptionsPageWidget):
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
         format_choice.addWidget(self.format_note)
+        format_choice.addWidget(self.portolan_note)
 
         upload_on, _found = project.readBoolEntry(SETTINGS_SCOPE, UPLOAD_KEY, False)
         self.upload = QCheckBox('Upload to an S3 bucket after each export')
@@ -1036,8 +1054,6 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
-        # A row of its own, so the form gives the note the height its lines wrap to.
-        export_form.addRow('', self.portolan_note)
         export_form.addRow(self.upload)
         export_form.addRow(self.upload_settings)
 
@@ -1056,8 +1072,8 @@ class SettingsPage(QgsOptionsPageWidget):
         self.folder = QgsFileWidget()
         self.folder.setStorageMode(getattr(QgsFileWidget, 'GetDirectory', None) or QgsFileWidget.StorageMode.GetDirectory)
         self.folder.setDialogTitle('Folder for the STAC catalogue')
-        catalogue = f'{root_file_name}, with the other documents in {children_folder}/' if self._saved_as_file else UNSAVED_CATALOGUE
-        self.root_file = self._label(escape(catalogue), muted=True)
+        # Its text follows the way chosen (`_show_catalogue`).
+        self.root_file = self._label('', muted=True)
         self.where_box = QGroupBox('Where')
         where_form = QFormLayout(self.where_box)
         where_form.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
@@ -1119,7 +1135,6 @@ class SettingsPage(QgsOptionsPageWidget):
         self.status_panel.setVisible(self._saved_as_file)
         self.not_saved.setVisible(not self._saved_as_file)
 
-        self._root_file_name = root_file_name
         self.link.toggled.connect(self._enable_options)
         self.upload.toggled.connect(self._enable_options)
         self.write_on_save.toggled.connect(self._show_status)
@@ -1176,7 +1191,24 @@ class SettingsPage(QgsOptionsPageWidget):
         for control in self._upload_fields:
             control.setEnabled(not linking and self.upload.isChecked())
         self._show_format_note()
+        self._show_catalogue()
         self._show_status()
+
+    def _root_file_name(self) -> str:
+        """The root document's path in the folder, for the way chosen (`catalogue_names`)."""
+        return catalogue_names(self._project_file_name, exported=self.export.isChecked())[0]
+
+    def _show_catalogue(self) -> None:
+        """Names the catalogue's root document and where the other documents go, for the way chosen, and the viewer's address with it."""
+        root_file_name, children_folder = catalogue_names(self._project_file_name, exported=self.export.isChecked())
+        if not self._saved_as_file:
+            catalogue = UNSAVED_CATALOGUE
+        elif self.export.isChecked():
+            catalogue = f'{root_file_name}, with a folder for each layer beside it'
+        else:
+            catalogue = f'{root_file_name}, with the other documents in {children_folder}/'
+        self.root_file.setText(escape(catalogue))
+        self._show_viewer()
 
     def _show_status(self, *_args: Any) -> None:
         """The status line, as the page's choices stand (`status_text`), and the Open folder button, on where the folder exists."""
@@ -1185,7 +1217,7 @@ class SettingsPage(QgsOptionsPageWidget):
         exporting = self.export.isChecked()
         folder = self.folder.filePath()
         bucket = self.bucket.text().strip() if exporting and self.upload.isChecked() else None
-        lead, rest = status_text(exporting, self.write_on_save.isChecked(), bucket, last_change(folder, self._root_file_name, exporting))
+        lead, rest = status_text(exporting, self.write_on_save.isChecked(), bucket, last_change(folder, self._root_file_name()))
         self.status.setText(f'<b>{escape(lead)}</b> <span style="color: {self._muted_colour.name()}">{escape(rest)}</span>')
         self.open_folder.setEnabled(bool(folder) and os.path.isdir(folder))
 
@@ -1194,7 +1226,7 @@ class SettingsPage(QgsOptionsPageWidget):
 
     def catalogue_address(self) -> Optional[str]:
         """The catalogue's address on the web, from the web address as typed (`viewers.catalogue_address`), or None."""
-        return catalogue_address(self.web_address.text(), self._root_file_name)
+        return catalogue_address(self.web_address.text(), self._root_file_name())
 
     def viewer_link(self, viewer: Viewer) -> Optional[str]:
         """The link that opens the catalogue in `viewer`, or None without a web address."""
@@ -1261,8 +1293,8 @@ class SettingsPage(QgsOptionsPageWidget):
         Says what the ticked formats leave out, while exporting: no format at
         all, no format for the vector layers' data, or no GeoParquet, which
         Portolan needs for each vector layer's data, linked to Portolan's site.
-        Where GeoParquet is ticked, the note under it says what the project's
-        metadata lacks for Portolan (`_show_portolan_note`).
+        Where GeoParquet is ticked, the note under it says whether the export
+        is a Portolan catalogue (`_show_portolan_note`).
         """
         sentences = []
         data_ticked = any(box.isChecked() for format_id, box in self._format_boxes.items() if format_id != CSV)
@@ -1278,17 +1310,18 @@ class SettingsPage(QgsOptionsPageWidget):
 
     def _show_portolan_note(self) -> None:
         """
-        Says what the project's metadata lacks for Portolan, each on a line of
-        its own, linked to Portolan's site: only while exporting with
-        GeoParquet ticked, since without it the line above says the export is
-        not a Portolan catalogue.
+        Says the export is a Portolan catalogue where `declares_portolan` says
+        so, or else that it is not one until the project's metadata has what
+        Portolan needs, with what it lacks each on a line of its own; linked
+        to Portolan's site. Only while exporting with GeoParquet ticked, since
+        without it the line above says the export is not a Portolan catalogue.
         """
-        gaps = self._portolan_gaps
-        lines = [escape(gap, quote=False) for gap in gaps]
-        if lines:
-            lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
+        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps)
+        lines = [PORTOLAN_NOTE] if declared else [NOT_PORTOLAN_YET_NOTE, *self._portolan_gaps]
+        lines = [escape(line, quote=False) for line in lines]
+        lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
         self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
-        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(gaps))
+        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked())
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
         """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""

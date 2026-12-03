@@ -16,15 +16,34 @@ the chosen folder, the files to remove, and what was left out and why.
 The catalogue is the project file's (`generate_stac_catalogue`), with what
 QGIS gives for each column (`with_field_type`) and the layer's primary key
 (`primary_key_of`), and less the names QGIS Server would give a layer. It
-is written as separate documents (`split_catalogue`): the root Catalog as
-`<project>.stac.json` in the chosen folder, every other document under
-`<project>.stac/`, and each layer's style as
-`<project>.stac/styles/<the Collection's file name stem>.qml`, with the
-`quac:categorised_field` that style has in the project file. A Collection
-made from QGIS's per-shape layers over one file has each layer's current
-style, as `<stem>.<shape>.qml`, each asset carrying its layer's shape as
-`quac:geometry_filter`. The logo files the project's `quac_logo` and
-`quac_logo_dark` variables name are copied into `<project>.stac/` as
+is written as separate documents (`split_catalogue`), in one of two layouts
+(`catalogue_names`):
+
+- Linked, the root Catalog is `<project>.stac.json` in the chosen folder and
+  every other document is under `<project>.stac/`, laid out by kind. Each
+  layer's style is `<project>.stac/styles/<stem>.qml`, `<stem>` being the
+  Collection's file name less `.json`, and the logo files are copied into
+  `<project>.stac/`.
+- Exported, the folder `<project>.stac/` is a Portolan catalogue (Portolan's
+  core.md § Catalogs, § Collections, § Single-File Collections and § Nested
+  Catalogs, Flat Collections): the root Catalog is
+  `<project>.stac/catalog.json` (PORTO-CORE-001, PORTO-CORE-013), a QGIS
+  group is a nested Catalog in a folder of its own, and each layer's
+  Collection is the `collection.json` (PORTO-CORE-015) of a folder of its own
+  named by its id, `<stem>`, holding the layer's copies, its thumbnail and,
+  in `styles/`, its style, `<stem>.qml` (`export_layer_folders`). The logo
+  files are copied into `<project>.stac/_assets/`, where Portolan's core.md
+  § Catalog Logo keeps a catalogue's logo. Each Catalog and Collection has a
+  README.md and an AGENTS.md beside it, which it links
+  (`readme.place_documentation`). Where `portolan.declares_portolan` says,
+  each Catalog and Collection lists Portolan's schema in its
+  `stac_extensions` (PORTO-CORE-006).
+
+Each style asset carries the `quac:categorised_field` that style has in the
+project file. A Collection made from QGIS's per-shape layers over one file has
+each layer's current style, as `<stem>.<shape>.qml`, each asset carrying its
+layer's shape as `quac:geometry_filter`. The logo files are the ones the
+project's `quac_logo` and `quac_logo_dark` variables name, copied as
 `logo.<extension>` and `logo-dark.<extension>`, which the top-level Catalog's
 `icon` links point at. The layers left out, as the rules below say, are listed
 on the top-level Catalog as `quac:left_out`, each with the id its Collection
@@ -92,15 +111,16 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
-from .portolan import is_mirror, source_page, source_page_link, with_one_host_last
+from .portolan import PORTOLAN_SCHEMA_URL, declares_portolan, is_mirror, source_page, source_page_link, with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
-from .quac_server.generate.split_catalogue import _safe_name, split_catalogue
-from .quac_server.generate.stac_catalogue import LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
+from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, FolderNames, _is_path_href, _resolve_path, _safe_name, split_catalogue
+from .quac_server.generate.stac_catalogue import _layer_crs_field, LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
 from .quac_server.model.stac_href import encode_asset_path
+from .quac_server.model.stac_projection import PROJ_CODE
 from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD, TABLE_ROW_COUNT_FIELD
 from .quac_server.model.stac_styles import DEFAULT_STYLE_ROLE, style_asset_key
 from .quac_server.model.stac_wms import WEB_MAP_LINKS_EXTENSION
@@ -109,7 +129,8 @@ from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
-from .thumbnails import THUMBNAIL_ROLE, THUMBNAILS_FOLDER, draws_thumbnail, place_thumbnail
+from .readme import AGENTS_REL, README_REL, place_documentation
+from .thumbnails import THUMBNAIL_FILE_NAME, THUMBNAIL_ROLE, draws_thumbnail, place_thumbnail
 
 # Where the project keeps the settings (`QgsProject.writeEntry`): on or off, and the folder relative to the project file.
 SETTINGS_SCOPE = 'quac'
@@ -122,8 +143,8 @@ LINK = 'link'
 EXPORT = 'export'
 FORMATS_KEY = 'catalogue/formats'
 
-# The folder under the documents' folder that holds the copies.
-COPIES_FOLDER = 'data'
+# The root Catalog's file name in an export's folder, which Portolan names (PORTO-CORE-001).
+EXPORT_ROOT_FILE_NAME = 'catalog.json'
 
 # The File extension's checksum of a file, as a multihash in hex.
 FILE_CHECKSUM_FIELD = 'file:checksum'
@@ -296,11 +317,12 @@ class DroppedFolder:
 
 @dataclass
 class Publication:
+    # The root document's path relative to the chosen folder, joined by `/`, and the folder holding every other document (`catalogue_names`).
     root_file_name: str
     children_folder: str
     # Each file's path relative to the chosen folder, joined by `/`, and its bytes, in the order to write them: the root last.
     files: list[tuple[str, bytes]] = field(default_factory=list)
-    # Files the previous catalogue linked under `children_folder` that this one does not.
+    # Files under `children_folder` that the previous catalogue linked, or the other way of publishing's catalogue in the folder did, with that catalogue's root, and that this one does not write.
     removals: list[str] = field(default_factory=list)
     left_out: list[LeftOutLayer] = field(default_factory=list)
     dropped_choices: list[DroppedChoices] = field(default_factory=list)
@@ -325,6 +347,8 @@ class Publication:
     refusal: Optional[str] = None
     # How many layers the catalogue holds.
     layer_count: int = 0
+    # In an export, the folder of each layer's Collection, by its id, relative to the chosen folder, joined by `/`, where its copies go (`copy_path`).
+    layer_folders: dict[str, str] = field(default_factory=dict)
 
     def warnings(self) -> list[str]:
         """A sentence for each thing left out, for the log."""
@@ -350,16 +374,45 @@ class Publication:
         return sentences
 
 
-def catalogue_names(project_file_name: str) -> tuple[str, str]:
+def catalogue_names(project_file_name: str, exported: bool = False) -> tuple[str, str]:
     """
-    The root document's file name and the folder beside it holding every other
-    document, from the project file's name: `Parks.qgz` gives
-    `Parks.stac.json` and `Parks.stac`. A character no file name may hold on
-    some system becomes `_`.
+    The root document's path relative to the chosen folder, joined by `/`, and
+    the folder holding every other document, from the project file's name. A
+    linked catalogue's root sits beside that folder: `Parks.qgz` gives
+    `Parks.stac.json` and `Parks.stac`. An export's sits inside it, as the
+    root of the Portolan catalogue the folder is: `Parks.stac/catalog.json`
+    and `Parks.stac`. A character no file name may hold on some system
+    becomes `_`.
     """
     base = re.split(r'[\\/]', project_file_name)[-1]
     stem = _safe_name(re.sub(r'\.(qgs|qgz)\Z', '', base, flags=re.IGNORECASE))
+    if exported:
+        return f'{stem}.stac/{EXPORT_ROOT_FILE_NAME}', f'{stem}.stac'
     return f'{stem}.stac.json', f'{stem}.stac'
+
+
+def export_layer_folders(project_file_name: str, project_bytes: bytes) -> dict[str, str]:
+    """
+    The folder of each layer's Collection in an export of the saved project,
+    by layer id, relative to the chosen folder and joined by `/`, as
+    `plan_publication` lays the export out: a QGIS group's folder holds the
+    folders of its layers. Each of QGIS's per-shape layers over one file has
+    the folder of the Collection they make.
+    """
+    project = parse_qgs_xml(read_project_xml(project_file_name, project_bytes))
+    _root, children_folder = catalogue_names(project_file_name, exported=True)
+    folders = _collection_folders(generate_stac_catalogue(project), children_folder)
+    siblings = find_geometry_siblings(project)
+    return {layer.id: folders[sibling_collection_id(siblings, layer.id)] for layer in project.layers if sibling_collection_id(siblings, layer.id) in folders}
+
+
+def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
+    """The folder of each Collection, by its id, where an export writes `catalogue`: `children_folder` laid out as Portolan lays a catalogue out, each child's folder name added to `child_folders`."""
+    return {
+        entry['document']['id']: posixpath.dirname(f'{children_folder}/{entry["path"]}')
+        for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN, child_folders)
+        if entry['document'].get('type') == 'Collection'
+    }
 
 
 def chosen_folder(project_folder: str, setting: str, path: Any = os.path) -> str:
@@ -406,6 +459,8 @@ def plan_publication(
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
     updated_at: Optional[str] = None,
     thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
+    geoparquet: bool = False,
+    portolan_gaps: Optional[list[str]] = None,
 ) -> Publication:
     """
     What to write into `folder`, the chosen folder, for a saved project.
@@ -424,9 +479,11 @@ def plan_publication(
 
     With `copies`, an export: every vector layer QGIS opened, and every
     raster layer other than a WMS, WMTS or XYZ layer, wherever its data is, is
-    published from the copies of its data an export made under
-    `<project>.stac/data/`, by layer id, the first in each list the layer's
-    data and any others copies in other formats. Every such layer is named in
+    published from the copies of its data an export made in its Collection's
+    folder (`layer_folders`, `copy_path`), by layer id, the first in each list
+    the layer's data and any others copies in other formats. An export is
+    written in Portolan's layout, as `catalogue_names` says, and each Catalog
+    and Collection is placed as the module's description says. Every such layer is named in
     `to_copy`; one with no copy is left out, for its copy failing where its
     id is in `copy_failures`. A copied layer is read-only, and the fields
     QGIS Server excludes are left out of it, with whatever uses them. A layer
@@ -436,7 +493,8 @@ def plan_publication(
 
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
-    variables name, which are copied into the documents' folder.
+    variables name, which are copied into the documents' folder, or for an
+    export into its `_assets` folder.
 
     Each Catalog and Collection carries `updated`, `updated_at` or else the
     time now, as RFC 3339 in UTC, where it is new or says anything other than
@@ -446,12 +504,24 @@ def plan_publication(
     `thumbnail` gives the PNG of a Collection's layers by their ids, or None
     where it cannot draw them (`thumbnails.render_thumbnail`). In an export,
     each copied Collection that `thumbnails.draws_thumbnail` names is given
-    it, as `<project>.stac/thumbnails/<the Collection's file name stem>.png`.
+    it, as `thumbnail.png` in the Collection's folder.
+
+    `geoparquet` says GeoParquet is ticked and this QGIS writes it, and
+    `portolan_gaps` is what the project's metadata lacks for Portolan
+    (`portolan.portolan_gaps`), None where it was not read. Where
+    `portolan.declares_portolan` takes them as a Portolan catalogue, every
+    Catalog and Collection lists `PORTOLAN_SCHEMA_URL` in its `stac_extensions`.
+
+    `removals` names the files under `children_folder` the previous
+    catalogue linked that this one does not write. Where the chosen folder
+    also holds the other way of publishing's root, an export's while linking
+    or a linked catalogue's while exporting, and it is a QUAC Catalog, that
+    root and the files it links are among them.
 
     Where the chosen folder already holds a root document of that name that is
     not a QUAC Catalog, nothing is written and `refusal` says why.
     """
-    root_file_name, children_folder = catalogue_names(project_file_name)
+    root_file_name, children_folder = catalogue_names(project_file_name, exported=copies is not None)
     publication = Publication(root_file_name, children_folder)
     previous_root = read_existing(root_file_name)
     previous: Optional[dict[str, Any]] = None
@@ -472,6 +542,11 @@ def plan_publication(
     folder = path.normpath(folder)
 
     publication.exported = copies is not None
+    # Each group's and layer's folder in an export is decided here, once, from every layer before any is left out, and the
+    # export's split below takes each as given, so the copies and the documents are in the same folder whatever is left out.
+    child_folders = FolderNames()
+    if publication.exported:
+        publication.layer_folders = _collection_folders(catalogue, children_folder, child_folders)
 
     left_out_ids: set[str] = set()
     copied_hidden: dict[str, set[str]] = {}
@@ -491,7 +566,7 @@ def plan_publication(
             if not copied:
                 reason = COPY_FAILED if copy_failures and collection['id'] in copy_failures else NOT_COPIED
             else:
-                _place_copy(collection, copied)
+                _place_copy(collection, copied, layer.type == 'vector' and layer.wkb_type != 'NoGeometry')
                 if row_counts and collection['id'] in row_counts:
                     _place_row_count(collection, row_counts[collection['id']])
                 copied_hidden[collection['id']] = _hidden_fields_of(layer)
@@ -567,18 +642,23 @@ def plan_publication(
         if project_href is not None:
             collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
-    logo_files = _place_logos(catalogue, project_folder, children_folder, path, read_file or read_file_bytes, publication)
+    logo_folder = f'{children_folder}/{PORTOLAN_ASSETS_FOLDER}' if publication.exported else children_folder
+    logo_files = _place_logos(catalogue, project_folder, logo_folder, path, read_file or read_file_bytes, publication)
     tables = {layer.id for layer in project.layers if layer.type == 'vector' and layer.wkb_type == 'NoGeometry'}
     _place_table_areas(catalogue, tables)
     _refit_extent(catalogue)
     _place_table_areas(catalogue, tables, catalogue.get('extent', {}).get('spatial', {}).get('bbox', [None])[0])
     _declare_quac_again(catalogue)
 
-    documents = split_catalogue(catalogue, root_file_name, children_folder)
+    if publication.exported:
+        _rebase_hrefs(catalogue, children_folder)
+        documents = [{'path': f'{children_folder}/{entry["path"]}', 'document': entry['document']} for entry in split_catalogue(catalogue, EXPORT_ROOT_FILE_NAME, '', PORTOLAN, child_folders)]
+    else:
+        documents = split_catalogue(catalogue, root_file_name, children_folder)
     style_folders = [path.normpath(project_folder), folder]
-    style_names: set[str] = set()
+    # The style file names taken, in lower case, by folder.
+    style_names: dict[str, set[str]] = {}
     style_files: list[tuple[str, bytes]] = []
-    thumbnail_names: set[str] = set()
     thumbnail_files: list[tuple[str, bytes]] = []
     siblings_by_id = find_geometry_siblings(project)
     for entry in documents:
@@ -588,11 +668,14 @@ def plan_publication(
         # A Collection made from per-shape layers draws each shape with its own layer's style.
         siblings = siblings_by_id.get(document['id'])
         parts = [(layer.id, shape) for layer, shape in zip(siblings, read_sibling_shapes(siblings))] if siblings else [(document['id'], None)]
-        stem = posixpath.basename(entry['path'])[:-len('.json')]
+        # An export's Collection is the `collection.json` of a folder of its own, and its files go in that folder.
+        document_folder = posixpath.dirname(entry['path'])
+        stem = posixpath.basename(document_folder) if publication.exported else posixpath.basename(entry['path'])[:-len('.json')]
+        styles_folder = f'{document_folder}/styles' if publication.exported else f'{children_folder}/styles'
         if thumbnail is not None and copies and copies.get(document['id']) and draws_thumbnail([layers_by_id.get(layer_id) for layer_id, _shape in parts]):
             png = thumbnail([layer_id for layer_id, _shape in parts])
             if png is not None:
-                thumbnail_path = f'{children_folder}/{THUMBNAILS_FOLDER}/{_unclaimed(stem, ".png", thumbnail_names)}'
+                thumbnail_path = f'{document_folder}/{THUMBNAIL_FILE_NAME}'
                 place_thumbnail(document, entry['path'], thumbnail_path, png)
                 thumbnail_files.append((thumbnail_path, png))
         layer_styles = [styles.get(layer_id) for layer_id, _shape in parts]
@@ -606,7 +689,7 @@ def plan_publication(
         for (layer_id, shape), style in zip(parts, layer_styles):
             if style is None:
                 continue
-            style_path = f'{children_folder}/styles/{_unclaimed(f"{stem}.{shape}" if shape else stem, ".qml", style_names)}'
+            style_path = f'{styles_folder}/{_unclaimed(f"{stem}.{shape}" if shape else stem, ".qml", style_names.setdefault(styles_folder, set()))}'
             asset: dict[str, Any] = {
                 'href': encode_asset_path(posixpath.relpath(style_path, posixpath.dirname(entry['path']))),
                 'type': QML_STYLE_MEDIA_TYPE,
@@ -621,15 +704,25 @@ def plan_publication(
             assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
             style_files.append((style_path, style.qml))
 
+    documentation_files = place_documentation(documents, layers_by_id, lambda collection_id, file_name: copy_crs(layers_by_id.get(collection_id), file_name)) if publication.exported else []
+    if declares_portolan(publication.exported, geoparquet, portolan_gaps):
+        for entry in documents:
+            entry['document']['stac_extensions'] = [*entry['document'].get('stac_extensions', []), PORTOLAN_SCHEMA_URL]
+
     stamp = updated_at or datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     for entry in documents:
         _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
-    publication.files = [*logo_files, *style_files, *thumbnail_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
-    if previous is not None:
-        written = {name.lower() for name, _data in publication.files} | copy_paths
-        linked = _previously_linked(root_file_name, previous, children_folder, read_existing)
-        publication.removals = sorted(name for name in linked if name.lower() not in written)
+    publication.files = [*logo_files, *style_files, *thumbnail_files, *documentation_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
+    linked = _previously_linked(root_file_name, previous, children_folder, read_existing) if previous is not None else set()
+    # Linking and exporting name their roots apart, so a switch from one to the other removes the other's catalogue.
+    other_root_file_name, _children_folder = catalogue_names(project_file_name, exported=not publication.exported)
+    other_root = read_existing(other_root_file_name)
+    other = _json_object(other_root) if other_root is not None else None
+    if other is not None and _is_quac_catalog(other):
+        linked |= {other_root_file_name, *_previously_linked(other_root_file_name, other, children_folder, read_existing)}
+    written = {name.lower() for name, _data in publication.files} | copy_paths
+    publication.removals = sorted(name for name in linked if name.lower() not in written)
     return publication
 
 
@@ -842,10 +935,11 @@ _WHAT_A_COPY_HOLDS = ('processing:version', 'processing:lineage')
 
 def previous_copies(root_file_name: str, children_folder: str, read_existing: Callable[[str], Optional[bytes]]) -> dict[str, dict[str, dict[str, Any]]]:
     """
-    The copies the catalogue already in the chosen folder names, by layer id:
-    each Collection's assets whose file is under `<project>.stac/data/`, by
-    that file's path from the chosen folder. Nothing where the folder holds no
-    QUAC catalogue of that name.
+    The copies the export already in the chosen folder names, by layer id:
+    each Collection's assets with the `data`, `visual` or `table` role whose
+    file is under `children_folder`, by that file's path from the chosen
+    folder. Nothing where the folder holds no QUAC catalogue at
+    `root_file_name`.
     """
     data = read_existing(root_file_name)
     root = _json_object(data) if data is not None else None
@@ -857,8 +951,10 @@ def previous_copies(root_file_name: str, children_folder: str, read_existing: Ca
             continue
         copies = {}
         for asset in document['assets'].values():
-            target = _resolve_inside(asset.get('href'), document_path, children_folder) if isinstance(asset, dict) else None
-            if target is not None and target.startswith(f'{children_folder}/{COPIES_FOLDER}/'):
+            if not isinstance(asset, dict) or not any(role in (asset.get('roles') or []) for role in _COPY_ROLES):
+                continue
+            target = _resolve_inside(asset.get('href'), document_path, children_folder)
+            if target is not None:
                 copies[target] = asset
         if copies:
             found[str(document.get('id'))] = copies
@@ -912,6 +1008,9 @@ def _gdal_release(software: Any) -> Optional[str]:
     return '.'.join(version.split('.')[:2]) if isinstance(version, str) else None
 
 
+# The roles of a copy's asset (`_place_copy`), by which an export finds its earlier copies.
+_COPY_ROLES = ('data', 'visual', 'table')
+
 # PMTiles, per Portolan's media-type registry, as `PMTILES_MEDIA_TYPE` in the JavaScript's `stacPmtiles.ts` names it.
 PMTILES_MEDIA_TYPE = 'application/vnd.pmtiles'
 
@@ -921,12 +1020,22 @@ def copy_layer_name(layer_id: str) -> str:
     return _safe_name(layer_id)
 
 
-def copy_path(children_folder: str, layer_id: str, extension: str) -> str:
-    """Where a layer's copied data goes, relative to the chosen folder: `<project>.stac/data/<layer id>.<extension>`."""
-    return f'{children_folder}/{COPIES_FOLDER}/{_safe_name(layer_id)}.{extension}'
+def copy_path(layer_folder: str, layer_id: str, extension: str) -> str:
+    """
+    Where a layer's copied data goes, relative to the chosen folder: its
+    Collection's folder (`Publication.layer_folders`) and `<layer id>.<extension>`,
+    with a character no file name may hold as `_`.
+    """
+    return f'{layer_folder}/{_safe_name(layer_id)}.{extension}'
 
 
-def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
+# The geometry column of a GeoParquet copy, which `copy_data` names in GDAL's layer creation options (`GEOMETRY_NAME`, whose
+# default it is) and the copy's asset declares as `table:primary_geometry` (`_place_copy`).
+GEOPARQUET_GEOMETRY_COLUMN = 'geometry'
+TABLE_PRIMARY_GEOMETRY_FIELD = 'table:primary_geometry'
+
+
+def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geometry: bool) -> None:
     """
     Points a Collection's data asset, keyed `data`, at the first copy of its
     data, and adds each other copy as an asset keyed by its format's id, such
@@ -936,10 +1045,12 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
     asset keyed `pmtiles` with the `visual` role, which gives its size and
     checksum. A CSV copy, a table for spreadsheets holding a point layer's X
     and Y and no other geometry, is never the layer's data: it is keyed `csv`
-    with the `table` role, as QUAC's file formats name a CSV. Makes the layer
-    read-only, since an edit to a copy is lost at the next export, and leaves
-    out the fields that name where the layer's own data comes from, as the
-    copy is the data.
+    with the `table` role, as QUAC's file formats name a CSV. Where the layer
+    `has_geometry`, a GeoParquet copy's asset names its geometry column as the
+    Table extension's `table:primary_geometry`. Makes the layer read-only,
+    since an edit to a copy is lost at the next export, and leaves out the
+    fields that name where the layer's own data comes from, as the copy is the
+    data.
     """
     assets = {key: value for key, value in (collection.get('assets') or {}).items() if key != 'data'}
     data_copies = [copy for copy in copied if not copy.path.lower().endswith(('.pmtiles', '.csv'))]
@@ -954,6 +1065,8 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
         if copy.updated:
             asset['updated'] = copy.updated
         asset.update(copy.processing or {})
+        if has_geometry and copy.path.lower().endswith('.parquet'):
+            asset[TABLE_PRIMARY_GEOMETRY_FIELD] = GEOPARQUET_GEOMETRY_COLUMN
         if tiles:
             assets['pmtiles'] = asset
             collection['links'] = [*collection.get('links', []), {'rel': 'pmtiles', 'href': href, 'type': PMTILES_MEDIA_TYPE, 'pmtiles:layers': [copy_layer_name(collection['id'])]}]
@@ -971,6 +1084,8 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
         wanted.append(WEB_MAP_LINKS_EXTENSION)
     if any(copy.processing for copy in copied):
         wanted.append(PROCESSING_EXTENSION)
+    if any(TABLE_PRIMARY_GEOMETRY_FIELD in asset for asset in assets.values()):
+        wanted.append(TABLE_EXTENSION)
     for extension in wanted:
         if extension not in extensions:
             extensions.append(extension)
@@ -982,6 +1097,28 @@ def _place_row_count(collection: dict[str, Any], count: int) -> None:
     extensions = collection.setdefault('stac_extensions', [])
     if TABLE_EXTENSION not in extensions:
         extensions.append(TABLE_EXTENSION)
+
+
+# The coordinate systems `copy_data` writes a vector layer's copies in: WGS84, and Web Mercator for PMTiles, as tiles are.
+COPY_CRS = 'EPSG:4326'
+PMTILES_CRS = 'EPSG:3857'
+
+
+def copy_crs(layer: Optional[LayerEntry], file_name: str) -> Optional[str]:
+    """
+    The coordinate system of a layer's copy, by the copy's file name: a
+    vector layer's `COPY_CRS`, or `PMTILES_CRS` for its PMTiles copy, and a
+    raster layer's its own, as QGIS holds it. None for a table with no
+    geometry, and for a raster layer whose coordinate system has no
+    authority code.
+    """
+    if layer is None:
+        return None
+    if layer.type == 'raster':
+        return _layer_crs_field(layer).get(PROJ_CODE)
+    if layer.type != 'vector' or layer.wkb_type == 'NoGeometry':
+        return None
+    return PMTILES_CRS if file_name.lower().endswith('.pmtiles') else COPY_CRS
 
 
 def _format_id(file_path: str) -> str:
@@ -1322,14 +1459,15 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
     The files under `children_folder` the previous catalogue linked: each
     document a `child` link names, from the root down, each style asset,
     thumbnail and copied data, PMTiles and CSV asset of a Collection among
-    them, and each logo copy an `icon` link names.
+    them, each logo copy an `icon` link names, and each README.md and
+    AGENTS.md a document links.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
         if document_path != root_file_name:
             linked.add(document_path)
         for link in (document or {}).get('links') or []:
-            if isinstance(link, dict) and link.get('rel') == 'icon':
+            if isinstance(link, dict) and link.get('rel') in _FILE_LINK_RELS:
                 target = _resolve_inside(link.get('href'), document_path, children_folder)
                 if target is not None:
                     linked.add(target)
@@ -1343,6 +1481,10 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
     return linked
 
 
+# The links naming a file the export writes: a logo, and the README.md and AGENTS.md beside each document.
+_FILE_LINK_RELS = ('icon', README_REL, AGENTS_REL)
+
+
 def _resolve_inside(href: Any, document_path: str, children_folder: str) -> Optional[str]:
     """A relative href in the document at `document_path`, as a path from the chosen folder, where it is under `children_folder`, and None otherwise."""
     if not isinstance(href, str) or not href or href[0] in '/?#' or _SCHEME.match(href) or _DRIVE.match(href):
@@ -1352,3 +1494,43 @@ def _resolve_inside(href: Any, document_path: str, children_folder: str) -> Opti
         return None
     resolved = posixpath.normpath(posixpath.join(posixpath.dirname(document_path), relative))
     return resolved if resolved.startswith(f'{children_folder}/') else None
+
+
+# The links `split_catalogue` writes from each document's own place.
+_PLACED_RELS = ('self', 'root', 'parent', 'child')
+
+
+def _rebase_hrefs(catalogue: dict[str, Any], children_folder: str) -> None:
+    """
+    Rewrites every other relative href in the catalogue, in each link and
+    asset, which names a file from the chosen folder, to name it from
+    `children_folder`, where an export's root document is: a file under that
+    folder by its path inside it, and any other through `..`.
+    """
+    for node in _nodes(catalogue):
+        for link in node.get('links') or []:
+            if isinstance(link, dict) and link.get('rel') not in _PLACED_RELS and isinstance(link.get('href'), str):
+                link['href'] = _rebased(link['href'], children_folder)
+        for asset in (node.get('assets') or {}).values():
+            if isinstance(asset, dict) and isinstance(asset.get('href'), str):
+                asset['href'] = _rebased(asset['href'], children_folder)
+
+
+def _rebased(href: str, children_folder: str) -> str:
+    """A relative href from the chosen folder as an href from `children_folder`, one folder inside it; any other href as it is."""
+    if not _is_path_href(href):
+        return href
+    cut = re.search(r'[?#]', href)
+    rest = href[cut.start():] if cut else ''
+    ups, segments = _resolve_path(href[:cut.start()] if cut else href)
+    if ups == 0 and len(segments) > 1 and unquote(segments[0]) == children_folder:
+        return './' + '/'.join(segments[1:]) + rest
+    return '../' * (ups + 1) + '/'.join(segments) + rest
+
+
+def _nodes(catalog: dict[str, Any]):
+    """The Catalog and every Catalog and Collection in it."""
+    yield catalog
+    yield from catalog.get('collections') or []
+    for child in catalog.get('catalogs') or []:
+        yield from _nodes(child)

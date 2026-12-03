@@ -81,9 +81,11 @@ def find_viewer(key: str) -> Viewer:
 
 def catalogue_address(web_address: str, root_file_name: str) -> Optional[str]:
     """
-    The catalogue's address on the web: `root_file_name` in the folder at
-    `web_address`, with or without a slash at its end. A `web_address`
-    that ends in the root's own name is the catalogue's address already.
+    The catalogue's address on the web: `root_file_name`, the root
+    document's path in the chosen folder joined by `/`, such as
+    `Parks.stac.json` or an export's `Parks.stac/catalog.json`, under the
+    folder at `web_address`, with or without a slash at its end. A
+    `web_address` that ends in that path is the catalogue's address already.
     None for anything but an http or https address with a host.
     """
     address = web_address.strip()

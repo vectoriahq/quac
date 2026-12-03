@@ -20,7 +20,30 @@ export interface SplitCatalogueOptions {
    * document.
    */
   childrenFolder?: string
+  /**
+   * How the documents are laid out. `'by-kind'`, the default, puts a
+   * Catalog's Collections in a `collections` folder beside it, each as a file
+   * named by its id, and its nested Catalogs in a `catalogs` folder, each in a
+   * folder of its own holding its `catalog.json`. `'portolan'` puts each child
+   * of a Catalog in a folder of its own beside the Catalog's document, named
+   * by its id: a Collection's holds its `collection.json` and a nested
+   * Catalog's its `catalog.json` (Portolan's core.md § Collections and
+   * § Nested Catalogs, Flat Collections).
+   */
+  layout?: SplitCatalogueLayout
+  /**
+   * In Portolan's layout, the folder name of each child it holds, taken as
+   * given; each other child is named around those names and added to it, as
+   * `splitCatalogue` says.
+   */
+  childFolders?: Map<StacCatalog | StacCollection, string>
 }
+
+/** The layouts `splitCatalogue` writes, as `SplitCatalogueOptions.layout` describes them. */
+export type SplitCatalogueLayout = 'by-kind' | 'portolan'
+
+/** The folder beside a Portolan catalogue's root `catalog.json` that holds its logo (Portolan's core.md § Catalog Logo). */
+export const PORTOLAN_ASSETS_FOLDER = '_assets'
 
 /** One document of a catalogue written as separate documents. */
 export interface CatalogueDocument {
@@ -39,12 +62,18 @@ const DEFAULT_ROOT_FILE_NAME = 'catalog.json'
  * separate documents, the root first and then each child after its parent, in
  * the order the parent's `child` links list them.
  *
- * A Catalog's Collections go in a `collections` folder beside it and its
- * nested Catalogs in a `catalogs` folder, each in a folder of its own holding
- * its `catalog.json`. The root's go in `childrenFolder`. A document's file or
- * folder name is its id, made safe as a file name on any system (`safeName`),
- * and where two in one folder would take the same name, in any case, the later
- * one is given `-2`, `-3` and so on.
+ * The documents are laid out as `layout` says. In Portolan's layout, no child
+ * takes the name of the Catalog's own document beside it, nor, beside the
+ * root, `_assets`, where Portolan keeps a catalogue's logo. The root's children
+ * go in `childrenFolder`. A document's file or folder name is its id, made safe
+ * as a file name on any system (`safeName`), and where two in one folder would
+ * take the same name, in any case, the later one is given `-2`, `-3` and so on.
+ *
+ * With `childFolders`, in Portolan's layout, a child it holds takes the name
+ * it gives, and each other child is named around those names and added to it.
+ * So a catalogue split with a `Map`, then split again with some children taken
+ * out and the same `Map`, gives each child left the folder it had: a child
+ * taken out moves no other child's folder.
  *
  * Every relative href, in each link and asset, is rewritten from the
  * document's own path. A `self`, `root` or `parent` link names that document's
@@ -55,9 +84,14 @@ const DEFAULT_ROOT_FILE_NAME = 'catalog.json'
  * and one holding only a query or a fragment are left as they are. A child that
  * no `child` link names is given one.
  *
- * Throws where `rootFileName` or `childrenFolder` is not a safe relative path.
+ * Throws where `rootFileName` or `childrenFolder` is not a safe relative path,
+ * or `layout` is not one of the two.
  */
 export function splitCatalogue(catalogue: StacCatalog, options: SplitCatalogueOptions = {}): CatalogueDocument[] {
+  const layout = options.layout ?? 'by-kind'
+  if (layout !== 'by-kind' && layout !== 'portolan') {
+    throw new Error(`The layout must be 'by-kind' or 'portolan': ${JSON.stringify(layout)}`)
+  }
   const rootFileName = options.rootFileName ?? DEFAULT_ROOT_FILE_NAME
   if (!isSafeName(rootFileName) || !/\.json$/i.test(rootFileName)) {
     throw new Error(`The root document's file name must be one safe file name ending in .json: ${JSON.stringify(rootFileName)}`)
@@ -68,7 +102,8 @@ export function splitCatalogue(catalogue: StacCatalog, options: SplitCatalogueOp
     throw new Error(`The children's folder must be a relative path of safe folder names, apart from the root document: ${JSON.stringify(options.childrenFolder)}`)
   }
 
-  const root = placeCatalog(catalogue, rootFileName, folderNames)
+  const reserved = folderNames.length === 0 ? [rootFileName, PORTOLAN_ASSETS_FOLDER] : []
+  const root = placeCatalog(catalogue, rootFileName, folderNames, layout, reserved, options.childFolders ?? new Map())
   const documents: CatalogueDocument[] = []
   writeDocuments(root, null, root, documents)
   return documents
@@ -85,9 +120,11 @@ interface Placed {
 
 /**
  * Places a Catalog at `path` and its children in `folder`, so every path is
- * known before any href is written.
+ * known before any href is written. In Portolan's layout, a child takes the
+ * name `givenNames` gives it, and no other child takes that name or one in
+ * `reserved`.
  */
-function placeCatalog(catalog: StacCatalog, path: string, folder: string[]): Placed {
+function placeCatalog(catalog: StacCatalog, path: string, folder: string[], layout: SplitCatalogueLayout, reserved: string[], givenNames: Map<StacCatalog | StacCollection, string>): Placed {
   const candidates: Array<StacCatalog | StacCollection> = [...(catalog.collections ?? []), ...(catalog.catalogs ?? [])]
   const claimed = new Set<StacCatalog | StacCollection>()
   const ordered: Array<{ node: StacCatalog | StacCollection, linkIndex: number }> = []
@@ -102,6 +139,20 @@ function placeCatalog(catalog: StacCatalog, path: string, folder: string[]): Pla
     if (!claimed.has(node)) ordered.push({ node, linkIndex: -1 })
   }
 
+  if (layout === 'portolan') {
+    // Every child's folder and the files beside them share one folder, so one set of names.
+    const taken = new Set([...reserved, ...ordered.flatMap(({ node }) => givenNames.get(node) ?? [])].map((name) => name.toLowerCase()))
+    const children = ordered.map(({ node, linkIndex }) => {
+      const name = givenNames.get(node) ?? unclaimedName(safeName(node.id), '', taken)
+      givenNames.set(node, name)
+      const childFolder = [...folder, name]
+      if (node.type === 'Collection') {
+        return { placed: { node, path: [...childFolder, 'collection.json'].join('/'), children: [] }, linkIndex }
+      }
+      return { placed: placeCatalog(node, [...childFolder, 'catalog.json'].join('/'), childFolder, layout, ['catalog.json'], givenNames), linkIndex }
+    })
+    return { node: catalog, path, children }
+  }
   const fileNames = new Set<string>()
   const folderNames = new Set<string>()
   const children = ordered.map(({ node, linkIndex }) => {
@@ -110,7 +161,7 @@ function placeCatalog(catalog: StacCatalog, path: string, folder: string[]): Pla
       return { placed: { node, path: [...folder, 'collections', fileName].join('/'), children: [] }, linkIndex }
     }
     const childFolder = [...folder, 'catalogs', unclaimedName(safeName(node.id), '', folderNames)]
-    return { placed: placeCatalog(node, [...childFolder, 'catalog.json'].join('/'), childFolder), linkIndex }
+    return { placed: placeCatalog(node, [...childFolder, 'catalog.json'].join('/'), childFolder, layout, [], givenNames), linkIndex }
   })
   return { node: catalog, path, children }
 }
