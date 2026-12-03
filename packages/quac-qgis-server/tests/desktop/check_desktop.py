@@ -511,7 +511,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
     geoparquet = 'geoparquet' in writable_formats()
     check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
     lineage = documents['Visits'][1]['assets']['data'].get('processing:lineage', '')
-    check(not geoparquet or 'its GeoParquet rows in the order of their parent features in Sites' in lineage, f"Visits's lineage says its rows follow Sites: {lineage}")
+    if geoparquet:
+        check('its GeoParquet rows in the order of their parent features in Sites' in lineage, f"Visits's lineage says its rows follow Sites: {lineage}")
+    else:
+        check('in the order of' not in lineage, f"with no GeoParquet copy, Visits's lineage says nothing of an order: {lineage}")
     check('in the order of' not in documents['Sites'][1]['assets']['data'].get('processing:lineage', ''), "Sites's lineage says nothing of an order")
     sites_copy = copies_of('Sites')[0]
     order = {}
