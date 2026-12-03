@@ -491,7 +491,7 @@ def plan_publication(
             if not copied:
                 reason = COPY_FAILED if copy_failures and collection['id'] in copy_failures else NOT_COPIED
             else:
-                _place_copy(collection, copied)
+                _place_copy(collection, copied, layer.type == 'vector' and layer.wkb_type != 'NoGeometry')
                 if row_counts and collection['id'] in row_counts:
                     _place_row_count(collection, row_counts[collection['id']])
                 copied_hidden[collection['id']] = _hidden_fields_of(layer)
@@ -926,7 +926,13 @@ def copy_path(children_folder: str, layer_id: str, extension: str) -> str:
     return f'{children_folder}/{COPIES_FOLDER}/{_safe_name(layer_id)}.{extension}'
 
 
-def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
+# The geometry column of a GeoParquet copy, which `copy_data` names in GDAL's layer creation options (`GEOMETRY_NAME`, whose
+# default it is) and the copy's asset declares as `table:primary_geometry` (`_place_copy`).
+GEOPARQUET_GEOMETRY_COLUMN = 'geometry'
+TABLE_PRIMARY_GEOMETRY_FIELD = 'table:primary_geometry'
+
+
+def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geometry: bool) -> None:
     """
     Points a Collection's data asset, keyed `data`, at the first copy of its
     data, and adds each other copy as an asset keyed by its format's id, such
@@ -936,10 +942,12 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
     asset keyed `pmtiles` with the `visual` role, which gives its size and
     checksum. A CSV copy, a table for spreadsheets holding a point layer's X
     and Y and no other geometry, is never the layer's data: it is keyed `csv`
-    with the `table` role, as QUAC's file formats name a CSV. Makes the layer
-    read-only, since an edit to a copy is lost at the next export, and leaves
-    out the fields that name where the layer's own data comes from, as the
-    copy is the data.
+    with the `table` role, as QUAC's file formats name a CSV. Where the layer
+    `has_geometry`, a GeoParquet copy's asset names its geometry column as the
+    Table extension's `table:primary_geometry`. Makes the layer read-only,
+    since an edit to a copy is lost at the next export, and leaves out the
+    fields that name where the layer's own data comes from, as the copy is the
+    data.
     """
     assets = {key: value for key, value in (collection.get('assets') or {}).items() if key != 'data'}
     data_copies = [copy for copy in copied if not copy.path.lower().endswith(('.pmtiles', '.csv'))]
@@ -954,6 +962,8 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
         if copy.updated:
             asset['updated'] = copy.updated
         asset.update(copy.processing or {})
+        if has_geometry and copy.path.lower().endswith('.parquet'):
+            asset[TABLE_PRIMARY_GEOMETRY_FIELD] = GEOPARQUET_GEOMETRY_COLUMN
         if tiles:
             assets['pmtiles'] = asset
             collection['links'] = [*collection.get('links', []), {'rel': 'pmtiles', 'href': href, 'type': PMTILES_MEDIA_TYPE, 'pmtiles:layers': [copy_layer_name(collection['id'])]}]
@@ -971,6 +981,8 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData]) -> None:
         wanted.append(WEB_MAP_LINKS_EXTENSION)
     if any(copy.processing for copy in copied):
         wanted.append(PROCESSING_EXTENSION)
+    if any(TABLE_PRIMARY_GEOMETRY_FIELD in asset for asset in assets.values()):
+        wanted.append(TABLE_EXTENSION)
     for extension in wanted:
         if extension not in extensions:
             extensions.append(extension)
