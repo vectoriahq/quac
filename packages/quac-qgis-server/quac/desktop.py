@@ -58,7 +58,7 @@ from typing import Any, Callable, Iterator, Optional, Union
 from dataclasses import dataclass, field
 
 from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsSettings, QgsTask, QgsVectorLayer
-from qgis.gui import QgsAuthConfigSelect, QgsFileWidget, QgsMessageBar, QgsMessageBarItem, QgsOptionsPageWidget, QgsOptionsWidgetFactory
+from qgis.gui import QgsAuthConfigSelect, QgsCollapsibleGroupBox, QgsFileWidget, QgsMessageBar, QgsMessageBarItem, QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
@@ -739,11 +739,13 @@ PORTOLAN_ADDRESS = 'https://portolan-sdi.org/'
 ENDPOINT_PURPOSE = 'For an S3-compatible store, such as Cloudflare R2 or MinIO, its address, such as https://storage.example.test. Empty for Amazon S3.'
 NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
-NOT_PORTOLAN_NOTE = "Not a Portolan catalogue: Portolan needs GeoParquet for each vector layer's data."
-NOT_PORTOLAN_HERE_NOTE = "Not a Portolan catalogue: this version of QGIS can't write GeoParquet, which Portolan needs for each vector layer's data."
-PORTOLAN_NOTE = 'QUAC exports a Portolan catalogue.'
-NOT_PORTOLAN_YET_NOTE = "Not a Portolan catalogue until the project's metadata has what Portolan needs:"
-NOT_PORTOLAN_PMTILES_NOTE = "Not a Portolan catalogue with PMTiles ticked: Portolan needs a MapLibre style beside each PMTiles copy, which QUAC doesn't write yet. Untick PMTiles to export a Portolan catalogue."
+PORTOLAN_MARK = '✓ Portolan catalogue'
+UPLOAD_LABEL = 'Upload to an S3 bucket after each export'
+
+
+def suggestions_title(count: int) -> str:
+    """The heading of the box of suggestions for the project's metadata, with how many it holds."""
+    return f'Help others reuse this data: {count} suggestion{"" if count == 1 else "s"}'
 
 PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
 STAC_ADDRESS = 'https://stacspec.org/'
@@ -883,16 +885,25 @@ class SettingsPage(QgsOptionsPageWidget):
       (`viewer_check.py`), and where the answer says the viewer may fail to
       open it, the page's own message bar, under the status line, says why
       and links to how to set up the bucket; the viewer opens all the same.
+      Under the status line, a mark says the export is a Portolan catalogue
+      where it is one, and nothing is said where it is not.
       For a project not saved as a file, a note to save it first takes its
       place, and every control is off.
     - How the project publishes, in a box of its own: linking its data where
       it is, with writing on save, or exporting a copy of every layer, in the
-      formats ticked, and uploading the export to an S3 bucket: its name, the
-      folder in it, an S3-compatible store's endpoint, and an "AWS S3"
-      configuration from QGIS's Authentication Manager, saved by its id. Each way says when to
-      choose it, and only the chosen way's settings show.
+      formats ticked. Each way says when to choose it, and only the chosen
+      way's settings show.
     - Where, in a box of its own: the folder, the root document's name, and
       the folder's web address, if it has one, for opening it in a viewer.
+    - While exporting, uploading the export to an S3 bucket, in QGIS's
+      collapsible box with a tick box in its heading, open while ticked: the
+      bucket's name, the folder in it, an S3-compatible store's endpoint, and
+      an "AWS S3" configuration from QGIS's Authentication Manager, saved by
+      its id.
+    - Where the project's metadata lacks something that helps people reuse
+      the data, such as a licence or a contact for whoever hosts it, a
+      collapsible box, closed each time the page opens, whose heading counts
+      the suggestions and which lists them (`portolan.portolan_gaps`).
     - The plugin's version, links to its documentation and its issues, and
       who made it.
 
@@ -967,6 +978,9 @@ class SettingsPage(QgsOptionsPageWidget):
         status_row.setContentsMargins(12, 8, 10, 8)
         status_row.setSpacing(6)
         status_row.addWidget(self.status)
+        # Shown only where the export is a Portolan catalogue (`declares_portolan`); nothing is said where it is not.
+        self.portolan_mark = self._label(f'{escape(PORTOLAN_MARK)} <a href="{PORTOLAN_ADDRESS}">About Portolan</a>', muted=True)
+        status_row.addWidget(self.portolan_mark)
         status_row.addLayout(status_buttons)
         highlight = palette.color(QPalette.ColorRole.Highlight)
         self.not_saved = self._panel('quacNotSaved', _mix(window, highlight, 0.14), _mix(window, highlight, 0.5))
@@ -1013,22 +1027,18 @@ class SettingsPage(QgsOptionsPageWidget):
         self.format_note = QLabel()
         self.format_note.setWordWrap(True)
         self.format_note.setOpenExternalLinks(True)
-        # Whether the export is a Portolan catalogue, or what the project's metadata lacks for one, where GeoParquet is ticked.
-        self.portolan_note = QLabel()
-        self.portolan_note.setTextFormat(Qt.TextFormat.RichText)
-        self.portolan_note.setWordWrap(True)
-        self.portolan_note.setOpenExternalLinks(True)
-        self.portolan_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self._portolan_gaps = metadata_gaps(project)
         format_choice = QVBoxLayout()
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
         format_choice.addWidget(self.format_note)
-        format_choice.addWidget(self.portolan_note)
 
         upload_on, _found = project.readBoolEntry(SETTINGS_SCOPE, UPLOAD_KEY, False)
-        self.upload = QCheckBox('Upload to an S3 bucket after each export')
+        # A box whose heading is the tick box, as on QGIS's own pages; it opens while ticked.
+        self.upload = self._collapsible(UPLOAD_LABEL)
+        self.upload.setCheckable(True)
         self.upload.setChecked(bool(upload_on))
+        self.upload.setCollapsed(not upload_on)
         self.bucket = QLineEdit(project.readEntry(SETTINGS_SCOPE, BUCKET_KEY, '')[0])
         self.bucket.setPlaceholderText('parks-catalogue')
         self.bucket_folder = QLineEdit(project.readEntry(SETTINGS_SCOPE, BUCKET_FOLDER_KEY, '')[0])
@@ -1040,12 +1050,26 @@ class SettingsPage(QgsOptionsPageWidget):
         self.credentials.setConfigId(project.readEntry(SETTINGS_SCOPE, AUTHCFG_KEY, '')[0])
         self.upload_settings = QWidget()
         upload_form = QFormLayout(self.upload_settings)
-        upload_form.setContentsMargins(indent, 0, 0, 0)
+        upload_form.setContentsMargins(0, 0, 0, 0)
         upload_form.addRow('Bucket', self.bucket)
         upload_form.addRow('Folder in bucket', self.bucket_folder)
         upload_form.addRow('Endpoint', self.endpoint)
         upload_form.addRow('Credentials', self.credentials)
         self._upload_fields = (self.bucket, self.bucket_folder, self.endpoint, self.credentials)
+        upload_box = QVBoxLayout(self.upload)
+        upload_box.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
+        upload_box.addWidget(self.upload_settings)
+
+        # What the project's metadata lacks for people reusing the data (`portolan_gaps`), closed until opened.
+        self.suggestions_box = self._collapsible(suggestions_title(0))
+        self.suggestions_box.setCollapsed(True)
+        self.suggestions = QLabel()
+        self.suggestions.setTextFormat(Qt.TextFormat.RichText)
+        self.suggestions.setWordWrap(True)
+        self.suggestions.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        suggestions_layout = QVBoxLayout(self.suggestions_box)
+        suggestions_layout.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
+        suggestions_layout.addWidget(self.suggestions)
 
         self.link_settings = QWidget()
         link_form = QVBoxLayout(self.link_settings)
@@ -1055,8 +1079,6 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
-        export_form.addRow(self.upload)
-        export_form.addRow(self.upload_settings)
 
         self.how_box = QGroupBox('How to publish')
         how = QVBoxLayout(self.how_box)
@@ -1121,6 +1143,8 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(self.not_saved)
         layout.addWidget(self.how_box)
         layout.addWidget(self.where_box)
+        layout.addWidget(self.upload)
+        layout.addWidget(self.suggestions_box)
         layout.addStretch(1)
         layout.addWidget(rule)
         layout.addLayout(footer)
@@ -1137,7 +1161,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self.not_saved.setVisible(not self._saved_as_file)
 
         self.link.toggled.connect(self._enable_options)
-        self.upload.toggled.connect(self._enable_options)
+        self.upload.toggled.connect(self._upload_toggled)
         self.write_on_save.toggled.connect(self._show_status)
         self.bucket.textChanged.connect(self._show_status)
         self.folder.fileChanged.connect(self._show_status)
@@ -1177,12 +1201,20 @@ class SettingsPage(QgsOptionsPageWidget):
         panel.setStyleSheet(f'QFrame#{name} {{ background-color: {background.name()}; border: 1px solid {border.name()}; border-radius: 3px; }}')
         return panel
 
+    @staticmethod
+    def _collapsible(title: str) -> Any:
+        """QGIS's collapsible box, which starts as the page sets it each time rather than as it was last left."""
+        box = QgsCollapsibleGroupBox(title)
+        box.setSaveCollapsedState(False)
+        box.setSaveCheckedState(False)
+        return box
+
     def _enable_options(self) -> None:
         """Shows the chosen way's own settings and hides the other's, and the upload's while it is on; turns off what cannot be used."""
         linking = self.link.isChecked()
         self.link_settings.setVisible(linking)
         self.export_settings.setVisible(not linking)
-        self.upload_settings.setVisible(self.upload.isChecked())
+        self.upload.setVisible(not linking)
         self.write_on_save.setEnabled(linking)
         for box in (self.flatgeobuf, self.geopackage, self.geojson, self.csv):
             box.setEnabled(not linking)
@@ -1289,54 +1321,48 @@ class SettingsPage(QgsOptionsPageWidget):
         if address:
             QgsApplication.clipboard().setText(address)
 
+    def _upload_toggled(self, checked: bool) -> None:
+        """Opens the upload's box while it is ticked and closes it otherwise, which QGIS's box does not do itself."""
+        self.upload.setCollapsed(not checked)
+        self._enable_options()
+
     def _show_format_note(self) -> None:
         """
-        Says what the ticked formats leave out, while exporting: no format at
-        all, no format for the vector layers' data, or no GeoParquet, which
-        Portolan needs for each vector layer's data, linked to Portolan's site.
-        Where GeoParquet is ticked, the note under it says whether the export
-        is a Portolan catalogue (`_show_portolan_note`).
+        Says, while exporting, where the ticked formats would export nothing
+        or no vector layer's data, and shows whether the export is a Portolan
+        catalogue (`_show_portolan`).
         """
         sentences = []
         data_ticked = any(box.isChecked() for format_id, box in self._format_boxes.items() if format_id != CSV)
         if not data_ticked and not self.csv.isChecked() and not self.pmtiles.isChecked():
             sentences.append(NO_FORMAT_NOTE)
-        elif not self.geoparquet.isChecked():
-            if not data_ticked:
-                sentences.append(NO_DATA_NOTE)
-            sentences.append(f'{NOT_PORTOLAN_NOTE if self._geoparquet_writable else NOT_PORTOLAN_HERE_NOTE} <a href="{PORTOLAN_ADDRESS}">About Portolan</a>')
+        elif not data_ticked:
+            sentences.append(NO_DATA_NOTE)
         self.format_note.setText(' '.join(sentences))
         self.format_note.setVisible(self.export.isChecked() and bool(sentences))
-        self._show_portolan_note()
-
-    def _show_portolan_note(self) -> None:
-        """
-        Says the export is a Portolan catalogue where `declares_portolan` says
-        so, or else why not: PMTiles ticked, and what the project's metadata
-        lacks for Portolan, each on a line of its own; linked to Portolan's
-        site. Only while exporting with GeoParquet ticked, since without it
-        the line above says the export is not a Portolan catalogue.
-        """
-        pmtiles = self.pmtiles.isChecked()
-        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps, pmtiles=pmtiles)
-        if declared:
-            lines = [PORTOLAN_NOTE]
-        else:
-            lines = [NOT_PORTOLAN_PMTILES_NOTE] if pmtiles else []
-            if self._portolan_gaps:
-                lines += [NOT_PORTOLAN_YET_NOTE, *self._portolan_gaps]
-        lines = [escape(line, quote=False) for line in lines]
-        if lines:
-            lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
-        self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
-        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(lines))
         # The box's layout keeps the export settings' height for their old text until it is invalidated, which clips a note that grows.
         self.how_box.layout().invalidate()
+        self._show_portolan()
+
+    def _show_portolan(self) -> None:
+        """
+        Shows the mark in the status panel where the export is a Portolan
+        catalogue (`declares_portolan`), and nothing where it is not; and,
+        whichever way the project publishes, what its metadata lacks for
+        people reusing the data, each on a line of its own, in a box that
+        stays closed until opened, its heading counting them.
+        """
+        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps, pmtiles=self.pmtiles.isChecked())
+        self.portolan_mark.setVisible(declared)
+        gaps = self._portolan_gaps
+        self.suggestions_box.setTitle(suggestions_title(len(gaps)))
+        self.suggestions.setText(''.join(f'<p style="margin: 0 0 6px 0">{escape(gap, quote=False)}</p>' for gap in gaps))
+        self.suggestions_box.setVisible(self._saved_as_file and bool(gaps))
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
         """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""
         self._portolan_gaps = metadata_gaps(QgsProject.instance())
-        self._show_portolan_note()
+        self._show_portolan()
         super().showEvent(event)
 
     def apply(self) -> None:

@@ -67,11 +67,11 @@ as a PNG, with a web address given, its menu of viewers as
 `<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
 `<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. Exporting
-with GeoParquet ticked, it draws the page's note on what the project's
-metadata lacks for Portolan, for a project with no metadata as
-`<name>-portolan-empty.png` and for one lacking some as `<name>-portolan.png`,
-and for one lacking none, saying the export is a Portolan catalogue, as
-`<name>-portolan-declared.png`. It prints what it checked and exits non-zero on a failure. It is not
+with GeoParquet ticked, it draws the page with its box of suggestions for the
+metadata closed, as `<name>-suggestions-closed.png`, and open, for a project
+with no metadata as `<name>-suggestions-empty.png` and for one lacking some as
+`<name>-suggestions.png`, and for one lacking none, with the Portolan mark, as
+`<name>-portolan.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -129,7 +129,7 @@ from qgis.core import (  # noqa: E402
     QgsVectorLayer,
 )
 from qgis.gui import QgsMapCanvas  # noqa: E402
-from qgis.PyQt.QtWidgets import QMainWindow, QMenu  # noqa: E402
+from qgis.PyQt.QtWidgets import QLabel, QMainWindow, QMenu  # noqa: E402
 
 try:
     from qgis.PyQt.QtGui import QAction  # noqa: E402
@@ -157,35 +157,50 @@ def set_licence(layer: Any, licence: str, contacts: Any = None) -> None:
     layer.setMetadata(metadata)
 
 
-def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
+def check_suggestions(page: Any, project: Any, screenshot: Any) -> None:
     """
-    The note under the formats on whether the export is a Portolan catalogue,
-    read again each time the page is shown: what the project's metadata lacks
-    for one, for the project with no metadata and for one lacking some, a
-    mirror's source page among them, and for one lacking none, that it is one
-    unless PMTiles is ticked. It shows only while exporting with GeoParquet
-    ticked.
+    The box of suggestions for the project's metadata, read again each time
+    the page is shown: closed until opened, its heading counting what the
+    metadata lacks for people reusing the data, for the project with no
+    metadata and for one lacking some, a mirror's source page among them, and
+    hidden for one lacking none; and the Portolan mark in the status panel,
+    shown only for an export with GeoParquet and without PMTiles of a project
+    lacking nothing. Nothing on the page says the export is not a Portolan
+    catalogue.
     """
     def shown_again() -> str:
         page.hide()
         page.show()
         QgsApplication.processEvents()
-        return page.portolan_note.text()
+        return page.suggestions.text()
 
-    def drawn(suffix: str) -> None:
+    def drawn(suffix: str, open_box: bool = True) -> None:
         if screenshot:
+            opened = open_box and page.suggestions_box.isVisibleTo(page)
+            if opened:
+                page.suggestions_box.setCollapsed(False)
             show_whole(page)
-            check(page.portolan_note.height() >= page.portolan_note.heightForWidth(page.portolan_note.width()), 'the note has the height its lines wrap to')
-            check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-{suffix}.png'))), f'the page with the Portolan note is saved as -{suffix}.png')
+            if opened:
+                check(page.suggestions.height() >= page.suggestions.heightForWidth(page.suggestions.width()), 'the suggestions have the height their lines wrap to')
+            check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-{suffix}.png'))), f'the page is saved as -{suffix}.png')
+            page.suggestions_box.setCollapsed(True)
+
+    def says_nothing_against_portolan() -> bool:
+        return not any('Not a Portolan' in label.text() for label in page.findChildren(QLabel) if label.isVisibleTo(page))
 
     layers = {layer.name(): layer for layer in project.mapLayers().values()}
-    note = shown_again()
-    print('      Portolan note:', note)
-    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked, the page says what the metadata lacks for Portolan')
-    check(note.startswith("<p style=\"margin: 0 0 6px 0\">Not a Portolan catalogue until the project's metadata has what Portolan needs:</p>"), 'the note first says the export is not a Portolan catalogue until the metadata has what it needs')
-    check('No contact has the role distributor. ' in note and 'No licence link for any layer. ' in note, 'for a project with no metadata, no layer has a distributor or a licence link')
-    check('Benches' not in note and 'href="https://portolan-sdi.org/"' in note, 'the note leaves out Benches, which QGIS could not open, and links to Portolan\'s site')
-    drawn('portolan-empty')
+    text = shown_again()
+    print('      suggestions:', page.suggestions_box.title(), text)
+    check(page.suggestions_box.isVisibleTo(page) and page.suggestions_box.isCollapsed() and not page.suggestions.isVisibleTo(page), 'the suggestions are in a box that is closed when the page opens')
+    check(page.suggestions_box.title() == 'Help others reuse this data: 2 suggestions', f'its heading counts them: {page.suggestions_box.title()}')
+    check("No contact has the role distributor, so people using the data can't tell who hosts it." in text and "No licence link for any layer, so people can't tell how they may use the data." in text, 'for a project with no metadata, no layer has a distributor or a licence link')
+    check('Benches' not in text and 'Portolan' not in text, 'the suggestions leave out Benches, which QGIS could not open, and do not name Portolan')
+    check(not page.portolan_mark.isVisibleTo(page) and says_nothing_against_portolan(), 'with something lacking, the page has no Portolan mark and says nothing against Portolan')
+    drawn('suggestions-closed', open_box=False)
+    page.suggestions_box.setCollapsed(False)
+    check(page.suggestions.isVisibleTo(page), 'opened, the box shows the suggestions')
+    page.suggestions_box.setCollapsed(True)
+    drawn('suggestions-empty')
 
     metadata = QgsProjectMetadata(project.metadata())
     metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', '', 'distributor')])
@@ -194,13 +209,14 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     set_licence(layers['Trails'], 'https://example.test/licence')
     set_licence(layers['Kinds'], 'cc0-1.0', [contact('Lookups', 'Example Council', 'lookups@example.test', 'owner')])
     project.writeEntry('WMSRestrictedLayers', '/', ['Streets'])
-    note = shown_again()
-    print('      Portolan note:', note)
-    check('No contact has the role distributor for Kinds. ' in note, 'Kinds, whose own contacts have no distributor, is named')
-    check('Example Hosting, the contact with the role distributor, has no email.' in note, 'the distributor with no email is named')
-    check('No licence link for Parcels WMS. ' in note, f'only Parcels WMS lacks a licence link; Streets, left out of WMS, is not named: {note}')
-    check('No source page for ' in note and 'with the MIME type text/html' in note and 'No source page for Kinds' not in note, 'the layers Example Hosting distributes for Example Council have no source page; Kinds, with no distributor, is not named')
-    drawn('portolan')
+    text = shown_again()
+    print('      suggestions:', page.suggestions_box.title(), text)
+    check(page.suggestions_box.title() == 'Help others reuse this data: 4 suggestions', f'its heading counts four: {page.suggestions_box.title()}')
+    check('No contact has the role distributor for Kinds, so ' in text, 'Kinds, whose own contacts have no distributor, is named')
+    check("Example Hosting, the contact with the role distributor, has no email, so people using the data can't reach them." in text, 'the distributor with no email is named')
+    check('No licence link for Parcels WMS, so ' in text, f'only Parcels WMS lacks a licence link; Streets, left out of WMS, is not named: {text}')
+    check('No source page for ' in text and 'with the MIME type text/html' in text and 'No source page for Kinds' not in text, 'the layers Example Hosting distributes for Example Council have no source page; Kinds, with no distributor, is not named')
+    drawn('suggestions')
 
     page_link = QgsAbstractMetadataBase.Link('Council open data', 'WWW:LINK', 'https://example.test/open-data')
     page_link.mimeType = 'text/html'
@@ -209,25 +225,30 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     project.setMetadata(metadata)
     set_licence(layers['Kinds'], 'cc0-1.0', [])
     set_licence(layers['Parcels WMS'], 'https://example.test/licence')
-    note = shown_again()
-    check(page.portolan_note.isVisibleTo(page) and 'QUAC exports a Portolan catalogue. <a href="https://portolan-sdi.org/">' in note and 'Not a Portolan' not in note, f'with nothing lacking, a web page among the project\'s links among it, the note says the export is a Portolan catalogue: {note}')
-    drawn('portolan-declared')
+    shown_again()
+    check(not page.suggestions_box.isVisibleTo(page), 'with nothing lacking, a web page among the project\'s links among it, there is no box of suggestions')
+    check(page.portolan_mark.isVisibleTo(page) and '✓ Portolan catalogue' in page.portolan_mark.text() and 'href="https://portolan-sdi.org/"' in page.portolan_mark.text(), f'and the status panel marks the export a Portolan catalogue, linked to Portolan\'s site: {page.portolan_mark.text()}')
+    drawn('portolan')
     if page.pmtiles.isEnabled():
         page.pmtiles.setChecked(True)
-        note = page.portolan_note.text()
-        drawn('portolan-pmtiles')
-        check(page.portolan_note.isVisibleTo(page) and 'Not a Portolan catalogue with PMTiles ticked: Portolan needs a MapLibre style' in note and 'QUAC exports a Portolan catalogue' not in note and 'until the project' not in note, f'with PMTiles ticked too, the note says the export is not a Portolan catalogue, and why: {note}')
+        check(not page.portolan_mark.isVisibleTo(page) and says_nothing_against_portolan(), 'with PMTiles ticked too, the mark goes, and nothing says why')
         page.pmtiles.setChecked(False)
-        check('QUAC exports a Portolan catalogue.' in page.portolan_note.text(), 'with PMTiles unticked again, it is one again')
+        check(page.portolan_mark.isVisibleTo(page), 'with PMTiles unticked again, the mark is back')
+    page.geoparquet.setChecked(False)
+    page.flatgeobuf.setChecked(True)
+    check(not page.portolan_mark.isVisibleTo(page) and not page.format_note.isVisibleTo(page) and says_nothing_against_portolan(), 'without GeoParquet, the mark goes, and nothing says why')
+    page.flatgeobuf.setChecked(False)
+    page.geoparquet.setChecked(True)
+    check(page.portolan_mark.isVisibleTo(page), 'with GeoParquet ticked again, the mark is back')
+    page.link.setChecked(True)
+    check(not page.portolan_mark.isVisibleTo(page), 'while linking, there is no mark')
+    page.export.setChecked(True)
     metadata.setLinks([])
     project.removeEntry('WMSRestrictedLayers', '/')
     metadata.setContacts([])
     project.setMetadata(metadata)
     shown_again()
-    page.geoparquet.setChecked(False)
-    check(not page.portolan_note.isVisibleTo(page), 'without GeoParquet, the note is hidden')
-    page.geoparquet.setChecked(True)
-    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked again, it shows again')
+    check(page.suggestions_box.isVisibleTo(page) and page.suggestions_box.isCollapsed(), 'with the metadata gone again, the box of suggestions is back, closed')
 
 
 def show_whole(page: Any, width: int = 640) -> None:
@@ -928,8 +949,12 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     if screenshot:
         upload_screenshot = str(Path(screenshot).with_name(f'{Path(screenshot).stem}-upload.png'))
         check(page.grab().save(upload_screenshot), f'the page with an upload is saved as {upload_screenshot}')
+    check(not page.upload.isCollapsed() and page.upload_settings.isVisibleTo(page), 'with the upload ticked, its box is open')
     page.upload.setChecked(False)
-    check(not page.bucket.isEnabled() and not page.credentials.isEnabled() and not page.upload_settings.isVisibleTo(page), 'with the upload off, its settings are off and hidden')
+    check(page.upload.isCollapsed() and not page.bucket.isEnabled() and not page.credentials.isEnabled() and not page.upload_settings.isVisibleTo(page), 'with the upload off, its box closes and its settings are off')
+    page.upload.setChecked(True)
+    check(not page.upload.isCollapsed() and page.bucket.isEnabled(), 'ticked again, it opens with its settings on')
+    page.upload.setChecked(False)
     page.link.setChecked(True)
     check(not page.upload.isEnabled(), 'while linking, the upload is off')
     page.close()
@@ -1529,17 +1554,17 @@ def main() -> int:
             box.setChecked(False)
         check(page.format_note.isVisibleTo(page) and page.format_note.text() == 'Tick a format to export.', f'with no format ticked, the page says to tick one: {page.format_note.text()}')
         page.flatgeobuf.setChecked(True)
-        print('      note:', page.format_note.text())
-        check('Not a Portolan catalogue' in page.format_note.text() and 'href="https://portolan-sdi.org/"' in page.format_note.text() and page.format_note.openExternalLinks(), 'with FlatGeobuf alone, the page says the catalogue is not a Portolan catalogue, with a link to Portolan\'s site')
+        check(not page.format_note.isVisibleTo(page), f'with FlatGeobuf alone, the format note says nothing: {page.format_note.text()}')
         page.flatgeobuf.setChecked(False)
         page.csv.setChecked(True)
         check(page.format_note.text().startswith("No format holds the vector layers' data."), f'with CSV alone, the page says no format holds the data: {page.format_note.text()}')
         if GEOPARQUET in writable_formats():
             page.geoparquet.setChecked(True)
             check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the format note says nothing more')
-            check_portolan_note(page, project, screenshot)
+            check_suggestions(page, project, screenshot)
         page.link.setChecked(True)
-        check(not page.format_note.isVisibleTo(page) and not page.portolan_note.isVisibleTo(page), 'the notes are hidden while linking')
+        check(not page.format_note.isVisibleTo(page) and not page.portolan_mark.isVisibleTo(page) and not page.upload.isVisibleTo(page), 'while linking, the format note, the Portolan mark and the upload are hidden')
+        check(page.suggestions_box.isVisibleTo(page), 'and the suggestions stay, as they are about the metadata whichever way the project publishes')
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")

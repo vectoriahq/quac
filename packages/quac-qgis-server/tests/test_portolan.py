@@ -82,18 +82,18 @@ class Gaps(unittest.TestCase):
     def test_no_distributor_for_any_layer(self) -> None:
         gaps = portolan.portolan_gaps([ORIGINATOR], [layer('Trees'), layer('Kerbs')])
         self.assertEqual(gaps, [
-            'No contact has the role distributor. Portolan needs one, with an email, for whoever hosts the data. '
-            'Add it under Metadata ▸ Contact in Project Properties, or in Layer Properties for a layer with contacts of its own.'
+            "No contact has the role distributor, so people using the data can't tell who hosts it. "
+            'Add one, with an email, under Metadata ▸ Contact in Project Properties, or in Layer Properties for a layer with contacts of its own.'
         ])
 
     def test_no_distributor_among_a_layers_own_contacts(self) -> None:
         gaps = portolan.portolan_gaps([distributor()], [layer('Trees', contacts=[ORIGINATOR]), layer('Kerbs'), layer('Parks', contacts=[LayerContact(role='distributor', email='x@example.test')])])
         self.assertEqual(len(gaps), 1)
-        self.assertTrue(gaps[0].startswith('No contact has the role distributor for Trees. '), gaps[0])
+        self.assertTrue(gaps[0].startswith('No contact has the role distributor for Trees, so '), gaps[0])
 
     def test_a_distributor_with_no_email_once_whatever_the_layers(self) -> None:
         gaps = portolan.portolan_gaps([distributor(email='')], [layer('Trees'), layer('Kerbs')])
-        self.assertEqual(gaps, ['Example Hosting, the contact with the role distributor, has no email. Portolan needs one to reach whoever hosts the data. Add it under Metadata ▸ Contact.'])
+        self.assertEqual(gaps, ["Example Hosting, the contact with the role distributor, has no email, so people using the data can't reach them. Add it under Metadata ▸ Contact."])
 
     def test_a_role_in_any_case(self) -> None:
         self.assertEqual(portolan.portolan_gaps([LayerContact(name='Open data', email='opendata@example.test', role='Distributor')], [layer('Trees')]), [])
@@ -102,18 +102,17 @@ class Gaps(unittest.TestCase):
         layers = [layer('Trees', 'Licensed to council staff only'), layer('Kerbs', None), layer('Parks', 'proprietary'), layer('Lakes', 'cc-by-4.0'), layer('Paths', 'Free text'), layer('Bins', None)]
         gaps = portolan.portolan_gaps([distributor()], layers)
         self.assertEqual(gaps, [
-            'No licence link for Trees, Kerbs, Parks and 2 other layers. Portolan needs a licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text. '
-            'Give it under Layer Properties ▸ Metadata ▸ Access ▸ Licenses.'
+            "No licence link for Trees, Kerbs, Parks and 2 other layers, so people can't tell how they may use the data. "
+            'Give the licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text, under Layer Properties ▸ Metadata ▸ Access ▸ Licenses.'
         ])
-        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None)])[0].startswith('No licence link for any layer. '))
-        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None), layer('Parks')])[0].startswith('No licence link for Trees and Kerbs. '))
+        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None)])[0].startswith('No licence link for any layer, so '))
+        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None), layer('Parks')])[0].startswith('No licence link for Trees and Kerbs, so '))
 
     def test_a_mirror_with_no_web_page(self) -> None:
         source = 'No source page for '
         self.assertEqual([gap for gap in portolan.portolan_gaps([ORIGINATOR, distributor()], [layer('Trees'), layer('Kerbs')], author='Example Council') if gap.startswith(source)], [
-            'No source page for any layer. Where the distributor is a different organisation from the author and the other contacts, '
-            'Portolan takes the data as a copy and needs a link to the web page of the original. '
-            'Add one under Metadata ▸ Links in Layer Properties or Project Properties, with the MIME type text/html.'
+            'No source page for any layer. The distributor is a different organisation from the author and the other contacts, so the data reads as a copy: '
+            'link the web page of the original under Metadata ▸ Links in Layer Properties or Project Properties, with the MIME type text/html.'
         ])
         own_page = MetadataLink(name='Trees register', url='https://example.test/trees', mime_type='text/html')
         service = MetadataLink(name='Map service', url='https://example.test/wms', mime_type='image/png')
