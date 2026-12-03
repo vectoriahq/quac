@@ -187,8 +187,7 @@
           "title": "tree-inspections.geojson",
           "roles": [
             "data"
-          ],
-          "proj:code": "EPSG:4326"
+          ]
         },
         "default": {
           "href": "./street-trees.qgs#tree_inspections_0a4f9c81_7b26_4f55_8ad3_16e0f9b25c47/default",
@@ -243,7 +242,6 @@
       ],
       "stac_extensions": [
         "https://stac-extensions.github.io/table/v1.3.0/schema.json",
-        "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
         "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
       ],
       "quac:qgis_server_wms_name": "Inspections",

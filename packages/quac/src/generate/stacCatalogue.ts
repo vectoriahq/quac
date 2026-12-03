@@ -949,10 +949,12 @@ function buildLayerAssets(
 /**
  * The layer's coordinate system as QGIS holds it (`<srs><spatialrefsys><authid>`),
  * which `$x`, `$y` and the coordinates of `$geometry` are given in, as
- * `proj:code`. Nothing where the project names none, or names one with no
+ * `proj:code`. Nothing for a table with no geometry, which holds no
+ * coordinates, where the project names none, or where it names one with no
  * authority code, such as a user-defined system.
  */
 function layerCrsField(layer: LayerEntry): Record<string, string> {
+  if (layer.wkbType === 'NoGeometry') return {}
   return layer.crs && /^[A-Za-z]+:\S+$/.test(layer.crs) ? { [PROJ_CODE]: layer.crs } : {}
 }
 

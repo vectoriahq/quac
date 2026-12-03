@@ -518,9 +518,12 @@ def _build_vendor_fields(layer: LayerEntry, measurement: Optional[ProjectMeasure
 def _layer_crs_field(layer: LayerEntry) -> dict[str, str]:
     """
     The layer's coordinate system as QGIS holds it, as `proj:code`. Nothing
-    where the project names none, or names one with no authority code, such as
-    a user-defined system.
+    for a table with no geometry, which holds no coordinates, where the project
+    names none, or where it names one with no authority code, such as a
+    user-defined system.
     """
+    if layer.wkb_type == 'NoGeometry':
+        return {}
     return {PROJ_CODE: layer.crs} if layer.crs and re.match(r'^[A-Za-z]+:\S+\Z', layer.crs) else {}
 
 

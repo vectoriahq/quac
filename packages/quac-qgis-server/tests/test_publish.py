@@ -896,7 +896,7 @@ class AnExport(unittest.TestCase):
         self.assertEqual(crs_of(parks), {'data': 'EPSG:4326', 'flatgeobuf': 'EPSG:4326', 'pmtiles': 'EPSG:3857', 'csv': 'EPSG:4326'})
         self.assertEqual(crs_of(trails), {'data': 'EPSG:4326', 'flatgeobuf': 'EPSG:4326', 'pmtiles': 'EPSG:3857', 'csv': None})
         self.assertEqual(crs_of(inspections), {'data': None, 'csv': None})
-        self.assertEqual((parks['quac:layer_crs'], trails['quac:layer_crs']), ('EPSG:4326', 'EPSG:28355'))
+        self.assertEqual((parks['quac:layer_crs'], trails['quac:layer_crs'], inspections.get('quac:layer_crs')), ('EPSG:4326', 'EPSG:28355', None))
         self.assertEqual([written['stac_extensions'].count(PROJECTION) for written in (parks, trails, inspections)], [1, 1, 0])
 
     def test_adds_a_copy_in_another_format_beside_the_data(self) -> None:
