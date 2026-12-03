@@ -15,9 +15,15 @@ alone (`stac_license`). Portolan asks more of a published catalogue:
   first distributor among the contacts the Collection takes, moves it to the
   end, and makes any later host a `producer`, written as any other producer
   is.
-- A host, and a licence that is an SPDX identifier or comes with a link
-  (PORTO-CORE-059), are things only the project can give. `portolan_gaps`
-  says which the project lacks, for the QUAC page.
+- A Collection is a mirror where no producer has the host's name, as
+  Portolan derives it from the providers (core.md § Source Provenance), and a
+  mirror links to the web page of its original source (PORTO-CORE-053).
+  `source_page` takes the first link of QGIS's Metadata ▸ Links that is a web
+  page, the layer's or else the project's, and `source_page_link` writes it as
+  a `via` link with the type `text/html`.
+- A host, a licence that is an SPDX identifier or comes with a link
+  (PORTO-CORE-059), and a mirror's source page are things only the project can
+  give. `portolan_gaps` says which the project lacks, for the QUAC page.
 """
 
 from __future__ import annotations
@@ -25,8 +31,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from .quac_server.generate.stac_catalogue import stac_license
-from .quac_server.model.qgs_project import LayerContact
+from .quac_server.generate.stac_catalogue import _LICENSE_ADDRESS as _WEB_ADDRESS, stac_license
+from .quac_server.js_compat import js_trim
+from .quac_server.model.qgs_project import LayerContact, MetadataLink
 
 HOST_ROLE = 'host'
 PRODUCER_ROLE = 'producer'
@@ -34,6 +41,12 @@ DISTRIBUTOR_ROLE = 'distributor'
 
 # Where QGIS keeps what the page asks for: Project Properties and Layer Properties share the Metadata tabs.
 CONTACT_PLACE = 'Metadata ▸ Contact'
+LINKS_PLACE = 'Metadata ▸ Links'
+
+# The media type of a web page, which a mirror's `via` link to its source carries.
+WEB_PAGE_TYPE = 'text/html'
+# What a link's Format says, in any case, where it has no MIME type, for a web page.
+_WEB_PAGE_FORMATS = ('html', WEB_PAGE_TYPE)
 LICENCE_PLACE = 'Layer Properties ▸ Metadata ▸ Access ▸ Licenses'
 
 # How many layers a sentence names before it counts the rest.
@@ -62,13 +75,65 @@ def with_one_host_last(providers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [*others, host] if host is not None else others
 
 
+def _name_key(name: Any) -> Optional[str]:
+    """A provider's name as Portolan compares two: trimmed and in any case; None where it has none."""
+    return name.strip().casefold() if isinstance(name, str) and name.strip() else None
+
+
+def _is_mirror(producers: list[Any], hosts: list[Any]) -> bool:
+    """Whether a Collection with these producers' and hosts' names is a mirror: one named host, some producer, and none with the host's name."""
+    if not producers or len(hosts) != 1 or _name_key(hosts[0]) is None:
+        return False
+    return all(_name_key(producer) != _name_key(hosts[0]) for producer in producers)
+
+
+def is_mirror(providers: list[dict[str, Any]]) -> bool:
+    """
+    Whether a Collection with these providers is a mirror, as Portolan
+    derives it: "A catalog is official when its producer and host are the
+    same organization; it is a mirror when they differ" (core.md § Source
+    Provenance). So it is one with exactly one `host`, with a name, and at
+    least one `producer`, none of them named as the host is, trimmed and in
+    any case. A Collection with no host or no producer is neither.
+    """
+    producers = [provider.get('name') for provider in providers if PRODUCER_ROLE in (provider.get('roles') or [])]
+    hosts = [provider.get('name') for provider in providers if HOST_ROLE in (provider.get('roles') or [])]
+    return _is_mirror(producers, hosts)
+
+
+def is_web_page(link: MetadataLink) -> bool:
+    """
+    Whether a link of QGIS's Metadata ▸ Links is a web page: its MIME type is
+    `text/html`, or it has no MIME type and its Format is `HTML` or
+    `text/html`, in any case; and its URL is an http or https address with no
+    user name or password and no space.
+    """
+    mime_type = link.mime_type.split(';')[0].strip().lower()
+    says_web_page = mime_type == WEB_PAGE_TYPE if mime_type else link.format.strip().lower() in _WEB_PAGE_FORMATS
+    return says_web_page and _WEB_ADDRESS.match(link.url) is not None
+
+
+def source_page(layer_links: list[MetadataLink], project_links: list[MetadataLink]) -> Optional[MetadataLink]:
+    """The first of the layer's links that is a web page, or else the first of the project's; None where neither has one."""
+    return next((link for link in layer_links if is_web_page(link)), None) or next((link for link in project_links if is_web_page(link)), None)
+
+
+def source_page_link(page: MetadataLink) -> dict[str, Any]:
+    """A mirror's `via` link to the web page of its source, titled with the link's Name where it has one."""
+    link: dict[str, Any] = {'rel': 'via', 'href': page.url, 'type': WEB_PAGE_TYPE}
+    if page.name:
+        link['title'] = page.name
+    return link
+
+
 @dataclass
 class LayerMetadata:
-    """What the QUAC page reads of a layer's metadata: its name, its first licence that is not blank, and its own contacts."""
+    """What the QUAC page reads of a layer's metadata: its name, its first licence that is not blank, and its own contacts and links."""
 
     name: str
     licence: Optional[str] = None
     contacts: list[LayerContact] = field(default_factory=list)
+    links: list[MetadataLink] = field(default_factory=list)
 
 
 def _named_contacts(contacts: list[LayerContact]) -> list[LayerContact]:
@@ -89,24 +154,46 @@ def _named(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetadata]) -> list[str]:
+def _contact_name(contact: LayerContact) -> str:
+    """The name the catalogue gives a contact's provider: its organisation, or else its name."""
+    return contact.organization or contact.name
+
+
+def _is_mirror_of(author: str, contacts: list[LayerContact], host: LayerContact) -> bool:
+    """
+    Whether the catalogue makes a layer a mirror, from what it builds the
+    providers of: the project's author and every contact but the host are
+    producers, the host the first contact with the role distributor.
+    """
+    producers = [*([author] if author else []), *(_contact_name(contact) for contact in contacts if contact is not host)]
+    return _is_mirror(producers, [_contact_name(host)])
+
+
+def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetadata], author: str = '', project_links: Optional[list[MetadataLink]] = None) -> list[str]:
     """
     What the project's metadata lacks for Portolan, as sentences for the QUAC
     page, each saying what to do about it: a layer whose contacts, its own or
     else the project's, have none with the role distributor; a distributor
-    with no email; and a layer whose licence is written as `other` with no
-    link. Empty where it lacks none of them, or has no layer.
+    with no email; a layer whose licence is written as `other` with no link;
+    and a mirror with no link to a web page, its own or the project's. Empty
+    where it lacks none of them, or has no layer.
     """
     no_host: list[str] = []
     no_email: dict[str, None] = {}
     no_link: list[str] = []
+    no_source: list[str] = []
+    author = js_trim(author)
     project_contacts = _named_contacts(project_contacts)
     for layer in layers:
-        host = _host_of(_named_contacts(layer.contacts) or project_contacts)
+        contacts = _named_contacts(layer.contacts) or project_contacts
+        host = _host_of(contacts)
         if host is None:
             no_host.append(layer.name)
-        elif not host.email:
-            no_email.setdefault(host.organization or host.name, None)
+        else:
+            if not host.email:
+                no_email.setdefault(_contact_name(host), None)
+            if _is_mirror_of(author, contacts, host) and source_page(layer.links, project_links or []) is None:
+                no_source.append(layer.name)
         license_id, link = stac_license(layer.licence)
         if license_id == 'other' and link is None:
             no_link.append(layer.name)
@@ -124,5 +211,12 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
         gaps.append(
             f'No licence link for {which}. Portolan needs a licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text. '
             f'Give it under {LICENCE_PLACE}.'
+        )
+    if no_source:
+        which = 'any layer' if len(no_source) == len(layers) else _named(no_source)
+        gaps.append(
+            f'No source page for {which}. Where the distributor is a different organisation from the author and the other contacts, '
+            'Portolan takes the data as a copy and needs a link to the web page of the original. '
+            f'Add one under {LINKS_PLACE} in Layer Properties or Project Properties, with the MIME type {WEB_PAGE_TYPE}.'
         )
     return gaps

@@ -96,7 +96,7 @@ from .publish import (
 from .portolan import LayerMetadata, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, wgs84_box
 from .quac_server.js_compat import js_trim
-from .quac_server.model.qgs_project import LayerContact
+from .quac_server.model.qgs_project import LayerContact, MetadataLink
 from .upload import (
     AUTHCFG_KEY,
     AWS_S3_PROVIDER,
@@ -761,10 +761,17 @@ def _contacts(metadata: Any) -> list[LayerContact]:
     return [LayerContact(name=js_trim(contact.name or ''), organization=js_trim(contact.organization or ''), email=js_trim(contact.email or ''), role=js_trim(contact.role or '')) for contact in metadata.contacts()]
 
 
+def _links(metadata: Any) -> list[MetadataLink]:
+    """The links of a project's or a layer's QGIS metadata that have a URL, trimmed."""
+    links = [MetadataLink(name=js_trim(link.name or ''), url=js_trim(link.url or ''), format=js_trim(link.format or ''), mime_type=js_trim(link.mimeType or '')) for link in metadata.links()]
+    return [link for link in links if link.url]
+
+
 def metadata_gaps(project: Any) -> list[str]:
     """
     What the project's metadata lacks for Portolan (`portolan.portolan_gaps`),
-    from the project's contacts and each layer's licence and contacts, as QGIS
+    from the project's author, contacts and links and each layer's licence,
+    contacts and links, as QGIS
     holds them now: every layer in the layers panel, less those QGIS could not
     open, other than a WMS, WMTS or XYZ layer, and those the project leaves
     out of WMS, by its name or a group's, which the catalogue leaves out.
@@ -783,8 +790,9 @@ def metadata_gaps(project: Any) -> list[str]:
             continue
         metadata = layer.metadata()
         licence = next((js_trim(text) for text in metadata.licenses() if js_trim(text)), None)
-        layers.append(LayerMetadata(layer.name(), licence, _contacts(metadata)))
-    return portolan_gaps(_contacts(project.metadata()), layers)
+        layers.append(LayerMetadata(layer.name(), licence, _contacts(metadata), _links(metadata)))
+    project_metadata = project.metadata()
+    return portolan_gaps(_contacts(project_metadata), layers, author=project_metadata.author() or '', project_links=_links(project_metadata))
 
 
 def last_change(folder: str, root_file_name: str, exported: bool) -> Optional[str]:

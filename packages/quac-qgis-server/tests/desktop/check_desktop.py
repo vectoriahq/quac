@@ -154,7 +154,8 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     """
     The note under the formats on what the project's metadata lacks for
     Portolan, read again each time the page is shown: for the project with no
-    metadata, for one lacking some, and for one lacking none. It shows only
+    metadata, for one lacking some, a mirror's source page among them, and for
+    one lacking none. It shows only
     while exporting with GeoParquet ticked.
     """
     def shown_again() -> str:
@@ -189,14 +190,19 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     check('No contact has the role distributor for Kinds. ' in note, 'Kinds, whose own contacts have no distributor, is named')
     check('Example Hosting, the contact with the role distributor, has no email.' in note, 'the distributor with no email is named')
     check('No licence link for Parcels WMS. ' in note, f'only Parcels WMS lacks a licence link; Streets, left out of WMS, is not named: {note}')
+    check('No source page for ' in note and 'with the MIME type text/html' in note and 'No source page for Kinds' not in note, 'the layers Example Hosting distributes for Example Council have no source page; Kinds, with no distributor, is not named')
     drawn('portolan')
 
-    metadata.setContacts([contact('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')])
+    page_link = QgsAbstractMetadataBase.Link('Council open data', 'WWW:LINK', 'https://example.test/open-data')
+    page_link.mimeType = 'text/html'
+    metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')])
+    metadata.setLinks([page_link])
     project.setMetadata(metadata)
     set_licence(layers['Kinds'], 'cc0-1.0', [])
     set_licence(layers['Parcels WMS'], 'https://example.test/licence')
     shown_again()
-    check(not page.portolan_note.isVisibleTo(page), f'with nothing lacking, the note is hidden: {page.portolan_note.text()}')
+    check(not page.portolan_note.isVisibleTo(page), f'with nothing lacking, a web page among the project\'s links among it, the note is hidden: {page.portolan_note.text()}')
+    metadata.setLinks([])
     project.removeEntry('WMSRestrictedLayers', '/')
     metadata.setContacts([])
     project.setMetadata(metadata)
