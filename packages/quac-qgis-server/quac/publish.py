@@ -112,7 +112,7 @@ from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
 from .portolan import PORTOLAN_SCHEMA_URL, declares_portolan, is_mirror, source_page, source_page_link, with_one_host_last
-from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
+from .quac_server.generate.normalized_project import TABLE_EXTENSION, _geojson_geometry_types, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
 from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, FolderNames, _is_path_href, _resolve_path, _safe_name, split_catalogue
@@ -120,7 +120,7 @@ from .quac_server.generate.stac_catalogue import _layer_crs_field, LOGO_DARK_VAR
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
 from .quac_server.model.quac_extension import QUAC_SCHEMA_URL, declare_quac_extension
 from .quac_server.model.stac_href import encode_asset_path
-from .quac_server.model.stac_projection import PROJ_CODE
+from .quac_server.model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION, QUAC_LAYER_CRS
 from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD, TABLE_ROW_COUNT_FIELD
 from .quac_server.model.stac_styles import DEFAULT_STYLE_ROLE, style_asset_key
 from .quac_server.model.stac_wms import WEB_MAP_LINKS_EXTENSION
@@ -566,7 +566,7 @@ def plan_publication(
             if not copied:
                 reason = COPY_FAILED if copy_failures and collection['id'] in copy_failures else NOT_COPIED
             else:
-                _place_copy(collection, copied, layer.type == 'vector' and layer.wkb_type != 'NoGeometry')
+                _place_copy(collection, copied, layer)
                 if row_counts and collection['id'] in row_counts:
                     _place_row_count(collection, row_counts[collection['id']])
                 copied_hidden[collection['id']] = _hidden_fields_of(layer)
@@ -1035,7 +1035,7 @@ GEOPARQUET_GEOMETRY_COLUMN = 'geometry'
 TABLE_PRIMARY_GEOMETRY_FIELD = 'table:primary_geometry'
 
 
-def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geometry: bool) -> None:
+def _place_copy(collection: dict[str, Any], copied: list[CopiedData], layer: LayerEntry) -> None:
     """
     Points a Collection's data asset, keyed `data`, at the first copy of its
     data, and adds each other copy as an asset keyed by its format's id, such
@@ -1046,12 +1046,16 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geomet
     checksum. A CSV copy, a table for spreadsheets holding a point layer's X
     and Y and no other geometry, is never the layer's data: it is keyed `csv`
     with the `table` role, as QUAC's file formats name a CSV. Where the layer
-    `has_geometry`, a GeoParquet copy's asset names its geometry column as the
-    Table extension's `table:primary_geometry`. Makes the layer read-only,
+    has geometry, a GeoParquet copy's asset names its geometry column as the
+    Table extension's `table:primary_geometry`. Each copy's asset names the
+    coordinate system its file is in as `proj:code` (`copy_crs`), and the
+    Collection names the layer's, which QGIS gives `$x`, `$y` and `$geometry`
+    in, as `quac:layer_crs`. Makes the layer read-only,
     since an edit to a copy is lost at the next export, and leaves out the
     fields that name where the layer's own data comes from, as the copy is the
     data.
     """
+    has_geometry = layer.type == 'vector' and layer.wkb_type != 'NoGeometry'
     assets = {key: value for key, value in (collection.get('assets') or {}).items() if key != 'data'}
     data_copies = [copy for copy in copied if not copy.path.lower().endswith(('.pmtiles', '.csv'))]
     for copy in copied:
@@ -1059,6 +1063,9 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geomet
         tiles = copy.path.lower().endswith('.pmtiles')
         table = copy.path.lower().endswith('.csv')
         asset: dict[str, Any] = {'href': href, 'type': PMTILES_MEDIA_TYPE if tiles else declared_media_type_for_file(copy.path, PROJECT_DATA_ROLES), 'roles': ['visual' if tiles else 'table' if table else 'data']}
+        crs = copy_crs(layer, copy.path)
+        if crs:
+            asset[PROJ_CODE] = crs
         if copy.size > 0:
             asset[FILE_SIZE_FIELD] = copy.size
         asset[FILE_CHECKSUM_FIELD] = copy.checksum
@@ -1078,8 +1085,16 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData], has_geomet
     for key in _SOURCE_FIELDS:
         collection.pop(key, None)
     collection['quac:editable'] = False
+    layer_crs = _layer_crs_field(layer).get(PROJ_CODE)
+    if layer_crs:
+        collection[QUAC_LAYER_CRS] = layer_crs
     extensions = collection.setdefault('stac_extensions', [])
     wanted = [FILE_EXTENSION]
+    # Listed exactly where an asset names its coordinate system, as `normalized_project` lists it.
+    if any(isinstance(asset.get(PROJ_CODE), str) for asset in assets.values()):
+        wanted.append(PROJECTION_EXTENSION)
+    elif PROJECTION_EXTENSION in extensions:
+        extensions.remove(PROJECTION_EXTENSION)
     if any(copy.path.lower().endswith('.pmtiles') for copy in copied):
         wanted.append(WEB_MAP_LINKS_EXTENSION)
     if any(copy.processing for copy in copied):
@@ -1108,15 +1123,18 @@ def copy_crs(layer: Optional[LayerEntry], file_name: str) -> Optional[str]:
     """
     The coordinate system of a layer's copy, by the copy's file name: a
     vector layer's `COPY_CRS`, or `PMTILES_CRS` for its PMTiles copy, and a
-    raster layer's its own, as QGIS holds it. None for a table with no
-    geometry, and for a raster layer whose coordinate system has no
-    authority code.
+    raster layer's its own, as QGIS holds it. A CSV copy holds coordinates,
+    its X and Y columns in `COPY_CRS`, only for a layer of single points.
+    None for a table with no geometry, and for a raster layer whose
+    coordinate system has no authority code.
     """
     if layer is None:
         return None
     if layer.type == 'raster':
         return _layer_crs_field(layer).get(PROJ_CODE)
     if layer.type != 'vector' or layer.wkb_type == 'NoGeometry':
+        return None
+    if file_name.lower().endswith('.csv') and _geojson_geometry_types([layer.wkb_type or '']) != ['Point']:
         return None
     return PMTILES_CRS if file_name.lower().endswith('.pmtiles') else COPY_CRS
 

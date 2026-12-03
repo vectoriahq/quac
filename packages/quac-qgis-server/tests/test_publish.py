@@ -25,6 +25,7 @@ from xml.etree import ElementTree  # nosec B405
 from xml.sax.saxutils import escape, quoteattr
 
 from quac_server.generate.stac_catalogue import is_project_relative_folder
+from quac_server.model.stac_projection import PROJECTION_EXTENSION as PROJECTION
 
 from .declared import FIXTURES, QUAC_PACKAGE
 from .installed_plugin import installed_module
@@ -878,12 +879,25 @@ class AnExport(unittest.TestCase):
             self.assertEqual(name, f'{folder_of(layer_id)}/collection.json')
             self.assertEqual(data['href'], f'./{layer_id}.parquet')
             self.assertEqual({key: value for key, value in data.items() if key != 'href'}, {
-                'type': 'application/vnd.apache.parquet', 'roles': ['data'], 'file:size': 4096, 'file:checksum': '1220' + 'ab' * 32,
+                'type': 'application/vnd.apache.parquet', 'roles': ['data'], 'proj:code': 'EPSG:4326', 'file:size': 4096, 'file:checksum': '1220' + 'ab' * 32,
                 'table:primary_geometry': 'geometry',
             })
             self.assertFalse(written['quac:editable'])
             self.assertIn(publish.FILE_EXTENSION, written['stac_extensions'])
         self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac/catalog.json. Copied the data of 4 layers.'))
+
+    def test_names_each_copys_coordinate_system_and_the_layers_apart(self) -> None:
+        trails = TRAILS.replace('geometry="Point" wkbType="Point"', 'geometry="Line" wkbType="MultiLineString"').replace('EPSG:4326', 'EPSG:28355')
+        project = project_xml({}, [PARKS, trails, INSPECTIONS], top=(('parks_1', 'Parks'), ('trails_3', 'Trails'), ('inspections_8', 'Inspections')))
+        copies = {layer_id: [parquet(layer_id)] + [copied_as(layer_id, extension) for extension in ('fgb', 'pmtiles', 'csv')] for layer_id in ('parks_1', 'trails_3')}
+        publication = copy_plan(project, copies=copies | {'inspections_8': [parquet('inspections_8'), copied_as('inspections_8', 'csv')]})
+        parks, trails, inspections = (collection(publication, layer_id)[1] for layer_id in ('parks_1', 'trails_3', 'inspections_8'))
+        crs_of = lambda written: {key: asset.get('proj:code') for key, asset in written['assets'].items() if key in ('data', 'flatgeobuf', 'pmtiles', 'csv')}
+        self.assertEqual(crs_of(parks), {'data': 'EPSG:4326', 'flatgeobuf': 'EPSG:4326', 'pmtiles': 'EPSG:3857', 'csv': 'EPSG:4326'})
+        self.assertEqual(crs_of(trails), {'data': 'EPSG:4326', 'flatgeobuf': 'EPSG:4326', 'pmtiles': 'EPSG:3857', 'csv': None})
+        self.assertEqual(crs_of(inspections), {'data': None, 'csv': None})
+        self.assertEqual((parks['quac:layer_crs'], trails['quac:layer_crs']), ('EPSG:4326', 'EPSG:28355'))
+        self.assertEqual([written['stac_extensions'].count(PROJECTION) for written in (parks, trails, inspections)], [1, 1, 0])
 
     def test_adds_a_copy_in_another_format_beside_the_data(self) -> None:
         copies = every_copy(*PARKS_LAYERS)

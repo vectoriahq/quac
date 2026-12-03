@@ -19,4 +19,10 @@ describe('readCollectionCrs', () => {
     expect(readCollectionCrs(collectionWith({ 'proj:code': 28355 }))).toBeNull()
     expect(readCollectionCrs({} as StacCollection)).toBeNull()
   })
+
+  it('reads quac:layer_crs before the data asset\'s proj:code, which is then the copy\'s', () => {
+    expect(readCollectionCrs({ ...collectionWith({ 'proj:code': 'EPSG:4326' }), 'quac:layer_crs': 'EPSG:28355' })).toBe('EPSG:28355')
+    expect(readCollectionCrs({ ...collectionWith({}), 'quac:layer_crs': 'EPSG:28355' })).toBe('EPSG:28355')
+    expect(readCollectionCrs({ ...collectionWith({ 'proj:code': 'EPSG:4326' }), 'quac:layer_crs': ' ' })).toBe('EPSG:4326')
+  })
 })

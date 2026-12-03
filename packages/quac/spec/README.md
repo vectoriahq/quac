@@ -40,7 +40,7 @@ A relative asset or link href is escaped per path segment, so a file named `Buil
 
 A data asset that names a file may carry the file's size in bytes as `file:size`, with the File extension listed in the Collection's `stac_extensions`, and when the file last changed as `updated`, which [STAC common metadata](https://github.com/radiantearth/stac-spec/blob/v1.1.0/commons/common-metadata.md#date-and-time) gives an asset as the date of its data, where a Collection's own `updated` dates its metadata. A size of nothing is not written.
 
-A QGIS project's layer gives its data asset the layer's coordinate system as `proj:code`, from the [Projection extension](https://github.com/stac-extensions/projection) v2.0.0, such as `"EPSG:28355"`. It is the coordinate system QGIS holds the layer in (`<srs><spatialrefsys><authid>`), which `$x`, `$y` and `$geometry` are given in. A layer whose coordinate system has no authority code, such as one the user defined, has none. A QGIS Server catalogue gives the data asset afresh, without it.
+A QGIS project's layer gives its data asset the layer's coordinate system as `proj:code`, from the [Projection extension](https://github.com/stac-extensions/projection) v2.0.0, such as `"EPSG:28355"`. It is the coordinate system QGIS holds the layer in (`<srs><spatialrefsys><authid>`), which `$x`, `$y` and `$geometry` are given in. A layer whose coordinate system has no authority code, such as one the user defined, has none. A QGIS Server catalogue gives the data asset afresh, without it. Where the QUAC plugin for QGIS exports a copy of a layer's data, each copy's asset carries the coordinate system its file is in instead, and the Collection carries the layer's as `quac:layer_crs`.
 
 ### Styles
 
@@ -336,6 +336,12 @@ The names of the fields whose values identify a feature in the layer's data, its
 From the primary key QGIS gives the layer (`QgsVectorLayer::primaryKeyAttributes`, `src/core/vector/qgsvectorlayer.cpp`), which QGIS Server lists in GetProjectSettings as `<PrimaryKey><PrimaryKeyAttribute>` (`qgswmsgetcapabilities.cpp`). A GeoPackage layer's key is its feature id column, such as `fid` (`QgsOgrProvider`, `src/core/providers/ogr/qgsogrprovider.cpp`); all three read at `qgis/QGIS@master` on 2026-11-25.
 
 Written by: QGIS Server, the QUAC plugin for QGIS. Experimental. Example: `["fid"]`.
+
+#### `quac:layer_crs`
+
+The coordinate system QGIS holds the layer in, which `$x`, `$y` and `$geometry` are given in, by the rule the data asset's `proj:code` follows. Only an exported catalogue writes it, where the data asset is a copy whose `proj:code` names the copy's own coordinate system: EPSG:4326 for a GeoParquet, FlatGeobuf, GeoPackage or GeoJSON copy and for a point layer's CSV, EPSG:3857 for a PMTiles copy, and a raster layer's own for its cloud-optimised GeoTIFF. A reader takes it before the data asset's `proj:code`.
+
+Written by: the QUAC plugin for QGIS. Experimental. Example: `"EPSG:28355"`.
 
 ### Relations between layers
 
