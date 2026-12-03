@@ -206,7 +206,8 @@
                 "max": 10,
                 "step": 1,
                 "precision": 0,
-                "suffix": " visits"
+                "suffix": " visits",
+                "style": "spin_box"
               },
               "quac:form_section": [
                 "Site"
@@ -335,6 +336,12 @@
                   "expression": "\"height\" >= 0",
                   "strength": "enforced"
                 }
+              },
+              "quac:range": {
+                "min": 0,
+                "max": 30,
+                "step": 1,
+                "style": "slider"
               }
             },
             {
@@ -710,7 +717,8 @@
                 "max": 10,
                 "step": 1,
                 "precision": 0,
-                "suffix": " visits"
+                "suffix": " visits",
+                "style": "spin_box"
               },
               "quac:form_section": [
                 "Site"
@@ -839,6 +847,12 @@
                   "expression": "\"height\" >= 0",
                   "strength": "enforced"
                 }
+              },
+              "quac:range": {
+                "min": 0,
+                "max": 30,
+                "step": 1,
+                "style": "slider"
               }
             },
             {

@@ -19,6 +19,7 @@ import type {
   FieldEditRule,
   FieldFixedValue,
   FieldRange,
+  FieldRangeStyle,
   FieldUuidFormat,
   FieldValueMapEntry,
   FieldRelationReference,
@@ -793,6 +794,18 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
 }
 
 /**
+ * A Range widget's `Style`. QGIS draws a slider for `Slider`, a dial for
+ * `Dial` and a spin box for any other value, an absent one included
+ * (`QgsRangeWidgetWrapper::createWidget`, `src/gui/editorwidgets/`,
+ * `qgis/QGIS@master`, read 2026-12-03).
+ */
+function readRangeStyle(style: string | undefined): FieldRangeStyle {
+  if (style === 'Slider') return 'slider'
+  if (style === 'Dial') return 'dial'
+  return 'spin_box'
+}
+
+/**
  * Reads a Checkbox, Range or Date/Time widget's config into the field's rule.
  * QGIS writes the config as a flat `<Option type="Map">` and an untouched
  * widget writes an empty `<Option/>`, which reads as every default
@@ -837,7 +850,8 @@ function readWidgetOptions(
       if (step !== undefined) range.step = step
       if (precision !== undefined && Number.isInteger(precision) && precision >= 0) range.precision = precision
       if (suffix) range.suffix = suffix
-      if (Object.keys(range).length > 0) ruleFor(name).range = range
+      range.style = readRangeStyle(options.get('Style'))
+      ruleFor(name).range = range
       if (!readFlag(options, 'AllowNull', true)) allowNullOff.add(name)
       return
     }

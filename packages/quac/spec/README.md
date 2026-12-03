@@ -621,9 +621,9 @@ Written by: QGIS project. Stable. Example: `{"checked": "Y", "unchecked": "N", "
 
 ### `quac:range`
 
-A number's limits and format: `{ min?, max?, step?, precision?, suffix? }`, each written only where the source sets it. `step` is the spin box's step, `precision` a whole number of decimal places and `suffix` the text after the number. From a **Range** widget (`<editWidget type="Range">`), whose `Style` is not read, or an ArcGIS range domain on a numeric column, which writes `min` and `max`.
+A number's limits, format and control: `{ min?, max?, step?, precision?, suffix?, style? }`. `step` is the spin box's step, `precision` a whole number of decimal places and `suffix` the text after the number, each written only where the source sets it. `style` is the control the number is edited with: `spin_box` (QGIS's **Editable**), `slider` or `dial`, from the widget's `Style`, where QGIS draws a slider for `Slider`, a dial for `Dial` and a spin box for any other value or none (`QgsRangeWidgetWrapper::createWidget`, `src/gui/editorwidgets/qgsrangewidgetwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-03). From a **Range** widget (`<editWidget type="Range">`), which writes `style` every time, so `{"style": "spin_box"}` is a Range widget that sets nothing else, or an ArcGIS range domain on a numeric column, which writes `min` and `max` and no `style`.
 
-Written by: QGIS project, ArcGIS. Stable. Example: `{"min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m"}`.
+Written by: QGIS project, ArcGIS. Stable. Example: `{"min": 0, "max": 80, "step": 0.5, "precision": 1, "suffix": " m", "style": "spin_box"}`.
 
 ### `quac:date_format`
 

@@ -310,6 +310,8 @@ export interface TableColumnRange {
   precision?: number
   /** Text shown after the number in the edit form. */
   suffix?: string
+  /** The control a QGIS Range widget edits the number with. */
+  style?: 'spin_box' | 'slider' | 'dial'
 }
 
 /**

@@ -1233,7 +1233,7 @@ function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
   }
 }
 
-/** A `quac:range`; a member that is not a finite number, or a suffix that is not text, is left out. */
+/** A `quac:range`; a member that is not a finite number, a suffix that is not text, or a style it does not name, is left out. */
 function readColumnRange(declared: unknown): FieldRange | null {
   const fields = readObject(declared)
   if (!fields) return null
@@ -1245,6 +1245,7 @@ function readColumnRange(declared: unknown): FieldRange | null {
   const precision = fields.precision
   if (typeof precision === 'number' && Number.isInteger(precision) && precision >= 0) range.precision = precision
   if (typeof fields.suffix === 'string' && fields.suffix) range.suffix = fields.suffix
+  if (fields.style === 'spin_box' || fields.style === 'slider' || fields.style === 'dial') range.style = fields.style
   return Object.keys(range).length > 0 ? range : null
 }
 
