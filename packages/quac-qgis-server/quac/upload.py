@@ -289,6 +289,9 @@ def media_type(path: str) -> str:
         return 'application/geo+json'
     if lower.endswith('.pmtiles'):
         return 'application/vnd.pmtiles'
+    if lower.endswith('.md'):
+        # The README.md and AGENTS.md beside each document, which the export writes in UTF-8 (RFC 7763 asks for the charset).
+        return 'text/markdown; charset=utf-8'
     return declared_media_type_for_file(path, None)
 
 

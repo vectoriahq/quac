@@ -307,8 +307,8 @@ def export_documents(publish: Path, stem: str) -> dict[str, dict[str, Any]]:
 
 
 def export_copies(folder: Path) -> list[Path]:
-    """The copies in an export's `<stem>.stac` folder: each file in a layer's folder but its Collection document and thumbnail."""
-    return sorted(path for path in folder.glob('*/*') if path.is_file() and path.parent.name != '_assets' and path.name not in ('collection.json', 'catalog.json', 'thumbnail.png'))
+    """The copies in an export's `<stem>.stac` folder: each file in a layer's folder but its Collection document, thumbnail, README.md and AGENTS.md."""
+    return sorted(path for path in folder.glob('*/*') if path.is_file() and path.parent.name != '_assets' and path.name not in ('collection.json', 'catalog.json', 'thumbnail.png', 'README.md', 'AGENTS.md'))
 
 
 def layer(project: Any, path: Path, name: str, group: Any) -> QgsVectorLayer:
@@ -1047,12 +1047,19 @@ def check_unchanged(home: Path, processing: Any, publish: Path, roads_file: Path
     def thumbnails() -> dict[str, int]:
         return {path.parent.name: path.stat().st_mtime_ns for path in (publish / 'Roads.stac').glob('*/thumbnail.png')}
 
+    def documentation() -> dict[str, int]:
+        return {path.relative_to(publish).as_posix(): path.stat().st_mtime_ns for path in (publish / 'Roads.stac').rglob('*.md')}
+
     before = files()
     drawn = thumbnails()
+    written = documentation()
+    beside = {(document.parent / name).relative_to(publish).as_posix() for pattern in ('catalog.json', 'collection.json') for document in (publish / 'Roads.stac').rglob(pattern) for name in ('README.md', 'AGENTS.md')}
+    check(set(written) == beside, f'a README.md and an AGENTS.md are beside each Catalog and Collection: {sorted(written)}')
     result = export()
     print('      again:', result)
     check(result['LAYERS_COPIED'] == 0 and result['LAYERS_UNCHANGED'] == 3 and files() == before, 'exported again with nothing changed, every copy is kept as it is')
     check(len(drawn) == 3 and thumbnails() == drawn, 'and every thumbnail, drawn the same, is left as it is')
+    check(documentation() == written, 'and every README.md and AGENTS.md, written the same, is left as it is')
     with_last_edit = quac.desktop.source_last_edit
     quac.desktop.source_last_edit = lambda _layer: None
     try:
