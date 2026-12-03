@@ -433,12 +433,15 @@ def check_parent_order(home: Path, processing: Any) -> None:
     Exports a made-up project of 600 Sites, points whose ids do not follow
     their place, and Visits, a GeoPackage table with no geometry of 20,000
     records of them in a shuffled order, two of whose records have no site,
-    in every format but FlatGeobuf, where this QGIS writes GeoParquet: the
-    GeoParquet copy of Visits holds its records in the order of their sites
-    in the Sites copy, those with no site last, in row groups of
-    `TABLE_ROW_GROUP_SIZE` rows, and its lineage says so; its other copies
-    keep the table's order; and every copy keeps its fields as they are. Exported again with nothing changed, both
-    are kept as they are.
+    in every format: every copy of Visits holds its 20,000 records and keeps
+    its fields as they are, its FlatGeobuf copy among them, which GDAL
+    refuses for a table with a spatial index. Where this QGIS writes
+    GeoParquet, the GeoParquet copy of Visits holds its records in the order
+    of their sites in the Sites copy, those with no site last, in row groups
+    of `TABLE_ROW_GROUP_SIZE` rows, and its lineage says so; its other copies
+    keep the table's order. Exported again with nothing changed, both are
+    kept as they are. Where it does not, FlatGeobuf is written in
+    GeoParquet's place, in the table's order.
     """
     import random
 
@@ -446,9 +449,6 @@ def check_parent_order(home: Path, processing: Any) -> None:
 
     from quac.copy_data import TABLE_ROW_GROUP_SIZE, writable_formats
 
-    if 'geoparquet' not in writable_formats():
-        print('      this QGIS writes no GeoParquet, so a table is copied as FlatGeobuf, which GDAL refuses for a table with a spatial index: the order is not checked')
-        return
     publish = home / 'publish'
     publish.mkdir(parents=True)
     shuffle = random.Random(7)
@@ -490,8 +490,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
     project.relationManager().addRelation(relation)
     project.writeEntry('quac', 'catalogue/folder', 'publish')
     project.writeEntry('quac', 'catalogue/mode', 'export')
-    # Every format but FlatGeobuf, which GDAL refuses for a table with no geometry with a spatial index.
-    project.writeEntry('quac', 'catalogue/formats', [format_id for format_id in EVERY_FORMAT if format_id != 'flatgeobuf'])
+    project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
     check(project.write(str(home / 'Sites.qgz')), 'the project of Sites and their Visits saves')
     result = processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Sites.qgz')}, feedback=Feedback())
     print('      result:', result)
@@ -509,8 +508,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
         assets = [collection['assets']['data'], *(asset for key, asset in collection['assets'].items() if key != 'data' and ('data' in asset.get('roles', []) or asset.get('roles') == ['table']))]
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
 
+    geoparquet = 'geoparquet' in writable_formats()
+    check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
     lineage = documents['Visits'][1]['assets']['data'].get('processing:lineage', '')
-    check('its GeoParquet rows in the order of their parent features in Sites' in lineage, f"Visits's lineage says its rows follow Sites: {lineage}")
+    check(not geoparquet or 'its GeoParquet rows in the order of their parent features in Sites' in lineage, f"Visits's lineage says its rows follow Sites: {lineage}")
     check('in the order of' not in documents['Sites'][1]['assets']['data'].get('processing:lineage', ''), "Sites's lineage says nothing of an order")
     sites_copy = copies_of('Sites')[0]
     order = {}
@@ -531,6 +532,9 @@ def check_parent_order(home: Path, processing: Any) -> None:
         if copy_file.suffix in ('.parquet', '.gpkg'):
             kinds = [(field_.name(), field_.typeName().lower()) for field_ in copied.fields() if field_.name() != 'fid']
             check(kinds == source_fields, f'{copy_file.name}: each field keeps its type: {kinds} against {source_fields}')
+    if not geoparquet:
+        print('      this QGIS writes no GeoParquet, so the order and row groups are not checked')
+        return
     try:
         import pyarrow.parquet as parquet
     except ImportError:

@@ -17,6 +17,8 @@ catalogue records of it.
   sit in the same few row groups. Its other copies keep the table's order,
   as a GeoPackage lists its records by their ids. A parent is copied before
   the tables that follow it.
+- The FlatGeobuf copy of a table with no geometry has no spatial index, as
+  GDAL refuses a feature with no geometry in a file with one.
 - PMTiles is written by tippecanoe where it is installed, which thins the
   features evenly at the smaller zooms, and by GDAL otherwise, from the
   smallest zoom at which no tile needs thinning (`fitting_zooms`), as GDAL
@@ -356,6 +358,9 @@ def _copy_one(source: LayerSource, target: str, format_: CopyFormat, context: Qg
     if format_.id == CSV and is_point_layer(layer):
         return _write_points_csv(layer, source, target, temporary, format_, context, feedback)
     layer_options = list(format_.layer_options)
+    if format_.id == FLATGEOBUF and not layer.isSpatial():
+        # GDAL refuses a feature with no geometry in a FlatGeobuf with a spatial index.
+        layer_options = ['SPATIAL_INDEX=NO' if option == 'SPATIAL_INDEX=YES' else option for option in layer_options]
     if ordered is not None:
         layer_options.append(f'ROW_GROUP_SIZE={TABLE_ROW_GROUP_SIZE}')
     return _write(layer, source, temporary, format_.driver, layer_options, [], 'EPSG:4326', context, feedback, copy_layer_name(source.layer_id))
