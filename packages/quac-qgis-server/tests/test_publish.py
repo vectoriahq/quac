@@ -1213,7 +1213,7 @@ class AnExportsLayout(unittest.TestCase):
 
 
 class APortolanDeclaration(unittest.TestCase):
-    """An export lists Portolan's schema on every Catalog and Collection (PORTO-CORE-006) only with GeoParquet ticked and nothing lacking in the project's metadata."""
+    """An export lists Portolan's schema on every Catalog and Collection (PORTO-CORE-006) only with GeoParquet ticked, no PMTiles copy and nothing lacking in the project's metadata."""
 
     def declared_on(self, publication: Any) -> dict[str, bool]:
         return {name: publish.PORTOLAN_SCHEMA_URL in document.get('stac_extensions', []) for name, document in documents(publication).items()}
@@ -1232,6 +1232,12 @@ class APortolanDeclaration(unittest.TestCase):
             copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True),
         ):
             self.assertFalse(any(self.declared_on(publication).values()))
+
+    def test_declares_it_nowhere_with_a_pmtiles_copy(self) -> None:
+        # Portolan needs a MapLibre style beside a PMTiles copy (PORTO-FMT-014, PORTO-FMT-015), which the export does not write.
+        copies = every_copy(*PARKS_LAYERS)
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'pmtiles', 1024, '1220' + 'ef' * 32)]
+        self.assertFalse(any(self.declared_on(copy_plan(parks_project(), copies=copies, geoparquet=True, portolan_gaps=[])).values()))
 
     def test_writes_each_document_again_when_a_gap_comes_or_goes(self) -> None:
         declared = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=[], updated_at='2026-12-01T00:00:00Z')

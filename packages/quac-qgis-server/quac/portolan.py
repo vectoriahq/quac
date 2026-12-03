@@ -26,7 +26,9 @@ alone (`stac_license`). Portolan asks more of a published catalogue:
   give. `portolan_gaps` says which the project lacks, for the QUAC page.
 - Every Catalog and Collection of a Portolan catalogue lists Portolan's schema,
   `PORTOLAN_SCHEMA_URL`, in its `stac_extensions` (PORTO-CORE-006). An export
-  lists it where `declares_portolan` says, and the QUAC page says so.
+  lists it where `declares_portolan` says, and the QUAC page says so: not
+  with a PMTiles copy, which Portolan wants a MapLibre style beside
+  (PORTO-FMT-014, PORTO-FMT-015) and the export does not write one.
 """
 
 from __future__ import annotations
@@ -178,7 +180,8 @@ def _is_mirror_of(author: str, contacts: list[LayerContact], host: LayerContact)
 def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetadata], author: str = '', project_links: Optional[list[MetadataLink]] = None) -> list[str]:
     """
     What the project's metadata lacks for Portolan, as sentences for the QUAC
-    page, each saying what to do about it: a layer whose contacts, its own or
+    page's suggestions, each saying what it leaves people reusing the data
+    without and what to do about it: a layer whose contacts, its own or
     else the project's, have none with the role distributor; a distributor
     with no email; a layer whose licence is written as `other` with no link;
     and a mirror with no link to a web page, its own or the project's. Empty
@@ -207,32 +210,37 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
     if no_host:
         which = '' if len(no_host) == len(layers) else f' for {_named(no_host)}'
         gaps.append(
-            f'No contact has the role distributor{which}. Portolan needs one, with an email, for whoever hosts the data. '
-            f'Add it under {CONTACT_PLACE} in Project Properties, or in Layer Properties for a layer with contacts of its own.'
+            f"No contact has the role distributor{which}, so people using the data can't tell who hosts it. "
+            f'Add one, with an email, under {CONTACT_PLACE} in Project Properties, or in Layer Properties for a layer with contacts of its own.'
         )
     for name in no_email:
-        gaps.append(f'{name}, the contact with the role distributor, has no email. Portolan needs one to reach whoever hosts the data. Add it under {CONTACT_PLACE}.')
+        gaps.append(f"{name}, the contact with the role distributor, has no email, so people using the data can't reach them. Add it under {CONTACT_PLACE}.")
     if no_link:
         which = 'any layer' if len(no_link) == len(layers) else _named(no_link)
         gaps.append(
-            f'No licence link for {which}. Portolan needs a licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text. '
-            f'Give it under {LICENCE_PLACE}.'
+            f"No licence link for {which}, so people can't tell how they may use the data. "
+            f'Give the licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text, under {LICENCE_PLACE}.'
         )
     if no_source:
         which = 'any layer' if len(no_source) == len(layers) else _named(no_source)
         gaps.append(
-            f'No source page for {which}. Where the distributor is a different organisation from the author and the other contacts, '
-            'Portolan takes the data as a copy and needs a link to the web page of the original. '
-            f'Add one under {LINKS_PLACE} in Layer Properties or Project Properties, with the MIME type {WEB_PAGE_TYPE}.'
+            f'No source page for {which}. The distributor is a different organisation from the author and the other contacts, so the data reads as a copy: '
+            f'link the web page of the original under {LINKS_PLACE} in Layer Properties or Project Properties, with the MIME type {WEB_PAGE_TYPE}.'
         )
     return gaps
 
 
-def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]]) -> bool:
+def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]], *, pmtiles: bool) -> bool:
     """
     Whether a catalogue is declared a Portolan catalogue: an export, with
-    GeoParquet ticked and written by this QGIS, of a project whose metadata
-    lacks nothing `portolan_gaps` names. None for `gaps` is metadata not read,
-    which is not declared.
+    GeoParquet ticked and written by this QGIS and no PMTiles copy, of a
+    project whose metadata lacks nothing `portolan_gaps` names. None for
+    `gaps` is metadata not read, which is not declared.
     """
-    return exported and geoparquet and gaps is not None and not gaps
+    # Portolan needs a MapLibre style beside each PMTiles copy (PORTO-FMT-014,
+    # PORTO-FMT-015), which the export does not write. #132 writes and lists
+    # it, and waits on portolan-spec#317 (a QGIS style beside it fails
+    # PTL-VIZ-005). If #317 allows both styles, finish #132 and drop the
+    # `pmtiles` condition. If it does not, keep the condition until #132
+    # settles which style a PMTiles copy carries.
+    return exported and geoparquet and not pmtiles and gaps is not None and not gaps

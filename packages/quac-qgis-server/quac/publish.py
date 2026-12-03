@@ -509,7 +509,8 @@ def plan_publication(
     `geoparquet` says GeoParquet is ticked and this QGIS writes it, and
     `portolan_gaps` is what the project's metadata lacks for Portolan
     (`portolan.portolan_gaps`), None where it was not read. Where
-    `portolan.declares_portolan` takes them as a Portolan catalogue, every
+    `portolan.declares_portolan` takes them, and whether `copies` holds a
+    PMTiles copy, as a Portolan catalogue, every
     Catalog and Collection lists `PORTOLAN_SCHEMA_URL` in its `stac_extensions`.
 
     `removals` names the files under `children_folder` the previous
@@ -705,7 +706,8 @@ def plan_publication(
             style_files.append((style_path, style.qml))
 
     documentation_files = place_documentation(documents, layers_by_id, lambda collection_id, file_name: copy_crs(layers_by_id.get(collection_id), file_name)) if publication.exported else []
-    if declares_portolan(publication.exported, geoparquet, portolan_gaps):
+    pmtiles = any(copy.path.lower().endswith('.pmtiles') for layer_copies in (copies or {}).values() for copy in layer_copies)
+    if declares_portolan(publication.exported, geoparquet, portolan_gaps, pmtiles=pmtiles):
         for entry in documents:
             entry['document']['stac_extensions'] = [*entry['document'].get('stac_extensions', []), PORTOLAN_SCHEMA_URL]
 
