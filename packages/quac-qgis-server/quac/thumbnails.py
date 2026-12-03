@@ -16,6 +16,11 @@ How it is drawn (`render_thumbnail`):
   a margin of `MARGIN` of its width and height on each side, so a symbol at
   the edge is not cut off. A layer of one point is drawn over 200 metres
   around it.
+- It draws the layer whatever the layer's scale range, so a layer whose
+  scale-dependent visibility hides it at that extent still shows its
+  features. It draws a copy of the layer with its scale range off, so the
+  project's layer is left as it is. The scale ranges inside its style, such
+  as a rule's or its labels', apply as they are.
 - Its background is plain: the project's background colour, white unless the
   project sets another, as QGIS draws the map canvas. A layer drawn over a
   transparent background in dark colours would vanish in a viewer with a
@@ -136,7 +141,10 @@ def render_thumbnail(project: Any, layer_ids: Sequence[str]) -> Optional[bytes]:
 
     background = QColor(project.backgroundColor())
     background.setAlpha(255)
-    settings.setLayers(layers)
+    drawn = [layer.clone() for layer in layers]
+    for copy in drawn:
+        copy.setScaleBasedVisibility(False)
+    settings.setLayers(drawn)
     settings.setExtent(QgsRectangle(x_centre - x_reach, y_centre - y_reach, x_centre + x_reach, y_centre + y_reach))
     settings.setOutputSize(QSize(columns, rows))
     settings.setOutputDpi(_DPI)

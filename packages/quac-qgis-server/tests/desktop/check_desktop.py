@@ -38,8 +38,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    and the copies and thumbnails removed once the project links its data
    again. It prints the formats this QGIS writes; then a project of a parent
    layer and a table of its related records with no geometry, checking the
-   table has no thumbnail, the parent's is drawn the same in another
-   process, and the table's GeoParquet copy follows the parent copy's order
+   table has no thumbnail, the parent's is drawn though its scale range
+   hides it at its whole extent, and drawn the same in another process, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
@@ -495,6 +495,9 @@ def check_parent_order(home: Path, processing: Any) -> None:
     sites = layer(project, sites_file, 'Sites', project.layerTreeRoot())
     visits_layer = layer(project, visits_file, 'Visits', project.layerTreeRoot())
     check(not visits_layer.isSpatial() and visits_layer.featureCount() == 20_000, 'Visits is a table of 20,000 records with no geometry')
+    # Sites is shown only closer than 1:1,000, which hides it at its whole extent.
+    sites.setScaleBasedVisibility(True)
+    sites.setMinimumScale(1000)
     relation = QgsRelation()
     relation.setId('site_visits')
     relation.setName('Visits')
@@ -523,7 +526,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
         assets = [collection['assets']['data'], *(asset for key, asset in collection['assets'].items() if key != 'data' and ('data' in asset.get('roles', []) or asset.get('roles') == ['table']))]
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
 
-    check_thumbnail('Sites and Visits', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
+    check_thumbnail('Sites and Visits', 'Sites, hidden at its whole extent by its scale range,', documents['Sites'][1], documents['Sites'][0], publish)
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
     sites_thumbnail = publish / 'Sites.stac' / 'thumbnails' / f'{posixpath.basename(documents["Sites"][0])[:-len(".json")]}.png'
     drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
