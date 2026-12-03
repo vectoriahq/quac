@@ -162,8 +162,9 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     The note under the formats on whether the export is a Portolan catalogue,
     read again each time the page is shown: what the project's metadata lacks
     for one, for the project with no metadata and for one lacking some, a
-    mirror's source page among them, and for one lacking none, that it is one.
-    It shows only while exporting with GeoParquet ticked.
+    mirror's source page among them, and for one lacking none, that it is one
+    unless PMTiles is ticked. It shows only while exporting with GeoParquet
+    ticked.
     """
     def shown_again() -> str:
         page.hide()
@@ -211,6 +212,13 @@ def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
     note = shown_again()
     check(page.portolan_note.isVisibleTo(page) and 'QUAC exports a Portolan catalogue. <a href="https://portolan-sdi.org/">' in note and 'Not a Portolan' not in note, f'with nothing lacking, a web page among the project\'s links among it, the note says the export is a Portolan catalogue: {note}')
     drawn('portolan-declared')
+    if page.pmtiles.isEnabled():
+        page.pmtiles.setChecked(True)
+        note = page.portolan_note.text()
+        drawn('portolan-pmtiles')
+        check(page.portolan_note.isVisibleTo(page) and 'Not a Portolan catalogue with PMTiles ticked: Portolan needs a MapLibre style' in note and 'QUAC exports a Portolan catalogue' not in note and 'until the project' not in note, f'with PMTiles ticked too, the note says the export is not a Portolan catalogue, and why: {note}')
+        page.pmtiles.setChecked(False)
+        check('QUAC exports a Portolan catalogue.' in page.portolan_note.text(), 'with PMTiles unticked again, it is one again')
     metadata.setLinks([])
     project.removeEntry('WMSRestrictedLayers', '/')
     metadata.setContacts([])

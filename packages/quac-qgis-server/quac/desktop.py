@@ -743,6 +743,7 @@ NOT_PORTOLAN_NOTE = "Not a Portolan catalogue: Portolan needs GeoParquet for eac
 NOT_PORTOLAN_HERE_NOTE = "Not a Portolan catalogue: this version of QGIS can't write GeoParquet, which Portolan needs for each vector layer's data."
 PORTOLAN_NOTE = 'QUAC exports a Portolan catalogue.'
 NOT_PORTOLAN_YET_NOTE = "Not a Portolan catalogue until the project's metadata has what Portolan needs:"
+NOT_PORTOLAN_PMTILES_NOTE = "Not a Portolan catalogue with PMTiles ticked: Portolan needs a MapLibre style beside each PMTiles copy, which QUAC doesn't write yet. Untick PMTiles to export a Portolan catalogue."
 
 PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
 STAC_ADDRESS = 'https://stacspec.org/'
@@ -1311,17 +1312,26 @@ class SettingsPage(QgsOptionsPageWidget):
     def _show_portolan_note(self) -> None:
         """
         Says the export is a Portolan catalogue where `declares_portolan` says
-        so, or else that it is not one until the project's metadata has what
-        Portolan needs, with what it lacks each on a line of its own; linked
-        to Portolan's site. Only while exporting with GeoParquet ticked, since
-        without it the line above says the export is not a Portolan catalogue.
+        so, or else why not: PMTiles ticked, and what the project's metadata
+        lacks for Portolan, each on a line of its own; linked to Portolan's
+        site. Only while exporting with GeoParquet ticked, since without it
+        the line above says the export is not a Portolan catalogue.
         """
-        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps)
-        lines = [PORTOLAN_NOTE] if declared else [NOT_PORTOLAN_YET_NOTE, *self._portolan_gaps]
+        pmtiles = self.pmtiles.isChecked()
+        declared = declares_portolan(self.export.isChecked(), self.geoparquet.isChecked() and self._geoparquet_writable, self._portolan_gaps, pmtiles=pmtiles)
+        if declared:
+            lines = [PORTOLAN_NOTE]
+        else:
+            lines = [NOT_PORTOLAN_PMTILES_NOTE] if pmtiles else []
+            if self._portolan_gaps:
+                lines += [NOT_PORTOLAN_YET_NOTE, *self._portolan_gaps]
         lines = [escape(line, quote=False) for line in lines]
-        lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
+        if lines:
+            lines[-1] += f' <a href="{PORTOLAN_ADDRESS}">About Portolan</a>'
         self.portolan_note.setText(''.join(f'<p style="margin: 0 0 6px 0">{line}</p>' for line in lines))
-        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked())
+        self.portolan_note.setVisible(self.export.isChecked() and self.geoparquet.isChecked() and bool(lines))
+        # The box's layout keeps the export settings' height for their old text until it is invalidated, which clips a note that grows.
+        self.how_box.layout().invalidate()
 
     def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
         """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""

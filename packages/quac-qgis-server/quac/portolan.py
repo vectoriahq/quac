@@ -26,7 +26,9 @@ alone (`stac_license`). Portolan asks more of a published catalogue:
   give. `portolan_gaps` says which the project lacks, for the QUAC page.
 - Every Catalog and Collection of a Portolan catalogue lists Portolan's schema,
   `PORTOLAN_SCHEMA_URL`, in its `stac_extensions` (PORTO-CORE-006). An export
-  lists it where `declares_portolan` says, and the QUAC page says so.
+  lists it where `declares_portolan` says, and the QUAC page says so: not
+  with a PMTiles copy, which Portolan wants a MapLibre style beside
+  (PORTO-FMT-014, PORTO-FMT-015) and the export does not write one.
 """
 
 from __future__ import annotations
@@ -228,11 +230,14 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
     return gaps
 
 
-def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]]) -> bool:
+def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]], *, pmtiles: bool) -> bool:
     """
     Whether a catalogue is declared a Portolan catalogue: an export, with
-    GeoParquet ticked and written by this QGIS, of a project whose metadata
-    lacks nothing `portolan_gaps` names. None for `gaps` is metadata not read,
-    which is not declared.
+    GeoParquet ticked and written by this QGIS and no PMTiles copy, of a
+    project whose metadata lacks nothing `portolan_gaps` names. None for
+    `gaps` is metadata not read, which is not declared.
     """
-    return exported and geoparquet and gaps is not None and not gaps
+    # Portolan needs a MapLibre style beside each PMTiles copy (PORTO-FMT-014,
+    # PORTO-FMT-015), which the export does not write. Once it does (#132),
+    # this condition follows whatever #132 settles on the style's roles.
+    return exported and geoparquet and not pmtiles and gaps is not None and not gaps
