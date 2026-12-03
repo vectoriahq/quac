@@ -364,10 +364,10 @@ class AStyleDocument(unittest.TestCase):
     def test_names_the_pmtiles_copy_by_its_path_from_the_styles_folder(self) -> None:
         layer = memory_layer('Point')
         layer.setRenderer(QgsSingleSymbolRenderer(marker('#2e7d32')))
-        path, data = maplibre_style.style_file('Trees.stac', 'Trees.stac/data/trees_1.pmtiles', 'Trees', 'trees_1', translated(layer))
+        path, data = maplibre_style.style_file('Trees.stac/trees_1/trees_1.pmtiles', 'Trees', 'trees_1', translated(layer))
         document = json.loads(data)
-        self.assertEqual(path, 'Trees.stac/styles/trees_1.maplibre.json')
-        self.assertEqual((document['version'], document['name'], document['sources']), (8, 'Trees', {'data': {'type': 'vector', 'url': 'pmtiles://../data/trees_1.pmtiles'}}))
+        self.assertEqual(path, 'Trees.stac/trees_1/styles/trees_1.maplibre.json')
+        self.assertEqual((document['version'], document['name'], document['sources']), (8, 'Trees', {'data': {'type': 'vector', 'url': 'pmtiles://../trees_1.pmtiles'}}))
         self.assertEqual([(part['id'], part['source'], part['source-layer']) for part in document['layers']], [('trees_1', 'data', 'trees_1')])
         self.assertNotIn('glyphs', document)
         self.assertNotIn('sprite', document)

@@ -45,8 +45,8 @@ from .quac_server.model.qgs_project import LayerEntry
 from .quac_server.model.stac_href import encode_asset_path
 from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD
 
-# The folder under the documents' folder that holds the thumbnails.
-THUMBNAILS_FOLDER = 'thumbnails'
+# The thumbnail's file name in its Collection's folder, as Portolan's core.md § Single-File Collections names it.
+THUMBNAIL_FILE_NAME = 'thumbnail.png'
 THUMBNAIL_ROLE = 'thumbnail'
 THUMBNAIL_MEDIA_TYPE = 'image/png'
 THUMBNAIL_ASSET_KEY = 'thumbnail'

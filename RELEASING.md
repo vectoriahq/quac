@@ -4,7 +4,7 @@ How each part of QUAC is published.
 
 ## The JavaScript package
 
-1. Set the new version in `packages/quac/package.json` and merge it to `main`.
+1. Set the new version in `packages/quac/package.json`, check the descriptions of QUAC against the release's notes, as § "The descriptions of QUAC" says, and merge it to `main`.
 2. Publish a GitHub release from `main` whose tag is the package's name and that version, such as `@vectoriahq/quac@0.1.0`.
 
 The [Publish to npm](.github/workflows/npm-publish.yml) workflow then checks the tag against the version, runs the types and tests, and publishes the package to npm.
@@ -20,11 +20,21 @@ npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac`
 
 ## The QGIS plugin
 
-1. Set the new version in `packages/quac-qgis-server/quac/metadata.txt` and in the service's `version()` in `quac/service.py`, which `tests/test_plugin_zip.py` checks agree. Add the version to the top of `changelog` in `metadata.txt`, as `0.9.0 (30 Nov 2026)` with the release notes under it as plain lines starting `- `, without the pull request numbers, `<` or `>`; QGIS's Plugin Manager shows the changelog under the plugin's other details. The test checks the changelog starts with the version. Merge it to `main`.
+1. Set the new version in `packages/quac-qgis-server/quac/metadata.txt` and in the service's `version()` in `quac/service.py`, which `tests/test_plugin_zip.py` checks agree. Add the version to the top of `changelog` in `metadata.txt`, as `0.9.0 (30 Nov 2026)` with the release notes under it as plain lines starting `- `, without the pull request numbers, `<` or `>`; QGIS's Plugin Manager shows the changelog under the plugin's other details. The test checks the changelog starts with the version. Check the descriptions of QUAC against the release's notes, as § "The descriptions of QUAC" says. Merge it to `main`.
 2. Publish a GitHub release from `main` whose tag is the plugin's folder name and that version, such as `quac@0.1.0`.
 3. Download the zip the [Build the QGIS plugin](.github/workflows/plugin-release.yml) workflow attaches to the release, and upload it at [plugins.qgis.org](https://plugins.qgis.org/plugins/add/).
 
 The workflow checks the tag against the version and runs the plugin's tests before it builds the zip.
+
+## The descriptions of QUAC
+
+A release that changes what QUAC does, or who it is for, can leave a description of it behind. Before merging a release's version change, read the release's notes against each place that tells a newcomer what QUAC is, and change a sentence that no longer holds in the same pull request:
+
+- the opening of [`README.md`](README.md), and its list of what QUAC lets you know about a catalogue
+- the site's front page, [`site/index.html`](site/index.html)
+- for a plugin release, the plugin's page, [`site/qgis/index.html`](site/qgis/index.html), and `description` and `about` in [`packages/quac-qgis-server/quac/metadata.txt`](packages/quac-qgis-server/quac/metadata.txt), which plugins.qgis.org and QGIS's Plugin Manager show
+
+The QUAC card on [vectoria.com.au](https://vectoria.com.au/#quac) is kept in Vectoria's website repository. Where a sentence on it no longer holds, open an issue there naming the sentence and the release that changed it.
 
 ## The title and the notes
 

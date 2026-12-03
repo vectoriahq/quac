@@ -57,6 +57,12 @@ function goldenPath(fixturePath: string): string {
   return fixturePath.replace(/\.(qgs|xml)$/, '.catalogue.json')
 }
 
+// The fixtures saved in Portolan's layout as well: groups as sub-catalogues
+// (server-groups) and a table of related records with its parent
+// (related-datasets). The split's own fixture, awkward-ids, covers clashing
+// folder names (`splitCatalogue.test.ts`).
+const PORTOLAN_SPLITS = new Set(['groups', 'street-trees'])
+
 describe('saved catalogues of the whole-project fixtures', () => {
   it('has fixtures to check', () => {
     expect(Object.keys(PROJECTS).length).toBeGreaterThan(0)
@@ -77,7 +83,8 @@ describe('saved catalogues of the whole-project fixtures', () => {
       const errors = document.type === 'Collection' ? stacCollectionErrors(document) : stacErrors(document)
       expect(errors, documentPath).toEqual([])
     }
-    await expect(savedSplit(catalogue, projectPath.replace(/\.qgs$/, ''))).toMatchFileSnapshot(path.replace(/\.qgs$/, '.split.json'))
+    const name = projectPath.replace(/\.qgs$/, '')
+    await expect(savedSplit(catalogue, name, PORTOLAN_SPLITS.has(name))).toMatchFileSnapshot(path.replace(/\.qgs$/, '.split.json'))
   })
 
   it.each(Object.keys(PROJECTS))('generates the saved server catalogue for %s', async (path) => {

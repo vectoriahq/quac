@@ -177,7 +177,8 @@ def qgz(project: bytes) -> bytes:
 
 
 def documents(publication) -> dict[str, dict[str, Any]]:
-    return {name: json.loads(data) for name, data in publication.files if name.endswith('.json')}
+    """The STAC documents a publication writes, by path: its JSON files less the MapLibre styles."""
+    return {name: json.loads(data) for name, data in publication.files if name.endswith('.json') and not name.endswith(maplibre_style.STYLE_SUFFIX)}
 
 
 def beyond_left_out(publication) -> str:
@@ -813,16 +814,38 @@ class AnEarlierCatalogue(unittest.TestCase):
         self.assertEqual(publication.removals, [])
 
 
-def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, styles: Optional[dict[str, Any]] = None, maplibre_styles: Optional[dict[str, Any]] = None):
-    return publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, styles or {}, (existing or {}).get, posixpath, opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged, maplibre_styles=maplibre_styles)
+def copy_plan(project: bytes, *, copies: Optional[dict[str, Any]] = None, existing: Optional[dict[str, bytes]] = None, opened: Optional[set[str]] = None, failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, styles: Optional[dict[str, Any]] = None, thumbnail: Any = None, read_file: Any = None, **options: Any):
+    return publish.plan_publication(
+        'Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, styles or {}, (existing or {}).get, posixpath,
+        opened_layer_ids=opened, copies=copies, copy_failures=failures, unchanged=unchanged, thumbnail=thumbnail, read_file=read_file or (lambda _path: None), **options,
+    )
 
 
-def parquet(layer_id: str, size: int = 4096) -> Any:
-    return publish.CopiedData(f'Parks.stac/data/{layer_id}.parquet', size, '1220' + 'ab' * 32)
+# The folder of each layer's Collection in an export of `parks_project()`, by layer id; a layer outside any group has a folder of its own in `Parks.stac`.
+PARKS_FOLDERS = {
+    'parks_1': 'Parks.stac/recreation/parks_1',
+    'playgrounds_2': 'Parks.stac/recreation/playgrounds_2',
+    'trails_3': 'Parks.stac/base-maps/trails_3',
+    'kinds_4': 'Parks.stac/kinds_4',
+}
 
 
-def every_copy(*layer_ids: str) -> dict[str, list[Any]]:
-    return {layer_id: [parquet(layer_id)] for layer_id in layer_ids}
+def folder_of(layer_id: str, folders: Optional[dict[str, str]] = None) -> str:
+    return (PARKS_FOLDERS if folders is None else folders).get(layer_id, f'Parks.stac/{layer_id}')
+
+
+def copied_as(layer_id: str, extension: str, size: int = 2048, checksum: str = '1220' + 'cd' * 32, *rest: Any) -> Any:
+    """A copy of a layer's data in its Collection's folder."""
+    return publish.CopiedData(f'{folder_of(layer_id)}/{layer_id}.{extension}', size, checksum, *rest)
+
+
+def parquet(layer_id: str, size: int = 4096, folders: Optional[dict[str, str]] = None) -> Any:
+    return publish.CopiedData(f'{folder_of(layer_id, folders)}/{layer_id}.parquet', size, '1220' + 'ab' * 32)
+
+
+def every_copy(*layer_ids: str, folders: Optional[dict[str, str]] = None) -> dict[str, list[Any]]:
+    """A copy of each layer's data, in the folder `folders` gives its Collection, by default the one it has in `parks_project()`."""
+    return {layer_id: [parquet(layer_id, folders=folders)] for layer_id in layer_ids}
 
 
 PARKS_LAYERS = ('parks_1', 'playgrounds_2', 'trails_3', 'kinds_4')
@@ -854,63 +877,81 @@ class AnExport(unittest.TestCase):
         for layer_id in PARKS_LAYERS:
             name, written = collection(publication, layer_id)
             data = written['assets']['data']
-            self.assertEqual(resolve(name, data['href']), f'Parks.stac/data/{layer_id}.parquet')
+            self.assertEqual(name, f'{folder_of(layer_id)}/collection.json')
+            self.assertEqual(data['href'], f'./{layer_id}.parquet')
             self.assertEqual({key: value for key, value in data.items() if key != 'href'}, {
                 'type': 'application/vnd.apache.parquet', 'roles': ['data'], 'file:size': 4096, 'file:checksum': '1220' + 'ab' * 32,
+                'table:primary_geometry': 'geometry',
             })
             self.assertFalse(written['quac:editable'])
             self.assertIn(publish.FILE_EXTENSION, written['stac_extensions'])
-        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac.json. Copied the data of 4 layers.'))
+        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac/catalog.json. Copied the data of 4 layers.'))
 
     def test_adds_a_copy_in_another_format_beside_the_data(self) -> None:
         copies = every_copy(*PARKS_LAYERS)
-        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.fgb', 2048, '1220' + 'cd' * 32)]
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'fgb')]
         name, parks = collection(copy_plan(parks_project(), copies=copies), 'parks_1')
         self.assertEqual(list(parks['assets']), ['data', 'flatgeobuf'])
         extra = parks['assets']['flatgeobuf']
-        self.assertEqual((resolve(name, extra['href']), extra['type'], extra['roles']), ('Parks.stac/data/parks_1.fgb', 'application/vnd.flatgeobuf', ['data']))
+        self.assertEqual((resolve(name, extra['href']), extra['type'], extra['roles']), ('Parks.stac/recreation/parks_1/parks_1.fgb', 'application/vnd.flatgeobuf', ['data']))
+
+    def test_names_the_geometry_column_of_a_geoparquet_copy_of_a_layer_with_geometry_alone(self) -> None:
+        copies = {
+            'trails_3': [parquet('trails_3'), copied_as('trails_3', 'fgb')],
+            'playgrounds_2': [copied_as('playgrounds_2', 'fgb')],
+            'inspections_8': [parquet('inspections_8')],
+        }
+        project = project_xml({}, [TRAILS, PLAYGROUNDS, INSPECTIONS], top=(('trails_3', 'Trails'), ('playgrounds_2', 'Playgrounds'), ('inspections_8', 'Inspections')))
+        publication = copy_plan(project, copies=copies)
+        trails, playgrounds, inspections = (collection(publication, layer_id)[1] for layer_id in ('trails_3', 'playgrounds_2', 'inspections_8'))
+        self.assertEqual(trails['assets']['data']['table:primary_geometry'], publish.GEOPARQUET_GEOMETRY_COLUMN)
+        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertNotIn('table:primary_geometry', trails['assets']['flatgeobuf'])
+        self.assertNotIn('table:primary_geometry', playgrounds['assets']['data'])
+        self.assertNotIn('table:primary_geometry', inspections['assets']['data'])
+        self.assertNotIn('table:primary_geometry', trails)
 
     def test_adds_geopackage_geojson_and_csv_copies_keyed_by_format_the_csv_as_a_table(self) -> None:
         copies = every_copy(*PARKS_LAYERS)
-        copies['parks_1'] = [parquet('parks_1')] + [publish.CopiedData(f'Parks.stac/data/parks_1.{extension}', 2048, '1220' + 'cd' * 32) for extension in ('gpkg', 'geojson', 'csv')]
+        copies['parks_1'] = [parquet('parks_1')] + [copied_as('parks_1', extension) for extension in ('gpkg', 'geojson', 'csv')]
         name, parks = collection(copy_plan(parks_project(), copies=copies), 'parks_1')
         self.assertEqual(list(parks['assets']), ['data', 'geopackage', 'geojson', 'csv'])
         self.assertEqual(
             [(resolve(name, parks['assets'][key]['href']), parks['assets'][key]['type'], parks['assets'][key]['roles']) for key in ('geopackage', 'geojson', 'csv')],
             [
-                ('Parks.stac/data/parks_1.gpkg', 'application/geopackage+sqlite3', ['data']),
-                ('Parks.stac/data/parks_1.geojson', 'application/geo+json', ['data']),
-                ('Parks.stac/data/parks_1.csv', 'text/csv', ['table']),
+                ('Parks.stac/recreation/parks_1/parks_1.gpkg', 'application/geopackage+sqlite3', ['data']),
+                ('Parks.stac/recreation/parks_1/parks_1.geojson', 'application/geo+json', ['data']),
+                ('Parks.stac/recreation/parks_1/parks_1.csv', 'text/csv', ['table']),
             ],
         )
 
     def test_never_makes_a_csv_copy_the_layers_data(self) -> None:
-        copies = {layer_id: [publish.CopiedData(f'Parks.stac/data/{layer_id}.csv', 512, '1220' + '45' * 32)] for layer_id in PARKS_LAYERS}
+        copies = {layer_id: [copied_as(layer_id, 'csv', 512, '1220' + '45' * 32)] for layer_id in PARKS_LAYERS}
         exported = copy_plan(parks_project(), copies=copies)
         self.assertEqual(exported.left_out, [])
         parks = collection(exported, 'parks_1')[1]
         self.assertEqual(list(parks['assets']), ['csv'])
         self.assertEqual(parks['assets']['csv']['roles'], ['table'])
-        linked = plan(parks_project(), existing=dict(exported.files))
-        self.assertIn('Parks.stac/data/parks_1.csv', linked.removals)
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=dict(exported.files))
+        self.assertIn('Parks.stac/recreation/parks_1/parks_1.csv', again.removals)
 
     def test_registers_a_pmtiles_copy_by_a_link_and_a_visual_asset(self) -> None:
         copies = every_copy(*PARKS_LAYERS)
-        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'ef' * 32)]
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'pmtiles', 1024, '1220' + 'ef' * 32)]
         publication = copy_plan(parks_project(), copies=copies)
         name, parks = collection(publication, 'parks_1')
         self.assertEqual(list(parks['assets']), ['data', 'pmtiles'])
         visual = parks['assets']['pmtiles']
-        self.assertEqual((resolve(name, visual['href']), visual['type'], visual['roles'], visual['file:size']), ('Parks.stac/data/parks_1.pmtiles', 'application/vnd.pmtiles', ['visual'], 1024))
+        self.assertEqual((resolve(name, visual['href']), visual['type'], visual['roles'], visual['file:size']), ('Parks.stac/recreation/parks_1/parks_1.pmtiles', 'application/vnd.pmtiles', ['visual'], 1024))
         links = [link for link in parks['links'] if link['rel'] == 'pmtiles']
         self.assertEqual(len(links), 1)
-        self.assertEqual((resolve(name, links[0]['href']), links[0]['type'], links[0]['pmtiles:layers']), ('Parks.stac/data/parks_1.pmtiles', 'application/vnd.pmtiles', ['parks_1']))
+        self.assertEqual((resolve(name, links[0]['href']), links[0]['type'], links[0]['pmtiles:layers']), ('Parks.stac/recreation/parks_1/parks_1.pmtiles', 'application/vnd.pmtiles', ['parks_1']))
         self.assertIn('https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json', parks['stac_extensions'])
-        linked = plan(parks_project(), existing=dict(publication.files))
-        self.assertIn('Parks.stac/data/parks_1.pmtiles', linked.removals)
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=dict(publication.files))
+        self.assertIn('Parks.stac/recreation/parks_1/parks_1.pmtiles', again.removals)
 
     def test_publishes_a_layer_with_a_pmtiles_copy_alone_without_a_data_asset(self) -> None:
-        copies = {layer_id: [publish.CopiedData(f'Parks.stac/data/{layer_id}.pmtiles', 512, '1220' + '01' * 32)] for layer_id in PARKS_LAYERS}
+        copies = {layer_id: [copied_as(layer_id, 'pmtiles', 512, '1220' + '01' * 32)] for layer_id in PARKS_LAYERS}
         publication = copy_plan(parks_project(), copies=copies)
         self.assertEqual(publication.left_out, [])
         trails = collection(publication, 'trails_3')[1]
@@ -919,45 +960,45 @@ class AnExport(unittest.TestCase):
 
     def test_writes_a_maplibre_style_beside_each_pmtiles_copy(self) -> None:
         copies = every_copy(*PARKS_LAYERS)
-        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'ef' * 32)]
-        copies['trails_3'] = [parquet('trails_3'), publish.CopiedData('Parks.stac/data/trails_3.pmtiles', 1024, '1220' + 'ef' * 32)]
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'pmtiles', 1024, '1220' + 'ef' * 32)]
+        copies['trails_3'] = [parquet('trails_3'), copied_as('trails_3', 'pmtiles', 1024, '1220' + 'ef' * 32)]
         circles = maplibre_style.Translation(({'type': 'circle', 'paint': {'circle-color': '#2e7d32', 'circle-radius': 3}},))
         publication = copy_plan(parks_project(), copies=copies, styles={'parks_1': publish.LayerStyle('default', QML)}, maplibre_styles={'parks_1': circles})
         written = dict(publication.files)
-        self.assertEqual(sorted(name for name in written if name.endswith('.maplibre.json')), ['Parks.stac/styles/parks_1.maplibre.json', 'Parks.stac/styles/trails_3.maplibre.json'])
-        self.assertIn('Parks.stac/styles/parks_1.qml', written)
-        parks_style = json.loads(written['Parks.stac/styles/parks_1.maplibre.json'])
+        self.assertEqual(sorted(name for name in written if name.endswith('.maplibre.json')), ['Parks.stac/base-maps/trails_3/styles/trails_3.maplibre.json', 'Parks.stac/recreation/parks_1/styles/parks_1.maplibre.json'])
+        self.assertIn('Parks.stac/recreation/parks_1/styles/parks_1.qml', written)
+        parks_style = json.loads(written['Parks.stac/recreation/parks_1/styles/parks_1.maplibre.json'])
         self.assertEqual(parks_style, {
             'version': 8,
             'name': 'Parks',
-            'sources': {'data': {'type': 'vector', 'url': 'pmtiles://../data/parks_1.pmtiles'}},
+            'sources': {'data': {'type': 'vector', 'url': 'pmtiles://../parks_1.pmtiles'}},
             'layers': [{'id': 'parks_1', 'type': 'circle', 'source': 'data', 'source-layer': 'parks_1', 'paint': {'circle-color': '#2e7d32', 'circle-radius': 3}}],
         })
         # Trails has no translation given, so it is drawn plainly, by the points its project file says it holds.
-        trails_style = json.loads(written['Parks.stac/styles/trails_3.maplibre.json'])
+        trails_style = json.loads(written['Parks.stac/base-maps/trails_3/styles/trails_3.maplibre.json'])
         self.assertEqual([(layer['type'], layer['source'], layer['source-layer']) for layer in trails_style['layers']], [('circle', 'data', 'trails_3')])
-        self.assertEqual(trails_style['sources']['data']['url'], 'pmtiles://../data/trails_3.pmtiles')
+        self.assertEqual(trails_style['sources']['data']['url'], 'pmtiles://../trails_3.pmtiles')
         # The style is not yet an asset: the Collection's one style asset is its QML style, with its roles.
         name, parks = collection(publication, 'parks_1')
-        self.assertEqual([(resolve(name, asset['href']), asset['roles']) for asset in parks['assets'].values() if 'style' in asset.get('roles', [])], [('Parks.stac/styles/parks_1.qml', ['style', 'default'])])
+        self.assertEqual([(resolve(name, asset['href']), asset['roles']) for asset in parks['assets'].values() if 'style' in asset.get('roles', [])], [('Parks.stac/recreation/parks_1/styles/parks_1.qml', ['style', 'default'])])
         self.assertNotIn('maplibre', json.dumps(documents(publication)[name]))
 
     def test_removes_a_maplibre_style_with_its_pmtiles_copy(self) -> None:
         copies = every_copy(*PARKS_LAYERS)
-        copies['parks_1'] = [parquet('parks_1'), publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'ef' * 32)]
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'pmtiles', 1024, '1220' + 'ef' * 32)]
         exported = copy_plan(parks_project(), copies=copies)
         again = copy_plan(parks_project(), copies=copies, existing=dict(exported.files))
         self.assertEqual(again.removals, [])
         without_tiles = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=dict(exported.files))
-        self.assertEqual(without_tiles.removals, ['Parks.stac/data/parks_1.pmtiles', 'Parks.stac/styles/parks_1.maplibre.json'])
+        self.assertEqual(without_tiles.removals, ['Parks.stac/recreation/parks_1/parks_1.pmtiles', 'Parks.stac/recreation/parks_1/styles/parks_1.maplibre.json'])
         linked = plan(parks_project(), existing=dict(exported.files))
-        self.assertIn('Parks.stac/styles/parks_1.maplibre.json', linked.removals)
+        self.assertIn('Parks.stac/recreation/parks_1/styles/parks_1.maplibre.json', linked.removals)
 
     def test_names_a_pmtiles_copy_from_its_style_by_an_encoded_path(self) -> None:
-        path, data = maplibre_style.style_file('Parks.stac', 'Parks.stac/data/old parks#1.pmtiles', 'Old parks', 'old parks#1', maplibre_style.plain_translation('polygon', 'its style is rule-based'))
+        path, data = maplibre_style.style_file('Parks.stac/old parks#1/old parks#1.pmtiles', 'Old parks', 'old parks#1', maplibre_style.plain_translation('polygon', 'its style is rule-based'))
         style = json.loads(data)
-        self.assertEqual(path, 'Parks.stac/styles/old parks#1.maplibre.json')
-        self.assertEqual(style['sources']['data']['url'], 'pmtiles://../data/old%20parks%231.pmtiles')
+        self.assertEqual(path, 'Parks.stac/old parks#1/styles/old parks#1.maplibre.json')
+        self.assertEqual(style['sources']['data']['url'], 'pmtiles://../old%20parks%231.pmtiles')
         self.assertEqual([(layer['id'], layer['type']) for layer in style['layers']], [('old parks#1-1', 'fill'), ('old parks#1-2', 'line')])
 
     def test_says_where_geoparquet_could_not_be_written(self) -> None:
@@ -972,11 +1013,31 @@ class AnExport(unittest.TestCase):
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.COPY_FAILED)])
         self.assertIn('The QUAC tab of the Log Messages panel says why each copy failed.', publish.message(publication)[1])
 
-    def test_removes_the_copies_once_the_project_links_its_data_again(self) -> None:
-        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS))
-        linked = plan(parks_project(), existing=dict(exported.files))
-        self.assertEqual(linked.left_out, [publish.LeftOutLayer('Trails', publish.OUTSIDE_FOLDER)])
-        self.assertEqual([name for name in linked.removals if '/data/' in name], [f'Parks.stac/data/{layer_id}.parquet' for layer_id in sorted(PARKS_LAYERS)])
+    def test_removes_a_linked_catalogue_in_the_folder(self) -> None:
+        styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
+        linked = plan(parks_project(), styles=styles)
+        self.assertIn('Parks.stac.json', dict(linked.files))
+        self.assertIn('Parks.stac/styles/parks_1.qml', dict(linked.files))
+        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles=styles, existing=dict(linked.files))
+        self.assertEqual(exported.refusal, None)
+        self.assertEqual(exported.removals, sorted(name for name, _data in linked.files))
+        self.assertEqual(publish.emptied_folders(exported.removals, 'Parks.stac'), ['Parks.stac/catalogs/recreation/collections', 'Parks.stac/catalogs/recreation', 'Parks.stac/catalogs', 'Parks.stac/collections', 'Parks.stac/styles'])
+
+    def test_is_removed_by_a_linked_catalogue_written_in_the_folder(self) -> None:
+        styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
+        copies = every_copy(*PARKS_LAYERS)
+        exported = copy_plan(parks_project(), copies=copies, styles=styles, thumbnail=lambda _ids: PNG)
+        self.assertIn('Parks.stac/recreation/parks_1/thumbnail.png', dict(exported.files))
+        linked = plan(parks_project(), styles=styles, existing=dict(exported.files))
+        self.assertEqual(linked.refusal, None)
+        self.assertEqual(linked.removals, sorted({name for name, _data in exported.files} | {copy.path for layer_copies in copies.values() for copy in layer_copies}))
+        self.assertFalse({name for name, _data in linked.files} & set(linked.removals))
+
+    def test_leaves_the_other_ways_root_where_it_is_not_a_quac_catalogue(self) -> None:
+        exported = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing={'Parks.stac.json': b'{"type": "Catalog"}'})
+        self.assertEqual((exported.refusal, exported.removals), (None, []))
+        linked = plan(parks_project(), existing={'Parks.stac/catalog.json': b'not JSON'})
+        self.assertEqual((linked.refusal, linked.removals), (None, []))
 
     def test_copies_a_database_layer_but_not_a_web_map_or_a_layer_qgis_could_not_open(self) -> None:
         owners = database_layer('owners_5', 'Owners', {'owner': 'NoFlag'})
@@ -994,17 +1055,17 @@ class AnExport(unittest.TestCase):
         project = project_xml({}, [PARKS, KINDS, elevation, depths, aerial], top=(('parks_1', 'Parks'), ('kinds_4', 'Kinds'), ('elevation_8', 'Elevation'), ('depths_9', 'Depths'), ('aerial_6', 'Aerial')))
         copies = every_copy('parks_1', 'kinds_4')
         for layer_id in ('elevation_8', 'depths_9'):
-            copies[layer_id] = [publish.CopiedData(f'Parks.stac/data/{layer_id}.tif', 8192, '1220' + '23' * 32)]
+            copies[layer_id] = [copied_as(layer_id, 'tif', 8192, '1220' + '23' * 32)]
         publication = copy_plan(project, copies=copies)
         self.assertEqual([request.layer_id for request in publication.to_copy], ['parks_1', 'kinds_4', 'elevation_8', 'depths_9'])
         self.assertEqual(publication.left_out, [])
         for layer_id in ('elevation_8', 'depths_9'):
             name, written = collection(publication, layer_id)
             data = written['assets']['data']
-            self.assertEqual((resolve(name, data['href']), data['type'], data['roles']), (f'Parks.stac/data/{layer_id}.tif', 'image/tiff; application=geotiff; profile=cloud-optimized', ['data']))
+            self.assertEqual((resolve(name, data['href']), data['type'], data['roles']), (f'Parks.stac/{layer_id}/{layer_id}.tif', 'image/tiff; application=geotiff; profile=cloud-optimized', ['data']))
             self.assertFalse(written['quac:editable'])
         self.assertNotIn('survey', json.dumps(documents(publication)))
-        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac.json. Copied the data of 4 layers.'))
+        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac/catalog.json. Copied the data of 4 layers.'))
 
     def test_leaves_the_fields_qgis_server_excludes_out_of_a_copy_with_what_uses_them(self) -> None:
         owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'HideFromWfs', 'parcel': 'NoFlag'})
@@ -1059,7 +1120,7 @@ class AnExport(unittest.TestCase):
 
     def test_records_how_each_copy_was_made(self) -> None:
         made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied.'}
-        copies = {layer_id: [publish.CopiedData(f'Parks.stac/data/{layer_id}.parquet', 4096, '1220' + 'ab' * 32, '2026-11-20T01:02:03Z', made)] for layer_id in PARKS_LAYERS}
+        copies = {layer_id: [copied_as(layer_id, 'parquet', 4096, '1220' + 'ab' * 32, '2026-11-20T01:02:03Z', made)] for layer_id in PARKS_LAYERS}
         parks = collection(copy_plan(parks_project(), copies=copies), 'parks_1')[1]
         self.assertEqual({key: parks['assets']['data'][key] for key in ('updated', 'processing:software', 'processing:version', 'processing:lineage')}, {'updated': '2026-11-20T01:02:03Z', **made})
         self.assertIn(publish.PROCESSING_EXTENSION, parks['stac_extensions'])
@@ -1075,11 +1136,147 @@ class AnExport(unittest.TestCase):
         publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), unchanged={'parks_1', 'kinds_4', 'trails_3'})
         self.assertEqual(publication.copied, ['Playgrounds'])
         self.assertEqual(sorted(publication.unchanged), ['Kinds', 'Parks', 'Trails'])
-        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac.json. Copied the data of one layer. 3 layers were unchanged and kept as they were.'))
+        self.assertEqual(publish.message(publication), ('info', 'Exported the STAC catalogue Parks.stac/catalog.json. Copied the data of one layer. 3 layers were unchanged and kept as they were.'))
 
-    def test_writes_each_copy_under_the_documents_folder_by_layer_id(self) -> None:
-        self.assertEqual(publish.copy_path('Parks.stac', 'trails_3', 'parquet'), 'Parks.stac/data/trails_3.parquet')
-        self.assertEqual(publish.copy_path('Parks.stac', 'a:b', 'fgb'), 'Parks.stac/data/a_b.fgb')
+    def test_writes_each_copy_in_its_collections_folder_by_layer_id(self) -> None:
+        self.assertEqual(publish.copy_path('Parks.stac/base-maps/trails_3', 'trails_3', 'parquet'), 'Parks.stac/base-maps/trails_3/trails_3.parquet')
+        self.assertEqual(publish.copy_path('Parks.stac/a_b', 'a:b', 'fgb'), 'Parks.stac/a_b/a_b.fgb')
+        self.assertEqual(copy_plan(parks_project(), copies={}).layer_folders, PARKS_FOLDERS)
+        self.assertEqual(publish.export_layer_folders('Parks.qgz', qgz(parks_project())), PARKS_FOLDERS)
+
+
+class AnExportsLayout(unittest.TestCase):
+    """An export writes `Parks.stac/` as a Portolan catalogue: its root `catalog.json`, a folder for each group and each layer, and each layer's files in its folder."""
+
+    def setUp(self) -> None:
+        self.publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS})
+
+    def test_writes_the_root_in_the_catalogues_folder_and_a_folder_for_each_group_and_layer(self) -> None:
+        self.assertEqual((self.publication.root_file_name, self.publication.children_folder), ('Parks.stac/catalog.json', 'Parks.stac'))
+        self.assertEqual(sorted(documents(self.publication)), [
+            'Parks.stac/base-maps/catalog.json',
+            'Parks.stac/base-maps/trails_3/collection.json',
+            'Parks.stac/catalog.json',
+            'Parks.stac/kinds_4/collection.json',
+            'Parks.stac/recreation/catalog.json',
+            'Parks.stac/recreation/parks_1/collection.json',
+            'Parks.stac/recreation/playgrounds_2/collection.json',
+        ])
+        self.assertEqual(self.publication.files[-1][0], 'Parks.stac/catalog.json')
+        self.assertTrue(all(name.startswith('Parks.stac/') for name, _data in self.publication.files))
+
+    def test_every_link_between_documents_finds_its_document(self) -> None:
+        written = documents(self.publication)
+        root = written['Parks.stac/catalog.json']
+        self.assertEqual([link['href'] for link in root['links'] if link['rel'] in ('self', 'root')], ['./catalog.json', './catalog.json'])
+        self.assertEqual([link['href'] for link in root['links'] if link['rel'] == 'child'], ['./kinds_4/collection.json', './recreation/catalog.json', './base-maps/catalog.json'])
+        for name, document in written.items():
+            for link in document['links']:
+                if link['rel'] in ('child', 'parent', 'root', 'self'):
+                    self.assertIn(resolve(name, link['href']), written, f'{name} {link}')
+
+    def test_puts_each_layers_copies_and_style_in_its_folder(self) -> None:
+        name, parks = collection(self.publication, 'parks_1')
+        self.assertEqual(name, 'Parks.stac/recreation/parks_1/collection.json')
+        self.assertEqual(parks['assets']['data']['href'], './parks_1.parquet')
+        self.assertEqual(parks['assets']['default']['href'], 'styles/parks_1.qml')
+        self.assertEqual(dict(self.publication.files)['Parks.stac/recreation/parks_1/styles/parks_1.qml'], QML)
+        self.assertEqual(sorted(name for name, _data in self.publication.files if name.endswith('.qml')), sorted(f'{folder}/styles/{layer_id}.qml' for layer_id, folder in PARKS_FOLDERS.items()))
+
+    def test_links_the_project_file_from_the_folder_it_is_in(self) -> None:
+        publication = publish.plan_publication('Parks.qgz', qgz(parks_project()), {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath, copies=every_copy(*PARKS_LAYERS))
+        name, parks = collection(publication, 'parks_1')
+        via = [link['href'] for link in parks['links'] if link['rel'] == 'via']
+        self.assertEqual(via, ['../../../Parks.qgz'])
+        self.assertEqual(resolve(name, via[0]), 'Parks.qgz')
+
+    def test_copies_the_logos_into_the_assets_folder_beside_the_root(self) -> None:
+        project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg', quac_logo_dark='images/Dark Logo.PNG'))
+        files = {f'{PROJECT_FOLDER}/images/logo.svg': SVG, f'{PROJECT_FOLDER}/images/Dark Logo.PNG': PNG}
+        publication = copy_plan(project, copies=every_copy(*PARKS_LAYERS), read_file=files.get)
+        written = dict(publication.files)
+        self.assertEqual((written['Parks.stac/_assets/logo.svg'], written['Parks.stac/_assets/logo-dark.png']), (SVG, PNG))
+        root = documents(publication)['Parks.stac/catalog.json']
+        self.assertEqual([link['href'] for link in root['links'] if link['rel'] == 'icon'], ['./_assets/logo.svg', './_assets/logo-dark.png'])
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), existing=written)
+        self.assertEqual(again.removals, ['Parks.stac/_assets/logo-dark.png', 'Parks.stac/_assets/logo.svg'])
+        self.assertEqual(publish.emptied_folders(again.removals, 'Parks.stac'), ['Parks.stac/_assets'])
+
+    def test_keeps_a_layers_folder_when_a_layer_whose_folder_it_clashed_with_is_left_out(self) -> None:
+        lakes = layer_xml('lakes_1', 'Lakes', './publish/vector/lakes.geojson')
+        upper = layer_xml('LAKES_1', 'Upper lakes', './publish/vector/upper.geojson')
+        project = project_xml({}, [lakes, upper], top=(('lakes_1', 'Lakes'), ('LAKES_1', 'Upper lakes')))
+        planned = publish.export_layer_folders('Parks.qgz', qgz(project))
+        self.assertEqual(planned, {'lakes_1': 'Parks.stac/lakes_1', 'LAKES_1': 'Parks.stac/LAKES_1-2'})
+        publication = copy_plan(project, copies=every_copy('LAKES_1', folders=planned))
+        self.assertEqual(publication.left_out, [publish.LeftOutLayer('Lakes', publish.NOT_COPIED, 'lakes_1')])
+        self.assertEqual(publication.layer_folders, planned)
+        name, upper_lakes = collection(publication, 'LAKES_1')
+        self.assertEqual(name, 'Parks.stac/LAKES_1-2/collection.json')
+        self.assertEqual(resolve(name, upper_lakes['assets']['data']['href']), 'Parks.stac/LAKES_1-2/LAKES_1.parquet')
+
+    def test_changes_nothing_when_exported_again_unchanged(self) -> None:
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}, existing=dict(self.publication.files))
+        self.assertEqual(again.removals, [])
+        self.assertEqual(again.files, self.publication.files)
+
+    def test_removes_a_group_left_empty_with_its_layers_folders(self) -> None:
+        project = project_xml({'Base maps': [('trails_3', 'Trails')]}, [PARKS, TRAILS], top=(('parks_1', 'Parks'),))
+        first = copy_plan(project, copies=every_copy('parks_1', 'trails_3', folders={}) | {'trails_3': [publish.CopiedData('Parks.stac/base-maps/trails_3/trails_3.parquet', 4096, '1220' + 'ab' * 32)]})
+        second = copy_plan(project_xml({}, [PARKS], top=(('parks_1', 'Parks'),)), copies=every_copy('parks_1', folders={}), existing=dict(first.files))
+        self.assertEqual(second.removals, [
+            'Parks.stac/base-maps/AGENTS.md', 'Parks.stac/base-maps/README.md', 'Parks.stac/base-maps/catalog.json',
+            'Parks.stac/base-maps/trails_3/AGENTS.md', 'Parks.stac/base-maps/trails_3/README.md', 'Parks.stac/base-maps/trails_3/collection.json', 'Parks.stac/base-maps/trails_3/trails_3.parquet',
+        ])
+        self.assertEqual(publish.emptied_folders(second.removals, 'Parks.stac'), ['Parks.stac/base-maps/trails_3', 'Parks.stac/base-maps'])
+
+    def test_keeps_a_layers_folder_where_another_is_left_out(self) -> None:
+        self.assertEqual(copy_plan(parks_project(), copies=every_copy('parks_1', 'trails_3'), failures={'playgrounds_2', 'kinds_4'}).layer_folders, PARKS_FOLDERS)
+
+    def test_refuses_to_write_over_a_root_that_is_not_a_quac_catalogue(self) -> None:
+        publication = copy_plan(parks_project(), copies={}, existing={'Parks.stac/catalog.json': b'{"type": "Catalog"}'})
+        self.assertIn('Parks.stac/catalog.json in the chosen folder is not a QUAC catalogue', publication.refusal)
+        self.assertEqual(publication.files, [])
+
+    def test_names_the_root_in_the_catalogues_folder(self) -> None:
+        self.assertEqual(publish.catalogue_names('Parks.qgz', exported=True), ('Parks.stac/catalog.json', 'Parks.stac'))
+        self.assertEqual(publish.catalogue_names('Parks: north.qgz', exported=True), ('Parks_ north.stac/catalog.json', 'Parks_ north.stac'))
+
+
+class APortolanDeclaration(unittest.TestCase):
+    """An export lists Portolan's schema on every Catalog and Collection (PORTO-CORE-006) only with GeoParquet ticked, no PMTiles copy and nothing lacking in the project's metadata."""
+
+    def declared_on(self, publication: Any) -> dict[str, bool]:
+        return {name: publish.PORTOLAN_SCHEMA_URL in document.get('stac_extensions', []) for name, document in documents(publication).items()}
+
+    def test_declares_it_on_every_catalog_and_collection_where_nothing_lacks(self) -> None:
+        declared = self.declared_on(copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=[]))
+        self.assertEqual(len(declared), 7)
+        self.assertTrue(all(declared.values()), declared)
+
+    def test_declares_it_nowhere_when_linked_without_geoparquet_or_with_a_gap(self) -> None:
+        linked = publish.plan_publication('Parks.qgz', qgz(parks_project()), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, {}.get, posixpath, geoparquet=True, portolan_gaps=[])
+        for publication in (
+            linked,
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=False, portolan_gaps=[]),
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['No licence link for any layer.']),
+            copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True),
+        ):
+            self.assertFalse(any(self.declared_on(publication).values()))
+
+    def test_declares_it_nowhere_with_a_pmtiles_copy(self) -> None:
+        # Portolan needs a MapLibre style asset beside a PMTiles copy (PORTO-FMT-014, PORTO-FMT-015), which the export does not register yet.
+        copies = every_copy(*PARKS_LAYERS)
+        copies['parks_1'] = [parquet('parks_1'), copied_as('parks_1', 'pmtiles', 1024, '1220' + 'ef' * 32)]
+        self.assertFalse(any(self.declared_on(copy_plan(parks_project(), copies=copies, geoparquet=True, portolan_gaps=[])).values()))
+
+    def test_writes_each_document_again_when_a_gap_comes_or_goes(self) -> None:
+        declared = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=[], updated_at='2026-12-01T00:00:00Z')
+        with_gap = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['A gap.'], existing=dict(declared.files), updated_at='2026-12-02T00:00:00Z')
+        changed = {name for name, data in with_gap.files if dict(declared.files)[name] != data}
+        self.assertEqual(changed, set(documents(declared)))
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), geoparquet=True, portolan_gaps=['A gap.'], existing=dict(with_gap.files), updated_at='2026-12-03T00:00:00Z')
+        self.assertEqual(again.files, with_gap.files)
 
 
 thumbnails = installed_module('thumbnails')
@@ -1099,7 +1296,7 @@ class Thumbnails(unittest.TestCase):
 
     def export(self, layers: list[str], top: tuple[tuple[str, str], ...], existing: Optional[dict[str, bytes]] = None, draw: Any = None):
         project = project_xml({}, layers, top=top)
-        copies = every_copy(*(layer_id for layer_id, _name in top))
+        copies = every_copy(*(layer_id for layer_id, _name in top), folders={})
         return publish.plan_publication('Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, (existing or {}).get, posixpath, copies=copies, thumbnail=draw or self.draw)
 
     def test_gives_each_copied_layer_with_geometry_and_each_raster_a_thumbnail_and_a_table_none(self) -> None:
@@ -1108,7 +1305,7 @@ class Thumbnails(unittest.TestCase):
         name, parks = collection(publication, 'parks_1')
         png = b'\x89PNG parks_1'
         self.assertEqual(parks['assets']['thumbnail'], {
-            'href': '../thumbnails/parks_1.png',
+            'href': 'thumbnail.png',
             'type': 'image/png',
             'title': 'Thumbnail',
             'description': 'Parks, drawn in its QGIS style with no basemap.',
@@ -1119,9 +1316,9 @@ class Thumbnails(unittest.TestCase):
         self.assertIn(publish.FILE_EXTENSION, parks['stac_extensions'])
         files = dict(publication.files)
         self.assertEqual(files[resolve(name, parks['assets']['thumbnail']['href'])], png)
-        self.assertEqual(files['Parks.stac/thumbnails/elevation_8.png'], b'\x89PNG elevation_8')
+        self.assertEqual(files['Parks.stac/elevation_8/thumbnail.png'], b'\x89PNG elevation_8')
         self.assertNotIn('thumbnail', collection(publication, 'inspections_8')[1]['assets'])
-        self.assertEqual(sorted(name for name in files if name.endswith('.png')), ['Parks.stac/thumbnails/elevation_8.png', 'Parks.stac/thumbnails/parks_1.png'])
+        self.assertEqual(sorted(name for name in files if name.endswith('.png')), ['Parks.stac/elevation_8/thumbnail.png', 'Parks.stac/parks_1/thumbnail.png'])
 
     def test_writes_no_thumbnail_where_the_project_links_its_data(self) -> None:
         project = project_xml({}, [PARKS], top=(('parks_1', 'Parks'),))
@@ -1134,13 +1331,11 @@ class Thumbnails(unittest.TestCase):
         self.assertNotIn('thumbnail', collection(publication, 'parks_1')[1]['assets'])
         self.assertFalse([name for name, _data in publication.files if name.endswith('.png')])
 
-    def test_removes_the_thumbnail_of_a_layer_removed_and_every_one_once_the_project_links_its_data(self) -> None:
+    def test_removes_the_folder_of_a_layer_removed_with_its_thumbnail(self) -> None:
         first = self.export([PARKS, KINDS], (('parks_1', 'Parks'), ('kinds_4', 'Kinds')))
         second = self.export([PARKS], (('parks_1', 'Parks'),), existing=dict(first.files))
-        self.assertEqual([name for name in second.removals if not name.startswith('Parks.stac/data/')], ['Parks.stac/collections/kinds_4.json', 'Parks.stac/thumbnails/kinds_4.png'])
-        linked = plan(project_xml({}, [PARKS], top=(('parks_1', 'Parks'),)), existing=dict(second.files))
-        self.assertIn('Parks.stac/thumbnails/parks_1.png', linked.removals)
-        self.assertIn('Parks.stac/thumbnails', publish.emptied_folders(linked.removals, 'Parks.stac'))
+        self.assertEqual(second.removals, ['Parks.stac/kinds_4/AGENTS.md', 'Parks.stac/kinds_4/README.md', 'Parks.stac/kinds_4/collection.json', 'Parks.stac/kinds_4/kinds_4.parquet', 'Parks.stac/kinds_4/thumbnail.png'])
+        self.assertEqual(publish.emptied_folders(second.removals, 'Parks.stac'), ['Parks.stac/kinds_4'])
 
     def test_sizes_a_thumbnail_by_its_extent_256_pixels_on_its_long_edge(self) -> None:
         self.assertEqual(thumbnails.output_size(1000, 500), (256, 128))
@@ -1148,6 +1343,93 @@ class Thumbnails(unittest.TestCase):
         self.assertEqual(thumbnails.output_size(1000, 10), (256, 64))
         self.assertEqual(thumbnails.output_size(1000, 0), (256, 64))
         self.assertEqual(thumbnails.output_size(0, 0), (256, 256))
+
+
+def with_metadata(layer: str, *, aliases: dict[str, str], comments: dict[str, str], licence: str, producer: str) -> str:
+    """A `<maplayer>` from `layer_xml` with field aliases, field comments, and a licence and a producer in its metadata."""
+    return with_layer_parts(layer, (
+        '<aliases>' + ''.join(f'<alias field={quoteattr(field)} name={quoteattr(name)}/>' for field, name in aliases.items()) + '</aliases>'
+        '<customComments>' + ''.join(f'<customComment field={quoteattr(field)} value={quoteattr(value)}/>' for field, value in comments.items()) + '</customComments>'
+        f'<resourceMetadata><abstract>Parks the council looks after.</abstract><license>{escape(licence)}</license>'
+        f'<contact><organization>{escape(producer)}</organization><role>owner</role></contact></resourceMetadata>'
+    ))
+
+
+class Documentation(unittest.TestCase):
+    """The README.md and AGENTS.md an export writes beside each Catalog and Collection, which Portolan asks of each (PORTO-CORE-005)."""
+
+    def setUp(self) -> None:
+        parks = with_metadata(PARKS, aliases={'name': 'Park name'}, comments={'name': 'As signposted'}, licence='CC-BY-4.0', producer='Example Council')
+        project = with_parts(
+            project_xml({'Base maps': [('trails_3', 'Trails')]}, [parks, TRAILS, INSPECTIONS], top=(('parks_1', 'Parks'), ('inspections_8', 'Inspections'))),
+            f'<relations>{relation_xml("park_inspections", "Inspections", "parks_1", "inspections_8")}</relations>',
+        )
+        copies = every_copy('parks_1', 'trails_3', 'inspections_8', folders={'trails_3': 'Parks.stac/base-maps/trails_3'})
+        copies['parks_1'].append(publish.CopiedData('Parks.stac/parks_1/parks_1.pmtiles', 1024, '1220' + 'cd' * 32))
+        self.publication = publish.plan_publication(
+            'Parks.qgz', qgz(project), {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath, copies=copies, row_counts={'parks_1': 1234, 'inspections_8': 90},
+        )
+        self.files = dict(self.publication.files)
+
+    def text(self, path: str) -> str:
+        return self.files[path].decode('utf-8')
+
+    def test_writes_both_beside_each_document_and_links_them_with_their_size_and_checksum(self) -> None:
+        written = documents(self.publication)
+        self.assertEqual(sorted(posixpath.dirname(name) for name in written), ['Parks.stac', 'Parks.stac/base-maps', 'Parks.stac/base-maps/trails_3', 'Parks.stac/inspections_8', 'Parks.stac/parks_1'])
+        for name, document in written.items():
+            for file_name, rel in (('README.md', 'describedby'), ('AGENTS.md', 'agents')):
+                data = self.files[f'{posixpath.dirname(name)}/{file_name}']
+                self.assertEqual([link for link in document['links'] if link['rel'] == rel], [{
+                    'rel': rel, 'href': f'./{file_name}', 'type': 'text/markdown', 'title': 'README' if rel == 'describedby' else 'Notes for agents',
+                    'file:size': len(data), 'file:checksum': '1220' + hashlib.sha256(data).hexdigest(),
+                }], f'{name} {rel}')
+            self.assertIn(publish.FILE_EXTENSION, document['stac_extensions'])
+        self.assertEqual(self.publication.files[-1][0], 'Parks.stac/catalog.json')
+
+    def test_a_layers_readme_gives_its_title_description_licence_provenance_files_and_fields(self) -> None:
+        readme = self.text('Parks.stac/parks_1/README.md')
+        for expected in (
+            '# Parks\n\nParks the council looks after.\n',
+            '1,234 features with Point geometry.',
+            '| [parks_1.parquet](./parks_1.parquet) | GeoParquet | EPSG:4326 |',
+            '| [parks_1.pmtiles](./parks_1.pmtiles) | PMTiles | EPSG:3857 |',
+            '| `name` | Park name | As signposted |',
+            '## Licence\n\nLicensed under CC-BY-4.0, by its SPDX identifier.',
+            '## Provenance\n\nProduced by Example Council. Exported from the QGIS project [`Parks.qgz`](../../Parks.qgz) by the QUAC plugin for QGIS.',
+            '[Inspections](../inspections_8/README.md) holds records related to these: its `id` matches `id` here.',
+        ):
+            self.assertIn(expected, readme)
+
+    def test_a_related_tables_readme_gives_the_join_and_a_duckdb_query_by_the_files_paths(self) -> None:
+        readme = self.text('Parks.stac/inspections_8/README.md')
+        self.assertIn('90 records with no geometry: a table.', readme)
+        self.assertIn('| [inspections_8.parquet](./inspections_8.parquet) | Parquet | None |', readme)
+        self.assertIn('The records here relate to the features of [Parks](../parks_1/README.md), through the relation Inspections in the QGIS project: `id` here matches `id` in Parks.', readme)
+        self.assertIn(
+            "```sql\nSELECT *\nFROM read_parquet('inspections_8.parquet') AS child\nJOIN read_parquet('../parks_1/parks_1.parquet') AS parent\n  ON child.\"id\" = parent.\"id\";\n```",
+            readme,
+        )
+        self.assertIn('The project gives no description of these fields.', readme)
+        self.assertIn('## Licence\n\nThe project gives no licence for this layer.', readme)
+        self.assertIn("```sql\nSELECT *\nFROM read_parquet('inspections_8.parquet')\nLIMIT 10;\n```", self.text('Parks.stac/inspections_8/AGENTS.md'))
+
+    def test_a_catalogs_readme_lists_its_layers_and_groups(self) -> None:
+        readme = self.text('Parks.stac/README.md')
+        self.assertIn('| [Parks](parks_1/README.md) | 1,234 features with Point geometry | CC-BY-4.0 |', readme)
+        self.assertIn('| [Inspections](inspections_8/README.md) | 90 records with no geometry: a table | None given |', readme)
+        self.assertIn('| [Base maps](base-maps/README.md) | A group of layers | |', readme)
+        self.assertIn('Exported from the QGIS project [`Parks.qgz`](../Parks.qgz) by the QUAC plugin for QGIS. The project names Example Council as the producer of its layers.', readme)
+        self.assertIn('| Trails | `trails_3/` | `trails_3/trails_3.parquet` |', self.text('Parks.stac/base-maps/AGENTS.md'))
+
+    def test_a_layers_agents_names_its_data_coordinate_system_and_query(self) -> None:
+        agents = self.text('Parks.stac/parks_1/AGENTS.md')
+        self.assertIn('- The data is `parks_1.parquet`, in GeoParquet, with its geometry in the column `geometry`.', agents)
+        self.assertIn('longitude and latitude in degrees (EPSG:4326)', agents)
+        self.assertIn('- `parks_1.pmtiles` is a copy in PMTiles, in EPSG:3857, for a web map, with the tile layer `parks_1`.', agents)
+
+    def test_a_linked_catalogue_writes_none(self) -> None:
+        self.assertFalse([name for name, _data in plan(parks_project()).files if name.endswith('.md')])
 
 
 class Message(unittest.TestCase):
@@ -1248,35 +1530,38 @@ class KeepingUnchangedCopies(unittest.TestCase):
 
     def exported(self) -> tuple[dict[str, Any], dict[str, int]]:
         copies = {layer_id: [
-            publish.CopiedData(f'Parks.stac/data/{layer_id}.parquet', 4096, '1220' + 'ab' * 32, EDITED, MADE),
-            publish.CopiedData(f'Parks.stac/data/{layer_id}.pmtiles', 1024, '1220' + 'cd' * 32, EDITED, MADE),
+            copied_as(layer_id, 'parquet', 4096, '1220' + 'ab' * 32, EDITED, MADE),
+            copied_as(layer_id, 'pmtiles', 1024, '1220' + 'cd' * 32, EDITED, MADE),
         ] for layer_id in PARKS_LAYERS}
-        files = dict(copy_plan(parks_project(), copies=copies).files)
-        previous = publish.previous_copies('Parks.stac.json', 'Parks.stac', files.get)
+        exported = copy_plan(parks_project(), copies=copies, styles={'parks_1': publish.LayerStyle('default', QML)}, thumbnail=lambda _layer_ids: b'\x89PNG')
+        files = dict(exported.files)
+        self.assertIn('Parks.stac/recreation/parks_1/styles/parks_1.qml', files)
+        self.assertIn('Parks.stac/recreation/parks_1/thumbnail.png', files)
+        previous = publish.previous_copies('Parks.stac/catalog.json', 'Parks.stac', files.get)
         return previous, {path: 4096 if path.endswith('.parquet') else 1024 for copies_ in previous.values() for path in copies_}
 
     def test_reads_each_layers_copies_from_the_catalogue_in_the_folder(self) -> None:
         previous, _sizes = self.exported()
         self.assertEqual(sorted(previous), sorted(PARKS_LAYERS))
-        self.assertEqual(sorted(previous['parks_1']), ['Parks.stac/data/parks_1.parquet', 'Parks.stac/data/parks_1.pmtiles'])
-        self.assertEqual(previous['parks_1']['Parks.stac/data/parks_1.parquet']['updated'], EDITED)
+        self.assertEqual(sorted(previous['parks_1']), ['Parks.stac/recreation/parks_1/parks_1.parquet', 'Parks.stac/recreation/parks_1/parks_1.pmtiles'])
+        self.assertEqual(previous['parks_1']['Parks.stac/recreation/parks_1/parks_1.parquet']['updated'], EDITED)
 
     def test_reads_nothing_where_the_folder_holds_no_quac_catalogue(self) -> None:
-        self.assertEqual(publish.previous_copies('Parks.stac.json', 'Parks.stac', {}.get), {})
-        self.assertEqual(publish.previous_copies('Parks.stac.json', 'Parks.stac', {'Parks.stac.json': b'{"type": "Catalog"}'}.get), {})
+        self.assertEqual(publish.previous_copies('Parks.stac/catalog.json', 'Parks.stac', {}.get), {})
+        self.assertEqual(publish.previous_copies('Parks.stac/catalog.json', 'Parks.stac', {'Parks.stac/catalog.json': b'{"type": "Catalog"}'}.get), {})
 
     def test_keeps_the_copies_of_a_layer_whose_data_has_not_changed(self) -> None:
         previous, sizes = self.exported()
-        expected = ['Parks.stac/data/parks_1.parquet', 'Parks.stac/data/parks_1.pmtiles']
+        expected = ['Parks.stac/recreation/parks_1/parks_1.parquet', 'Parks.stac/recreation/parks_1/parks_1.pmtiles']
         kept = publish.unchanged_copies(previous['parks_1'], expected, EDITED, MADE, sizes.get)
         self.assertEqual(kept, [
-            publish.CopiedData('Parks.stac/data/parks_1.parquet', 4096, '1220' + 'ab' * 32, EDITED, MADE),
-            publish.CopiedData('Parks.stac/data/parks_1.pmtiles', 1024, '1220' + 'cd' * 32, EDITED, MADE),
+            copied_as('parks_1', 'parquet', 4096, '1220' + 'ab' * 32, EDITED, MADE),
+            copied_as('parks_1', 'pmtiles', 1024, '1220' + 'cd' * 32, EDITED, MADE),
         ])
 
     def test_keeps_the_copies_made_by_other_versions_of_the_software_with_the_versions_that_made_them(self) -> None:
         previous, sizes = self.exported()
-        expected = ['Parks.stac/data/parks_1.parquet', 'Parks.stac/data/parks_1.pmtiles']
+        expected = ['Parks.stac/recreation/parks_1/parks_1.parquet', 'Parks.stac/recreation/parks_1/parks_1.pmtiles']
         cases = {
             'another version of the plugin': {'QUAC plugin for QGIS': '0.12.0'},
             'another version of QGIS': {'QGIS': '4.0.1'},
@@ -1291,11 +1576,11 @@ class KeepingUnchangedCopies(unittest.TestCase):
     def test_copies_again_where_anything_that_makes_the_copy_has_changed(self) -> None:
         previous, sizes = self.exported()
         earlier = previous['parks_1']
-        expected = ['Parks.stac/data/parks_1.parquet', 'Parks.stac/data/parks_1.pmtiles']
+        expected = ['Parks.stac/recreation/parks_1/parks_1.parquet', 'Parks.stac/recreation/parks_1/parks_1.pmtiles']
         cases = {
             'the last change is not known': (expected, None, MADE, sizes.get),
             'the data changed since': (expected, '2026-11-21T00:00:00Z', MADE, sizes.get),
-            'another format is ticked': ([*expected, 'Parks.stac/data/parks_1.fgb'], EDITED, MADE, sizes.get),
+            'another format is ticked': ([*expected, 'Parks.stac/recreation/parks_1/parks_1.fgb'], EDITED, MADE, sizes.get),
             'a format is no longer ticked': (expected[:1], EDITED, MADE, sizes.get),
             'another copy format version': (expected, EDITED, {**MADE, 'processing:version': '2'}, sizes.get),
             'another feature release of GDAL': (expected, EDITED, {**MADE, 'processing:software': {**MADE['processing:software'], 'GDAL': '3.14.0'}}, sizes.get),

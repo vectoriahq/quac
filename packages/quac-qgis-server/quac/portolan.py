@@ -24,6 +24,11 @@ alone (`stac_license`). Portolan asks more of a published catalogue:
 - A host, a licence that is an SPDX identifier or comes with a link
   (PORTO-CORE-059), and a mirror's source page are things only the project can
   give. `portolan_gaps` says which the project lacks, for the QUAC page.
+- Every Catalog and Collection of a Portolan catalogue lists Portolan's schema,
+  `PORTOLAN_SCHEMA_URL`, in its `stac_extensions` (PORTO-CORE-006). An export
+  lists it where `declares_portolan` says, and the QUAC page says so: not
+  with a PMTiles copy, which Portolan wants a MapLibre style asset beside
+  (PORTO-FMT-014, PORTO-FMT-015), which the export does not register yet.
 """
 
 from __future__ import annotations
@@ -34,6 +39,9 @@ from typing import Any, Optional
 from .quac_server.generate.stac_catalogue import _LICENSE_ADDRESS as _WEB_ADDRESS, stac_license
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
+
+# The version of Portolan an export declares it meets.
+PORTOLAN_SCHEMA_URL = 'https://schemas.portolan-sdi.org/portolan/v0.3.0/schema.json'
 
 HOST_ROLE = 'host'
 PRODUCER_ROLE = 'producer'
@@ -220,3 +228,16 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
             f'Add one under {LINKS_PLACE} in Layer Properties or Project Properties, with the MIME type {WEB_PAGE_TYPE}.'
         )
     return gaps
+
+
+def declares_portolan(exported: bool, geoparquet: bool, gaps: Optional[list[str]], *, pmtiles: bool) -> bool:
+    """
+    Whether a catalogue is declared a Portolan catalogue: an export, with
+    GeoParquet ticked and written by this QGIS and no PMTiles copy, of a
+    project whose metadata lacks nothing `portolan_gaps` names. None for
+    `gaps` is metadata not read, which is not declared.
+    """
+    # Portolan needs a MapLibre style beside each PMTiles copy, registered as
+    # an asset with the `style` role (PORTO-FMT-014, PORTO-FMT-015). The export
+    # writes the file but does not register it yet (#132).
+    return exported and geoparquet and not pmtiles and gaps is not None and not gaps

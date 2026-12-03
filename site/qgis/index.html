@@ -125,7 +125,7 @@
     <li>Install QUAC from <strong>Plugins ▸ Manage and Install Plugins</strong>.</li>
     <li>Save your project as a <code>.qgz</code> or <code>.qgs</code> file.</li>
     <li>Open <strong>Project ▸ Properties ▸ QUAC</strong>, choose how to publish, and choose a folder: the project's own folder, or one inside it so the project file stays out of what you share.</li>
-    <li>Save the project, with <strong>Write the catalogue each time the project is saved</strong> ticked, or choose <strong>Project ▸ Write STAC</strong>. For <code>street-trees.qgz</code>, the catalogue is <code>street-trees.stac.json</code>, with the other documents in a <code>street-trees.stac</code> folder beside it.</li>
+    <li>Save the project, with <strong>Write the catalogue each time the project is saved</strong> ticked, or choose <strong>Project ▸ Write STAC</strong>. For <code>street-trees.qgz</code>, the catalogue is <code>street-trees.stac.json</code>, with the other documents in a <code>street-trees.stac</code> folder beside it. An export puts all of it in that folder: <code>street-trees.stac/catalog.json</code>, and a folder for each layer holding its copies.</li>
     <li>Once the folder is on the web, give its address under <strong>Where</strong>, and <strong>Open in STAC Browser</strong> opens the catalogue there.</li>
   </ol>
 
@@ -172,6 +172,7 @@
       <h3>Forms</h3>
       <ul>
         <li>field order</li>
+        <li>the titles of its tabs and group boxes</li>
         <li>fields shown only while a condition holds</li>
       </ul>
     </div>
@@ -183,7 +184,7 @@
     <li><strong>A viewer opens the catalogue from the web.</strong> STAC Browser and other web apps can't read a folder on your computer, so give the folder's web address, and let other websites read it: the bucket or web server needs public reads and a CORS rule. Before it opens a viewer, QUAC checks, and where the catalogue can't be read from another website, it says why on its page. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Setting up the bucket</a> says how.</li>
     <li><strong>A cloud folder's share link won't work.</strong> STAC software opening a share link can't follow the catalogue's links to its files. Software that reads the synced folder from disk, or a copy on web storage, can. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#limits">Limits</a> has more.</li>
     <li><strong>Export on a schedule.</strong> The <strong>Write QUAC catalogue</strong> algorithm in the Processing Toolbox writes or exports a project's catalogue, and <code>qgis_process</code> runs it from a scheduled task. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#writing-on-demand">Writing on demand</a> shows how.</li>
-    <li><strong>Updating the plugin.</strong> The first export after an update copies every layer again, because the plugin's version is part of how each copy was made. A copy the same as before is left as it is.</li>
+    <li><strong>Updating the plugin.</strong> An update keeps the copies an earlier export made, and the next export copies a layer again only where its data may have changed, or after a GDAL feature release, such as 3.9 to 3.10. A copy made by version 0.11.0 or earlier is copied once more.</li>
   </ul>
 
   <h2>More</h2>

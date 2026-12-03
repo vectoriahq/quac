@@ -6,11 +6,12 @@ GL style spec v8) in a `styles/` subdirectory, with media type
 `application/vnd.mapbox.style+json`, a complete, self-contained JSON loadable
 directly by MapLibre GL JS.").
 
-The style is written as `<project>.stac/styles/<the PMTiles copy's name>.maplibre.json`
-(`style_path`), beside the layer's QML style. As Portolan's convention has
-it, it sets `version` 8, a `name`, the layer's title, one source, `data`,
-whose `url` is the PMTiles copy's path from the style's folder after
-`pmtiles://`, `pmtiles://../data/<the PMTiles copy's name>.pmtiles`, and
+The style is written in the `styles/` folder of the layer's Collection, as
+`<the PMTiles copy's name>.maplibre.json` (`style_path`), beside the layer's
+QML style. As Portolan's convention has it, it sets `version` 8, a `name`,
+the layer's title, one source, `data`, whose `url` is the PMTiles copy's path
+from the style's folder after `pmtiles://`,
+`pmtiles://../<the PMTiles copy's name>.pmtiles`, and
 gives each layer that source and the copy's one tile layer, the layer id
 (`copy_layer_name`), as its `source-layer`. It names no glyphs, sprite or
 other file, so it is drawn from the style and the PMTiles copy alone.
@@ -142,15 +143,16 @@ class Untranslatable(Exception):
     """A style that cannot be translated; its message says why, as `Translation.plain` does."""
 
 
-def style_path(children_folder: str, pmtiles_path: str) -> str:
+def style_path(pmtiles_path: str) -> str:
     """
     Where the MapLibre style for a PMTiles copy goes, relative to the chosen
-    folder, given the copy's: `<project>.stac/styles/<the copy's name>.maplibre.json`.
+    folder, given the copy's: `styles/<the copy's name>.maplibre.json` in the
+    copy's own folder, its Collection's.
     """
-    name = posixpath.basename(pmtiles_path)
+    folder, name = posixpath.split(pmtiles_path)
     if name.lower().endswith('.pmtiles'):
         name = name[:-len('.pmtiles')]
-    return f'{children_folder}/styles/{name}{STYLE_SUFFIX}'
+    return posixpath.join(folder, 'styles', f'{name}{STYLE_SUFFIX}')
 
 
 def style_document(translation: Translation, name: str, pmtiles_url: str, source_layer: str) -> dict[str, Any]:
@@ -167,14 +169,14 @@ def style_document(translation: Translation, name: str, pmtiles_url: str, source
     }
 
 
-def style_file(children_folder: str, pmtiles_path: str, name: str, source_layer: str, translation: Translation) -> tuple[str, bytes]:
+def style_file(pmtiles_path: str, name: str, source_layer: str, translation: Translation) -> tuple[str, bytes]:
     """
     The MapLibre style file for a PMTiles copy, by its path relative to the
     chosen folder (`style_path`), and its bytes: the PMTiles copy at
     `pmtiles_path`, relative to the chosen folder too, is named by its path
     from the style's folder.
     """
-    path = style_path(children_folder, pmtiles_path)
+    path = style_path(pmtiles_path)
     url = f'pmtiles://{encode_asset_path(posixpath.relpath(pmtiles_path, posixpath.dirname(path)))}'
     document = style_document(translation, name, url, source_layer)
     return path, (json.dumps(document, ensure_ascii=False, indent=2) + '\n').encode('utf-8')

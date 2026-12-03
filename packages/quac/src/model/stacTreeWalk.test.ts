@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { catalogueFolder, collectCatalogueCollections } from './stacTreeWalk.ts'
+import { catalogueFolder, collectCatalogueCollections, listCatalogueChildren } from './stacTreeWalk.ts'
 
 import type { StacCatalog, StacCollection } from './Stac.ts'
 
@@ -43,6 +43,42 @@ describe('collectCatalogueCollections', () => {
       collections: [collection('a.geojson'), collection('data/collections/b.geojson')]
     }
     expect(collectCatalogueCollections(group).map((item) => item.id)).toEqual(['data/collections/b.geojson', 'a.geojson'])
+  })
+
+  it('keeps source order through nested groups in Portolan\'s layout', () => {
+    const inner: StacCatalog = {
+      type: 'Catalog', stac_version: '1.1.0', id: 'monitoring', description: '',
+      links: [{ rel: 'self', href: './water/monitoring/catalog.json' }, child('./water/monitoring/sites/collection.json')],
+      collections: [collection('sites')]
+    }
+    const water: StacCatalog = {
+      type: 'Catalog', stac_version: '1.1.0', id: 'water', description: '',
+      links: [{ rel: 'self', href: './water/catalog.json' }, child('./water/monitoring/catalog.json'), child('./water/bores/collection.json')],
+      collections: [collection('bores')],
+      catalogs: [inner]
+    }
+    const root: StacCatalog = {
+      type: 'Catalog', stac_version: '1.1.0', id: 'project', description: '',
+      links: [{ rel: 'self', href: './catalog.json' }, child('./roads/collection.json'), child('./water/catalog.json'), child('./parks/collection.json')],
+      collections: [collection('parks'), collection('roads')],
+      catalogs: [water]
+    }
+    expect(collectCatalogueCollections(root).map((item) => item.id)).toEqual(['roads', 'sites', 'bores', 'parks'])
+  })
+
+  it('lists a Catalog\'s children in its link order, as each document of a catalogue in Portolan\'s layout links them', () => {
+    const water: StacCatalog = {
+      type: 'Catalog', stac_version: '1.1.0', id: 'water', description: '',
+      links: [{ rel: 'self', href: './catalog.json' }, child('./bores/collection.json')],
+      collections: [collection('bores')]
+    }
+    const root: StacCatalog = {
+      type: 'Catalog', stac_version: '1.1.0', id: 'project', description: '',
+      links: [{ rel: 'self', href: './catalog.json' }, child('./collections/collection.json'), child('./water/catalog.json'), child('../elsewhere/catalogs/collection.json'), child('parks/collection.json')],
+      collections: [collection('parks'), collection('catalogs'), collection('collections')],
+      catalogs: [water]
+    }
+    expect(listCatalogueChildren(root).map((item) => (item.kind === 'collection' ? item.collection.id : `group ${item.catalog.id}`))).toEqual(['collections', 'group water', 'catalogs', 'parks'])
   })
 })
 
