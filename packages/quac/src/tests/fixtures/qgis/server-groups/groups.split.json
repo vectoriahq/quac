@@ -13,11 +13,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -42,15 +44,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../catalog.json"
+              "href": "../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../catalog.json"
+              "href": "../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -115,15 +120,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json"
+              "href": "./water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../catalog.json"
+              "href": "../../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -178,15 +186,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../catalog.json"
+              "href": "../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../../catalog.json"
+              "href": "../../../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -245,15 +256,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json"
+              "href": "./sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../../../catalog.json"
+              "href": "../../../../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -309,11 +323,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./groups.json"
+              "href": "./groups.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./groups.json"
+              "href": "./groups.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -338,15 +354,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../../groups.json"
+              "href": "../../../groups.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../groups.json"
+              "href": "../../../groups.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -411,15 +430,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json"
+              "href": "./water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../../groups.json"
+              "href": "../../../../groups.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -474,15 +496,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../catalog.json"
+              "href": "../../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../../../groups.json"
+              "href": "../../../../../groups.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -541,15 +566,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json"
+              "href": "./sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../../../../../groups.json"
+              "href": "../../../../../../groups.json",
+              "type": "application/json"
             },
             {
               "rel": "via",

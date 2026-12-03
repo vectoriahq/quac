@@ -13,11 +13,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -124,15 +126,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./trees_7d3b4f60.json"
+              "href": "./trees_7d3b4f60.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -237,15 +242,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./inspections_a8e12b9c.json"
+              "href": "./inspections_a8e12b9c.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -359,15 +367,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parcels_5c2e9a41.json"
+              "href": "./parcels_5c2e9a41.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -454,15 +465,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parks_3e8b1c72.json"
+              "href": "./parks_3e8b1c72.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -511,11 +525,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./settings.json"
+              "href": "./settings.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./settings.json"
+              "href": "./settings.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -622,15 +638,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./trees_7d3b4f60.json"
+              "href": "./trees_7d3b4f60.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -735,15 +754,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./inspections_a8e12b9c.json"
+              "href": "./inspections_a8e12b9c.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -857,15 +879,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parcels_5c2e9a41.json"
+              "href": "./parcels_5c2e9a41.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -952,15 +977,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parks_3e8b1c72.json"
+              "href": "./parks_3e8b1c72.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../settings.json"
+              "href": "../../settings.json",
+              "type": "application/json"
             },
             {
               "rel": "via",

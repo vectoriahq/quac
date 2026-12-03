@@ -177,7 +177,7 @@ def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
         'id': project.id,
         **({'title': project.title} if project.title else {}),
         'description': project.description,
-        'links': [{'rel': 'self', 'href': './catalog.json'}, {'rel': 'root', 'href': './catalog.json'}, *links, *project.links],
+        'links': [{'rel': 'self', 'href': './catalog.json', 'type': 'application/json'}, {'rel': 'root', 'href': './catalog.json', 'type': 'application/json'}, *links, *project.links],
     }
     if project.bbox:
         catalog['extent'] = build_stac_extent(project.bbox)
@@ -226,9 +226,9 @@ def _walk_nodes(nodes: list[NormalizedNode], folder: str) -> tuple[list[dict[str
             **({'title': node.title} if node.title else {}),
             'description': node.description,
             'links': [
-                {'rel': 'self', 'href': f'{group_folder}catalog.json'},
-                {'rel': 'parent', 'href': f'{folder}catalog.json'},
-                {'rel': 'root', 'href': './catalog.json'},
+                {'rel': 'self', 'href': f'{group_folder}catalog.json', 'type': 'application/json'},
+                {'rel': 'parent', 'href': f'{folder}catalog.json', 'type': 'application/json'},
+                {'rel': 'root', 'href': './catalog.json', 'type': 'application/json'},
                 *sub_links,
             ],
         }
@@ -267,9 +267,9 @@ def _build_collection(layer: NormalizedLayer, folder: str) -> dict[str, Any]:
         collection['summaries'] = {'quac:geometry_type': list(geometry_types)}
     collection['assets'] = layer.assets
     collection['links'] = [
-        {'rel': 'self', 'href': f'{folder}collections/{layer.id}.json'},
-        {'rel': 'parent', 'href': f'{folder}catalog.json'},
-        {'rel': 'root', 'href': './catalog.json'},
+        {'rel': 'self', 'href': f'{folder}collections/{layer.id}.json', 'type': 'application/json'},
+        {'rel': 'parent', 'href': f'{folder}catalog.json', 'type': 'application/json'},
+        {'rel': 'root', 'href': './catalog.json', 'type': 'application/json'},
         *layer.links,
     ]
 

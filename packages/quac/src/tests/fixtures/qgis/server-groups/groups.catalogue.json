@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -30,15 +32,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./catalogs/water/catalog.json"
+          "href": "./catalogs/water/catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "child",
@@ -100,15 +105,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalogs/water/collections/water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json"
+              "href": "./catalogs/water/collections/water_bores_1a2b3c4d_5e6f_4a7b_8c9d_0e1f2a3b4c01.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "./catalogs/water/catalog.json"
+              "href": "./catalogs/water/catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -162,15 +170,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalogs/water/catalogs/monitoring/catalog.json"
+              "href": "./catalogs/water/catalogs/monitoring/catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "./catalogs/water/catalog.json"
+              "href": "./catalogs/water/catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -226,15 +237,18 @@
               "links": [
                 {
                   "rel": "self",
-                  "href": "./catalogs/water/catalogs/monitoring/collections/sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json"
+                  "href": "./catalogs/water/catalogs/monitoring/collections/sites_2b3c4d5e_6f7a_4b8c_9d0e_1f2a3b4c5d02.json",
+                  "type": "application/json"
                 },
                 {
                   "rel": "parent",
-                  "href": "./catalogs/water/catalogs/monitoring/catalog.json"
+                  "href": "./catalogs/water/catalogs/monitoring/catalog.json",
+                  "type": "application/json"
                 },
                 {
                   "rel": "root",
-                  "href": "./catalog.json"
+                  "href": "./catalog.json",
+                  "type": "application/json"
                 },
                 {
                   "rel": "via",

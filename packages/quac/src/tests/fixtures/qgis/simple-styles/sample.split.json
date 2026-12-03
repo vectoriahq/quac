@@ -12,11 +12,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -137,15 +139,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Bicycle_Routes_e1d2fe6c_392d_414c_be98_884f957d20cc.json"
+              "href": "./Bicycle_Routes_e1d2fe6c_392d_414c_be98_884f957d20cc.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -254,15 +259,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Car_Share_22a3cc46_689a_4b3d_af62_a91b0f3e0073.json"
+              "href": "./Car_Share_22a3cc46_689a_4b3d_af62_a91b0f3e0073.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -371,15 +379,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./What_s_On_When_e2d6cc77_d805_4b20_98b9_00be61c397d7.json"
+              "href": "./What_s_On_When_e2d6cc77_d805_4b20_98b9_00be61c397d7.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -456,11 +467,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./sample.json"
+              "href": "./sample.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./sample.json"
+              "href": "./sample.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -581,15 +594,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Bicycle_Routes_e1d2fe6c_392d_414c_be98_884f957d20cc.json"
+              "href": "./Bicycle_Routes_e1d2fe6c_392d_414c_be98_884f957d20cc.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -698,15 +714,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Car_Share_22a3cc46_689a_4b3d_af62_a91b0f3e0073.json"
+              "href": "./Car_Share_22a3cc46_689a_4b3d_af62_a91b0f3e0073.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -815,15 +834,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./What_s_On_When_e2d6cc77_d805_4b20_98b9_00be61c397d7.json"
+              "href": "./What_s_On_When_e2d6cc77_d805_4b20_98b9_00be61c397d7.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../sample.json"
+              "href": "../../sample.json",
+              "type": "application/json"
             },
             {
               "rel": "via",

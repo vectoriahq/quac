@@ -12,11 +12,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -115,15 +117,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Kinders_f8c36c1c_277c_4f29_8b9c_de8dd8da2e9b.json"
+              "href": "./Kinders_f8c36c1c_277c_4f29_8b9c_de8dd8da2e9b.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -197,11 +202,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./kinders.json"
+              "href": "./kinders.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./kinders.json"
+              "href": "./kinders.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -300,15 +307,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./Kinders_f8c36c1c_277c_4f29_8b9c_de8dd8da2e9b.json"
+              "href": "./Kinders_f8c36c1c_277c_4f29_8b9c_de8dd8da2e9b.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../kinders.json"
+              "href": "../../kinders.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../kinders.json"
+              "href": "../../kinders.json",
+              "type": "application/json"
             },
             {
               "rel": "via",

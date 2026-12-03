@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -79,15 +81,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/parcels_3f1c9a20_5d4b_4e8a_9b6c_1a2b3c4d5e01.json"
+          "href": "./collections/parcels_3f1c9a20_5d4b_4e8a_9b6c_1a2b3c4d5e01.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -183,15 +188,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/survey_notes_7a2d4c10_9e3f_4b1a_8c5d_2b3c4d5e6f02.json"
+          "href": "./collections/survey_notes_7a2d4c10_9e3f_4b1a_8c5d_2b3c4d5e6f02.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -259,15 +267,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/assets_c5f6a7b2_3d4e_4f5a_8b1c_4d5e6f7a8b04.json"
+          "href": "./collections/assets_c5f6a7b2_3d4e_4f5a_8b1c_4d5e6f7a8b04.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",

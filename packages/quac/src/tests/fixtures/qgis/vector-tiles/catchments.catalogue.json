@@ -6,11 +6,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -117,15 +119,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/Schools_Primary_2027_5a50fc9f_73ba_4ee3_8567_d61cdf643d33.json"
+          "href": "./collections/Schools_Primary_2027_5a50fc9f_73ba_4ee3_8567_d61cdf643d33.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -206,15 +211,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/schools_2027_08ea2d40_5a37_4225_9d6d_23a3cf409505.json"
+          "href": "./collections/schools_2027_08ea2d40_5a37_4225_9d6d_23a3cf409505.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "via",
@@ -277,15 +285,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/Catchments_Year_7_2007_cf9a7b0e_594e_45a1_9ee8_441b91eb5882.json"
+          "href": "./collections/Catchments_Year_7_2007_cf9a7b0e_594e_45a1_9ee8_441b91eb5882.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "xyz",
@@ -350,15 +361,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./collections/Catchments_Primary_2027_aa0a6214_0f51_46b1_90c4_2efc01bb4c6e.json"
+          "href": "./collections/Catchments_Primary_2027_aa0a6214_0f51_46b1_90c4_2efc01bb4c6e.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "xyz",

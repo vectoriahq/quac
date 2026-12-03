@@ -7,11 +7,13 @@
   "links": [
     {
       "rel": "self",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "root",
-      "href": "./catalog.json"
+      "href": "./catalog.json",
+      "type": "application/json"
     },
     {
       "rel": "child",
@@ -50,15 +52,18 @@
       "links": [
         {
           "rel": "self",
-          "href": "./catalogs/wa-municipal-graffiti-vandalism-register/catalog.json"
+          "href": "./catalogs/wa-municipal-graffiti-vandalism-register/catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "parent",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "root",
-          "href": "./catalog.json"
+          "href": "./catalog.json",
+          "type": "application/json"
         },
         {
           "rel": "child",
@@ -104,15 +109,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalogs/wa-municipal-graffiti-vandalism-register/collections/Graffiti Reports.json"
+              "href": "./catalogs/wa-municipal-graffiti-vandalism-register/collections/Graffiti Reports.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "./catalogs/wa-municipal-graffiti-vandalism-register/catalog.json"
+              "href": "./catalogs/wa-municipal-graffiti-vandalism-register/catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             }
           ],
           "quac:display_field": "location_description",

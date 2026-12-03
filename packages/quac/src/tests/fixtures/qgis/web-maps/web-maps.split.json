@@ -13,11 +13,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./catalog.json"
+              "href": "./catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -82,15 +84,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parcels_wms.json"
+              "href": "./parcels_wms.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "wms",
@@ -159,15 +164,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./imagery_wmts.json"
+              "href": "./imagery_wmts.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "wmts",
@@ -238,15 +246,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./aerial_quadkey.json"
+              "href": "./aerial_quadkey.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -298,15 +309,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./streets_xyz.json"
+              "href": "./streets_xyz.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../catalog.json"
+              "href": "../catalog.json",
+              "type": "application/json"
             },
             {
               "rel": "xyz",
@@ -349,11 +363,13 @@
           "links": [
             {
               "rel": "self",
-              "href": "./web-maps.json"
+              "href": "./web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "./web-maps.json"
+              "href": "./web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "child",
@@ -418,15 +434,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./parcels_wms.json"
+              "href": "./parcels_wms.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "wms",
@@ -495,15 +514,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./imagery_wmts.json"
+              "href": "./imagery_wmts.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "wmts",
@@ -574,15 +596,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./aerial_quadkey.json"
+              "href": "./aerial_quadkey.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "via",
@@ -634,15 +659,18 @@
           "links": [
             {
               "rel": "self",
-              "href": "./streets_xyz.json"
+              "href": "./streets_xyz.json",
+              "type": "application/json"
             },
             {
               "rel": "parent",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "root",
-              "href": "../../web-maps.json"
+              "href": "../../web-maps.json",
+              "type": "application/json"
             },
             {
               "rel": "xyz",
