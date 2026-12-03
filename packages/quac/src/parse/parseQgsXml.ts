@@ -1,7 +1,7 @@
 import { collectLayerVisibility } from './collectLayerVisibility.ts'
 import { parseBrandColour } from './parseBrandColour.ts'
 import { parseMapExtent } from './parseExtent.ts'
-import { parseProjectLayers } from './parseLayers.ts'
+import { parseMetadataContacts, parseMetadataKeywords, parseMetadataLinks, parseProjectLayers } from './parseLayers.ts'
 import { parseLegendTree } from './parseLegendTree.ts'
 import { parseProjectMeasurement } from './parseMeasurement.ts'
 import { parseMerginFilters } from './parseMergin.ts'
@@ -125,7 +125,10 @@ function parseProjectMetadata(qgisRoot: Element): ProjectMetadata {
   const authorText = block?.querySelector(':scope > author')?.textContent?.trim()
   return {
     abstract: abstractText && abstractText.length > 0 ? abstractText : null,
-    author: authorText && authorText.length > 0 ? authorText : null
+    author: authorText && authorText.length > 0 ? authorText : null,
+    keywords: block ? parseMetadataKeywords(block) : [],
+    contacts: block ? parseMetadataContacts(block) : [],
+    links: block ? parseMetadataLinks(block) : []
   }
 }
 

@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { generateStacCatalogue } from './stacCatalogue.ts'
+import { generateStacCatalogue, stacLicense } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import graffitiFixtureXml from '../tests/fixtures/qgis/graffiti/graffiti.qgs?raw'
 
@@ -303,5 +303,139 @@ describe('the real graffiti fixture, whose project author is filled in but its l
 
   it('puts the project author on a layer that declares no attribution or contact of its own', () => {
     expect(collection.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  })
+})
+
+describe('the licence a layer gives, as a Collection’s license', () => {
+  it.each([
+    ['CC-BY-4.0', 'CC-BY-4.0'],
+    [' Apache-2.0 ', 'Apache-2.0'],
+    ['cc-by-sa-4.0', 'CC-BY-SA-4.0'],
+    ['mit', 'MIT'],
+    ['GPL-2.0', 'GPL-2.0']
+  ])('writes the SPDX identifier %j as the list spells it, with no link', (text, license) => {
+    expect(stacLicense(text)).toEqual({ license, link: null })
+  })
+
+  it.each([
+    'https://example.test/licence',
+    'http://example.test/licences/open?version=2#terms',
+    'HTTPS://Example.test/licence'
+  ])('writes the web address %j as other, with a license link to it', (text) => {
+    expect(stacLicense(` ${text} `)).toEqual({ license: 'other', link: { rel: 'license', href: text } })
+  })
+
+  it.each([
+    null,
+    '',
+    '   ',
+    'proprietary',
+    'Licensed to council staff only',
+    'MIT OR Apache-2.0',
+    'https://reader:example-secret@example.test/licence',
+    'https://example.test/a licence',
+    'ftp://example.test/licence',
+    'www.example.test/licence'
+  ])('writes %j as other, with no link', (text) => {
+    expect(stacLicense(text)).toEqual({ license: 'other', link: null })
+  })
+})
+
+function contactXml(name: string, organization: string, email: string, role: string): string {
+  return `<contact><name>${name}</name><organization>${organization}</organization><position></position><voice></voice><fax></fax><email>${email}</email><role>${role}</role></contact>`
+}
+
+function projectWithMetadata(projectMetadata: string, layerMetadata: Record<string, string>): string {
+  const layers = Object.entries(layerMetadata).map(([id, metadata]) => `
+    <maplayer type="vector" geometry="Point">
+      <id>${id}</id>
+      <layername>${id}</layername>
+      <datasource>./${id}.geojson</datasource>
+      <provider>ogr</provider>
+      <resourceMetadata>${metadata}</resourceMetadata>
+    </maplayer>`).join('')
+  const tree = Object.keys(layerMetadata).map((id) => `<layer-tree-layer id="${id}" checked="Qt::Checked" name="${id}"/>`).join('')
+  return `<qgis version="3.44.8-Solothurn"><title>Contacts</title>
+  <projectMetadata>${projectMetadata}</projectMetadata>
+  <projectlayers>${layers}</projectlayers>
+  <layer-tree-group>${tree}</layer-tree-group>
+</qgis>`
+}
+
+describe('the project’s keywords and contacts, and a layer’s own', () => {
+  const xml = projectWithMetadata(
+    `<keywords vocabulary="gmd:topicCategory"><keyword>environment</keyword></keywords>
+     <keywords vocabulary="Council"><keyword>streets</keyword><keyword> environment </keyword></keywords>
+     ${contactXml('Data team', 'Example Council', 'data@example.test', 'originator')}
+     ${contactXml('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')}
+     ${contactXml('', '', 'nobody@example.test', 'distributor')}
+     <author>Example Council</author>
+     <links>
+       <link name=" Street register " type="WWW:LINK" url=" https://example.test/streets " format="HTML" mimeType="text/html" description="" size=""/>
+       <link name="Nothing" type="WWW:LINK" url=" " format="" mimeType="" description="" size=""/>
+     </links>`,
+    {
+      trees: '<license>CC-BY-4.0</license>',
+      lakes: `${contactXml('Lake team', ' example council ', 'lakes@example.test', 'owner')}
+        ${contactXml('Survey', 'Example Survey', '', 'processor')}
+        <links><link name="" type="OGC:WMS" url="https://example.test/wms" format="" mimeType="image/png" description="" size=""/></links>`,
+      kerbs: `<keywords vocabulary="Keywords"><keyword>kerbs</keyword></keywords>
+        ${contactXml('Kerb data', '', '', 'Distributor')}`,
+      parks: contactXml('Parks team', 'Example Parks', 'parks@example.test', 'owner')
+    }
+  )
+  const project = parseQgsXml(xml)
+  const collections = new Map(generateStacCatalogue(project).collections!.map((collection) => [collection.id, collection]))
+
+  it('reads the project’s keywords, each once, and its contacts with a name or organisation, with their Roles', () => {
+    expect(project.metadata.keywords).toEqual(['environment', 'streets'])
+    expect(project.metadata.contacts).toEqual([
+      { name: 'Data team', organization: 'Example Council', email: 'data@example.test', role: 'originator' },
+      { name: 'Open data', organization: 'Example Hosting', email: 'opendata@example.test', role: 'distributor' }
+    ])
+  })
+
+  it('gives a layer with no keywords or contacts of its own the project’s, a distributor as a host with an email', () => {
+    const trees = collections.get('trees')!
+    expect(trees.keywords).toEqual(['environment', 'streets'])
+    expect(trees.providers).toEqual([
+      { name: 'Example Council', roles: ['producer'], url: 'mailto:data@example.test' },
+      { name: 'Example Hosting', roles: ['host'], email: 'opendata@example.test' }
+    ])
+  })
+
+  it('lists a contact named as the author, in any case, once, as the author’s producer with the contact’s url', () => {
+    expect(collections.get('lakes')!.providers).toEqual([
+      { name: 'Example Council', roles: ['producer'], url: 'mailto:lakes@example.test' },
+      { name: 'Example Survey', roles: ['producer'] }
+    ])
+  })
+
+  it('reads each link with a url, from the project and from a layer', () => {
+    expect(project.metadata.links).toEqual([
+      { name: 'Street register', url: 'https://example.test/streets', format: 'HTML', mimeType: 'text/html' }
+    ])
+    expect(project.layers.find((layer) => layer.id === 'lakes')!.resourceMetadata.links).toEqual([
+      { name: '', url: 'https://example.test/wms', format: '', mimeType: 'image/png' }
+    ])
+    expect(project.layers.find((layer) => layer.id === 'trees')!.resourceMetadata.links).toEqual([])
+  })
+
+  it('gives a layer its own keywords and contacts in place of the project’s, a Role in any case', () => {
+    const kerbs = collections.get('kerbs')!
+    expect(kerbs.keywords).toEqual(['kerbs'])
+    expect(kerbs.providers).toEqual([
+      { name: 'Example Council', roles: ['producer'] },
+      { name: 'Kerb data', roles: ['host'] }
+    ])
+  })
+
+  it('decides keywords and contacts separately', () => {
+    const parks = collections.get('parks')!
+    expect(parks.keywords).toEqual(['environment', 'streets'])
+    expect(parks.providers).toEqual([
+      { name: 'Example Council', roles: ['producer'] },
+      { name: 'Example Parks', roles: ['producer'], url: 'mailto:parks@example.test' }
+    ])
   })
 })

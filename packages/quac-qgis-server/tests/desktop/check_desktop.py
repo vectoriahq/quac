@@ -64,7 +64,10 @@ It also draws the QUAC page of Project Properties and, given a path, saves it
 as a PNG, with a web address given, its menu of viewers as
 `<name>-viewers.png`, the page for a project not saved as a file beside it as
 `<name>-unsaved.png`, and with the S3 check, the page with an upload set, as
-`<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-upload.png`, and with a viewer's warning, as `<name>-viewer-warning.png`. Exporting
+with GeoParquet ticked, it draws the page's note on what the project's
+metadata lacks for Portolan, for a project with no metadata as
+`<name>-portolan-empty.png` and for one lacking some as `<name>-portolan.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -95,6 +98,7 @@ from build_plugin import CATALOGUE_PLUGIN, lay_out_plugin, read_metadata  # noqa
 
 from qgis.core import (  # noqa: E402
     Qgis,
+    QgsAbstractMetadataBase,
     QgsApplication,
     QgsAttributeEditorContainer,
     QgsAttributeEditorField,
@@ -107,11 +111,13 @@ from qgis.core import (  # noqa: E402
     QgsFeature,
     QgsField,
     QgsGeometry,
+    QgsLayerMetadata,
     QgsOptionalExpression,
     QgsPointXY,
     QgsProcessingException,
     QgsProcessingFeedback,
     QgsProject,
+    QgsProjectMetadata,
     QgsRasterLayer,
     QgsRectangle,
     QgsRelation,
@@ -129,14 +135,105 @@ except ImportError:
 FAILURES: list[str] = []
 
 
+def contact(name: str, organization: str, email: str, role: str) -> Any:
+    """A contact of QGIS's metadata."""
+    found = QgsAbstractMetadataBase.Contact(name)
+    found.organization = organization
+    found.email = email
+    found.role = role
+    return found
+
+
+def set_licence(layer: Any, licence: str, contacts: Any = None) -> None:
+    """Gives `layer` a licence, and contacts where given, in its QGIS metadata."""
+    metadata = QgsLayerMetadata(layer.metadata())
+    metadata.setLicenses([licence])
+    if contacts is not None:
+        metadata.setContacts(contacts)
+    layer.setMetadata(metadata)
+
+
+def check_portolan_note(page: Any, project: Any, screenshot: Any) -> None:
+    """
+    The note under the formats on what the project's metadata lacks for
+    Portolan, read again each time the page is shown: for the project with no
+    metadata, for one lacking some, a mirror's source page among them, and for
+    one lacking none. It shows only
+    while exporting with GeoParquet ticked.
+    """
+    def shown_again() -> str:
+        page.hide()
+        page.show()
+        QgsApplication.processEvents()
+        return page.portolan_note.text()
+
+    def drawn(suffix: str) -> None:
+        if screenshot:
+            show_whole(page)
+            check(page.portolan_note.height() >= page.portolan_note.heightForWidth(page.portolan_note.width()), 'the note has the height its lines wrap to')
+            check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-{suffix}.png'))), f'the page with the Portolan note is saved as -{suffix}.png')
+
+    layers = {layer.name(): layer for layer in project.mapLayers().values()}
+    note = shown_again()
+    print('      Portolan note:', note)
+    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked, the page says what the metadata lacks for Portolan')
+    check('No contact has the role distributor. ' in note and 'No licence link for any layer. ' in note, 'for a project with no metadata, no layer has a distributor or a licence link')
+    check('Benches' not in note and 'href="https://portolan-sdi.org/"' in note, 'the note leaves out Benches, which QGIS could not open, and links to Portolan\'s site')
+    drawn('portolan-empty')
+
+    metadata = QgsProjectMetadata(project.metadata())
+    metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', '', 'distributor')])
+    project.setMetadata(metadata)
+    set_licence(layers['Parks'], 'CC-BY-4.0')
+    set_licence(layers['Trails'], 'https://example.test/licence')
+    set_licence(layers['Kinds'], 'cc0-1.0', [contact('Lookups', 'Example Council', 'lookups@example.test', 'owner')])
+    project.writeEntry('WMSRestrictedLayers', '/', ['Streets'])
+    note = shown_again()
+    print('      Portolan note:', note)
+    check('No contact has the role distributor for Kinds. ' in note, 'Kinds, whose own contacts have no distributor, is named')
+    check('Example Hosting, the contact with the role distributor, has no email.' in note, 'the distributor with no email is named')
+    check('No licence link for Parcels WMS. ' in note, f'only Parcels WMS lacks a licence link; Streets, left out of WMS, is not named: {note}')
+    check('No source page for ' in note and 'with the MIME type text/html' in note and 'No source page for Kinds' not in note, 'the layers Example Hosting distributes for Example Council have no source page; Kinds, with no distributor, is not named')
+    drawn('portolan')
+
+    page_link = QgsAbstractMetadataBase.Link('Council open data', 'WWW:LINK', 'https://example.test/open-data')
+    page_link.mimeType = 'text/html'
+    metadata.setContacts([contact('Data team', 'Example Council', 'data@example.test', 'originator'), contact('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')])
+    metadata.setLinks([page_link])
+    project.setMetadata(metadata)
+    set_licence(layers['Kinds'], 'cc0-1.0', [])
+    set_licence(layers['Parcels WMS'], 'https://example.test/licence')
+    shown_again()
+    check(not page.portolan_note.isVisibleTo(page), f'with nothing lacking, a web page among the project\'s links among it, the note is hidden: {page.portolan_note.text()}')
+    metadata.setLinks([])
+    project.removeEntry('WMSRestrictedLayers', '/')
+    metadata.setContacts([])
+    project.setMetadata(metadata)
+    shown_again()
+    page.geoparquet.setChecked(False)
+    check(not page.portolan_note.isVisibleTo(page), 'without GeoParquet, the note is hidden')
+    page.geoparquet.setChecked(True)
+    check(page.portolan_note.isVisibleTo(page), 'with GeoParquet ticked again, it shows again')
+
+
 def show_whole(page: Any, width: int = 640) -> None:
     """
     Shows `page` `width` pixels wide and as tall as its contents at that
     width, as QGIS's scroll area for a plugin's page lets it be, so that a
     drawing of it shows the whole page as it scrolls in Project Properties.
+    A label's new text reaches the page's height only once the events it
+    posts have run, so the page is laid out and resized again until its
+    height holds.
     """
-    page.resize(width, max(page.heightForWidth(width), page.minimumSizeHint().height()))
-    page.show()
+    height = None
+    for _ in range(5):
+        QgsApplication.processEvents()
+        wanted = max(page.heightForWidth(width), page.minimumSizeHint().height())
+        if wanted == height:
+            break
+        height = wanted
+        page.resize(width, height)
+        page.show()
     QgsApplication.processEvents()
 
 
@@ -1366,9 +1463,10 @@ def main() -> int:
         check(page.format_note.text().startswith("No format holds the vector layers' data."), f'with CSV alone, the page says no format holds the data: {page.format_note.text()}')
         if GEOPARQUET in writable_formats():
             page.geoparquet.setChecked(True)
-            check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the page says nothing more')
+            check(not page.format_note.isVisibleTo(page), 'with GeoParquet ticked, the format note says nothing more')
+            check_portolan_note(page, project, screenshot)
         page.link.setChecked(True)
-        check(not page.format_note.isVisibleTo(page), 'the note is hidden while linking')
+        check(not page.format_note.isVisibleTo(page) and not page.portolan_note.isVisibleTo(page), 'the notes are hidden while linking')
         page.folder.setFilePath(str(home))
         page.apply()
         check(project.readEntry('quac', 'catalogue/folder', 'x')[0] == '', "choosing the project's own folder saves an empty folder setting")

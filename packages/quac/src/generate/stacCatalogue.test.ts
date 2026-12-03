@@ -518,7 +518,7 @@ describe('generateStacCatalogue — style ordering', () => {
         { name: 'Condition', isActive: true, rendererV2RawXml: '<renderer-v2/>', categorisedField: null }
       ],
       activeStyleIndex: 1,
-      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], temporalInterval: null },
+      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], links: [], temporalInterval: null },
       attribution: null,
       fieldValueMaps: {},
       isPrivate: false,
@@ -540,7 +540,7 @@ describe('generateStacCatalogue — style ordering', () => {
         name: '',
         children: [{ kind: 'layer', layerId: 'roads_1', name: 'Roads' }]
       } as QgsProject['layerTree'],
-      metadata: { abstract: null, author: null },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
       rawXml: null
     }
   }
@@ -917,7 +917,7 @@ describe('addresses carrying a character URIs reserve', () => {
       fieldAliases: {},
       styles: [{ name: 'Surface', isActive: true, rendererV2RawXml: '<renderer-v2/>', categorisedField: null }],
       activeStyleIndex: 0,
-      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], temporalInterval: null },
+      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], links: [], temporalInterval: null },
       attribution: null,
       fieldValueMaps: {},
       isPrivate: false,
@@ -940,7 +940,7 @@ describe('addresses carrying a character URIs reserve', () => {
         checked: true,
         children: [{ kind: 'layer', layerId: 'roads_1', name: 'Roads', checked: true }]
       },
-      metadata: { abstract: null, author: null },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
       rawXml: null
     }
   }
@@ -1014,7 +1014,7 @@ describe('layerWgs84Extents option', () => {
       fieldAliases: {},
       styles: [],
       activeStyleIndex: -1,
-      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], temporalInterval: null },
+      resourceMetadata: { abstract: null, license: null, keywords: [], contacts: [], links: [], temporalInterval: null },
       attribution: null,
       fieldValueMaps: {},
       isPrivate: false,
@@ -1037,7 +1037,7 @@ describe('layerWgs84Extents option', () => {
         checked: true,
         children: [{ kind: 'layer', layerId: 'layer_1', name: 'Sites', checked: true }]
       },
-      metadata: { abstract: null, author: null },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
       rawXml: null
     }
   }

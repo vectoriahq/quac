@@ -68,6 +68,8 @@ export interface StacProvider {
   description?: string
   roles?: string[]
   url?: string
+  /** A maintainer's email address, which Portolan reads on a `host` provider (PORTO-CORE-051). */
+  email?: string
 }
 
 /**

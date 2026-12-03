@@ -114,6 +114,13 @@ class APersonsCatalogue(unittest.TestCase):
         self.assertEqual(theirs['extent']['spatial']['bbox'], [[115.8, -32.0, 115.9, -31.9]])
 
 
+class LicenceLinks(unittest.TestCase):
+    def test_serves_no_licence_link(self) -> None:
+        catalogue, _ = served('project-settings', 'settings.qgs')
+        self.assertEqual([link for collection in collections(catalogue) for link in collection['links'] if link['rel'] == 'license'], [])
+        self.assertNotIn('https://example.test/licences/inspections', str(catalogue))
+
+
 class Groups(unittest.TestCase):
     def test_leaves_out_a_group_left_with_no_layer_they_may_read(self) -> None:
         catalogue, text = served('server-groups', 'groups.qgs')

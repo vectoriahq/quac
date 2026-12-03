@@ -21,6 +21,65 @@
       </spatialrefsys>
     </destinationsrs>
   </mapcanvas>
+  <projectMetadata>
+    <identifier></identifier>
+    <parentidentifier></parentidentifier>
+    <language></language>
+    <type></type>
+    <title>Project settings</title>
+    <abstract></abstract>
+    <keywords vocabulary="gmd:topicCategory">
+      <keyword>environment</keyword>
+      <keyword>planning</keyword>
+    </keywords>
+    <keywords vocabulary="Council">
+      <keyword> streets </keyword>
+      <keyword>environment</keyword>
+    </keywords>
+    <contact>
+      <name>Data team</name>
+      <organization>Example Council</organization>
+      <position></position>
+      <voice></voice>
+      <fax></fax>
+      <email>data@example.test</email>
+      <role>originator</role>
+    </contact>
+    <contact>
+      <name></name>
+      <organization></organization>
+      <position></position>
+      <voice></voice>
+      <fax></fax>
+      <email>nobody@example.test</email>
+      <role>distributor</role>
+    </contact>
+    <contact>
+      <name>Open data</name>
+      <organization>Example Hosting</organization>
+      <position></position>
+      <voice></voice>
+      <fax></fax>
+      <email>opendata@example.test</email>
+      <role>distributor</role>
+    </contact>
+    <contact>
+      <name>Mirror</name>
+      <organization>Example Mirror</organization>
+      <position></position>
+      <voice></voice>
+      <fax></fax>
+      <email>mirror@example.test</email>
+      <role>Distributor</role>
+    </contact>
+    <links>
+      <link name="Map service" type="OGC:WMS" url="https://example.test/wms" format="" mimeType="image/png" description="" size=""/>
+      <link name="Council open data" type="WWW:LINK" url="https://example.test/open-data" format="HTML" mimeType="" description="" size=""/>
+    </links>
+    <dates/>
+    <author>Example Council</author>
+    <creation>2026-12-01T09:00:00</creation>
+  </projectMetadata>
   <layer-tree-group>
     <layer-tree-layer id="trees_7d3b4f60" name="Trees" checked="Qt::Checked" expanded="1"/>
     <layer-tree-layer id="inspections_a8e12b9c" name="Inspections" checked="Qt::Checked" expanded="1"/>
@@ -103,6 +162,33 @@
       </fieldConfiguration>
       <renderer-v2 type="categorizedSymbol" attr="species" symbollevels="0" enableorderby="0" forceraster="0"/>
       <customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_icon"/><Option type="QString" value="quac_icon_species"/><Option type="QString" value="quac_icon_age"/><Option type="QString" value="quac_icon_planted"/><Option type="QString" value="quac_icon_marker_colour"/><Option type="QString" value="quac_added_message"/></Option><Option name="variableValues" type="StringList"><Option type="QString" value="material-symbols:park-outline-rounded"/><Option type="QString" value=" ph:Tree-Bold "/><Option type="QString" value="https://Icons.Example.test/set/../age.svg"/><Option type="QString" value="unknown:calendar"/><Option type="QString" value="heroicons:swatch-20-solid"/><Option type="QString" value="Thanks for adding a tree."/></Option></Option></customproperties>
+      <resourceMetadata>
+        <identifier></identifier>
+        <parentidentifier></parentidentifier>
+        <language></language>
+        <type>dataset</type>
+        <title></title>
+        <abstract></abstract>
+        <keywords vocabulary="Keywords">
+          <keyword>street trees</keyword>
+          <keyword>canopy</keyword>
+        </keywords>
+        <contact>
+          <name>Tree officer</name>
+          <organization>Example Council</organization>
+          <position></position>
+          <voice></voice>
+          <fax></fax>
+          <email>trees@example.test</email>
+          <role>pointOfContact</role>
+        </contact>
+        <links/>
+        <dates/>
+        <fees></fees>
+        <license> CC-BY-4.0 </license>
+        <encoding></encoding>
+        <extent/>
+      </resourceMetadata>
     </maplayer>
     <maplayer type="vector" geometry="No geometry" wkbType="NoGeometry" readOnly="0">
       <id>inspections_a8e12b9c</id>
@@ -118,6 +204,20 @@
         <field configurationFlags="NoFlag" name="condition"/>
       </fieldConfiguration>
       <customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_icon"/><Option type="QString" value="quac_added_message"/></Option><Option name="variableValues" type="StringList"><Option type="QString" value="https://inspector:example-secret@icons.example.test/clipboard.svg"/><Option type="QString" value="   "/></Option></Option></customproperties>
+      <resourceMetadata>
+        <identifier></identifier>
+        <parentidentifier></parentidentifier>
+        <language></language>
+        <type>dataset</type>
+        <title></title>
+        <abstract></abstract>
+        <links/>
+        <dates/>
+        <fees></fees>
+        <license>https://example.test/licences/inspections</license>
+        <encoding></encoding>
+        <extent/>
+      </resourceMetadata>
     </maplayer>
     <maplayer type="vector" geometry="Line" wkbType="LineString" readOnly="0">
       <id>kerbs_4d6f0a11</id>
@@ -139,6 +239,7 @@
         </spatialrefsys>
       </srs>
       <provider encoding="">arcgisfeatureserver</provider>
+      <attribution href="https://example.test/parcels">Example Lands Office</attribution>
       <fieldConfiguration>
         <field configurationFlags="NoFlag" name="parcel_id"/>
         <field configurationFlags="NoFlag" name="zone"/>
@@ -147,6 +248,38 @@
         <Identifiable>1</Identifiable>
         <Private>0</Private>
       </flags>
+      <resourceMetadata>
+        <identifier></identifier>
+        <parentidentifier></parentidentifier>
+        <language></language>
+        <type>dataset</type>
+        <title></title>
+        <abstract></abstract>
+        <contact>
+          <name>Parcel data</name>
+          <organization>Example Lands Office</organization>
+          <position></position>
+          <voice></voice>
+          <fax></fax>
+          <email></email>
+          <role>distributor</role>
+        </contact>
+        <contact>
+          <name>Lands team</name>
+          <organization>Example Lands Office</organization>
+          <position></position>
+          <voice></voice>
+          <fax></fax>
+          <email>lands@example.test</email>
+          <role>owner</role>
+        </contact>
+        <links/>
+        <dates/>
+        <fees></fees>
+        <license>cc-by-sa-4.0</license>
+        <encoding></encoding>
+        <extent/>
+      </resourceMetadata>
     </maplayer>
     <maplayer type="vector" geometry="Polygon" wkbType="MultiPolygon" readOnly="0">
       <id>parks_3e8b1c72</id>
@@ -156,6 +289,27 @@
       <fieldConfiguration>
         <field configurationFlags="NoFlag" name="park_id"/>
       </fieldConfiguration>
+      <resourceMetadata>
+        <identifier></identifier>
+        <parentidentifier></parentidentifier>
+        <language></language>
+        <type>dataset</type>
+        <title></title>
+        <abstract></abstract>
+        <keywords vocabulary="Keywords">
+          <keyword>parks</keyword>
+        </keywords>
+        <links>
+          <link name="Parks register" type="WWW:LINK" url="https://example.test/parks" format="" mimeType="text/html; charset=utf-8" description="" size=""/>
+        </links>
+        <dates/>
+        <fees></fees>
+        <license></license>
+        <license>Licensed to council staff only</license>
+        <license>https://example.test/licences/parks</license>
+        <encoding></encoding>
+        <extent/>
+      </resourceMetadata>
     </maplayer>
   </projectlayers>
 </qgis>

@@ -65,6 +65,15 @@ The folder rules:
   named in a warning saying how to keep it.
 - Each Collection's `via` link to the project file is written only where the
   project file is in the chosen folder or below it.
+- Each Collection's providers hold one `host`, listed last, as Portolan asks
+  (`portolan.with_one_host_last`). A Collection Portolan counts as a mirror,
+  whose producers do not include its host (`portolan.is_mirror`), gets a `via`
+  link with the type `text/html` to the first web page among the layer's
+  Metadata ▸ Links, or else the project's (`portolan.source_page`), beside
+  its `via` link to the project file.
+- Each Catalog and Collection carries `updated`, the time it was written,
+  kept from the document already in the chosen folder where nothing else in
+  it changed (`_place_updated`).
 - A table with no geometry takes the area of the parent layer of its first
   relation written (`_place_table_areas`), following a parent that is a table
   in turn, or the catalogue's area where none has one, in place of the whole
@@ -83,6 +92,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
+from .portolan import is_mirror, source_page, source_page_link, with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, build_stac_extent
 from .quac_server.js_compat import url_search_params
 from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
@@ -394,6 +404,7 @@ def plan_publication(
     unchanged: Optional[set[str]] = None,
     row_counts: Optional[dict[str, int]] = None,
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
+    updated_at: Optional[str] = None,
     thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
 ) -> Publication:
     """
@@ -426,6 +437,11 @@ def plan_publication(
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
     variables name, which are copied into the documents' folder.
+
+    Each Catalog and Collection carries `updated`, `updated_at` or else the
+    time now, as RFC 3339 in UTC, where it is new or says anything other than
+    the document of that path in the chosen folder says; where it says the
+    same, it keeps that document's `updated` (`_place_updated`).
 
     `thumbnail` gives the PNG of a Collection's layers by their ids, or None
     where it cannot draw them (`thumbnails.render_thumbnail`). In an export,
@@ -541,6 +557,13 @@ def plan_publication(
             primary_key = primary_key_of(kept, types)
             if primary_key:
                 collection['quac:primary_key'] = primary_key
+        if isinstance(collection.get('providers'), list):
+            collection['providers'] = with_one_host_last(collection['providers'])
+            if is_mirror(collection['providers']):
+                entry = layers_by_id.get(collection['id'])
+                page = source_page(entry.resource_metadata.links if entry is not None else [], project.metadata.links)
+                if page is not None:
+                    collection['links'] = [*collection['links'], source_page_link(page)]
         if project_href is not None:
             collection['links'] = [*collection['links'], {'rel': 'via', 'href': f'./{encode_asset_path(project_href)}', 'title': QGIS_PROJECT_LINK_TITLE}]
     publication.layer_count = sum(1 for _ in _collections(catalogue))
@@ -597,6 +620,10 @@ def plan_publication(
                 asset[QUAC_CATEGORISED_FIELD] = categorised_field
             assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
             style_files.append((style_path, style.qml))
+
+    stamp = updated_at or datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for entry in documents:
+        _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
     publication.files = [*logo_files, *style_files, *thumbnail_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     if previous is not None:
@@ -1229,6 +1256,22 @@ def same_style_document(earlier: bytes, style: bytes) -> bool:
         return canonicalize(earlier.decode('utf-8')) == canonicalize(style.decode('utf-8'))
     except (ParseError, UnicodeDecodeError, ValueError):
         return False
+
+
+def _place_updated(document: dict[str, Any], previous: Optional[bytes], stamp: str) -> None:
+    """
+    Gives a Catalog's or Collection's document `updated`: the previous
+    document's, where it is a QUAC document of the same type and id and,
+    `updated` aside, says the same, so an export that changes nothing rewrites
+    and uploads nothing; `stamp` otherwise.
+    """
+    document.pop('updated', None)
+    earlier = _json_object(previous) if previous is not None else None
+    kept = earlier.get('updated') if earlier is not None else None
+    if isinstance(kept, str) and {key: value for key, value in earlier.items() if key != 'updated'} == json.loads(_encode(document)):
+        document['updated'] = kept
+    else:
+        document['updated'] = stamp
 
 
 def _encode(document: dict[str, Any]) -> bytes:
