@@ -64,4 +64,4 @@ homepage=https://vectoriahq.github.io/quac/qgis/
 tracker=https://github.com/vectoriahq/quac/issues
 repository=https://github.com/vectoriahq/quac
 icon=icon.png
-tags=stac,catalog,qgis server,wfs,wms
+tags=stac,catalog,geoparquet,pmtiles,cog,cloud-native,qgis server,wfs,wms
