@@ -1,3 +1,4 @@
+import { arcgisCatalogueDescription, arcgisLayerDescription } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify, unionBboxes } from './normalizedProject.ts'
 import { DEFAULT_STYLE_ROLE, styleAssetKey } from '../model/stacStyles.ts'
 import { GEOJSON_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
@@ -88,7 +89,7 @@ function arcgisLayersToNormalized(layerSet: ArcgisLayerSet, options: ArcgisStacC
   return {
     id: slugify(layerSet.title) || 'arcgis',
     title: layerSet.title,
-    description: layerSet.summary ?? `STAC catalogue generated from the ArcGIS Online ${layerSet.itemType} "${layerSet.title}".`,
+    description: layerSet.summary ?? arcgisCatalogueDescription(layerSet.itemType, layerSet.title),
     bbox: unionBboxes(layers.map(({ node }) => node.bbox)),
     initialView: options.initialView ?? null,
     vendorFields: layerSet.itemId ? { 'quac:arcgis_item_id': layerSet.itemId } : {},
@@ -125,7 +126,7 @@ function groupLayers(layers: GroupedLayer[]): NormalizedNode[] {
         kind: 'group',
         id: uniqueGroupId(slugify(group.id) || 'group', usedIds),
         title: group.title,
-        description: `Group "${group.title}" of an ArcGIS Online map.`,
+        description: arcgisLayerDescription('group', group.title),
         children: walk(run.slice(index, end), depth + 1)
       })
       index = end
@@ -180,7 +181,7 @@ function arcgisLayerToNormalized(layer: ArcgisResolvedLayer, bbox: NormalizedBbo
     // twice, so the layer's address would not tell the two apart.
     id: layer.id,
     title: layer.title,
-    description: (layer.status === 'shown' ? layer.description : null) ?? `Layer "${layer.title}" of an ArcGIS Online map.`,
+    description: (layer.status === 'shown' ? layer.description : null) ?? arcgisLayerDescription('layer', layer.title),
     bbox,
     geometryType: layer.status === 'shown' ? mapGeometryType(layer.geometryType) : null,
     wkbTypes: layer.status === 'shown' ? mapWkbTypes(layer.geometryType) : [],

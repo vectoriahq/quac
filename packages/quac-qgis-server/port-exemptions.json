@@ -5,6 +5,7 @@
     "generate/externalStacCatalogue.ts": "Reads a STAC catalogue from somewhere else: another kind of source.",
     "generate/fileLayerCollection.ts": "The Collection for a single data file: another kind of source.",
     "generate/folderStacCatalogue.ts": "The folder of data files producer: another kind of source.",
+    "generate/generatedDescriptions.ts": "The descriptions the other kinds of source write where theirs gives none, and the check an application uses to tell every such description from a source's own. The plugin writes only the QGIS project's, in stac_catalogue.py.",
     "generate/ogcFeaturesStacCatalogue.ts": "The OGC API Features producer: another kind of source.",
     "generate/publishLayer.ts": "Publishes a layer's features as QGIS Server would, for an application that hands a layer's data to the public itself. The plugin's catalogue points at QGIS Server, which publishes the features.",
     "generate/qmlForLayer.ts": "Rebuilds a layer's QML style. The plugin's first release serves no style.",

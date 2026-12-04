@@ -204,6 +204,7 @@ export { generateStacCatalogueFromWfsCapabilities } from './generate/wfsStacCata
 export type { WfsStacCatalogueOptions } from './generate/wfsStacCatalogue.ts'
 export { generateStacCatalogueFromFolder } from './generate/folderStacCatalogue.ts'
 export type { FolderCatalogueFile, FolderStacCatalogueOptions } from './generate/folderStacCatalogue.ts'
+export { isGeneratedDescription } from './generate/generatedDescriptions.ts'
 export { generateCollectionForDroppedFile, generateCollectionForLinkedFile } from './generate/fileLayerCollection.ts'
 export type { DroppedFileCollectionOptions, LinkedFileCollectionOptions } from './generate/fileLayerCollection.ts'
 export {
