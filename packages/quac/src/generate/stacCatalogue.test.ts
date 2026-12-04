@@ -540,7 +540,7 @@ describe('generateStacCatalogue — style ordering', () => {
         name: '',
         children: [{ kind: 'layer', layerId: 'roads_1', name: 'Roads' }]
       } as QgsProject['layerTree'],
-      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [], publishAuthor: false },
       rawXml: null
     }
   }
@@ -940,7 +940,7 @@ describe('addresses carrying a character URIs reserve', () => {
         checked: true,
         children: [{ kind: 'layer', layerId: 'roads_1', name: 'Roads', checked: true }]
       },
-      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [], publishAuthor: false },
       rawXml: null
     }
   }
@@ -1037,7 +1037,7 @@ describe('layerWgs84Extents option', () => {
         checked: true,
         children: [{ kind: 'layer', layerId: 'layer_1', name: 'Sites', checked: true }]
       },
-      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [] },
+      metadata: { abstract: null, author: null, keywords: [], contacts: [], links: [], publishAuthor: false },
       rawXml: null
     }
   }

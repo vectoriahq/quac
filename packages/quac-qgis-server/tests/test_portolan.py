@@ -31,6 +31,8 @@ def distributor(email: str = 'opendata@example.test') -> LayerContact:
 
 
 ORIGINATOR = LayerContact(name='Data team', organization='Example Council', email='data@example.test', role='originator')
+# A producer of the host's own organisation, so a layer it produced is no mirror.
+HOSTS_OWN = LayerContact(name='Data team', organization='Example Hosting', email='data@example.test', role='originator')
 
 
 class OneHostLast(unittest.TestCase):
@@ -87,26 +89,51 @@ class Gaps(unittest.TestCase):
         ])
 
     def test_no_distributor_among_a_layers_own_contacts(self) -> None:
-        gaps = portolan.portolan_gaps([distributor()], [layer('Trees', contacts=[ORIGINATOR]), layer('Kerbs'), layer('Parks', contacts=[LayerContact(role='distributor', email='x@example.test')])])
+        gaps = portolan.portolan_gaps([HOSTS_OWN, distributor()], [layer('Trees', contacts=[ORIGINATOR]), layer('Kerbs'), layer('Parks', contacts=[LayerContact(role='distributor', email='x@example.test')])])
         self.assertEqual(len(gaps), 1)
         self.assertTrue(gaps[0].startswith('No contact has the role distributor for Trees, so '), gaps[0])
 
     def test_a_distributor_with_no_email_once_whatever_the_layers(self) -> None:
-        gaps = portolan.portolan_gaps([distributor(email='')], [layer('Trees'), layer('Kerbs')])
+        gaps = portolan.portolan_gaps([HOSTS_OWN, distributor(email='')], [layer('Trees'), layer('Kerbs')])
         self.assertEqual(gaps, ["Example Hosting, the contact with the role distributor, has no email, so people using the data can't reach them. Add it under Metadata ▸ Contact."])
 
     def test_a_role_in_any_case(self) -> None:
-        self.assertEqual(portolan.portolan_gaps([LayerContact(name='Open data', email='opendata@example.test', role='Distributor')], [layer('Trees')]), [])
+        self.assertEqual(portolan.portolan_gaps([LayerContact(name='Data team', organization='Open data', role='originator'), LayerContact(name='Open data', email='opendata@example.test', role='Distributor')], [layer('Trees')]), [])
 
     def test_the_layers_with_no_licence_link(self) -> None:
         layers = [layer('Trees', 'Licensed to council staff only'), layer('Kerbs', None), layer('Parks', 'proprietary'), layer('Lakes', 'cc-by-4.0'), layer('Paths', 'Free text'), layer('Bins', None)]
-        gaps = portolan.portolan_gaps([distributor()], layers)
+        gaps = portolan.portolan_gaps([HOSTS_OWN, distributor()], layers)
         self.assertEqual(gaps, [
             "No licence link for Trees, Kerbs, Parks and 2 other layers, so people can't tell how they may use the data. "
             'Give the licence as an SPDX identifier, such as CC-BY-4.0, or as the web address of its text, under Layer Properties ▸ Metadata ▸ Access ▸ Licenses.'
         ])
-        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None)])[0].startswith('No licence link for any layer, so '))
-        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees', None), layer('Kerbs', None), layer('Parks')])[0].startswith('No licence link for Trees and Kerbs, so '))
+        self.assertTrue(portolan.portolan_gaps([HOSTS_OWN, distributor()], [layer('Trees', None), layer('Kerbs', None)])[0].startswith('No licence link for any layer, so '))
+        self.assertTrue(portolan.portolan_gaps([HOSTS_OWN, distributor()], [layer('Trees', None), layer('Kerbs', None), layer('Parks')])[0].startswith('No licence link for Trees and Kerbs, so '))
+
+    def test_no_producer_for_any_layer(self) -> None:
+        gaps = portolan.portolan_gaps([distributor()], [layer('Trees'), layer('Kerbs')])
+        self.assertEqual(gaps, [
+            "No contact names who made the data, so people using it can't tell where it comes from. "
+            'Add one with a role other than distributor, such as originator, under Metadata ▸ Contact in Project Properties, or in Layer Properties for a layer with contacts of its own. '
+            'Or, where Metadata ▸ Author in Project Properties names who made it, tick the box on this page that names the author as the producer.'
+        ])
+
+    def test_no_producer_for_a_layer_with_no_contacts(self) -> None:
+        gaps = portolan.portolan_gaps([], [layer('Trees')])
+        self.assertTrue(gaps[0].startswith('No contact names who made the data, so '), gaps)
+        self.assertTrue(gaps[1].startswith('No contact has the role distributor, so '), gaps)
+
+    def test_no_producer_among_a_layers_own_contacts(self) -> None:
+        gaps = portolan.portolan_gaps([HOSTS_OWN, distributor()], [layer('Trees', contacts=[distributor()]), layer('Kerbs')])
+        self.assertEqual([gap for gap in gaps if gap.startswith('No contact names')], [gaps[0]])
+        self.assertTrue(gaps[0].startswith('No contact names who made the data for Trees, so '), gaps[0])
+
+    def test_a_named_author_or_a_second_distributor_is_a_producer(self) -> None:
+        self.assertEqual(portolan.portolan_gaps([distributor()], [layer('Trees')], author=' Alex Example ', project_links=[WEB_PAGE]), [])
+        self.assertEqual(portolan.portolan_gaps([distributor(), LayerContact(name='Relay', organization='Example Relay', email='relay@example.test', role='distributor')], [layer('Trees')], project_links=[WEB_PAGE]), [])
+
+    def test_a_blank_author_is_no_producer(self) -> None:
+        self.assertTrue(portolan.portolan_gaps([distributor()], [layer('Trees')], author='  ')[0].startswith('No contact names who made the data, so '))
 
     def test_a_mirror_with_no_web_page(self) -> None:
         source = 'No source page for '
@@ -114,6 +141,10 @@ class Gaps(unittest.TestCase):
             'No source page for any layer. The distributor is a different organisation from the author and the other contacts, so the data reads as a copy: '
             'link the web page of the original under Metadata ▸ Links in Layer Properties or Project Properties, with the MIME type text/html.'
         ])
+        self.assertEqual([gap for gap in portolan.portolan_gaps([ORIGINATOR, distributor()], [layer('Trees')]) if gap.startswith(source)], [
+            'No source page for any layer. The distributor is a different organisation from the other contacts, so the data reads as a copy: '
+            'link the web page of the original under Metadata ▸ Links in Layer Properties or Project Properties, with the MIME type text/html.'
+        ], 'without the author named, the sentence does not name it')
         own_page = MetadataLink(name='Trees register', url='https://example.test/trees', mime_type='text/html')
         service = MetadataLink(name='Map service', url='https://example.test/wms', mime_type='image/png')
         gaps = portolan.portolan_gaps([ORIGINATOR, distributor()], [layer('Trees', links=[own_page]), layer('Kerbs', links=[service])])
@@ -124,7 +155,7 @@ class Gaps(unittest.TestCase):
         hosting = LayerContact(name='Data team', organization=' example hosting ', email='data@example.test', role='originator')
         self.assertEqual(portolan.portolan_gaps([hosting, distributor()], [layer('Trees')]), [])
         self.assertEqual(portolan.portolan_gaps([distributor()], [layer('Trees')], author='Example Hosting'), [])
-        self.assertEqual(portolan.portolan_gaps([distributor()], [layer('Trees')]), [], 'a host and no producer is neither official nor a mirror')
+        self.assertEqual([gap for gap in portolan.portolan_gaps([distributor()], [layer('Trees')]) if gap.startswith('No source page')], [], 'a host and no producer is neither official nor a mirror')
 
     def test_the_page_finds_the_mirrors_the_catalogue_writes(self) -> None:
         project = SETTINGS.read_bytes()
@@ -132,7 +163,7 @@ class Gaps(unittest.TestCase):
         self.assertEqual(mirrors, ['Inspections', 'Parks'])
         parsed = parse_qgs_xml(project.decode('utf-8'))
         layers = [layer(entry.name, entry.resource_metadata.license, entry.resource_metadata.contacts) for entry in parsed.layers if entry.name != 'Kerbs']
-        gaps = portolan.portolan_gaps(parsed.metadata.contacts, layers, author=parsed.metadata.author or '')
+        gaps = portolan.portolan_gaps(parsed.metadata.contacts, layers, author=(parsed.metadata.author or '') if parsed.metadata.publish_author else '')
         self.assertIn('No source page for Inspections and Parks. ', ' '.join(gaps))
 
 

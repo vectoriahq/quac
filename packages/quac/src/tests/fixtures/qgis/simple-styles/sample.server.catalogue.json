@@ -3,14 +3,6 @@
   "stac_version": "1.1.0",
   "id": "qgs-project",
   "description": "STAC catalogue generated from a QGIS project.",
-  "providers": [
-    {
-      "name": "Vectoria",
-      "roles": [
-        "producer"
-      ]
-    }
-  ],
   "links": [
     {
       "rel": "self",
@@ -79,14 +71,6 @@
       "title": "bicycle-routes-linestring_Bicycle_Routes",
       "description": "Layer \"bicycle-routes-linestring_Bicycle_Routes\" from the QGIS project.",
       "license": "other",
-      "providers": [
-        {
-          "name": "Vectoria",
-          "roles": [
-            "producer"
-          ]
-        }
-      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -184,14 +168,6 @@
       "title": "car-share-point_Car_Share",
       "description": "Layer \"car-share-point_Car_Share\" from the QGIS project.",
       "license": "other",
-      "providers": [
-        {
-          "name": "Vectoria",
-          "roles": [
-            "producer"
-          ]
-        }
-      ],
       "extent": {
         "spatial": {
           "bbox": [
@@ -289,14 +265,6 @@
       "title": "whats-on-when-polygon_Whats_On_When",
       "description": "Layer \"whats-on-when-polygon_Whats_On_When\" from the QGIS project.",
       "license": "other",
-      "providers": [
-        {
-          "name": "Vectoria",
-          "roles": [
-            "producer"
-          ]
-        }
-      ],
       "extent": {
         "spatial": {
           "bbox": [

@@ -7,9 +7,12 @@ a `<properties name="...">` element.
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Optional
 from xml.etree.ElementTree import Element  # nosec B405
 
+from ..js_compat import js_number, js_trim
 from .xml_text import direct_child, text_content
 
 
@@ -44,3 +47,29 @@ def property_list(parent: Element, name: str) -> list[str]:
     if key is None:
         return []
     return [text_content(value) for value in key if value.tag == 'value']
+
+
+_WHOLE_NUMBER = re.compile(r'[+-]?[0-9]+')
+
+
+def property_bool(parent: Element, name: str) -> bool:
+    """
+    A boolean key, read as QGIS's `QgsProject::readBoolEntry` reads it: a key
+    saved with the type `int` or `uint`, as QGIS saves a value PyQGIS passes
+    as a Python `True`, is true where its text is a whole number other than
+    0; a key saved with the type `double`, where its text is a number other
+    than 0; any other, such as one saved with the type `bool`, where its text
+    is not empty, `0` or `false` in any case. False where the key is absent.
+    """
+    key = property_child(parent, name)
+    if key is None:
+        return False
+    text = text_content(key)
+    kind = key.get('type')
+    number = js_trim(text)
+    if kind in ('int', 'uint'):
+        return _WHOLE_NUMBER.fullmatch(number) is not None and int(number) != 0
+    if kind == 'double':
+        value = js_number(number)
+        return number != '' and math.isfinite(value) and value != 0
+    return text.lower() not in ('', '0', 'false')

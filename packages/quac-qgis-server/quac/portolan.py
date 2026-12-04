@@ -21,9 +21,12 @@ alone (`stac_license`). Portolan asks more of a published catalogue:
   `source_page` takes the first link of QGIS's Metadata ▸ Links that is a web
   page, the layer's or else the project's, and `source_page_link` writes it as
   a `via` link with the type `text/html`.
-- A host, a licence that is an SPDX identifier or comes with a link
-  (PORTO-CORE-059), and a mirror's source page are things only the project can
-  give. `portolan_gaps` says which the project lacks, for the QUAC page.
+- At least one `producer` (PORTO-CORE-046): the project's author, where the
+  project asks for it to be named, or a contact that is not the host.
+- A producer, a host, a licence that is an SPDX identifier or comes with a
+  link (PORTO-CORE-059), and a mirror's source page are things only the
+  project can give. `portolan_gaps` says which the project lacks, for the
+  QUAC page.
 - Every Catalog and Collection of a Portolan catalogue lists Portolan's schema,
   `PORTOLAN_SCHEMA_URL`, in its `stac_extensions` (PORTO-CORE-006). An export
   lists it where `declares_portolan` says, and the QUAC page says so: not
@@ -50,6 +53,9 @@ DISTRIBUTOR_ROLE = 'distributor'
 # Where QGIS keeps what the page asks for: Project Properties and Layer Properties share the Metadata tabs.
 CONTACT_PLACE = 'Metadata ▸ Contact'
 LINKS_PLACE = 'Metadata ▸ Links'
+AUTHOR_PLACE = 'Metadata ▸ Author'
+# The QUAC page's tickbox that names the project's author as the producer, where the page shows these sentences.
+PUBLISH_AUTHOR_PLACE = 'the box on this page that names the author as the producer'
 
 # The media type of a web page, which a mirror's `via` link to its source carries.
 WEB_PAGE_TYPE = 'text/html'
@@ -181,12 +187,16 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
     """
     What the project's metadata lacks for Portolan, as sentences for the QUAC
     page's suggestions, each saying what it leaves people reusing the data
-    without and what to do about it: a layer whose contacts, its own or
-    else the project's, have none with the role distributor; a distributor
-    with no email; a layer whose licence is written as `other` with no link;
-    and a mirror with no link to a web page, its own or the project's. Empty
-    where it lacks none of them, or has no layer.
+    without and what to do about it: a layer with no producer, neither
+    `author` nor a contact, its own or else the project's, other than the
+    host; a layer whose contacts have none with the role distributor; a
+    distributor with no email; a layer whose licence is written as `other`
+    with no link; and a mirror with no link to a web page, its own or the
+    project's. Empty where it lacks none of them, or has no layer. `author`
+    is the project's author where the project asks for it to be named, as
+    the catalogue names it, and blank otherwise.
     """
+    no_producer: list[str] = []
     no_host: list[str] = []
     no_email: dict[str, None] = {}
     no_link: list[str] = []
@@ -196,6 +206,8 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
     for layer in layers:
         contacts = _named_contacts(layer.contacts) or project_contacts
         host = _host_of(contacts)
+        if not author and all(contact is host for contact in contacts):
+            no_producer.append(layer.name)
         if host is None:
             no_host.append(layer.name)
         else:
@@ -207,6 +219,13 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
         if license_id == 'other' and link is None:
             no_link.append(layer.name)
     gaps = []
+    if no_producer:
+        which = '' if len(no_producer) == len(layers) else f' for {_named(no_producer)}'
+        gaps.append(
+            f"No contact names who made the data{which}, so people using it can't tell where it comes from. "
+            f'Add one with a role other than distributor, such as originator, under {CONTACT_PLACE} in Project Properties, or in Layer Properties for a layer with contacts of its own. '
+            f'Or, where {AUTHOR_PLACE} in Project Properties names who made it, tick {PUBLISH_AUTHOR_PLACE}.'
+        )
     if no_host:
         which = '' if len(no_host) == len(layers) else f' for {_named(no_host)}'
         gaps.append(
@@ -224,7 +243,7 @@ def portolan_gaps(project_contacts: list[LayerContact], layers: list[LayerMetada
     if no_source:
         which = 'any layer' if len(no_source) == len(layers) else _named(no_source)
         gaps.append(
-            f'No source page for {which}. The distributor is a different organisation from the author and the other contacts, so the data reads as a copy: '
+            f'No source page for {which}. The distributor is a different organisation from {"the author and " if author else ""}the other contacts, so the data reads as a copy: '
             f'link the web page of the original under {LINKS_PLACE} in Layer Properties or Project Properties, with the MIME type {WEB_PAGE_TYPE}.'
         )
     return gaps

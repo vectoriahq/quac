@@ -29,3 +29,25 @@ export function propertyList(parent: Element, name: string): string[] {
   const key = propertyChild(parent, name)
   return key ? Array.from(key.querySelectorAll(':scope > value')).map((value) => value.textContent ?? '') : []
 }
+
+/**
+ * A boolean key, read as QGIS's `QgsProject::readBoolEntry` reads it
+ * (`QgsProjectPropertyValue::readXml`, `src/core/project/qgsprojectproperty.cpp`,
+ * `qgis/QGIS@release-3_44`, read 2026-12-04): a key saved with the type `int`
+ * or `uint`, as QGIS saves a value PyQGIS passes as a Python `True`, is true
+ * where its text is a whole number other than 0; a key saved with the type
+ * `double`, where its text is a number other than 0; any other, such as one
+ * saved with the type `bool`, where its text is not empty, `0` or `false` in
+ * any case. False where the key is absent.
+ */
+export function propertyBool(parent: Element, name: string): boolean {
+  const key = propertyChild(parent, name)
+  if (!key) return false
+  const text = key.textContent ?? ''
+  const type = key.getAttribute('type')
+  const number = text.trim()
+  if (type === 'int' || type === 'uint') return /^[+-]?[0-9]+$/.test(number) && Number(number) !== 0
+  if (type === 'double') return number !== '' && Number.isFinite(Number(number)) && Number(number) !== 0
+  const lower = text.toLowerCase()
+  return lower !== '' && lower !== '0' && lower !== 'false'
+}

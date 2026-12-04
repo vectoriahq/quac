@@ -19,6 +19,17 @@ import graffitiFixtureXml from '../tests/fixtures/qgis/graffiti/graffiti.qgs?raw
  * `packages/quac/src/parse/parseLayers.ts`).
  */
 
+/**
+ * The QUAC page's tickbox that names the project's author as the producer of
+ * its layers, as QGIS 3.44 saves the value the plugin writes for it:
+ * `<publish_author type="int">1</publish_author>` (saved by
+ * `QgsProject.writeEntry('quac', 'catalogue/publish_author', True)` in QGIS
+ * 3.44.8, 2026-12-04).
+ */
+function publishAuthorXml(value: string, type = 'int'): string {
+  return `<properties><quac><catalogue><publish_author type="${type}">${value}</publish_author></catalogue></quac></properties>`
+}
+
 const METADATA_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <qgis version="3.44.8-Solothurn" projectname="Metadata test">
   <title>Metadata test</title>
@@ -137,6 +148,7 @@ const METADATA_XML = `<?xml version="1.0" encoding="UTF-8"?>
   <layer-tree-group>
     <layer-tree-layer id="sites_1" checked="Qt::Checked" name="Sites"/>
   </layer-tree-group>
+  ${publishAuthorXml('1')}
 </qgis>`
 
 describe('QGIS metadata flowing into the generated catalogue', () => {
@@ -308,19 +320,81 @@ describe('a project with no metadata filled in', () => {
   })
 })
 
-describe('the real graffiti fixture, whose project author is filled in but its layers’ metadata is not', () => {
-  // Verifies the project-wide default reaches a layer with no metadata of its
-  // own, distinct from the fully-empty case above.
+describe('the real graffiti fixture, whose project has an author and does not ask for it to be named', () => {
   const project = parseQgsXml(graffitiFixtureXml)
   const catalog = generateStacCatalogue(project)
   const collection = catalog.collections!.find((c) => c.title === 'Schools')!
 
-  it('puts the project author on a layer that declares no attribution or contact of its own', () => {
-    expect(collection.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  it('reads the author, and no setting to name it', () => {
+    expect(project.metadata.author).toBe('Vectoria')
+    expect(project.metadata.publishAuthor).toBe(false)
   })
 
-  it('puts it on the Catalog too, as the project’s own', () => {
-    expect(catalog.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  it('names the author on no layer that declares no attribution or contact of its own', () => {
+    expect(collection.providers).toBeUndefined()
+  })
+
+  it('names it on the Catalog nowhere either', () => {
+    expect(catalog.providers).toBeUndefined()
+    expect(readCatalogueAuthor(catalog)).toBeNull()
+  })
+
+  it('names it on the Catalog and on that layer where the project asks', () => {
+    const asked = generateStacCatalogue(parseQgsXml(graffitiFixtureXml.replace('\n  <properties>', '\n  <properties><quac><catalogue><publish_author type="int">1</publish_author></catalogue></quac>')))
+    expect(asked.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+    expect(asked.collections!.find((c) => c.title === 'Schools')!.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  })
+})
+
+describe('naming the project’s author only where the project asks', () => {
+  const withAuthor = (author: string, properties: string) => projectWithMetadata(
+    `<author>${author}</author>${contactXml('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')}`,
+    { trees: '' },
+    properties
+  )
+  const named = (xml: string) => {
+    const catalog = generateStacCatalogue(parseQgsXml(xml))
+    return { catalog: catalog.providers, collection: catalog.collections![0]!.providers }
+  }
+  const HOST = { name: 'Example Hosting', roles: ['host'], email: 'opendata@example.test' }
+
+  it('names it on the Catalog and on every Collection where the tickbox is on', () => {
+    expect(named(withAuthor('Alex Example', publishAuthorXml('1')))).toEqual({
+      catalog: [{ name: 'Alex Example', roles: ['producer'] }],
+      collection: [{ name: 'Alex Example', roles: ['producer'] }, HOST]
+    })
+  })
+
+  it('names it nowhere where the tickbox is off, and keeps the contacts', () => {
+    expect(named(withAuthor('Alex Example', publishAuthorXml('0')))).toEqual({ catalog: undefined, collection: [HOST] })
+  })
+
+  it('names it nowhere where the project saves no such setting', () => {
+    expect(named(withAuthor('Alex Example', ''))).toEqual({ catalog: undefined, collection: [HOST] })
+  })
+
+  it('names no one where the author is blank, whatever the tickbox says', () => {
+    expect(named(withAuthor('  ', publishAuthorXml('1')))).toEqual({ catalog: undefined, collection: [HOST] })
+  })
+
+  it.each([
+    ['1', 'int', true],
+    ['0', 'int', false],
+    [' 2 ', 'int', true],
+    ['true', 'int', false],
+    ['true', 'bool', true],
+    ['false', 'bool', false],
+    ['FALSE', 'QString', false],
+    ['', 'bool', false],
+    ['0.5', 'double', true],
+    ['0', 'double', false]
+  ])('reads %j saved as %s as %s, as QGIS reads it', (value, type, expected) => {
+    expect(parseQgsXml(withAuthor('Alex Example', publishAuthorXml(value, type))).metadata.publishAuthor).toBe(expected)
+  })
+
+  it('reads the setting as QGIS 4 saves it, each key a <properties name> element', () => {
+    const qgis4 = '<properties><properties name="quac"><properties name="catalogue"><properties name="publish_author" type="bool">true</properties></properties></properties></properties>'
+    expect(parseQgsXml(withAuthor('Alex Example', qgis4)).metadata.publishAuthor).toBe(true)
   })
 })
 
@@ -413,7 +487,7 @@ function contactXml(name: string, organization: string, email: string, role: str
   return `<contact><name>${name}</name><organization>${organization}</organization><position></position><voice></voice><fax></fax><email>${email}</email><role>${role}</role></contact>`
 }
 
-function projectWithMetadata(projectMetadata: string, layerMetadata: Record<string, string>): string {
+function projectWithMetadata(projectMetadata: string, layerMetadata: Record<string, string>, properties = publishAuthorXml('1')): string {
   const layers = Object.entries(layerMetadata).map(([id, metadata]) => `
     <maplayer type="vector" geometry="Point">
       <id>${id}</id>
@@ -427,6 +501,7 @@ function projectWithMetadata(projectMetadata: string, layerMetadata: Record<stri
   <projectMetadata>${projectMetadata}</projectMetadata>
   <projectlayers>${layers}</projectlayers>
   <layer-tree-group>${tree}</layer-tree-group>
+  ${properties}
 </qgis>`
 }
 

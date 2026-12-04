@@ -77,6 +77,7 @@ from .publish import (
     FORMATS_KEY,
     LINK,
     MODE_KEY,
+    PUBLISH_AUTHOR_KEY,
     SETTINGS_SCOPE,
     WRITE_ON_SAVE_KEY,
     CopiedData,
@@ -774,6 +775,14 @@ NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 PORTOLAN_MARK = '✓ Portolan catalogue'
 UPLOAD_LABEL = 'Upload to an S3 bucket after each export'
+PUBLISH_AUTHOR_BOX = 'Producer'
+AUTHOR_SOURCE = "QGIS fills in the author with the computer's account name when it creates a project, or saves one with no author. Change it under Metadata ▸ Author in Project Properties."
+NO_AUTHOR_NOTE = 'The project has no author. Fill one in under Metadata ▸ Author in Project Properties to name it here.'
+
+
+def publish_author_label(author: str) -> str:
+    """The tickbox that names the project's author as the producer of its layers, naming the author, or without a name where it is blank."""
+    return f"Name the project's author, {author}, as the producer of its layers" if author else "Name the project's author as the producer of its layers"
 
 
 def suggestions_title(count: int) -> str:
@@ -826,11 +835,18 @@ def _links(metadata: Any) -> list[MetadataLink]:
     return [link for link in links if link.url]
 
 
-def metadata_gaps(project: Any) -> list[str]:
+def read_publish_author(project: Any) -> bool:
+    """Whether the project asks for its author to be named as the producer of its layers; off where it saves no such setting."""
+    publish_author, _found = project.readBoolEntry(SETTINGS_SCOPE, PUBLISH_AUTHOR_KEY, False)
+    return bool(publish_author)
+
+
+def metadata_gaps(project: Any, publish_author: Optional[bool] = None) -> list[str]:
     """
     What the project's metadata lacks for Portolan (`portolan.portolan_gaps`),
-    from the project's author, contacts and links and each layer's licence,
-    contacts and links, as QGIS
+    from the project's author, where `publish_author` asks for it to be named,
+    or the project's setting where it is None, its contacts and links, and
+    each layer's licence, contacts and links, as QGIS
     holds them now: every layer in the layers panel, less those QGIS could not
     open, other than a WMS, WMTS or XYZ layer, and those the project leaves
     out of WMS, by its name or a group's, which the catalogue leaves out.
@@ -851,7 +867,9 @@ def metadata_gaps(project: Any) -> list[str]:
         licence = next((js_trim(text) for text in metadata.licenses() if js_trim(text)), None)
         layers.append(LayerMetadata(layer.name(), licence, _contacts(metadata), _links(metadata)))
     project_metadata = project.metadata()
-    return portolan_gaps(_contacts(project_metadata), layers, author=project_metadata.author() or '', project_links=_links(project_metadata))
+    named = read_publish_author(project) if publish_author is None else publish_author
+    author = (project_metadata.author() or '') if named else ''
+    return portolan_gaps(_contacts(project_metadata), layers, author=author, project_links=_links(project_metadata))
 
 
 def last_change(folder: str, root_file_name: str) -> Optional[str]:
@@ -933,6 +951,11 @@ class SettingsPage(QgsOptionsPageWidget):
       bucket's name, the folder in it, an S3-compatible store's endpoint, and
       an "AWS S3" configuration from QGIS's Authentication Manager, saved by
       its id.
+    - Producer, in a box of its own: a tickbox, off by default, that names
+      the project's author, which it shows, as the producer of its layers in
+      the catalogue, with a note that QGIS fills in the author from the
+      computer's account name and where to change it. Where the author is
+      blank, the box says so and the tickbox is off and cannot be ticked.
     - Where the project's metadata lacks something that helps people reuse
       the data, such as a licence or a contact for whoever hosts it, a
       collapsible box, closed each time the page opens, whose heading counts
@@ -1060,7 +1083,8 @@ class SettingsPage(QgsOptionsPageWidget):
         self.format_note = QLabel()
         self.format_note.setWordWrap(True)
         self.format_note.setOpenExternalLinks(True)
-        self._portolan_gaps = metadata_gaps(project)
+        # What the project's metadata lacks, read once the page is laid out (`_show_author`).
+        self._portolan_gaps: list[str] = []
         format_choice = QVBoxLayout()
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
@@ -1092,6 +1116,17 @@ class SettingsPage(QgsOptionsPageWidget):
         upload_box = QVBoxLayout(self.upload)
         upload_box.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         upload_box.addWidget(self.upload_settings)
+
+        # Whether the catalogue names the project's author as the producer of its layers (`_show_author`).
+        self.publish_author = QCheckBox()
+        self.publish_author.setChecked(read_publish_author(project))
+        self.author_note = self._label('', muted=True, indent=indent)
+        self.author_box = QGroupBox(PUBLISH_AUTHOR_BOX)
+        author_layout = QVBoxLayout(self.author_box)
+        author_layout.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
+        author_layout.setSpacing(0)
+        author_layout.addWidget(self.publish_author)
+        author_layout.addWidget(self.author_note)
 
         # What the project's metadata lacks for people reusing the data (`portolan_gaps`), closed until opened.
         self.suggestions_box = self._collapsible(suggestions_title(0))
@@ -1177,6 +1212,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(self.how_box)
         layout.addWidget(self.where_box)
         layout.addWidget(self.upload)
+        layout.addWidget(self.author_box)
         layout.addWidget(self.suggestions_box)
         layout.addStretch(1)
         layout.addWidget(rule)
@@ -1201,10 +1237,12 @@ class SettingsPage(QgsOptionsPageWidget):
         self.web_address.textChanged.connect(self._show_viewer)
         for box in (*self._format_boxes.values(), self.pmtiles):
             box.toggled.connect(self._show_format_note)
+        self._show_author(project)
+        self.publish_author.toggled.connect(self._read_gaps)
         self._enable_options()
         self._show_viewer()
         if not self._saved_as_file:
-            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields):
+            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields, self.publish_author, self.author_note):
                 control.setEnabled(False)
 
     def _label(self, text: str, muted: bool = False, small: bool = False, indent: int = 0) -> QLabel:
@@ -1392,10 +1430,30 @@ class SettingsPage(QgsOptionsPageWidget):
         self.suggestions.setText(''.join(f'<p style="margin: 0 0 6px 0">{escape(gap, quote=False)}</p>' for gap in gaps))
         self.suggestions_box.setVisible(self._saved_as_file and bool(gaps))
 
-    def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
-        """Reads the project's metadata again each time the page is shown, as it may have changed under Metadata."""
-        self._portolan_gaps = metadata_gaps(QgsProject.instance())
+    def _show_author(self, project: Any) -> None:
+        """
+        Names the project's author on the tickbox, with where QGIS takes it
+        from and where to change it; where the author is blank, says so, and
+        unticks the tickbox and turns it off. Reads what the project's
+        metadata says it lacks with the tickbox as it stands (`_read_gaps`).
+        """
+        author = js_trim(project.metadata().author() or '')
+        # A check box takes `&` as the mark of its shortcut key, so a name's own is doubled.
+        self.publish_author.setText(publish_author_label(author).replace('&', '&&'))
+        self.author_note.setText(escape(AUTHOR_SOURCE if author else NO_AUTHOR_NOTE))
+        if not author:
+            self.publish_author.setChecked(False)
+        self.publish_author.setEnabled(self._saved_as_file and bool(author))
+        self._read_gaps()
+
+    def _read_gaps(self, *_args: Any) -> None:
+        """What the project's metadata lacks for Portolan, with the author named where the tickbox is ticked, and shows it (`_show_portolan`)."""
+        self._portolan_gaps = metadata_gaps(QgsProject.instance(), self.publish_author.isChecked())
         self._show_portolan()
+
+    def showEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
+        """Reads the project's author and metadata again each time the page is shown, as they may have changed under Metadata."""
+        self._show_author(QgsProject.instance())
         super().showEvent(event)
 
     def apply(self) -> None:
@@ -1412,3 +1470,4 @@ class SettingsPage(QgsOptionsPageWidget):
         project.writeEntry(SETTINGS_SCOPE, ENDPOINT_KEY, self.endpoint.text().strip())
         project.writeEntry(SETTINGS_SCOPE, AUTHCFG_KEY, self.credentials.configId())
         project.writeEntry(SETTINGS_SCOPE, WEB_ADDRESS_KEY, self.web_address.text().strip())
+        project.writeEntry(SETTINGS_SCOPE, PUBLISH_AUTHOR_KEY, self.publish_author.isChecked())

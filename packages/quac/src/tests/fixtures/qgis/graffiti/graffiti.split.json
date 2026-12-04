@@ -9,14 +9,6 @@
           "stac_version": "1.1.0",
           "id": "qgs-project",
           "description": "STAC catalogue generated from a QGIS project.",
-          "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            }
-          ],
           "links": [
             {
               "rel": "self",
@@ -76,12 +68,6 @@
           "description": "Layer \"Graffiti Reports\" from the QGIS project.",
           "license": "other",
           "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            },
             {
               "name": "Government of Western Australia",
               "roles": [
@@ -272,14 +258,6 @@
           "title": "Schools",
           "description": "Layer \"Schools\" from the QGIS project.",
           "license": "other",
-          "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            }
-          ],
           "extent": {
             "spatial": {
               "bbox": [
@@ -459,14 +437,6 @@
           "stac_version": "1.1.0",
           "id": "qgs-project",
           "description": "STAC catalogue generated from a QGIS project.",
-          "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            }
-          ],
           "links": [
             {
               "rel": "self",
@@ -526,12 +496,6 @@
           "description": "Layer \"Graffiti Reports\" from the QGIS project.",
           "license": "other",
           "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            },
             {
               "name": "Government of Western Australia",
               "roles": [
@@ -722,14 +686,6 @@
           "title": "Schools",
           "description": "Layer \"Schools\" from the QGIS project.",
           "license": "other",
-          "providers": [
-            {
-              "name": "Vectoria",
-              "roles": [
-                "producer"
-              ]
-            }
-          ],
           "extent": {
             "spatial": {
               "bbox": [

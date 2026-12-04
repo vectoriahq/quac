@@ -21,6 +21,7 @@ from .parse_project_variables import parse_project_variables
 from .parse_qfield_sync import parse_initial_active_layer_id, parse_wfs_transaction_layers
 from .parse_relations import parse_project_relations
 from .parse_wms_publishing import parse_wms_crs_list, parse_wms_publishing
+from .project_properties import property_bool, property_child, read_property_block
 from .xml_text import direct_child, direct_child_text, first_descendant, text_content
 
 
@@ -88,7 +89,7 @@ def _parse_project_metadata(qgis_root: Element) -> ProjectMetadata:
     """`<qgis><projectMetadata>`: its abstract and author, None where blank or absent, its keywords, its contacts and its links."""
     block = direct_child(qgis_root, 'projectMetadata')
     if block is None:
-        return ProjectMetadata()
+        return ProjectMetadata(publish_author=_parse_publish_author(qgis_root))
     abstract = direct_child_text(block, 'abstract')
     author = direct_child(block, 'author')
     return ProjectMetadata(
@@ -97,4 +98,17 @@ def _parse_project_metadata(qgis_root: Element) -> ProjectMetadata:
         keywords=parse_metadata_keywords(block),
         contacts=parse_metadata_contacts(block),
         links=parse_metadata_links(block),
+        publish_author=_parse_publish_author(qgis_root),
     )
+
+
+def _parse_publish_author(qgis_root: Element) -> bool:
+    """
+    Whether the project asks for its author to be named as the producer of its
+    layers: the tickbox on the QUAC page of Project Properties, saved as
+    `<properties><quac><catalogue><publish_author>`. False where the project
+    saves none.
+    """
+    block = read_property_block(qgis_root, 'quac')
+    settings = property_child(block, 'catalogue') if block is not None else None
+    return property_bool(settings, 'publish_author') if settings is not None else False

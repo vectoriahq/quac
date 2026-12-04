@@ -283,7 +283,8 @@ function qgsProjectToNormalized(
     title: project.title,
     description: project.metadata.abstract ?? qgisPlaceholderDescription('project', project.title),
     bbox: unionExtent(project.layers, layerWgs84Extents),
-    providers: project.metadata.author ? [{ name: project.metadata.author, roles: ['producer'] }] : undefined,
+    // The author only where the project asks for it to be named (`publishAuthor`).
+    providers: project.metadata.author && project.metadata.publishAuthor ? [{ name: project.metadata.author, roles: ['producer'] }] : undefined,
     initialView,
     activeCollectionId: project.initialActiveLayerId && layersById.has(project.initialActiveLayerId)
       ? collectionIdOf(project.initialActiveLayerId)
