@@ -775,9 +775,8 @@ NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 PORTOLAN_MARK = '✓ Portolan catalogue'
 UPLOAD_LABEL = 'Upload to an S3 bucket after each export'
-PUBLISH_AUTHOR_BOX = 'Producer'
-AUTHOR_SOURCE = "QGIS fills in the author with the computer's account name when it creates a project, or saves one with no author. Change it under Metadata ▸ Author in Project Properties."
-NO_AUTHOR_NOTE = 'The project has no author. Fill one in under Metadata ▸ Author in Project Properties to name it here.'
+AUTHOR_SOURCE = "QGIS fills this in from your computer's account name. Change it under Project Properties ▸ Metadata ▸ Author."
+NO_AUTHOR_NOTE = 'The project has no author. Add one under Project Properties ▸ Metadata ▸ Author.'
 
 
 def publish_author_label(author: str) -> str:
@@ -951,11 +950,11 @@ class SettingsPage(QgsOptionsPageWidget):
       bucket's name, the folder in it, an S3-compatible store's endpoint, and
       an "AWS S3" configuration from QGIS's Authentication Manager, saved by
       its id.
-    - Producer, in a box of its own: a tickbox, off by default, that names
-      the project's author, which it shows, as the producer of its layers in
-      the catalogue, with a note that QGIS fills in the author from the
+    - A tickbox in a row of its own, off by default, that names the
+      project's author, which it shows, as the producer of its layers in the
+      catalogue, with a note that QGIS fills in the author from the
       computer's account name and where to change it. Where the author is
-      blank, the box says so and the tickbox is off and cannot be ticked.
+      blank, the note says so and the tickbox is off and cannot be ticked.
     - Where the project's metadata lacks something that helps people reuse
       the data, such as a licence or a contact for whoever hosts it, a
       collapsible box, closed each time the page opens, whose heading counts
@@ -1121,9 +1120,9 @@ class SettingsPage(QgsOptionsPageWidget):
         self.publish_author = QCheckBox()
         self.publish_author.setChecked(read_publish_author(project))
         self.author_note = self._label('', muted=True, indent=indent)
-        self.author_box = QGroupBox(PUBLISH_AUTHOR_BOX)
-        author_layout = QVBoxLayout(self.author_box)
-        author_layout.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
+        self.author_row = QWidget()
+        author_layout = QVBoxLayout(self.author_row)
+        author_layout.setContentsMargins(0, 0, 0, 0)
         author_layout.setSpacing(0)
         author_layout.addWidget(self.publish_author)
         author_layout.addWidget(self.author_note)
@@ -1212,7 +1211,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(self.how_box)
         layout.addWidget(self.where_box)
         layout.addWidget(self.upload)
-        layout.addWidget(self.author_box)
+        layout.addWidget(self.author_row)
         layout.addWidget(self.suggestions_box)
         layout.addStretch(1)
         layout.addWidget(rule)

@@ -43,7 +43,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the parent's style file and its document are left as they are, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet; and a project with an author, exported with the QUAC page's
-   Producer tick box off, by default, and on, checking the author is named
+   author tick box off, by default, and on, checking the author is named
    nowhere and then as the producer, that the tick box names the author and
    saves its setting, and the page with the author blank;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
@@ -76,7 +76,7 @@ with GeoParquet ticked, it draws the page with its box of suggestions for the
 metadata closed, as `<name>-suggestions-closed.png`, and open, for a project
 with no metadata as `<name>-suggestions-empty.png` and for one lacking some as
 `<name>-suggestions.png`, and for one lacking none, with the Portolan mark, as
-`<name>-portolan.png`. It draws the page with the Producer tick box naming
+`<name>-portolan.png`. It draws the page with the author tick box naming
 the author as `<name>-author.png`, and with the author blank as
 `<name>-author-blank.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
@@ -137,7 +137,7 @@ from qgis.core import (  # noqa: E402
     QgsVectorLayer,
 )
 from qgis.gui import QgsMapCanvas  # noqa: E402
-from qgis.PyQt.QtWidgets import QLabel, QMainWindow, QMenu  # noqa: E402
+from qgis.PyQt.QtWidgets import QGroupBox, QLabel, QMainWindow, QMenu  # noqa: E402
 
 try:
     from qgis.PyQt.QtGui import QAction  # noqa: E402
@@ -662,10 +662,10 @@ def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: An
     QgsApplication.processEvents()
     label = page.publish_author.text()
     print('      tickbox:', label, '|', page.author_note.text())
-    check(page.author_box.title() == 'Producer' and page.publish_author.parent() is page.author_box, 'the tickbox is in a box of its own, Producer')
+    check(page.publish_author.parent() is page.author_row and page.author_row.parent() is not page.upload and not isinstance(page.author_row, QGroupBox), 'the tickbox is in a row of its own, in no box')
     check(not page.publish_author.isChecked() and page.publish_author.isEnabled() and label == f"Name the project's author, {AUTHOR}, as the producer of its layers", f'the tickbox is off by default and names the author: {label}')
     note = unescape(page.author_note.text())
-    check("QGIS fills in the author with the computer's account name" in note and 'Change it under Metadata ▸ Author in Project Properties.' in note, f'the note says QGIS fills in the author from the account name, and where to change it: {note}')
+    check("QGIS fills this in from your computer's account name." in note and 'Change it under Project Properties ▸ Metadata ▸ Author.' in note, f'the note says QGIS fills in the author from the account name, and where to change it: {note}')
     gaps = page.suggestions.text()
     print('      suggestions:', page.suggestions_box.title(), gaps)
     check("No contact names who made the data, so people using it can't tell where it comes from." in gaps and 'with a role other than distributor' in gaps and 'tick the box on this page that names the author as the producer' in gaps, 'the suggestions say no contact names who made the data, and both ways to name one')
