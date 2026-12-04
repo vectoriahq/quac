@@ -632,6 +632,8 @@ def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: An
     import zipfile
     from html import unescape
 
+    from quac_server import parse_qgs_xml
+
     publish = home / 'publish'
     trees_file = write(publish / 'trees.geojson', points([{'id': 1, 'name': 'Oak'}]))
     project = QgsProject.instance()
@@ -680,9 +682,11 @@ def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: An
     check(save(project), 'the author project saves, set to name the author')
     with zipfile.ZipFile(project_file) as archive:
         saved = archive.read(next(name for name in archive.namelist() if name.endswith('.qgs'))).decode('utf-8')
-    setting = saved[saved.find('<quac>'):saved.find('</quac>') + len('</quac>')]
+    at = saved.find('publish_author')
+    setting = saved[max(at - 160, 0):at + 80] if at >= 0 else ''
     print('      saved as:', ' '.join(setting.split()))
-    check('<publish_author type="int">1</publish_author>' in setting, f'QGIS saves it as <properties><quac><catalogue><publish_author type="int">1: {setting}')
+    # QGIS 3 writes the entry as <quac><catalogue><publish_author type="int">1, and QGIS 4 as nested <properties name="..."> elements.
+    check(parse_qgs_xml(saved).metadata.publish_author is True, f'the setting QGIS saves reads back as ticked: {" ".join(setting.split())}')
 
     texts = exported_text()
     catalog = json.loads(texts['Trees.stac/catalog.json'])
