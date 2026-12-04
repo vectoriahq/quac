@@ -1,0 +1,39 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Variables" version="3.44.8-Solothurn">
+  <title>Variables</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="trees_1" name="Trees" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <properties>
+    <Variables>
+      <variableNames type="QStringList">
+        <value>quac_site_name</value>
+        <value>site_code</value>
+        <value>quac_survey_season</value>
+      </variableNames>
+      <variableValues type="QStringList">
+        <value>Riverside Park</value>
+        <value>RP-04</value>
+        <value>Spring 2026</value>
+      </variableValues>
+    </Variables>
+  </properties>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point" readOnly="0">
+      <id>trees_1</id>
+      <datasource>./trees.geojson</datasource>
+      <layername>Trees</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+    </maplayer>
+  </projectlayers>
+</qgis>

@@ -119,6 +119,7 @@ from qgis.core import (  # noqa: E402
     QgsEditFormConfig,
     QgsEditorWidgetSetup,
     QgsExpression,
+    QgsExpressionContextUtils,
     QgsFeature,
     QgsField,
     QgsGeometry,
@@ -1558,6 +1559,9 @@ def main() -> int:
         canvas.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
         canvas.setExtent(QgsRectangle(12890000, -3760000, 12900000, -3750000))
         project_file = home / 'Parks.qgz'
+        # A variable whose name starts with quac_ is written on the root, and any other is not.
+        QgsExpressionContextUtils.setProjectVariable(project, 'quac_site_name', 'Riverside Park')
+        QgsExpressionContextUtils.setProjectVariable(project, 'site_code', 'RP-04')
 
         # 1. The option off.
         check(save(project, str(project_file)), 'the project saves with the option off')
@@ -1603,6 +1607,7 @@ def main() -> int:
         style = parks_document['assets'].get('default', {})
         check(style.get('roles') == ['style', 'default'] and style.get('type') == 'application/x-qgis-qml+xml', 'Parks has a QML style asset with the style and default roles')
         check(style.get('quac:categorised_field') == 'kind', f"Parks's categorised style names the field it classifies by: {style}")
+        check(root_document.get('quac:variables') == {'quac_site_name': 'Riverside Park'}, f"the root holds the project's quac_ variables and no other: {root_document.get('quac:variables')}")
         view = root_document.get('quac:initial_view')
         print('      initial view:', view)
         # The canvas widens the extent to its own shape, so the view is checked to be around the extent's centre, 115.838, -31.936, in degrees.

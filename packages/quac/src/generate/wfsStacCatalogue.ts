@@ -1,3 +1,4 @@
+import { mapServerLayerDescription, wfsCatalogueDescription } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify } from './normalizedProject.ts'
 import { GEOJSON_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { WFS_CAPABILITIES_VERSION } from '../util/wfsVersions.ts'
@@ -64,9 +65,7 @@ function wfsCapabilitiesToNormalized(
   return {
     id: slugify(title || 'wfs-service') || 'wfs-service',
     title,
-    description: title
-      ? `STAC catalogue generated from the WFS GetCapabilities response for "${title}".`
-      : 'STAC catalogue generated from a WFS GetCapabilities response.',
+    description: wfsCatalogueDescription(title),
     bbox: unionBbox(featureTypes),
     vendorFields,
     nodes: featureTypes.map((featureType) => wfsFeatureTypeToNormalized(endpoint, featureType))
@@ -103,7 +102,7 @@ function wfsFeatureTypeToNormalized(
     id: featureType.name,
     title,
     description: featureType.abstract?.trim()
-      || `Layer "${title}" from a map server.`,
+      || mapServerLayerDescription(title),
     bbox: wgs84BoxToNormalized(featureType.wgs84BoundingBox),
     // GetCapabilities does not declare geometry types; the geometry column and
     // its type come from DescribeFeatureType at load time.

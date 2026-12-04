@@ -1,3 +1,4 @@
+import { fileLayerDescription, FOLDER_CATALOGUE_DESCRIPTION } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify, withSelfLink } from './normalizedProject.ts'
 import { encodeAssetPath } from '../model/stacHref.ts'
 import { FILE_EXTENSION, FILE_SIZE_FIELD } from '../model/stacSizeAndCount.ts'
@@ -73,7 +74,7 @@ function folderToNormalized(
   return {
     id: slugify(options.folderName) || 'folder',
     title: options.folderName,
-    description: 'Layers published from a cloud folder.',
+    description: FOLDER_CATALOGUE_DESCRIPTION,
     bbox: null,
     nodes: files.map(fileToNormalized)
   }
@@ -132,13 +133,4 @@ function fileToNormalized(file: FolderCatalogueFile): NormalizedLayer {
     visibilityChecked: null,
     editable: null
   }
-}
-
-/**
- * The description of a Collection made from one data file, which says nothing
- * of itself: `Layer from roads.geojson.`. The folder's files and a single
- * dropped or linked file share it.
- */
-export function fileLayerDescription(fileName: string): string {
-  return `Layer from ${fileName}.`
 }

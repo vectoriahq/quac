@@ -141,6 +141,10 @@ export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
 export const QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
 /** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
 export const QUAC_THEME_FIELD = 'quac:theme'
+/** The top-level Catalog's field holding the source's variables whose names start with `quac_`, other than the logo's, by name. */
+export const QUAC_VARIABLES_FIELD = 'quac:variables'
+/** The start of the name of every variable `quac:variables` holds. */
+export const QUAC_VARIABLE_PREFIX = 'quac_'
 
 /**
  * One relation a Collection declares in `quac:related_to`: the parent
@@ -662,6 +666,17 @@ export function readCataloguePrintLayouts(catalog: StacCatalog): PrintLayoutTemp
 export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
   const value: unknown = catalog[QUAC_BRAND_COLOR_FIELD]
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
+
+/**
+ * The top-level Catalog's `quac:variables`, each variable's value by its name,
+ * in the Catalog's order. An entry whose name does not start with `quac_`, or
+ * whose value is not text, is not read. Empty where the Catalog holds none.
+ */
+export function readCatalogueVariables(catalog: StacCatalog): Record<string, string> {
+  const value: unknown = catalog[QUAC_VARIABLES_FIELD]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
 }
 
 /**

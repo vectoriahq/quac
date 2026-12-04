@@ -47,6 +47,9 @@ import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, Tab
  *
  * - The top-level Catalog's extent covers the served layers only, so a layer the
  *   project keeps off the web does not widen it.
+ * - Layers and the top-level Catalog are described as QGIS Server's
+ *   GetCapabilities describes them, not from the Metadata tabs
+ *   (`describedAsServed`).
  *
  * Two inputs come from QGIS Server rather than the project's text, which does
  * not hold them: each field's type, as GetProjectSettings reports it, which
@@ -65,7 +68,7 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
   const wmsHref = serverWmsEndpoint(options.serverAddress)
   if (!wmsHref) throw new Error('The server address must be an http or https address with a host, and hold no user name, password, space or control character, in its query either.')
   const layerWgs84Extents = options.layerWgs84Extents ?? {}
-  const catalogue = generateStacCatalogue(project, [], { layerWgs84Extents: new Map(Object.entries(layerWgs84Extents)) })
+  const catalogue = generateStacCatalogue(describedAsServed(project), [], { layerWgs84Extents: new Map(Object.entries(layerWgs84Extents)) })
   const layersById = new Map(project.layers.map((layer) => [layer.id, layer]))
   const servedLayerIds = wmsPublishedLayerIds(serverLayerTree(project))
   const wfsPublished = new Set(project.wfsTransactionLayers?.published ?? [])
@@ -112,6 +115,31 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
   if (activeId) served['quac:active_collection'] = activeId
   else delete served['quac:active_collection']
   return declareQuacExtension(served)
+}
+
+/**
+ * The project as QGIS Server's WMS and WFS GetCapabilities describe it, which
+ * the served catalogue is written from: each layer's abstract and keywords
+ * from Layer Properties → QGIS Server in place of its Metadata tab's, and no
+ * licence, since GetCapabilities gives a layer none; the project's abstract
+ * from Project Properties → QGIS Server → Service capabilities in place of
+ * Project Properties → Metadata, and none of the Metadata tab's keywords, so
+ * a layer with no keywords of its own has none (`writeServerProperties`,
+ * `src/server/services/wms/qgswmsgetcapabilities.cpp`, and
+ * `src/server/services/wfs/qgswfsgetcapabilities.cpp`,
+ * `qgis/QGIS@release-3_44`, read 2026-12-04). Where QGIS Server has no
+ * abstract, the Catalog or Collection takes the description
+ * `generateStacCatalogue` gives one with none.
+ */
+function describedAsServed(project: QgsProject): QgsProject {
+  return {
+    ...project,
+    metadata: { ...project.metadata, abstract: project.wmsServiceAbstract ?? null, keywords: [] },
+    layers: project.layers.map((layer) => ({
+      ...layer,
+      resourceMetadata: { ...layer.resourceMetadata, abstract: layer.serverAbstract ?? null, keywords: layer.serverKeywords ?? [], license: null }
+    }))
+  }
 }
 
 /**

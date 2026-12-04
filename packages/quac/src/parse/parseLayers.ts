@@ -160,6 +160,8 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     geometryType,
     wkbType,
     shortName: directChildText(maplayer, 'shortname') || null,
+    serverAbstract: directChildText(maplayer, 'abstract') || null,
+    serverKeywords: parseServerKeywords(maplayer),
     crs,
     extent,
     wgs84Extent,
@@ -392,6 +394,27 @@ function parseLayerAttribution(maplayer: Element): LayerAttribution | null {
   if (!text) return null
   const href = node?.getAttribute('href')?.trim()
   return { text, href: href && href.length > 0 ? href : null }
+}
+
+/**
+ * The layer's **Keyword list** under Layer Properties → QGIS Server, saved as
+ * `<maplayer><keywordList><value>`. QGIS joins the values with commas and QGIS
+ * Server's GetCapabilities splits them at commas again and trims each
+ * (`QgsMapLayerServerProperties::readXml`,
+ * `src/core/qgsmaplayerserverproperties.cpp`, and `writeServerProperties`,
+ * `src/server/services/wms/qgswmsgetcapabilities.cpp`, `qgis/QGIS@release-3_44`,
+ * read 2026-12-04), so each value is split at commas here too, and each
+ * keyword trimmed, a blank one left out and a repeated one kept once.
+ */
+function parseServerKeywords(maplayer: Element): string[] {
+  const keywords: string[] = []
+  for (const value of directChild(maplayer, 'keywordList')?.querySelectorAll(':scope > *') ?? []) {
+    for (const part of (value.textContent ?? '').split(',')) {
+      const keyword = part.trim()
+      if (keyword && !keywords.includes(keyword)) keywords.push(keyword)
+    }
+  }
+  return keywords
 }
 
 /** `QgsValueMapFieldFormatter::NULL_VALUE`: the stored value of a value map's blank entry. */

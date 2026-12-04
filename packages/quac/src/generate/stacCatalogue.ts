@@ -5,6 +5,8 @@ import {
   QUAC_MEASUREMENT_FIELD,
   QUAC_LOGO_LEFT_OUT_FIELD,
   QUAC_PRINT_LAYOUTS_FIELD,
+  QUAC_VARIABLE_PREFIX,
+  QUAC_VARIABLES_FIELD,
   slugify,
   generateStacFromNormalized,
   unionBboxes,
@@ -295,7 +297,7 @@ function qgsProjectToNormalized(
   }
 }
 
-/** The top-level Catalog's fields the project sets: its print layouts, its Brand colour and the logos it leaves out. */
+/** The top-level Catalog's fields the project sets: its print layouts, its Brand colour, the logos it leaves out and its `quac_` variables. */
 function projectVendorFields(project: QgsProject, logosLeftOut: LogoLeftOut[]): Record<string, unknown> | undefined {
   const fields: Record<string, unknown> = {}
   if (project.printLayouts && project.printLayouts.length > 0) {
@@ -304,7 +306,18 @@ function projectVendorFields(project: QgsProject, logosLeftOut: LogoLeftOut[]): 
   const brandColor = brandColorOf(project.brandColour)
   if (brandColor) fields[QUAC_BRAND_COLOR_FIELD] = brandColor
   if (logosLeftOut.length > 0) fields[QUAC_LOGO_LEFT_OUT_FIELD] = logosLeftOut
+  const variables = publishedVariables(project.variables ?? {})
+  if (Object.keys(variables).length > 0) fields[QUAC_VARIABLES_FIELD] = variables
   return Object.keys(fields).length > 0 ? fields : undefined
+}
+
+/**
+ * The project variables `quac:variables` holds: each whose name starts with
+ * `quac_`, other than `quac_logo` and `quac_logo_dark`, with its value as the
+ * project holds it, in the project's order. Every other variable is left out.
+ */
+function publishedVariables(variables: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(Object.entries(variables).filter(([name]) => name.startsWith(QUAC_VARIABLE_PREFIX) && name !== LOGO_VARIABLE && name !== LOGO_DARK_VARIABLE))
 }
 
 /** The project variables naming the map's logo, and the logo shown in a dark theme. */

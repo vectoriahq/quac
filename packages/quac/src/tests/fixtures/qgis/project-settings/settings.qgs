@@ -108,6 +108,7 @@
       <initialActiveLayer type="QString">kerbs_4d6f0a11</initialActiveLayer>
     </qfieldsync>
     <WMSRestrictedLayers type="QStringList"><value>Kerbs</value></WMSRestrictedLayers>
+    <WMSServiceAbstract type="QString"> Street trees, their inspections and the city's parks, as the council serves them. </WMSServiceAbstract>
     <Mergin>
       <Filtering>
         <Enabled type="bool">true</Enabled>
@@ -125,6 +126,12 @@
           <authid>EPSG:4326</authid>
         </spatialrefsys>
       </srs>
+      <abstract> Every street tree the council looks after. </abstract>
+      <keywordList>
+        <value>trees, urban forest</value>
+        <value> canopy </value>
+        <value>trees</value>
+      </keywordList>
       <provider encoding="UTF-8">ogr</provider>
       <flags>
         <Identifiable>1</Identifiable>

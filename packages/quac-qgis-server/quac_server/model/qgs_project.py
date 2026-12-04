@@ -360,6 +360,10 @@ class LayerEntry:
     name: str
     short_name: Optional[str]
     server_hidden_fields: Optional[ServerHiddenFields] = None
+    # The layer's Abstract under Layer Properties → QGIS Server (`<maplayer><abstract>`), trimmed; None where blank. Not the Metadata tab's.
+    server_abstract: Optional[str] = None
+    # The layer's Keyword list under Layer Properties → QGIS Server (`<maplayer><keywordList><value>`), each value split at commas, trimmed, each once.
+    server_keywords: list[str] = field(default_factory=list)
     # Each field's rules the Collection leaves out, by field name, in the order they are read: an edit widget not read, and a default or constraint expression `read_qgis_expression` cannot read.
     field_rules_left_out: dict[str, list[FieldRuleLeftOut]] = field(default_factory=dict)
     type: str = ''
@@ -531,6 +535,8 @@ class QgsProject:
     project_crs: Optional[str] = None
     metadata: ProjectMetadata = field(default_factory=ProjectMetadata)
     wms_crs_list: list[str] = field(default_factory=list)
+    # The project's QGIS Server Abstract under Service capabilities (`parse_wms_service_abstract`); None where blank.
+    wms_service_abstract: Optional[str] = None
     map_extent: Optional[MapExtent] = None
     relations: list[QgsRelation] = field(default_factory=list)
     # The layer the QFieldSync plugin names as the one the project opens with as the active layer.
