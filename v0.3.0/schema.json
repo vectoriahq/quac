@@ -352,6 +352,20 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:actions": {
+          "description": "The layer's Open URL actions, in the source's order: a name each, and an address holding QGIS expressions between [% and %], which a reader fills in for a feature as it fills a map tip. Written from a QGIS layer's actions of type Open URL; every other type of action is left out.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "address"],
+            "properties": {
+              "name": { "description": "The name the source shows for the action.", "type": "string", "minLength": 1 },
+              "address": { "description": "The address the action opens, as the source wrote it: text holding QGIS expressions between [% and %], unfilled.", "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
         "quac:layer_crs": {
           "description": "The coordinate system QGIS holds the layer in, which it gives $x, $y and $geometry in, such as EPSG:28355. Written where the Collection's data is an exported copy, whose asset's proj:code names the copy's own coordinate system.",
           "type": "string",
@@ -622,7 +636,7 @@
       "type": "object",
       "properties": {
         "quac:editable": {
-          "description": "The field is shown but no one can change it. Written from an unticked Editable box or a UUID Generator widget in QGIS's Attributes Form.",
+          "description": "The field is shown but no one can change it. Written from an unticked Editable box or a UUID Generator widget in QGIS's Attributes Form, and for a virtual field.",
           "const": false
         },
         "quac:default": {
@@ -741,6 +755,14 @@
         "quac:multiline": {
           "description": "The form gives the field a text box of several lines. Written from a QGIS Text Edit widget's Multiline.",
           "const": true
+        },
+        "quac:computed": {
+          "description": "The source works the field's value out for each feature and never stores it, so a reader shows it and never writes it. Written from a QGIS virtual field, with quac:editable as false beside it.",
+          "type": "object",
+          "properties": {
+            "expression": { "description": "The QGIS expression that works the value out, as the source wrote it. Left off where the catalogue does not carry it, as where it uses a field a QGIS Server catalogue hides.", "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
         },
         "quac:qgis_server_hidden": {
           "description": "The QGIS Server services that leave the field's values out: wms for GetFeatureInfo and GetProjectSettings, wfs for DescribeFeatureType and GetFeature, in that order. Written from the WMS and WFS boxes of QGIS's QGIS Server settings in the Attributes Form.",
