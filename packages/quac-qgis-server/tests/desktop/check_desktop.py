@@ -16,8 +16,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    written, the web map links of an XYZ
    layer and of a WMS layer whose made-up server QGIS cannot reach, and the
    message bar's one warning for a layer whose data is outside the folder;
-3. after removing a layer, and checks only that layer's document and style
-   are removed;
+3. after removing a layer, and closed as soon as it is saved, and checks only
+   that layer's document and style are removed;
 4. after a layer's data file is deleted and the project read again, and checks
    that layer is left out with its own warning;
 5. with the option off, through Project ▸ Write STAC: saved, with
@@ -88,7 +88,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 from urllib.parse import unquote
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -272,6 +272,13 @@ def show_whole(page: Any, width: int = 640) -> None:
         page.resize(width, height)
         page.show()
     QgsApplication.processEvents()
+
+
+def save(project: Any, file_name: Optional[str] = None) -> bool:
+    """Saves the project on screen as QGIS Desktop's Save does: QGIS writes it, and the event loop then turns once."""
+    saved = project.write(file_name) if file_name is not None else project.write()
+    QgsApplication.processEvents()
+    return saved
 
 
 def check(condition: bool, what: str) -> None:
@@ -459,7 +466,7 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.writeEntry('quac', 'catalogue/mode', 'export')
     project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
     project.writeEntry('quac', 'catalogue/write_on_save', True)
-    check(project.write(str(home / 'Roads.qgz')), 'the export project saves, set to export a copy of every layer')
+    check(save(project, str(home / 'Roads.qgz')), 'the export project saves, set to export a copy of every layer')
     check(not (publish / 'Roads.stac').exists() and not (publish / 'Roads.stac.json').exists(), 'a save of a project set to export writes nothing')
     extensions = [extension for format_id, extension in (('geoparquet', 'parquet'), ('flatgeobuf', 'fgb'), ('geopackage', 'gpkg'), ('geojson', 'geojson')) if format_id in writable]
     check(
@@ -559,18 +566,18 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     exported = publish / 'Roads.stac'
     kept = sorted(path.parent.name for path in exported.glob('*/thumbnail.png') if not path.parent.name.startswith(benches.id()))
     project.removeMapLayer(benches.id())
-    check(project.write(), 'the project saves with Benches removed')
+    check(save(project), 'the project saves with Benches removed')
     processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
     left = sorted(path.parent.name for path in exported.glob('*/thumbnail.png'))
     folders = sorted(path.name for path in exported.iterdir() if path.is_dir())
     check(left == kept and len(kept) == 2 and folders == kept, f"with Benches removed, its folder is removed with its thumbnail, and the others' are kept: {folders}, thumbnails in {left}")
 
     before = files_under(publish)
-    check(project.write(), 'the project saves')
+    check(save(project), 'the project saves')
     check(files_under(publish) == before, 'a save of a project set to export changes nothing')
 
     project.writeEntry('quac', 'catalogue/formats', [])
-    check(project.write(), 'the project saves with no format ticked')
+    check(save(project), 'the project saves with no format ticked')
     refused = ''
     try:
         processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
@@ -583,16 +590,16 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     layer_folders = sorted(path.name for path in (publish / 'Roads.stac').iterdir() if path.is_dir())
     project.writeEntry('quac', 'catalogue/mode', 'link')
     layer(project, benches_file, 'Benches', project.layerTreeRoot())
-    check(project.write(), 'the project saves, set to link its data, with Benches in the folder again')
-    # QGIS tells a plugin a .qgz is saved before the file holds the save, so the save above wrote the catalogue of the project as saved before it.
-    processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
+    check(save(project), 'the project saves, set to link its data, with Benches in the folder again')
     left = [name for name in exported if (publish / name).exists()] + [name for name in layer_folders if (publish / 'Roads.stac' / name).exists()]
     check(not left, f'the export and its layers\' folders are removed once the project links its data: {left}')
     linked = sorted(name for name in files_under(publish) if name == 'Roads.stac.json' or name.startswith('Roads.stac/'))
     check('Roads.stac.json' in linked and any(name.startswith('Roads.stac/collections/') for name in linked) and any(name.startswith('Roads.stac/styles/') for name in linked), f'and the linked catalogue is written in its place: {linked}')
+    children = [link['title'] for link in json.loads((publish / 'Roads.stac.json').read_text(encoding='utf-8'))['links'] if link['rel'] == 'child']
+    check(children == ['Benches'], f'the save writes the catalogue of the .qgz as just saved, with Benches, which the save before it did not hold: {children}')
     check((publish / 'benches.geojson').is_file(), 'the data in the folder is untouched')
     project.writeEntry('quac', 'catalogue/mode', 'export')
-    check(project.write(), 'the project saves, set to export again')
+    check(save(project), 'the project saves, set to export again')
     processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Roads.qgz')}, feedback=Feedback())
     left = [name for name in linked if (publish / name).exists()]
     check(not left and (publish / 'Roads.stac' / 'catalog.json').is_file() and not (publish / 'Roads.stac' / 'collections').exists(), f'exported again, the linked catalogue is removed and the export written: {left}')
@@ -669,7 +676,7 @@ def check_parent_order(home: Path, processing: Any) -> None:
     project.writeEntry('quac', 'catalogue/folder', 'publish')
     project.writeEntry('quac', 'catalogue/mode', 'export')
     project.writeEntry('quac', 'catalogue/formats', EVERY_FORMAT)
-    check(project.write(str(home / 'Sites.qgz')), 'the project of Sites and their Visits saves')
+    check(save(project, str(home / 'Sites.qgz')), 'the project of Sites and their Visits saves')
     result = processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Sites.qgz')}, feedback=Feedback())
     print('      result:', result)
     check(result['LAYERS_COPIED'] == 2, 'Sites and Visits are copied')
@@ -845,7 +852,7 @@ def check_viewer(home: Path, iface: Any, endpoint: str, screenshot: Any) -> None
     project = QgsProject.instance()
     project.clear()
     home.mkdir(parents=True, exist_ok=True)
-    check(project.write(str(home / 'Viewer.qgz')), 'the viewer project saves')
+    check(save(project, str(home / 'Viewer.qgz')), 'the viewer project saves')
     stac_browser = find_viewer('stac-browser')
     opened: list[str] = []
 
@@ -945,7 +952,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.writeEntry('quac', 'upload/folder', S3_FOLDER)
     project.writeEntry('quac', 'upload/endpoint', endpoint)
     project.writeEntry('quac', 'upload/authcfg', authcfg)
-    check(project.write(str(home / 'Benches.qgz')), 'the upload project saves, set to export and upload')
+    check(save(project, str(home / 'Benches.qgz')), 'the upload project saves, set to export and upload')
 
     page = iface.factories[0].createWidget(None)
     check(page.upload.isChecked() and page.bucket.text() == S3_BUCKET and page.bucket_folder.text() == S3_FOLDER and page.endpoint.text() == endpoint and page.credentials.configId() == authcfg, 'the page shows the upload\'s settings')
@@ -1013,7 +1020,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
 
     if 'geoparquet' in writable_formats():
         project.writeEntry('quac', 'catalogue/formats', ['geoparquet'])
-        check(project.write(), 'the project saves with GeoParquet ticked')
+        check(save(project), 'the project saves with GeoParquet ticked')
         run()
         check(not any(declared()), 'with GeoParquet and no metadata, the export is not declared a Portolan catalogue')
         metadata = QgsProjectMetadata(project.metadata())
@@ -1022,7 +1029,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
         project.setMetadata(metadata)
         for each in project.mapLayers().values():
             set_licence(each, 'CC-BY-4.0')
-        check(project.write(), 'the project saves with the metadata Portolan needs')
+        check(save(project), 'the project saves with the metadata Portolan needs')
         result = run()
         check(all(declared()) and result['FILES_UPLOADED'] >= len(declared()) and result['FILES_REMOVED'] == 0, f'once the metadata has what Portolan needs, every document declares it and is uploaded again: {result}')
         check({name: data for name, data in bucket_files(endpoint).items() if not name.startswith('(')} == exported_files(publish), 'and the bucket holds the export')
@@ -1038,7 +1045,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     check({name: data for name, data in bucket_files(endpoint).items() if not name.startswith('(')} == exported, 'and the bucket holds the export again')
 
     project.removeMapLayer(trees.id())
-    check(project.write(), 'the project saves without Trees')
+    check(save(project), 'the project saves without Trees')
     result = run()
     exported = exported_files(publish)
     check(result['FILES_REMOVED'] >= 2, f'after Trees is removed, its files are removed from the bucket: {result}')
@@ -1228,12 +1235,12 @@ def check_versions(home: Path, processing: Any, publish: Path, files: Any) -> No
     roads = project.mapLayersByName('Roads')[0]
     filter_ = roads.subsetString()
     roads.setSubsetString(f'{filter_} AND "id" > 0')
-    check(project.write(), "the project saves with Roads's filter changed")
+    check(save(project), "the project saves with Roads's filter changed")
     try:
         export(plugin='99.0.0')
     finally:
         roads.setSubsetString(filter_)
-        check(project.write(), "the project saves with Roads's filter as it was")
+        check(save(project), "the project saves with Roads's filter as it was")
     made = made_by()
     check(made_with('99.0.0', real_gdal, version, ('Roads',)) and all('"id" > 0' in copy[3] for copy in made['Roads']) and made_with(real_plugin, real_gdal, version, ('Benches', 'Elevation')), f'with a new filter, Roads alone is copied again: {made}')
     export()
@@ -1444,21 +1451,22 @@ def main() -> int:
             container.addChildElement(QgsAttributeEditorField(field_name, parks_fields.indexOf(field_name), container))
             form_root.addChildElement(container)
         parks_layer.setEditFormConfig(form)
-        # A map canvas writes its extent into the project on save, as QGIS Desktop's does.
+        # A map canvas writes its extent into the project on save, as QGIS Desktop's does. Frozen, it draws nothing: a drawing job it started as the event loop turned was deleted only as QGIS 4.2 exited, and QGIS crashed.
         canvas = QgsMapCanvas()
+        canvas.freeze(True)
         canvas.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
         canvas.setExtent(QgsRectangle(12890000, -3760000, 12900000, -3750000))
         project_file = home / 'Parks.qgz'
 
         # 1. The option off.
-        check(project.write(str(project_file)), 'the project saves with the option off')
+        check(save(project, str(project_file)), 'the project saves with the option off')
         check(not (publish / 'Parks.stac.json').exists() and not (home / 'Parks.stac.json').exists(), 'nothing is written with the option off')
         check(iface.bar.messages == [], 'no message with the option off')
 
         # 2. The option on, with publish/ chosen.
         project.writeEntry('quac', 'catalogue/write_on_save', True)
         project.writeEntry('quac', 'catalogue/folder', 'publish')
-        check(project.write(), 'the project saves with the option on')
+        check(save(project), 'the project saves with the option on')
         written = files_under(publish)
         root_document = json.loads((publish / 'Parks.stac.json').read_text(encoding='utf-8'))
         print('      written:', ', '.join(sorted(name for name in written if name.startswith('Parks.stac'))))
@@ -1522,11 +1530,13 @@ def main() -> int:
         # 3. A layer removed.
         before = files_under(publish)
         project.removeMapLayer(playgrounds_layer.id())
+        # Saved from QGIS's prompt for unsaved changes on closing, the project is cleared before the event loop turns.
         check(project.write(), 'the project saves after Playgrounds is removed')
+        project.clear()
         after = files_under(publish)
         removed = sorted(before - after)
         playgrounds_files = sorted(name for name in before if 'playgrounds_' in posixpath.basename(name).lower() and name.startswith('Parks.stac/'))
-        check(removed == playgrounds_files and len(removed) == 2, f'only the Playgrounds document and style are removed: {removed}')
+        check(removed == playgrounds_files and len(removed) == 2, f'closed as soon as it is saved, only the Playgrounds document and style are removed: {removed}')
         check('vector/playgrounds.geojson' in after, "Playgrounds's data file is kept")
 
         # 4. A layer whose data file is deleted.
@@ -1534,7 +1544,7 @@ def main() -> int:
         check(project.read(str(project_file)), 'the project reads again with the benches file gone')
         check(not [loaded for loaded in project.mapLayers().values() if loaded.name() == 'Benches' and loaded.isValid()], 'QGIS could not open Benches')
         iface.bar.messages.clear()
-        check(project.write(), 'the project saves with Benches unopened')
+        check(save(project), 'the project saves with Benches unopened')
         check(not [name for name in files_under(publish) if 'benches_' in name.lower()], "Benches's document and style are removed")
         print('      message:', iface.bar.messages[-1][1] if iface.bar.messages else None)
         check(bool(iface.bar.messages) and 'Benches (QGIS could not open its data)' in iface.bar.messages[-1][1] and 'fix its data source in QGIS and save again' in iface.bar.messages[-1][1], 'the warning names Benches and says to fix its data source')
@@ -1621,7 +1631,7 @@ def main() -> int:
         check(project.read(str(project_file)), 'the project reads again')
         project.writeEntry('quac', 'catalogue/write_on_save', False)
         project.writeEntry('quac', 'catalogue/folder', 'publish')
-        check(project.write(), 'the project saves with the option off and publish/ chosen')
+        check(save(project), 'the project saves with the option off and publish/ chosen')
         shutil.rmtree(publish / 'Parks.stac')
         (publish / 'Parks.stac.json').unlink()
         iface.bar.messages.clear()
@@ -1716,7 +1726,7 @@ def main() -> int:
         check(QgsApplication.processingRegistry().providerById('quac') is None, 'unload removes the QUAC Processing provider')
         shutil.rmtree(publish / 'Parks.stac')
         (publish / 'Parks.stac.json').unlink()
-        check(project.write(), 'the project saves after unload')
+        check(save(project), 'the project saves after unload')
         check(not (publish / 'Parks.stac.json').exists(), 'nothing is written after unload')
     finally:
         QgsProject.instance().clear()
