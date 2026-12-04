@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional, Union
 
 from ..js_compat import js_trim
-from ..model.qgs_project import BoundingBox, EditLock, LayerScaleRange
+from ..model.qgs_project import BoundingBox, EditLock, LayerAction, LayerScaleRange
 from ..model.quac_extension import declare_quac_extension
 from ..model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION
 
@@ -37,6 +37,9 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The layer's Open URL actions, a list of `{name, address}`, and the mark of a column the source works out and never stores.
+QUAC_ACTIONS_FIELD = 'quac:actions'
+QUAC_COMPUTED_FIELD = 'quac:computed'
 # The key a Collection takes for the expression whose value names each feature, where the display name is not one field.
 QUAC_DISPLAY_EXPRESSION_FIELD = 'quac:display_expression'
 
@@ -120,6 +123,8 @@ class NormalizedLayer:
     added_message: Optional[str] = None
     # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
     map_tip: Optional[str] = None
+    # The layer's Open URL actions, written as `quac:actions` where it has one.
+    actions: list[LayerAction] = field(default_factory=list)
     # The expression whose value names each feature, as the source wrote it, written as `quac:display_expression`.
     display_expression: Optional[str] = None
     filters: list[CollectionFilter] = field(default_factory=list)
@@ -322,6 +327,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
     if layer.map_tip:
         collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
+    if layer.actions:
+        collection[QUAC_ACTIONS_FIELD] = [{'name': action.name, 'address': action.address} for action in layer.actions]
     if layer.form_order is not None:
         collection[QUAC_FORM_ORDER_FIELD] = layer.form_order
     for key, value in layer.vendor_fields.items():

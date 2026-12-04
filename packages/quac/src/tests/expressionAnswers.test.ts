@@ -4,12 +4,14 @@ import './xmlParser.ts'
 import { brandColorOf, parseBrandColour } from '../parse/parseBrandColour.ts'
 import { measureFactorsOf, parseProjectMeasurement } from '../parse/parseMeasurement.ts'
 import {
+  evaluateScale,
   expressionToGeoStylerFunction,
   expressionToTemplate,
   isQgisConditionFilter,
   qgisConditionToFilter,
   readCurrentValueFields,
   readExpressionFields,
+  readKeyLookups,
   readLayerLookups,
   readQgisExpression,
   unescapeStringLiteral
@@ -26,7 +28,7 @@ import type { MeasureFactors } from '../parse/parseMeasurement.ts'
  * `answers/<module>.json`: the inputs and the JavaScript's outputs, which the
  * Python port's tests in `packages/quac-qgis-server/tests/` read and match.
  * The inputs hold every case of the modules' own tests (`qgisExpression.test.ts`,
- * `layerLookups.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
+ * `layerLookups.test.ts`, `keyLookups.test.ts`, `scales.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
  * `formLayout.test.ts`), and further ones for each form the modules' comments
  * name. A change that moves an answer shows as a diff of the file; the
  * Python's tests then fail until the Python gives the same answer.
@@ -329,9 +331,13 @@ describe('qgisExpression', () => {
     hectares: { geometry: ha },
     noAreaUnit: { geometry: noArea, aggregates: true },
     lookups: { lookups: true },
+    keyLookups: { keyLookups: true },
+    scales: { scales: true },
+    constraintsWithKeyLookups: { geometry: true, keyLookups: true },
+    defaultsWithKeyLookups: { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
-    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true }
+    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, scales: true, variables: true, coordinates: true, dates: true }
   }
 
   const expressions = [
@@ -430,6 +436,23 @@ describe('qgisExpression', () => {
     "array_first(overlay_within('zones', \"name\")) || array_first(overlay_within('zones', \"name\"))", "array_get(overlay_within('zones', \"name\"), \"n\")",
     "array_first(overlay_within('zones', NULL))", "array_first(overlay_within('zones', expression:=\"name\", layer:='z'))",
     "array_first(overlay_within('zones', \"name\", nonsense:=1))", "array_first(\"list\")", "array_first(overlay_within('zones', maximum(\"n\")))",
+    // keyLookups.test.ts
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')", "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature(layer:='Pits', attribute:='pit_no', value:=\"up_pit_no\"), 'floor_level')", "attribute(get_feature(' Pits ', 'pit_no', upper(\"up_pit_no\") || '-A'), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level') - attribute(get_feature('Pits', 'pit_no', \"down_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level') || attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'cover')",
+    "attribute(get_feature('geo_1a4e7b82', 'fid', \"gid\" + 1), 'val') = 1.723", "get_feature('Pits', 'pit_no', \"up_pit_no\")", "attribute('floor_level')",
+    "attribute(\"pit\", 'floor_level')", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), \"which\")", "attribute(get_feature(\"layer\", 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', \"key\", \"up_pit_no\"), 'floor_level')", "attribute(get_feature('Pits', map('pit_no', \"up_pit_no\")), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', NULL), 'floor_level')", "attribute(get_feature('Pits', 'pit_no'), 'floor_level')", "attribute(get_feature('', 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', @cloud_useremail), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', $x), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', $length), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', maximum(\"n\")), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', attribute(get_feature('Pipes', 'id', \"id\"), 'pit')), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', array_first(overlay_nearest('Pits', \"pit_no\"))), 'floor_level')", "array_first(overlay_within('zones', attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level')))",
+    "maximum(attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level'))", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), '')",
+    // scales.test.ts
+    'coalesce(scale_linear("flow", 0, 500, 1, 10), 0)', 'coalesce(scale_polynomial("flow", 0, 500, 1, 10, 0.57), 0)', 'coalesce(scale_exp("flow", 0, 500, 1, 10, 0.5), 0)',
+    'scale_exponential("flow", 0, 500, 1, 10, 2)', 'SCALE_LINEAR("flow" * 2, "low", "high", 1, 10)', 'scale_linear("flow", 0, 500, 1)', 'scale_linear("flow", 0, 500, 1, 10, 2)',
+    'scale_polynomial("flow", 0, 500, 1, 10)', 'scale_linear(value:="flow", domain_min:=0, domain_max:=500, range_min:=1, range_max:=10)', 'scale_cubic_bezier("flow", 0, 500, 1, 10, 0, 0, 1, 1)',
     // Templates.
     '"name"', "'Lot ' || 5", "'a' || TRUE || 1.5", "'a' || \"name\"", "concat('Lot ', \"lot\", ' DP', \"dp\")", "concat('x', upper(\"a\"))",
     "concat('a', 1e21, 1e-7, 0.1)", "concat(-0, 100, 2.50)"
@@ -448,7 +471,8 @@ describe('qgisExpression', () => {
         template: expressionToTemplate(node),
         fields: readExpressionFields(node),
         currentValueFields: readCurrentValueFields(node),
-        lookups: readLayerLookups(node)
+        lookups: readLayerLookups(node),
+        keyLookups: readKeyLookups(node)
       }
       const text = JSON.stringify(read)
       const same = reads.find((entry) => entry.text === text)
@@ -456,6 +480,22 @@ describe('qgisExpression', () => {
       else reads.push({ options: [name], read, text })
     }
     return reads.map(({ options, read }) => ({ options, read }))
+  }
+
+  /** `evaluateScale` for each function at, inside and outside the domain, and where QGIS gives no value. */
+  function scaleAnswers(): Array<{ args: unknown[], value: number | null }> {
+    const cases: Array<Parameters<typeof evaluateScale>> = []
+    for (const value of [-10, 0, 0.5, 1, 125, 250, 499.999, 500, 501, 1e9, null, Number.NaN]) {
+      cases.push(['scale_linear', value, 0, 500, 1, 10], ['scale_linear', value, 0, 500, 10, 1], ['scale_linear', value, -50, 50, 0, 1])
+      for (const exponent of [0.5, 0.57, 1, 2, 3.5]) cases.push(['scale_polynomial', value, 0, 500, 1, 10, exponent], ['scale_exponential', value, 0, 500, 1, 10, exponent])
+    }
+    cases.push(
+      ['scale_linear', 5, 10, 10, 0, 1], ['scale_linear', 5, 10, 0, 0, 1], ['scale_linear', 5, null, 10, 0, 1], ['scale_linear', 5, 0, 10, null, 1], ['scale_linear', 5, 0, 10, 0, null],
+      ['scale_polynomial', 5, 0, 10, 0, 1, 0], ['scale_polynomial', 5, 0, 10, 0, 1, -1], ['scale_polynomial', 5, 0, 10, 0, 1, null], ['scale_polynomial', 5, 0, 10, 0, 1],
+      ['scale_exponential', 5, 0, 10, 0, 1, 0], ['scale_exponential', 5, 0, 10, 0, 1], ['scale_exponential', 500, 0, 1000, 0, 1, 1e300], ['scale_polynomial', 5, 0, 1e-300, 0, 1e300, 300],
+      ['scale_polynomial', 5, 10, 0, 0, 1, 2], ['scale_exponential', 0.25, 0, 1, 100, 200, 0.5]
+    )
+    return cases.map((args) => ({ args: args.map((arg) => (typeof arg === 'number' && Number.isNaN(arg) ? 'NaN' : arg ?? null)), value: evaluateScale(...args) }))
   }
 
   it('saves its answers', async () => {
@@ -470,7 +510,7 @@ describe('qgisExpression', () => {
       { name: 'other', fnName: 'qgis_condition', args: [] }, null, 'qgis_condition', [], { name: 'custom', fnName: 'qgis_condition', args: [] }
     ].map((filter) => ({ filter, isCondition: isQgisConditionFilter(filter) }))
     const literals = unescaped.map((text) => ({ text, unescaped: unescapeStringLiteral(text) }))
-    await expect(saved({ options: OPTIONS, expressions: answers, conditionFilters, literals })).toMatchFileSnapshot('./answers/qgisExpression.json')
+    await expect(saved({ options: OPTIONS, expressions: answers, conditionFilters, literals, scales: scaleAnswers() })).toMatchFileSnapshot('./answers/qgisExpression.json')
   })
 })
 

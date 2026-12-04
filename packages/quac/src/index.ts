@@ -42,7 +42,9 @@ export type {
   QgsRelation,
   QgsRelationFieldPair,
   ProjectNote,
-  ProjectNoteReason
+  ProjectNoteReason,
+  VirtualField,
+  LayerAction
 } from './model/QgsProject.ts'
 
 export type {
@@ -63,6 +65,8 @@ export type {
   TableColumnServerService,
   TableColumnAttachment,
   TableColumnCheckbox,
+  TableColumnComputed,
+  CollectionAction,
   TableColumnRange
 } from './model/Stac.ts'
 export { STAC_VERSION } from './model/Stac.ts'
@@ -184,6 +188,8 @@ export {
   readCollectionIcon,
   readCollectionAddedMessage,
   readCollectionMapTip,
+  readCollectionActions,
+  readCollectionComputedFields,
   readCollectionLegendImage,
   readCollectionFilters,
   readCollectionLocks,
@@ -265,8 +271,8 @@ export type { StacWmtsSource } from './model/stacWmts.ts'
 export { VECTOR_TILE_MEDIA_TYPE, buildXyzLink, readCollectionXyzLink, readCollectionXyzTemplate } from './model/stacXyz.ts'
 export type { ActiveWfsLayer, WfsCapabilities, WfsDescribeFeatureTypeSchema, WfsFeatureTypeOperationsSupport, WfsFeatureTypeSummary, WfsFieldKind, WfsFieldSchema, WfsOperationName, WfsTransactionOperation, WfsTransactionResult, WfsValidationError, WfsWgs84BoundingBox } from './model/wfs.ts'
 export { parseProjectMeasurement } from './parse/parseMeasurement.ts'
-export { EXPRESSION_VARIABLE, GEOMETRY_VALUES, LAYER_CRS, LAYER_LOOKUP, QGIS_CONDITION, SHAPE_COORDINATE, expressionToGeoStylerFunction, expressionToTemplate, isQgisConditionFilter, qgisConditionToFilter, readCurrentValueFields, readExpressionFields, readLayerLookups, readQgisExpression } from './parse/qgisExpression.ts'
-export type { ExpressionNode, LayerLookup } from './parse/qgisExpression.ts'
+export { EXPRESSION_VARIABLE, GEOMETRY_VALUES, KEY_LOOKUP, LAYER_CRS, LAYER_LOOKUP, QGIS_CONDITION, SCALE_FUNCTIONS, SHAPE_COORDINATE, evaluateScale, expressionToGeoStylerFunction, expressionToTemplate, isQgisConditionFilter, qgisConditionToFilter, readCurrentValueFields, readExpressionFields, readKeyLookups, readLayerLookups, readQgisExpression } from './parse/qgisExpression.ts'
+export type { ExpressionNode, KeyLookup, LayerLookup, ScaleFunction } from './parse/qgisExpression.ts'
 export { formatQtDateTime, qtDatePart, readQtDateTime, splitQtDatePattern } from './parse/qtDateFormat.ts'
 export { compileQtRegex, replaceQtRegex } from './parse/qtRegex.ts'
 export { cloneCatalogShallow, collectAllCollections, resolveDocumentHrefs, withSelfLink } from './sources/stacDocuments.ts'

@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -7,6 +7,7 @@ import { declareQuacExtension, QUAC_SCHEMA_URL } from '../model/quacExtension.ts
 import { PROJECTION_EXTENSION } from '../model/stacProjection.ts'
 import { catalogueFolder } from '../model/stacTreeWalk.ts'
 import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '../model/stacWms.ts'
+import { readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
 
 import type { BoundingBox, LayerEntry, QgsProject } from '../model/QgsProject.ts'
 import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
@@ -252,7 +253,8 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
 
   const shown = withoutHiddenFields(collection, layerId, {
     hiddenOf: (id) => hiddenFieldsOf(context.layersById.get(id)),
-    servedId: (id) => context.servedIds.get(id) ?? null
+    servedId: (id) => context.servedIds.get(id) ?? null,
+    layerIdOf: (layer) => (context.layersById.has(layer) ? layer : [...context.layersById.values()].find((entry) => entry.name === layer)?.id ?? null)
   })
   serveFieldTypes(shown, context.fieldTypes[layerId] ?? {}, context.layersById.get(layerId)?.fieldComments ?? {})
   return shown
@@ -266,6 +268,12 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
 export interface HiddenFieldContext {
   hiddenOf: (layerId: string) => ReadonlySet<string>
   servedId: (layerId: string) => string | null
+  /**
+   * The project layer id of the layer an expression names by its id or its
+   * name, or null where the project has none: the layer a read by a key looks
+   * in (`KeyLookup`). Without it no such layer is found.
+   */
+  layerIdOf?: (layer: string) => string | null
 }
 
 /**
@@ -279,7 +287,11 @@ export interface HiddenFieldContext {
  * never unlocks an edit. A relation or Value Relation to a layer that is not
  * served is dropped, and one to a served layer names it by its served id. A
  * Relation Reference goes with its relation, or where its filter uses a
- * hidden field. A column's default, constraint expression, Value Relation or
+ * hidden field. A default or constraint expression that reads another layer
+ * by a key goes where that layer is not found or not served, or hides the key
+ * field or the field read. A computed column loses an expression that uses a
+ * hidden field and stays, and an Open URL action whose address uses one is
+ * dropped. A column's default, constraint expression, Value Relation or
  * Relation Reference dropped so is
  * added to its `quac:rules_left_out`, and a rule already there loses an
  * expression that names a hidden field. For
@@ -293,6 +305,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
+  serveActions(collection, hidden)
   serveRelations(collection, hidden, context)
   serveLocks(collection, hidden)
   serveColumns(collection, hidden, context, servedRelationParents(source, collection))
@@ -311,6 +324,32 @@ function serveFilters(collection: StacCollection, hidden: Set<string>): void {
   const kept = filters.filter((filter: { field?: unknown }) => !hidden.has(String(filter.field)))
   if (kept.length > 0) collection['quac:filters'] = kept
   else delete collection['quac:filters']
+}
+
+function serveActions(collection: StacCollection, hidden: Set<string>): void {
+  const actions = collection[QUAC_ACTIONS_FIELD]
+  if (!Array.isArray(actions)) return
+  const kept = actions.filter((action: { address?: unknown } | null) => !mentionsAny(action?.address, hidden))
+  if (kept.length > 0) collection[QUAC_ACTIONS_FIELD] = kept
+  else delete collection[QUAC_ACTIONS_FIELD]
+}
+
+/**
+ * Whether an expression reads another layer by a key that a served catalogue
+ * cannot answer: the layer is not found or not served, or it hides the key
+ * field or the field read. An expression with no such read, or one
+ * `readQgisExpression` cannot read, does not.
+ */
+function readsUnservedKey(expression: unknown, context: HiddenFieldContext): boolean {
+  if (typeof expression !== 'string' || !expression.includes('get_feature')) return false
+  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true })
+  if (!node) return false
+  return readKeyLookups(node).some((lookup) => {
+    const layerId = context.layerIdOf?.(lookup.layer) ?? null
+    if (layerId === null || !context.servedId(layerId)) return true
+    const lookupHidden = context.hiddenOf(layerId)
+    return lookupHidden.has(lookup.field) || lookupHidden.has(lookup.attribute)
+  })
 }
 
 function serveRelations(collection: StacCollection, hidden: Set<string>, context: HiddenFieldContext): void {
@@ -445,6 +484,10 @@ function serveColumn(
     column['quac:editable'] = false
   }
 
+  // The server still gives a virtual field's values, so the column stays without the expression.
+  const computed = column[QUAC_COMPUTED_FIELD] as { expression?: unknown } | undefined
+  if (computed && mentionsAny(computed.expression, hidden)) column[QUAC_COMPUTED_FIELD] = {}
+
   // The folder an Attachment widget saves is a path on the author's machine.
   const attachment = column['quac:attachment'] as Record<string, unknown> | undefined
   if (attachment && 'default_root' in attachment) {
@@ -464,14 +507,14 @@ function serveColumn(
     : []
 
   const fieldDefault = column['quac:default'] as { kind?: unknown; expression?: unknown } | undefined
-  if (fieldDefault?.kind === 'expression' && mentionsAny(fieldDefault.expression, hidden)) {
+  if (fieldDefault?.kind === 'expression' && (mentionsAny(fieldDefault.expression, hidden) || readsUnservedKey(fieldDefault.expression, context))) {
     delete column['quac:default']
     leftOut.push({ rule: 'default' })
   }
 
   const constraints = column['quac:constraints'] as Record<string, unknown> | undefined
   const constraintExpression = constraints?.expression as { expression?: unknown; strength?: 'enforced' | 'warn' } | undefined
-  if (constraints && mentionsAny(constraintExpression?.expression, hidden)) {
+  if (constraints && (mentionsAny(constraintExpression?.expression, hidden) || readsUnservedKey(constraintExpression?.expression, context))) {
     const rest = { ...constraints }
     delete rest.expression
     if (Object.keys(rest).length > 0) column['quac:constraints'] = rest

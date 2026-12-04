@@ -1,0 +1,46 @@
+{
+  "type": "Catalog",
+  "id": "key-lookup",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "pipes_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Pipes",
+      "summaries": {
+        "quac:geometry_type": [
+          "Line"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "us_level",
+          "quac:constraints": {
+            "expression": {
+              "expression": "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')",
+              "description": "Not below the floor of the upstream pit",
+              "strength": "enforced"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "id": "pits_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Pits",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    }
+  ]
+}

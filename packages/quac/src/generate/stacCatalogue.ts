@@ -11,6 +11,7 @@ import {
   withSelfLink
 } from './normalizedProject.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
+import { mapQtTypeToStacTableType } from './wmsStacCatalogue.ts'
 import { delimitedTextField, QUAC_DELIMITED_TEXT } from '../model/delimitedText.ts'
 import { featureFilterField, QUAC_FEATURE_FILTER } from '../model/featureFilter.ts'
 import { readDataAsset } from '../model/stacAssetRoles.ts'
@@ -29,7 +30,7 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
 import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
@@ -750,7 +751,8 @@ function qgsLayerToNormalized(
       layer.fieldComments,
       layer.serverHiddenFields,
       fieldRulesLeftOutOf(layer, valueRelations, relationReferences),
-      relationReferences
+      relationReferences,
+      layer.virtualFields
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
@@ -775,6 +777,7 @@ function qgsLayerToNormalized(
     icon: layer.icon,
     addedMessage: layer.addedMessage,
     mapTip: layer.mapTip,
+    actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
     filters: context.filtersByCollectionId.get(layer.id),
     vendorFields: buildVendorFields(layer, context.measurement),
@@ -1218,6 +1221,10 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:label_on_top**
  *                  that the form puts the field's name above its value,
  *                  from QGIS's Label on top in the Attributes Form
+ * - **quac:computed** / **quac:editable**
+ *                  that QGIS works the field's value out and never stores
+ *                  it, with the expression, and so that no one can change
+ *                  it, from a QGIS virtual field
  * - **quac:multiline**
  *                  that the form gives the field a text box of several
  *                  lines, from a QGIS Text Edit widget's Multiline
@@ -1241,7 +1248,8 @@ function deriveTableColumns(
   fieldComments: Record<string, string> = nameRecord(),
   serverHiddenFields: ServerHiddenFields | undefined = undefined,
   fieldRulesLeftOut: Record<string, FieldRuleLeftOut[]> = nameRecord(),
-  fieldRelationReferences: Record<string, TableColumnRelationReference> = nameRecord()
+  fieldRelationReferences: Record<string, TableColumnRelationReference> = nameRecord(),
+  virtualFields: VirtualField[] = []
 ): TableColumn[] {
   const observedTypes = new Map<string, TableColumnType>()
   const orderedFieldNames: string[] = []
@@ -1257,6 +1265,12 @@ function deriveTableColumns(
   // Pick up alias-only fields (rare) and GeoJSON-only fields (e.g. if QGIS
   // didn't write fieldConfiguration) so nothing is silently dropped.
   for (const name of Object.keys(fieldAliases)) addFieldName(name)
+  // A virtual field QGIS did not list in fieldConfiguration.
+  const computed = nameRecord<VirtualField>()
+  for (const field of virtualFields) {
+    addFieldName(field.name)
+    computed[field.name] = field
+  }
 
   if (geojson) {
     for (const feature of geojson.features) {
@@ -1275,7 +1289,9 @@ function deriveTableColumns(
   const placedFields = new Map(formLayout?.fields.map((field) => [field.name, field]))
   return orderedFieldNames.map((name) => {
     const column: TableColumn = { name }
-    const type = observedTypes.get(name)
+    const virtualField = computed[name]
+    // A virtual field's values are not in the layer's data, so its type is the one the project saves for it.
+    const type = virtualField ? virtualFieldType(virtualField) : observedTypes.get(name)
     if (type) column.type = type
     const alias = fieldAliases[name]
     if (alias) column.title = alias
@@ -1290,7 +1306,8 @@ function deriveTableColumns(
     const attachment = fieldAttachments[name]
     if (attachment) column['quac:attachment'] = attachmentToJson(attachment)
     const editRule = fieldEditRules[name]
-    if (editRule?.readOnly) column['quac:editable'] = false
+    // QGIS never lets a virtual field be edited (`QgsFields::OriginExpression`).
+    if (editRule?.readOnly || virtualField) column['quac:editable'] = false
     if (editRule?.defaultValue) column['quac:default'] = defaultToJson(editRule.defaultValue)
     else if (editRule?.defaultExpression) {
       column['quac:default'] = { kind: 'expression', expression: editRule.defaultExpression.expression, on_update: editRule.defaultExpression.onUpdate }
@@ -1341,8 +1358,31 @@ function deriveTableColumns(
     if (hiddenFrom.length > 0) column['quac:qgis_server_hidden'] = hiddenFrom
     const leftOut = fieldRulesLeftOut[name]
     if (leftOut?.length) column['quac:rules_left_out'] = leftOut.map(ruleLeftOutToJson)
+    if (virtualField) column['quac:computed'] = { expression: virtualField.expression }
     return column
   })
+}
+
+/**
+ * The `QMetaType` numbers a virtual field's `type` saves, as the Qt type names
+ * `mapQtTypeToStacTableType` reads (`QMetaType::Type`, Qt's `qmetatype.h`).
+ */
+const QT_TYPE_NAMES: Record<number, string> = {
+  1: 'bool',
+  2: 'int',
+  4: 'qlonglong',
+  6: 'double',
+  10: 'QString',
+  14: 'QDate',
+  15: 'QTime',
+  16: 'QDateTime',
+  38: 'float'
+}
+
+/** A virtual field's column type, from the type the project saves for it, or undefined where it saves none. */
+function virtualFieldType(field: VirtualField): string | undefined {
+  const qtType = field.type !== null && Object.hasOwn(QT_TYPE_NAMES, field.type) ? QT_TYPE_NAMES[field.type]! : ''
+  return mapQtTypeToStacTableType(qtType, field.typeName)
 }
 
 /**

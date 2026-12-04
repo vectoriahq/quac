@@ -228,12 +228,33 @@ export interface TableColumn {
   /** Written only as `true`: the source's form gives the column a text box of several lines. */
   'quac:multiline'?: true
   /**
+   * Declares that the source works the column's value out for each feature and
+   * never stores it: a reader shows it and never writes it. `expression` is
+   * the QGIS expression that works it out, as the source wrote it, left off
+   * where the catalogue does not carry it.
+   */
+  'quac:computed'?: TableColumnComputed
+  /**
    * The QGIS Server services that leave the column's values out, `wms` before
    * `wfs`. Written only where the source hides the column from one.
    */
   'quac:qgis_server_hidden'?: TableColumnServerService[]
   /** The column's rules the catalogue leaves out, in the order the source was read. */
   'quac:rules_left_out'?: TableColumnRuleLeftOut[]
+}
+
+/** A computed column (`quac:computed`): a QGIS virtual field. */
+export interface TableColumnComputed {
+  expression?: string
+}
+
+/**
+ * One entry of a Collection's `quac:actions`: an Open URL action's name and
+ * its address, text holding QGIS expressions between `[%` and `%]`.
+ */
+export interface CollectionAction {
+  name: string
+  address: string
 }
 
 /** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */

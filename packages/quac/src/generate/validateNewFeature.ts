@@ -1,4 +1,4 @@
-import { declaredColumns, readCollectionFieldEditRules, readCollectionFieldTypes, readCollectionFieldValues } from './normalizedProject.ts'
+import { declaredColumns, readCollectionComputedFields, readCollectionFieldEditRules, readCollectionFieldTypes, readCollectionFieldValues } from './normalizedProject.ts'
 
 import type { FieldRange, FieldUuidFormat } from '../model/QgsProject.ts'
 import type { StacCollection } from '../model/Stac.ts'
@@ -118,13 +118,14 @@ export function validateNewFeature(collection: StacCollection, properties: Prope
 
 /**
  * The fields a form for a new feature can fill, in the layer's field order:
- * each declared field that is not read-only, is shown by the form, and is
- * placed by the form layout where the layer has one.
+ * each declared field that is not read-only or computed, is shown by the
+ * form, and is placed by the form layout where the layer has one.
  */
 export function readNewFeatureFields(collection: StacCollection): string[] {
   const rules = readCollectionFieldEditRules(collection)
+  const computed = readCollectionComputedFields(collection)
   return Array.from(declaredColumns(collection))
-    .filter(([field, column]) => !rules[field]?.readOnly && !rules[field]?.hidden && column['quac:in_form'] !== false)
+    .filter(([field, column]) => !rules[field]?.readOnly && !rules[field]?.hidden && column['quac:in_form'] !== false && !Object.hasOwn(computed, field))
     .map(([field]) => field)
 }
 

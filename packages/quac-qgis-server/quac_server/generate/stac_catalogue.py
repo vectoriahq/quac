@@ -42,6 +42,7 @@ from ..model.qgs_project import (
     QgsProject,
     QgsRelation,
     ServerHiddenFields,
+    VirtualField,
     WfsTransactionLayers,
     WmsPublishing,
 )
@@ -71,6 +72,7 @@ from .normalized_project import (
     union_bboxes,
 )
 from .wfs_stac_catalogue import wfs_get_feature_asset
+from .wms_stac_catalogue import map_qt_type_to_stac_table_type
 
 # The keys a data asset takes for the shapes its Collection holds, the GeoPackage table it reads, its Delimited Text options and its feature filter.
 QUAC_GEOMETRY_FILTER = 'quac:geometry_filter'
@@ -410,6 +412,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.server_hidden_fields,
             _field_rules_left_out_of(layer, context.value_relations_by_layer_id.get(layer.id, {}), context.relation_references_by_layer_id.get(layer.id, {})),
             context.relation_references_by_layer_id.get(layer.id, {}),
+            layer.virtual_fields,
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
         license=license_value,
@@ -428,6 +431,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         icon=layer.icon,
         added_message=layer.added_message,
         map_tip=layer.map_tip,
+        actions=layer.actions,
         locks=_combine_locks(layer.locks, _wfs_transaction_locks(layer.id, context.wfs_transaction_layers)),
         filters=context.filters_by_collection_id.get(layer.id, []),
         vendor_fields=_build_vendor_fields(layer, context.measurement),
@@ -705,11 +709,13 @@ def _derive_table_columns(
     server_hidden_fields: Optional[ServerHiddenFields] = None,
     field_rules_left_out: Optional[dict[str, list[FieldRuleLeftOut]]] = None,
     field_relation_references: Optional[dict[str, dict[str, Any]]] = None,
+    virtual_fields: Optional[list[VirtualField]] = None,
 ) -> list[dict[str, Any]]:
     """
     `table:columns` from the fields QGIS declares in `<fieldConfiguration>`,
-    then any field only an alias names, as the JavaScript's
-    `deriveTableColumns` writes them with no data to read, so with no `type`:
+    then any field only an alias names and any virtual field, as the JavaScript's
+    `deriveTableColumns` writes them with no data to read, so with no `type`
+    but a virtual field's, which the project saves:
     each with its alias as `title`, its custom comment as `description`, its
     Value Map's list as `quac:values`, its Value Relation as
     `quac:value_relation`, its Attachment widget as `quac:attachment`, its
@@ -723,13 +729,19 @@ def _derive_table_columns(
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
     `quac:form_section_collapsed` and `quac:editable_when`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
-    rules the Collection leaves out as `quac:rules_left_out`.
+    rules the Collection leaves out as `quac:rules_left_out`. A virtual field
+    is `quac:editable` false and carries its expression as `quac:computed`.
     """
-    ordered = list(dict.fromkeys([*field_names, *field_aliases]))
+    computed = {virtual.name: virtual for virtual in reversed(virtual_fields or [])}
+    ordered = list(dict.fromkeys([*field_names, *field_aliases, *[virtual.name for virtual in virtual_fields or []]]))
     placed_fields = {field.name: field for field in form_layout.fields} if form_layout is not None else {}
     columns: list[dict[str, Any]] = []
     for name in ordered:
         column: dict[str, Any] = {'name': name}
+        virtual = computed.get(name)
+        virtual_type = _virtual_field_type(virtual) if virtual is not None else None
+        if virtual_type:
+            column['type'] = virtual_type
         alias = field_aliases.get(name)
         if alias:
             column['title'] = alias
@@ -749,6 +761,9 @@ def _derive_table_columns(
         if attachment is not None:
             column['quac:attachment'] = _attachment_to_json(attachment)
         rule = field_edit_rules.get(name)
+        # QGIS never lets a virtual field be edited.
+        if virtual is not None and (rule is None or not rule.read_only):
+            column['quac:editable'] = False
         if rule is not None:
             _write_edit_rule(column, rule)
         icon = field_icons.get(name)
@@ -782,8 +797,19 @@ def _derive_table_columns(
         left_out = (field_rules_left_out or {}).get(name)
         if left_out:
             column['quac:rules_left_out'] = [_rule_left_out_to_json(rule) for rule in left_out]
+        if virtual is not None:
+            column['quac:computed'] = {'expression': virtual.expression}
         columns.append(column)
     return columns
+
+
+# The `QMetaType` numbers a virtual field's `type` saves, as the Qt type names `map_qt_type_to_stac_table_type` reads.
+_QT_TYPE_NAMES = {1: 'bool', 2: 'int', 4: 'qlonglong', 6: 'double', 10: 'QString', 14: 'QDate', 15: 'QTime', 16: 'QDateTime', 38: 'float'}
+
+
+def _virtual_field_type(field: VirtualField) -> Optional[str]:
+    """A virtual field's column type, from the type the project saves for it, or None where it saves none."""
+    return map_qt_type_to_stac_table_type(_QT_TYPE_NAMES.get(field.type, '') if field.type is not None else '', field.type_name)
 
 
 def _field_rules_left_out_of(

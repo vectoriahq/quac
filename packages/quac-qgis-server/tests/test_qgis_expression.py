@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import unittest
 from typing import Any
 
@@ -13,6 +14,8 @@ from quac_server.parse.qgis_expression import (
     qgis_condition_to_filter,
     read_current_value_fields,
     read_expression_fields,
+    evaluate_scale,
+    read_key_lookups,
     read_layer_lookups,
     read_qgis_expression,
     unescape_string_literal,
@@ -21,7 +24,7 @@ from quac_server.parse.qgis_expression import (
 from .answers import as_json, load
 
 ANSWERS = load('qgisExpression')
-_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
+_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
 
 
 def keywords_of(options: dict[str, Any]) -> dict[str, Any]:
@@ -44,6 +47,7 @@ def read(expression: str, options: dict[str, Any]) -> Any:
         'fields': read_expression_fields(node),
         'currentValueFields': read_current_value_fields(node),
         'lookups': read_layer_lookups(node),
+        'keyLookups': read_key_lookups(node),
     }
 
 
@@ -55,6 +59,17 @@ class QgisExpressionAgrees(unittest.TestCase):
                 for name in group['options']:
                     with self.subTest(expression=case['expression'], options=name):
                         self.assertEqual(as_json(read(case['expression'], OPTIONS[name])), group['read'])
+
+    def test_works_out_each_scale(self) -> None:
+        self.assertGreater(len(ANSWERS['scales']), 0)
+        for case in ANSWERS['scales']:
+            with self.subTest(args=case['args']):
+                name, *numbers = [float('nan') if arg == 'NaN' else arg for arg in case['args']]
+                value = evaluate_scale(name, *numbers)
+                if case['value'] is None or value is None:
+                    self.assertEqual(value, case['value'])
+                else:
+                    self.assertTrue(math.isclose(value, case['value'], rel_tol=1e-12, abs_tol=1e-12), (value, case['value']))
 
     def test_writes_each_condition_as_a_filter(self) -> None:
         hectares = OPTIONS['hectares']['geometry']

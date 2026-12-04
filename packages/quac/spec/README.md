@@ -256,6 +256,14 @@ From a QGIS vector layer's **HTML Map Tip** with **Enable Map Tips** ticked, in 
 
 Written by: QGIS project. Experimental. Example: `"<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>"`.
 
+#### `quac:actions`
+
+The layer's Open URL actions, in the source's order: a list of `{ name, address }`. `name` is the name the source shows for the action. `address` is what it opens for a feature: text holding QGIS expressions between `[%` and `%]`, which a reader fills in for the feature as it fills `quac:map_tip`, each expression replaced by its value as text and a NULL by nothing. A producer writes the address as the source holds it, unfilled, and checks none of it, so an address that holds a key or a password publishes it. The filled address is whatever the feature's values make it, so a reader decides what it opens: it should open only an `http` or `https` address, and never run one as a command or open a file from it. Absent, the layer has no such action.
+
+From a QGIS vector layer's **Actions**, in Layer Properties, those whose type is **Open URL**. QGIS saves each as an `<actionsetting>` under the layer's `<attributeactions>`, with its type as a number in `type`, 5 for Open URL (`Qgis::AttributeActionType`, `src/core/qgis.h`), its description in `name` and its text in `action` (`QgsAction::writeXml`, `src/core/actions/qgsaction.cpp`), and fills the text with `QgsExpression::replaceExpressionText` before it opens the result (`QgsAction::run`, same file); `qgis/QGIS@ff89049`, read 2026-12-04. An action of any other type, such as Generic, Python or the two that submit a form, is left out: it runs a program or code on the computer, or sends data. So is one with a blank name or a blank address. The short title, the icon, the scopes, **Capture output**, **Enable only when editable** and the default action are not read. A catalogue that leaves out a field a server hides leaves out an action whose address uses one.
+
+Written by: QGIS project. Experimental. Example: `[{ "name": "Open drawing", "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]" }]`.
+
 #### `quac:visibility_checked`
 
 Whether the layer opens switched on. Absent means it opens on. From the tick beside a QGIS layer, from QGIS Server, or from an ArcGIS Web Map layer's visibility; a Feature Service item's layers declare none.
@@ -560,7 +568,7 @@ These describe one field of the layer, and what a form may do with it. Each is r
 
 ### `quac:editable`
 
-Written only as `false`: the field is shown but no one can change it. From a field's unticked **Editable** box (`<editable><field editable="0">`), or a **UUID Generator** widget.
+Written only as `false`: the field is shown but no one can change it. From a field's unticked **Editable** box (`<editable><field editable="0">`), a **UUID Generator** widget, or a virtual field (`quac:computed`).
 
 Written by: QGIS project. Stable. Example: `false`.
 
@@ -579,6 +587,8 @@ A value the field is filled with: `{ kind, value?, format?, expression?, on_upda
 
 A variable is worked out by the reader as the record is created or saved, as the field app that sets it would: QField and Mergin Maps set `@position_` variables from the device's position and name the signed-in person in `@cloud_useremail` and `@mm_user_email`. A variable the reader has no value for is NULL, as QGIS gives NULL for a variable it does not know. `x()`, `y()` and `z()` are read with a variable as their point, as in `x(@position_coordinate)`, or with the record's shape: `$geometry`, or `transform($geometry, from, to)` where each coordinate system is a code written as text, `@layer_crs` or `layer_property(@layer, 'crs')`. `start_point()` or `end_point()` around the `$geometry` or the `transform()` reads the first or last point of a line, as in `x(end_point($geometry))`. `$x` and `$y` are read too. A shape's coordinates are worked out in the coordinate system of the layer's data asset (`proj:code`), as QGIS works them out in the layer's.
 
+An expression can read one feature of another layer by a key, written `attribute(get_feature('layer', 'field', value), 'attribute')`: of the first feature of the named layer whose `field` equals `value`, the value of `attribute`. The layer is named by its name or its QGIS id, the layer and both field names are text written into the expression, and `value` is worked out from the record's own fields. QGIS takes the first feature the layer gives that matches, and none where the layer or the field is not found (`fcnGetFeature`, `src/core/expression/qgsexpressionfunction.cpp`); where it finds none, `attribute()` is an evaluation error, not NULL (`fcnAttribute`, same file, and `QgsExpressionUtils::getFeature`, `src/core/expression/qgsexpressionutils.h`; `qgis/QGIS@ff89049`, read 2026-12-04), so a default fills nothing and a constraint fails. Experimental: a producer keeps such an expression, here or in `quac:constraints`, only where its caller says the catalogue's reader can answer the lookup (`parseQgsXml`'s `keyLookups`), and otherwise lists it in `quac:rules_left_out`. A catalogue for QGIS Server lists it there too where the layer it names is not served, or hides either field.
+
 From a field's default value expression and **Apply default value on update** (`<defaults><default expression applyOnUpdate>`). `now()`, `$now`, `to_date(now())` and `to_datetime(now())` become `now`. `uuid()` and `$uuid` become `uuid`, with `uuid()`'s `format` argument by position or by name, and a `version` other than 4 left out (`fcnUuid`, `src/core/expression/qgsexpressionfunction.cpp`). A lone literal becomes `fixed`, read as QGIS's lexer reads it (`src/core/qgsexpressionlexer.ll`): a single-quoted string with `''` or a backslash escaping a quote, a number, and `TRUE`, `FALSE` or `NULL` in any case. Another expression the producer can read becomes `expression`, as the project wrote it; one it cannot read is left out. The overwrite on update is QGIS's own rule (`QgsVectorLayer::updateDefaultValues`, `src/core/vector/qgsvectorlayer.cpp`). A **UUID Generator** widget (`<editWidget type="UuidGenerator">`) gives a `uuid` default with braces, applied on creation only, unless a default expression on the field fills it first (`QgsUuidWidgetWrapper`, `src/gui/editorwidgets/qgsuuidwidgetwrapper.cpp`).
 
 Written by: QGIS project. Stable. Example: `{"kind": "uuid", "format": "with_braces", "on_update": false}`.
@@ -589,7 +599,7 @@ What a value is checked against before a save: `{ not_null?, unique?, expression
 
 - `not_null` is `enforced` where a blank is refused and `warn` where it is saved with a warning.
 - `unique` is `enforced` where a value another feature holds is refused and `warn` where it is saved with a warning; a blank is never a duplicate.
-- `expression` is `{ expression, description?, strength }`: a QGIS expression that must be true for the record's values, the message the source gives for it, and `enforced` or `warn`. It is left out where the expression is blank or the strength is neither.
+- `expression` is `{ expression, description?, strength }`: a QGIS expression that must be true for the record's values, the message the source gives for it, and `enforced` or `warn`. It is left out where the expression is blank or the strength is neither. It can compare the record with a feature it names in another layer, as `quac:default` says of a read by a key: `"us_level" >= attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')`.
 
 From the **Constraints** group of the Attributes Form (`<constraints><constraint field constraints notnull_strength unique_strength exp_strength>` and `<constraintExpressions><constraint field exp desc>`). Bits 1, 2 and 4 of the `constraints` mask are not null, unique and expression; each strength of 1, or absent, is `enforced`, 2 is `warn`, and 0 leaves the member out (`QgsVectorLayer::readSymbology`, `src/core/vector/qgsvectorlayer.cpp`, and `QgsFieldConstraints`, `src/core/qgsfieldconstraints.h`, read 2026-10-23). A **Range** widget with `AllowNull` off, or a **Date/Time** widget with `allow_null` off, writes `not_null` as `enforced`. Both keys default to true, so an untouched widget writes nothing.
 
@@ -729,6 +739,14 @@ Written only as `true`: the form gives the field a text box of several lines, so
 
 Written by: QGIS project. Experimental. Example: `true`.
 
+### `quac:computed`
+
+Declares that the source works the field's value out for each feature and never stores it: `{ expression? }`. A reader shows the value and never writes it: it leaves the field out of what it saves, and offers no way to change it. `expression` is the QGIS expression that works the value out, as the source wrote it; a producer checks none of it. A reader that has the layer's data from a source that already gives the value, as QGIS Server's WMS and WFS do, shows that; one that reads the stored data works the expression out for each feature as QGIS does, and shows no value where it cannot read the expression. `expression` is left off where the catalogue does not carry it: a catalogue that leaves out a field a server hides leaves out an expression that uses one, and keeps the column. The column's `title`, `description` and `type` are read as for any column, and `quac:editable` is written as `false` beside it, so that a reader that does not know `quac:computed` does not offer to change the field.
+
+From a QGIS vector layer's **virtual fields**, made in the Field Calculator with **Create virtual field** ticked. QGIS saves each as a `<field>` under the layer's `<expressionfields>`, with `name`, `expression`, `type`, a Qt type number such as 6 for a decimal number, and `typeName` (`QgsExpressionFieldBuffer::writeXml`, `src/core/qgsexpressionfieldbuffer.cpp`, `qgis/QGIS@ff89049`, read 2026-12-04), and lists it among the layer's fields with its alias and widget as it lists a stored field. The QGIS project producer writes the column's `type` from that number, since the layer's data holds no values for the field. A virtual field with a blank expression is left out of `quac:computed` and written as any column.
+
+Written by: QGIS project. Experimental. Example: `{ "expression": "(\"us_level\" - \"ds_level\") / $length" }`.
+
 ### `quac:values`
 
 The values the field takes, in the source's order: a list of `{ value, label }`, where `value` is what the field stores, a string or a number, and `label` the text a form shows for it. A `value` of `""` is QGIS's blank choice, which QGIS saves as the code `{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}` (`QgsValueMapFieldFormatter::NULL_VALUE`, `src/core/fieldformatter/qgsvaluemapfieldformatter.cpp`).
@@ -793,8 +811,8 @@ The field's rules the catalogue leaves out, in the order the source was read, so
 | `rule` | Left out | `text` |
 |---|---|---|
 | `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation, Relation Reference or Attachment widget it read but could not carry | the widget's type, such as `RelationReference` |
-| `default` | a default value expression the producer cannot read, or one that names a field a QGIS Server catalogue hides | the expression |
-| `constraint` | a constraint expression the producer cannot read, or one that names a field a QGIS Server catalogue hides; `strength` is `enforced` or `warn`, as in `quac:constraints` | the expression |
+| `default` | a default value expression the producer cannot read, one that reads another layer by a key where the producer was not asked to keep those, or one that names a field a QGIS Server catalogue hides | the expression |
+| `constraint` | a constraint expression the producer cannot read, one that reads another layer by a key where the producer was not asked to keep those, or one that names a field a QGIS Server catalogue hides; `strength` is `enforced` or `warn`, as in `quac:constraints` | the expression |
 | `value_relation` | a Value Relation whose lookup layer has no Collection in the catalogue | none: the lookup can be a layer the source keeps out of what it publishes |
 
 `text` is written as the source wrote it, and left off where there is none or where it names a field a QGIS Server catalogue hides. A rule listed here is not also written in its own field: the column has no `quac:default`, constraint expression or `quac:value_relation` for it. A reader that checks new features from the catalogue alone treats an enforced `constraint`, a `value_relation` or a `widget` as a rule it cannot check, and so does `validateNewFeature`. A `warn` constraint refuses nothing, and a `default` changes what a field is filled with, not what it accepts.

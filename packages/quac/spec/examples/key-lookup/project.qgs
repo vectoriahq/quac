@@ -1,0 +1,51 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Key lookup" version="3.44.8-Solothurn">
+  <title>Key lookup</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="pipes_1" name="Pipes" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="pits_1" name="Pits" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Line" wkbType="LineString">
+      <id>pipes_1</id>
+      <datasource>./pipes_1.geojson</datasource>
+      <layername>Pipes</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="up_pit_no"/>
+        <field configurationFlags="NoFlag" name="us_level"/>
+      </fieldConfiguration>
+      <constraints>
+        <constraint field="us_level" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="1"/>
+      </constraints>
+      <constraintExpressions>
+        <constraint field="us_level" exp="&quot;us_level&quot; &gt;= attribute(get_feature('Pits', 'pit_no', &quot;up_pit_no&quot;), 'floor_level')" desc="Not below the floor of the upstream pit"/>
+      </constraintExpressions>
+    </maplayer>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>pits_1</id>
+      <datasource>./pits_1.geojson</datasource>
+      <layername>Pits</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="pit_no"/>
+        <field configurationFlags="NoFlag" name="floor_level"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

@@ -68,7 +68,7 @@ class FirstTierMatchesTheJavaScript(unittest.TestCase):
             with self.subTest(example=name):
                 manifest = json.loads((EXAMPLES / name / 'example.json').read_text(encoding='utf-8'))
                 path = EXAMPLES / name / manifest['input']
-                project = parse_qgs_xml(read_project_xml(path.name, path.read_bytes()))
+                project = parse_qgs_xml(read_project_xml(path.name, path.read_bytes()), key_lookups=manifest.get('keyLookups', False))
                 catalogue = generate_server_stac_catalogue(project, manifest.get('endpoint', SERVER_ADDRESS), field_types=manifest.get('fieldTypes'))
                 self.assertEqual(essentials(catalogue), essentials(saved))
 

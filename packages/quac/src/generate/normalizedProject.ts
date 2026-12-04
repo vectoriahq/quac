@@ -6,8 +6,8 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { CollectionAction, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -81,6 +81,16 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
  * between `[%` and `%]`, which a reader fills in for a feature.
  */
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+
+/**
+ * The key a Collection takes for the layer's Open URL actions: a list of
+ * `{ name, address }`, each address text holding QGIS expressions between
+ * `[%` and `%]`.
+ */
+export const QUAC_ACTIONS_FIELD = 'quac:actions'
+
+/** The key a `table:columns` entry takes where the source works the column's value out and never stores it. */
+export const QUAC_COMPUTED_FIELD = 'quac:computed'
 
 /**
  * The key a Collection takes for the QGIS expression whose value names each
@@ -284,6 +294,8 @@ export interface NormalizedLayer {
   addedMessage?: string | null
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
+  /** Emitted as `quac:actions` where the source has an Open URL action. */
+  actions?: LayerAction[]
   /** Emitted as `quac:locks` where it locks an edit. */
   locks?: LayerLocks
   /** Emitted as `quac:filters` where the source sets one up. */
@@ -526,6 +538,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
+  if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(({ name, address }) => ({ name, address }))
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
 
   // Source-declaring vendor fields (`quac:wfs_*`), copied verbatim so a consumer reads the source structurally rather than by
@@ -1007,6 +1020,44 @@ export function readCollectionAddedMessage(collection: StacCollection | null | u
 export function readCollectionMapTip(collection: StacCollection | null | undefined): string | null {
   const template = collection?.[QUAC_MAP_TIP_FIELD]
   return typeof template === 'string' && template.trim() !== '' ? template : null
+}
+
+/**
+ * A Collection's Open URL actions (`quac:actions`), in its order: each one's
+ * name and its address as the source wrote it, text holding QGIS expressions
+ * between `[%` and `%]`. An application fills the address in for a feature as
+ * it fills a map tip, and decides which results it opens, such as only an
+ * `http` or `https` address. An entry without both as non-blank text is left
+ * out.
+ */
+export function readCollectionActions(collection: StacCollection | null | undefined): CollectionAction[] {
+  const actions = collection?.[QUAC_ACTIONS_FIELD]
+  if (!Array.isArray(actions)) return []
+  return actions.flatMap((action: { name?: unknown, address?: unknown } | null) => {
+    const name = action?.name
+    const address = action?.address
+    return typeof name === 'string' && name.trim() !== '' && typeof address === 'string' && address.trim() !== '' ? [{ name, address }] : []
+  })
+}
+
+/**
+ * A Collection's computed columns (`quac:computed`), by column name: the
+ * fields the source works out for each feature and never stores, which an
+ * application shows and never writes. `expression` is the QGIS expression
+ * that works the value out, as the source wrote it, or null where the
+ * catalogue does not carry it.
+ */
+export function readCollectionComputedFields(collection: StacCollection | null | undefined): Record<string, { expression: string | null }> {
+  const fields = nameRecord<{ expression: string | null }>()
+  const columns = collection?.['table:columns']
+  if (!Array.isArray(columns)) return fields
+  for (const column of columns as Array<TableColumn | null>) {
+    const computed = column?.[QUAC_COMPUTED_FIELD]
+    if (typeof column?.name !== 'string' || !computed || typeof computed !== 'object' || Array.isArray(computed)) continue
+    const expression = (computed as { expression?: unknown }).expression
+    fields[column.name] = { expression: typeof expression === 'string' && expression.trim() !== '' ? expression : null }
+  }
+  return fields
 }
 
 const LOCKED_EDITS: readonly LockedEdit[] = ['add', 'attributes', 'geometry', 'delete']
