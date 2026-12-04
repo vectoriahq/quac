@@ -13,8 +13,9 @@ The [Publish to npm](.github/workflows/npm-publish.yml) workflow then checks the
 
 To try a change before it is released, publish a test version from its pull request's branch:
 
-1. On the branch, set the version to a test version, such as `0.2.0-next.1`.
-2. Publish a GitHub release from that branch, tagged `@vectoriahq/quac@0.2.0-next.1`, with **Set as a pre-release** picked.
+1. Choose the version. A test version is published from its branch, so versions can be published in a different order from the one their pull requests merge in, and an open pull request may already hold the next number. Look at the version on `main` and in `packages/quac/package.json` on each open pull request. Where one of them already holds the next number, as a release or a test version, take the number after it: if `main` or an open pull request holds `0.7.0-next.1`, set `0.8.0-next.1`. Never publish a second test version of a number another branch owns, such as `0.7.0-next.2`.
+2. On the branch, set the version to that test version, such as `0.2.0-next.1`.
+3. Publish a GitHub release from that branch, tagged `@vectoriahq/quac@0.2.0-next.1`, with **Set as a pre-release** picked.
 
 npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac` still installs the last full release, and `npm install @vectoriahq/quac@0.2.0-next.1` installs the test version. Before the pull request merges, set the version to the release it will become.
 
