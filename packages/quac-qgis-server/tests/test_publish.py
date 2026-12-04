@@ -1903,6 +1903,22 @@ class KeyLookups(unittest.TestCase):
             self.assertIn('The default value of field ds_level of Pipes was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
             self.assertIn('field rules that use a field QGIS Server excludes, which a copy leaves out, were left out too: Pipes (the constraint of field us_level), Pipes (the default value of field ds_level).', publish.message(publication)[1])
 
+    def test_leaves_out_a_kept_rule_written_in_upper_case_reading_a_field_the_copy_leaves_out(self) -> None:
+        # QGIS takes a function's name in any case.
+        for call in ('ATTRIBUTE(GET_FEATURE', 'Attribute(Get_Feature'):
+            default, constraint = (rule.replace('attribute(get_feature', call) for rule in (KEY_DEFAULT, KEY_CONSTRAINT))
+            publication = copy_plan(pipes_project(pits_layer=pits(hidden=('floor_level',)), pipes_layer=pipes(default=default, constraint=constraint)), copies=every_copy('pipes_6', 'pits_5'))
+            columns = pipe_columns(publication)
+            self.assertNotIn('quac:default', columns['ds_level'], default)
+            self.assertNotIn('quac:constraints', columns['us_level'], constraint)
+            self.assertEqual(len(publication.dropped_for_hidden_fields), 2, default)
+
+    def test_still_leaves_out_a_kept_rule_in_upper_case_naming_a_layer_left_out(self) -> None:
+        default = KEY_DEFAULT.replace('attribute(get_feature', 'ATTRIBUTE(GET_FEATURE')
+        publication = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson'), pipes_layer=pipes(default=default)))
+        self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'])
+        self.assertIn(publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'), publication.dropped_settings)
+
     def test_keeps_a_rule_reading_an_excluded_field_where_the_data_is_linked(self) -> None:
         # Linking writes no copy, so the layer's data keeps every field.
         publication = plan(pipes_project(pits_layer=pits(hidden=('floor_level',))))

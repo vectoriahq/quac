@@ -943,7 +943,8 @@ def _reads_hidden_key_field(expression: Any, copied_hidden: dict[str, set[str]],
     whose key field or field read is one the layer's copy leaves out, as a
     field QGIS Server excludes, so the lookup would find nothing in the export.
     """
-    if not isinstance(expression, str) or 'get_feature' not in expression:
+    # QGIS takes a function's name in any case, as `read_qgis_expression` does.
+    if not isinstance(expression, str) or 'get_feature' not in expression.lower():
         return False
     node = read_qgis_expression(
         expression, current_value=True, represent_value=True, geometry=True, aggregates=True, lookups=True,
