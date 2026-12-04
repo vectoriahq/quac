@@ -1,7 +1,8 @@
 name: CI
 
-# The JavaScript package's tests, types and build, and the QGIS Server plugin's
-# Python tests, which need no QGIS Server.
+# The JavaScript package's tests, types and build, the QGIS Server plugin's
+# Python tests, which need no QGIS Server, and a check that the JavaScript
+# package's version is not a test version.
 
 on:
   push:
@@ -47,3 +48,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tests
         run: npm run test:server
+
+  # A test version, such as 0.2.0-next.1, is published from a pull request's
+  # branch, as RELEASING.md says, and fails this check until the branch sets
+  # the version to the release it will become. The Publish to npm workflow
+  # does not depend on it.
+  version:
+    name: Release version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check the package's version is not a test version
+        run: |
+          failed=false
+          check() {
+            case "$2" in
+              *-*)
+                echo "::error file=$1::$1 gives @vectoriahq/quac the test version $2. Before this pull request merges, set the version in packages/quac/package.json to the release it will become, such as ${2%%-*}, and run npm install so package-lock.json gives the same version."
+                failed=true
+                ;;
+            esac
+          }
+          check packages/quac/package.json "$(node -p "require('./packages/quac/package.json').version")"
+          check package-lock.json "$(node -p "require('./package-lock.json').packages['packages/quac'].version")"
+          [ "$failed" = false ]

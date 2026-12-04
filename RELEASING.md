@@ -16,7 +16,7 @@ To try a change before it is released, publish a test version from its pull requ
 1. On the branch, set the version to a test version, such as `0.2.0-next.1`.
 2. Publish a GitHub release from that branch, tagged `@vectoriahq/quac@0.2.0-next.1`, with **Set as a pre-release** picked.
 
-npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac` still installs the last full release, and `npm install @vectoriahq/quac@0.2.0-next.1` installs the test version. Before the pull request merges, set the version to the release it will become.
+npm lists a test version under its `next` tag, so `npm install @vectoriahq/quac` still installs the last full release, and `npm install @vectoriahq/quac@0.2.0-next.1` installs the test version. Before the pull request merges, set the version to the release it will become, and run `npm install` so `package-lock.json` gives the same version. Until then, the pull request's **Release version** check fails: it is the reminder to set the release's version, not a fault in the change.
 
 ## The QGIS plugin
 
