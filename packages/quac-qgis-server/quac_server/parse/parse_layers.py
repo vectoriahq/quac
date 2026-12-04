@@ -137,7 +137,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         map_tip=_parse_map_tip(maplayer),
         field_icons=_parse_field_icons(maplayer),
         field_controls=_parse_field_controls(maplayer),
-        field_not_applicable=_parse_field_not_applicable(maplayer),
+        field_no_data=_parse_field_no_data(maplayer),
         form_layout=parse_form_layout(maplayer),
         scale_range=_parse_scale_range(maplayer),
         locks=parse_qfield_sync_locks(maplayer),
@@ -983,17 +983,17 @@ def _parse_field_controls(maplayer: Element) -> dict[str, str]:
     return controls
 
 
-# The start of the name of a layer variable that names the stored value meaning a field does not apply: `quac_not_applicable_height`.
-_FIELD_NOT_APPLICABLE_VARIABLE_PREFIX = 'quac_not_applicable_'
+# The start of the name of a layer variable that names the stored value meaning a field holds no value: `quac_no_data_height`.
+_FIELD_NO_DATA_VARIABLE_PREFIX = 'quac_no_data_'
 
 
-def _parse_field_not_applicable(maplayer: Element) -> dict[str, str]:
+def _parse_field_no_data(maplayer: Element) -> dict[str, str]:
     """
-    The value each field's `quac_not_applicable_<field>` variable names, as
+    The value each field's `quac_no_data_<field>` variable names, as
     text without its surrounding spaces. A blank one is left out.
     """
     values: dict[str, str] = {}
-    for field, value in _read_field_variables(maplayer, _FIELD_NOT_APPLICABLE_VARIABLE_PREFIX):
+    for field, value in _read_field_variables(maplayer, _FIELD_NO_DATA_VARIABLE_PREFIX):
         text = js_trim(value)
         if text:
             values[field] = text

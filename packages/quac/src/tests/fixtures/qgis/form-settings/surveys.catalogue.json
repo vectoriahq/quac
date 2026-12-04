@@ -331,7 +331,7 @@
             "step": 1,
             "style": "slider"
           },
-          "quac:not_applicable": "-9999"
+          "quac:no_data": "-9999"
         },
         {
           "name": "checked_by",

@@ -37,8 +37,8 @@
           <Option name="variableNames" type="StringList">
             <Option type="QString" value="quac_control_kind"/>
             <Option type="QString" value="quac_control_healthy"/>
-            <Option type="QString" value="quac_not_applicable_height"/>
-            <Option type="QString" value="quac_not_applicable_remarks"/>
+            <Option type="QString" value="quac_no_data_height"/>
+            <Option type="QString" value="quac_no_data_remarks"/>
           </Option>
           <Option name="variableValues" type="StringList">
             <Option type="QString" value=" Dropdown "/>

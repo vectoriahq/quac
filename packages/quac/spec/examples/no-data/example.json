@@ -1,6 +1,6 @@
 {
   "fields": [
-    "quac:not_applicable"
+    "quac:no_data"
   ],
   "source": "qgis-project",
   "input": "project.qgs"

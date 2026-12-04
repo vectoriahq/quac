@@ -1409,9 +1409,9 @@
       }
     ]
   },
-  "not-applicable": {
+  "no-data": {
     "type": "Catalog",
-    "id": "not-applicable",
+    "id": "no-data",
     "collections": [
       {
         "type": "Collection",
@@ -1435,7 +1435,7 @@
         "table:columns": [
           {
             "name": "height",
-            "quac:not_applicable": "-9999"
+            "quac:no_data": "-9999"
           }
         ]
       }
