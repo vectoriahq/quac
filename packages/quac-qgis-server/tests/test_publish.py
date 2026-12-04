@@ -1152,6 +1152,29 @@ class AnExportsLayout(unittest.TestCase):
         self.assertEqual(dict(self.publication.files)['Parks.stac/recreation/parks_1/styles/parks_1.qml'], QML)
         self.assertEqual(sorted(name for name, _data in self.publication.files if name.endswith('.qml')), sorted(f'{folder}/styles/{layer_id}.qml' for layer_id, folder in PARKS_FOLDERS.items()))
 
+    def test_gives_each_style_asset_the_size_and_checksum_of_the_file_written(self) -> None:
+        written = dict(self.publication.files)
+        for layer_id in PARKS_FOLDERS:
+            name, document = collection(self.publication, layer_id)
+            style = document['assets']['default']
+            data = written[resolve(name, style['href'])]
+            self.assertEqual((style['file:size'], style['file:checksum']), (len(data), '1220' + hashlib.sha256(data).hexdigest()), layer_id)
+            self.assertEqual(style['roles'], ['style', 'default'])
+            self.assertIn('https://stac-extensions.github.io/file/v2.1.0/schema.json', document['stac_extensions'])
+
+    def test_keeps_a_style_file_that_says_the_same_and_writes_the_same_documents(self) -> None:
+        # QGIS orders a style's attributes differently from one process to the next.
+        first = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={'parks_1': publish.LayerStyle('default', b'<qgis a="1" b="2"/>')})
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={'parks_1': publish.LayerStyle('default', b'<qgis b="2" a="1"/>')}, existing=dict(first.files))
+        self.assertEqual(again.files, first.files)
+        self.assertEqual(dict(again.files)['Parks.stac/recreation/parks_1/styles/parks_1.qml'], b'<qgis a="1" b="2"/>')
+
+    def test_a_changed_style_gives_the_checksum_of_the_new_file(self) -> None:
+        first = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={'parks_1': publish.LayerStyle('default', b'<qgis a="1"/>')})
+        again = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={'parks_1': publish.LayerStyle('default', b'<qgis a="2"/>')}, existing=dict(first.files))
+        self.assertEqual(dict(again.files)['Parks.stac/recreation/parks_1/styles/parks_1.qml'], b'<qgis a="2"/>')
+        self.assertEqual(collection(again, 'parks_1')[1]['assets']['default']['file:checksum'], '1220' + hashlib.sha256(b'<qgis a="2"/>').hexdigest())
+
     def test_links_the_project_file_from_the_folder_it_is_in(self) -> None:
         publication = publish.plan_publication('Parks.qgz', qgz(parks_project()), {}, {}, PROJECT_FOLDER, PROJECT_FOLDER, {}, {}.get, posixpath, copies=every_copy(*PARKS_LAYERS))
         name, parks = collection(publication, 'parks_1')

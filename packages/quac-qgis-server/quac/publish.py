@@ -40,9 +40,12 @@ is written as separate documents (`split_catalogue`), in one of two layouts
   `stac_extensions` (PORTO-CORE-006).
 
 Each style asset carries the `quac:categorised_field` that style has in the
-project file. A Collection made from QGIS's per-shape layers over one file has
-each layer's current style, as `<stem>.<shape>.qml`, each asset carrying its
-layer's shape as `quac:geometry_filter`. The logo files are the ones the
+project file, and in an export the size and checksum of the file written
+(`file_fields`), which is the style file already in the chosen folder where
+it says the same (`same_style_document`). A Collection made from QGIS's
+per-shape layers over one file has each layer's current style, as
+`<stem>.<shape>.qml`, each asset carrying its layer's shape as
+`quac:geometry_filter`. The logo files are the ones the
 project's `quac_logo` and `quac_logo_dark` variables name, copied as
 `logo.<extension>` and `logo-dark.<extension>`, which the top-level Catalog's
 `icon` links point at. The layers left out, as the rules below say, are listed
@@ -111,6 +114,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
+from .file_fields import FILE_CHECKSUM_FIELD, declare_file_extension, file_fields
 from .portolan import PORTOLAN_SCHEMA_URL, declares_portolan, is_mirror, source_page, source_page_link, with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, _geojson_geometry_types, build_stac_extent
 from .quac_server.js_compat import url_search_params
@@ -145,9 +149,6 @@ FORMATS_KEY = 'catalogue/formats'
 
 # The root Catalog's file name in an export's folder, which Portolan names (PORTO-CORE-001).
 EXPORT_ROOT_FILE_NAME = 'catalog.json'
-
-# The File extension's checksum of a file, as a multihash in hex.
-FILE_CHECKSUM_FIELD = 'file:checksum'
 
 # The key the top-level Catalog lists the layers left out under, each with its id, title and reason.
 QUAC_LEFT_OUT_FIELD = 'quac:left_out'
@@ -702,8 +703,13 @@ def plan_publication(
             categorised_field = _categorised_field(layers_by_id.get(layer_id), style.name)
             if categorised_field:
                 asset[QUAC_CATEGORISED_FIELD] = categorised_field
+            qml = style.qml
+            if publication.exported:
+                qml = _style_to_write(style_path, qml, read_existing)
+                asset.update(file_fields(qml))
+                declare_file_extension(document)
             assets[style_asset_key(assets, f'{name} ({shape})' if shape else name)] = asset
-            style_files.append((style_path, style.qml))
+            style_files.append((style_path, qml))
 
     documentation_files = place_documentation(documents, layers_by_id, lambda collection_id, file_name: copy_crs(layers_by_id.get(collection_id), file_name)) if publication.exported else []
     pmtiles = any(copy.path.lower().endswith('.pmtiles') for layer_copies in (copies or {}).values() for copy in layer_copies)
@@ -1400,6 +1406,19 @@ def _unclaimed(name: str, suffix: str, taken: set[str]) -> str:
         count += 1
     taken.add(candidate.lower())
     return candidate
+
+
+def _style_to_write(style_path: str, qml: bytes, read_existing: Callable[[str], Optional[bytes]]) -> bytes:
+    """
+    The bytes an export writes for a style: the file already at
+    `style_path` in the chosen folder where it says the same as `qml`
+    (`same_style_document`), which is then left as it is, and otherwise
+    `qml`. The style asset's size and checksum are of these bytes, so they
+    describe the file in the folder, and an export of an unchanged style
+    gives the same checksum.
+    """
+    earlier = read_existing(style_path)
+    return earlier if earlier is not None and same_style_document(earlier, qml) else qml
 
 
 def same_style_document(earlier: bytes, style: bytes) -> bool:

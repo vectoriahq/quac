@@ -30,22 +30,20 @@ This module has no QGIS module, so its tests run anywhere.
 
 from __future__ import annotations
 
-import hashlib
 import posixpath
 import re
 from typing import Any, Callable, Optional
 from urllib.parse import unquote
 
+from .file_fields import declare_file_extension, file_fields
 from .quac_server.model.qgs_project import LayerEntry
-from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD, TABLE_ROW_COUNT_FIELD
+from .quac_server.model.stac_size_and_count import TABLE_ROW_COUNT_FIELD
 
 README_FILE_NAME = 'README.md'
 AGENTS_FILE_NAME = 'AGENTS.md'
 MARKDOWN_MEDIA_TYPE = 'text/markdown'
 README_REL = 'describedby'
 AGENTS_REL = 'agents'
-
-_FILE_CHECKSUM_FIELD = 'file:checksum'
 
 # The roles of a copy's asset, as `publish._place_copy` gives them.
 _COPY_ROLES = ('data', 'visual', 'table')
@@ -95,13 +93,10 @@ def place_documentation(documents: list[dict[str, Any]], layers: dict[str, Layer
                 'href': f'./{name}',
                 'type': MARKDOWN_MEDIA_TYPE,
                 'title': title,
-                FILE_SIZE_FIELD: len(data),
-                _FILE_CHECKSUM_FIELD: '1220' + hashlib.sha256(data).hexdigest(),
+                **file_fields(data),
             }]
             files.append((f'{folder}/{name}', data))
-        extensions = document.setdefault('stac_extensions', [])
-        if FILE_EXTENSION not in extensions:
-            extensions.append(FILE_EXTENSION)
+        declare_file_extension(document)
     return files
 
 

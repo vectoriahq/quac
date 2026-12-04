@@ -42,7 +42,6 @@ the planning is tested without QGIS (`tests/test_upload.py`).
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -52,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterator, Optional, Protocol, Union
 from urllib.parse import urlsplit
 
+from .file_fields import file_checksum
 from .publish import EXPORT_ROOT_FILE_NAME, SETTINGS_SCOPE
 
 # Where the project keeps the upload's settings (`QgsProject.writeEntry`).
@@ -213,15 +213,6 @@ def earlier_record_name(root_file_name: str) -> Optional[str]:
     return record_name(f'{folder}.json') if folder else None
 
 
-def checksum(path: str) -> str:
-    """A file's SHA-256 as a multihash in hex, as the catalogue's `file:checksum` gives it."""
-    digest = hashlib.sha256()
-    with open(path, 'rb') as handle:
-        for block in iter(lambda: handle.read(1 << 20), b''):
-            digest.update(block)
-    return f'1220{digest.hexdigest()}'
-
-
 def export_files(folder: str, children_folder: str) -> list[str]:
     """The export's files by their paths relative to `folder`, joined by `/`: every file under the children's folder, which holds the root document, leaving out a name that starts with a dot."""
     found: list[str] = []
@@ -329,7 +320,7 @@ def upload_export(
     module's description says, and writes the record. Raises `UploadFailed`
     for the first file the store refuses, once the record holds what was done.
     """
-    files = {path: checksum(os.path.join(folder, *path.split('/'))) for path in export_files(folder, children_folder)}
+    files = {path: file_checksum(os.path.join(folder, *path.split('/'))) for path in export_files(folder, children_folder)}
     if root_file_name not in files:
         raise UploadFailed(f'{NOT_UPLOADED} to {target.where()}, because the folder holds no {root_file_name}. Export the catalogue again.')
     record = read_record(folder, record_name(root_file_name))
