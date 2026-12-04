@@ -679,6 +679,17 @@
             "minLength": 1
           }
         },
+        "quac:form_section_collapsed": {
+          "description": "Which of quac:form_section's group boxes start closed when the form opens, one entry per title, in its order. Written from a Drag and Drop Designer form, only where a group box around the field is ticked Collapsed.",
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "const": true
+          },
+          "items": {
+            "type": "boolean"
+          }
+        },
         "quac:in_form": {
           "description": "The source's form layout does not place the field, so its form leaves the field out. Written from a Drag and Drop Designer form that does not list it.",
           "const": false
@@ -725,6 +736,10 @@
         },
         "quac:label_on_top": {
           "description": "The form puts the field's name above its value, across the form's width. Written from QGIS's Label on top in the Attributes Form.",
+          "const": true
+        },
+        "quac:multiline": {
+          "description": "The form gives the field a text box of several lines. Written from a QGIS Text Edit widget's Multiline.",
           "const": true
         },
         "quac:qgis_server_hidden": {
