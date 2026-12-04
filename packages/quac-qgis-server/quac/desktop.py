@@ -778,6 +778,9 @@ PMTILES_UNAVAILABLE = "This version of QGIS can't write PMTiles."
 PMTILES_PURPOSE = 'Map tiles for viewing the layer on a web map.'
 CSV_PURPOSE = 'A table for spreadsheets. Point layers get X and Y columns.'
 KEY_LOOKUPS_LABEL = 'Keep rules that read another layer by a key'
+# The plugin page's section that explains these rules, after its homepage (`site/qgis/index.html`).
+KEY_LOOKUPS_ANCHOR = '#rules-that-read-another-layer'
+KEY_LOOKUPS_LINK = 'About these rules'
 KEY_LOOKUPS_PURPOSE = 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.'
 PORTOLAN_ADDRESS = 'https://portolan-sdi.org/'
 ENDPOINT_PURPOSE = 'For an S3-compatible store, such as Cloudflare R2 or MinIO, its address, such as https://storage.example.test. Empty for Amazon S3.'
@@ -1147,6 +1150,18 @@ class SettingsPage(QgsOptionsPageWidget):
         self.key_lookups = QCheckBox(KEY_LOOKUPS_LABEL)
         self.key_lookups.setToolTip(KEY_LOOKUPS_PURPOSE)
         self.key_lookups.setChecked(read_key_lookups(project))
+        # A link to the plugin page's section on these rules, beside the tick box rather than in its text, so a click on it
+        # opens the browser and leaves the box as it is; none where the plugin's metadata gives no homepage.
+        homepage = plugin_metadata().get('homepage')
+        self.key_lookups_link = self._label(f'<a href="{escape(homepage + KEY_LOOKUPS_ANCHOR)}">{KEY_LOOKUPS_LINK}</a>', small=True) if homepage else None
+        self.key_lookups_row = QWidget()
+        key_lookups_layout = QHBoxLayout(self.key_lookups_row)
+        key_lookups_layout.setContentsMargins(0, 0, 0, 0)
+        key_lookups_layout.setSpacing(8)
+        key_lookups_layout.addWidget(self.key_lookups)
+        if self.key_lookups_link is not None:
+            key_lookups_layout.addWidget(self.key_lookups_link)
+        key_lookups_layout.addStretch(1)
 
         # What the project's metadata lacks for people reusing the data (`portolan_gaps`), closed until opened.
         self.suggestions_box = self._collapsible(suggestions_title(0))
@@ -1233,7 +1248,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(self.where_box)
         layout.addWidget(self.upload)
         layout.addWidget(self.author_row)
-        layout.addWidget(self.key_lookups)
+        layout.addWidget(self.key_lookups_row)
         layout.addWidget(self.suggestions_box)
         layout.addStretch(1)
         layout.addWidget(rule)

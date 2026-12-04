@@ -812,6 +812,10 @@ def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) 
 
     from qgis.core import QgsDefaultValue, QgsFieldConstraints
 
+    from qgis.PyQt.QtCore import QObject, Qt, QUrl, pyqtSlot
+    from qgis.PyQt.QtGui import QDesktopServices
+    from qgis.PyQt.QtTest import QTest
+
     from quac.publish import keeps_key_lookups
 
     publish = home / 'publish'
@@ -848,7 +852,29 @@ def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) 
     print('      tick box:', box.text(), '|', box.toolTip())
     check(not box.isChecked() and box.isEnabled() and box.text() == 'Keep rules that read another layer by a key', f'the tick box is off by default and carries its label alone: {box.text()}')
     check(box.toolTip() == 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.', f'and its tooltip says what ticking it does: {box.toolTip()}')
-    check(box.parent() is page.author_row.parent() and not isinstance(box.parent(), QGroupBox), 'the tick box is in a row of its own, in no box')
+    check(box.parent() is page.key_lookups_row and page.key_lookups_row.parent() is page.author_row.parent() and not isinstance(page.key_lookups_row, QGroupBox), 'the tick box is in a row of its own, in no box')
+    link = page.key_lookups_link
+    href = link.text().split('href="', 1)[-1].split('"', 1)[0] if link is not None else ''
+    print('      link:', link.text() if link is not None else None)
+    anchor = '#rules-that-read-another-layer'
+    check(link is not None and link.parent() is page.key_lookups_row and '>About these rules</a>' in link.text() and href == read_metadata()['homepage'] + anchor, f"beside the tick box, About these rules opens the plugin page's section: {href}")
+    site_page = (Path(__file__).resolve().parents[4] / 'site' / 'qgis' / 'index.html').read_text(encoding='utf-8')
+    check(f'id="{anchor[1:]}"' in site_page, f'and site/qgis/index.html holds an element with the id {anchor[1:]}')
+    caught: list[str] = []
+
+    class Catcher(QObject):
+        @pyqtSlot(QUrl)
+        def catch(self, url: Any) -> None:
+            caught.append(url.toString())
+
+    catcher = Catcher()
+    QDesktopServices.setUrlHandler('https', catcher, 'catch')
+    try:
+        QTest.mouseClick(link, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, link.rect().center())
+        QgsApplication.processEvents()
+    finally:
+        QDesktopServices.unsetUrlHandler('https')
+    check(caught == [href] and not box.isChecked(), f'a click on the link opens it in the browser and leaves the tick box as it is: {caught}')
     if screenshot:
         box.setChecked(True)
         show_whole(page)
