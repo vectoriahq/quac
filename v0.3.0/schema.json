@@ -128,6 +128,13 @@
             "additionalProperties": false
           }
         },
+        "quac:variables": {
+          "description": "On the top-level Catalog: the source's variables whose names start with quac_, other than quac_logo and quac_logo_dark, each value as text by the variable's name. Written from a QGIS project's variables (Project Properties, Variables).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^quac_", "not": { "enum": ["quac_logo", "quac_logo_dark"] } },
+          "additionalProperties": { "type": "string" }
+        },
         "quac:visibility_checked": {
           "description": "On a group: whether the group opens switched on. In a catalogue of basemaps, true marks the basemap that is shown first, and false keeps a group hidden.",
           "type": "boolean"
