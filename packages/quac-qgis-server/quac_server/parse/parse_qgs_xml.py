@@ -20,7 +20,7 @@ from .parse_print_layouts import parse_print_layouts
 from .parse_project_variables import parse_project_variables
 from .parse_qfield_sync import parse_initial_active_layer_id, parse_wfs_transaction_layers
 from .parse_relations import parse_project_relations
-from .parse_wms_publishing import parse_wms_crs_list, parse_wms_publishing
+from .parse_wms_publishing import parse_wms_crs_list, parse_wms_publishing, parse_wms_service_abstract
 from .xml_text import direct_child, direct_child_text, first_descendant, text_content
 
 
@@ -65,6 +65,7 @@ def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False) -> QgsProject:
         wfs_transaction_layers=parse_wfs_transaction_layers(qgis_root),
         wms_publishing=parse_wms_publishing(qgis_root),
         wms_crs_list=parse_wms_crs_list(qgis_root),
+        wms_service_abstract=parse_wms_service_abstract(qgis_root),
         mergin_filters=parse_mergin_filters(qgis_root),
         print_layouts=parse_print_layouts(qgis_root),
         brand_colour=parse_brand_colour(qgis_root),

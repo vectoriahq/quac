@@ -3,7 +3,7 @@
   "stac_version": "1.1.0",
   "id": "project-settings",
   "title": "Project settings",
-  "description": "STAC catalogue generated from QGIS project \"Project settings\".",
+  "description": "Street trees, their inspections and the city's parks, as the council serves them.",
   "providers": [
     {
       "name": "Example Council",
@@ -54,8 +54,8 @@
       "stac_version": "1.1.0",
       "id": "Trees",
       "title": "Trees",
-      "description": "Layer \"Trees\" from the QGIS project.",
-      "license": "CC-BY-4.0",
+      "description": "Every street tree the council looks after.",
+      "license": "other",
       "providers": [
         {
           "name": "Example Council",
@@ -106,7 +106,8 @@
         }
       ],
       "keywords": [
-        "street trees",
+        "trees",
+        "urban forest",
         "canopy"
       ],
       "quac:visibility_checked": true,
@@ -228,11 +229,6 @@
           "quac:wms_crs": "EPSG:3857"
         }
       ],
-      "keywords": [
-        "environment",
-        "planning",
-        "streets"
-      ],
       "quac:visibility_checked": true,
       "quac:editable": false,
       "quac:identifiable": true,
@@ -297,7 +293,7 @@
       "id": "Parcels",
       "title": "Parcels",
       "description": "Layer \"Parcels\" from the QGIS project.",
-      "license": "CC-BY-SA-4.0",
+      "license": "other",
       "providers": [
         {
           "name": "Example Council",
@@ -365,11 +361,6 @@
           "wms:transparent": true,
           "quac:wms_crs": "EPSG:3857"
         }
-      ],
-      "keywords": [
-        "environment",
-        "planning",
-        "streets"
       ],
       "quac:visibility_checked": true,
       "quac:editable": false,
@@ -470,10 +461,6 @@
           "quac:wms_crs": "EPSG:3857"
         }
       ],
-      "keywords": [
-        "parks"
-      ],
-      "quac:license_text": "Licensed to council staff only",
       "quac:visibility_checked": false,
       "quac:editable": false,
       "quac:identifiable": true,

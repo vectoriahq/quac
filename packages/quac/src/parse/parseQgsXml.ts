@@ -10,7 +10,7 @@ import { parseProjectVariables } from './parseProjectVariables.ts'
 import { parseInitialActiveLayerId, parseWfsTransactionLayers } from './parseQfieldSync.ts'
 import { parseProjectRelations } from './parseRelations.ts'
 import { crossLayerNotes } from './projectNotes.ts'
-import { parseWmsCrsList, parseWmsPublishing } from './parseWmsPublishing.ts'
+import { parseWmsCrsList, parseWmsPublishing, parseWmsServiceAbstract } from './parseWmsPublishing.ts'
 import { devLog } from '../util/devLog.ts'
 
 import type { ParseOptions } from './parseLayers.ts'
@@ -101,6 +101,7 @@ export function parseQgsXml(xmlText: string, options: ParseOptions = {}): QgsPro
     wfsTransactionLayers: parseWfsTransactionLayers(qgisRoot),
     wmsPublishing: parseWmsPublishing(qgisRoot),
     wmsCrsList: parseWmsCrsList(qgisRoot),
+    wmsServiceAbstract: parseWmsServiceAbstract(qgisRoot),
     merginFilters,
     notes,
     printLayouts: parsePrintLayouts(qgisRoot),

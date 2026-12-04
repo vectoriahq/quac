@@ -163,6 +163,8 @@ export {
   readCatalogueLeftOut,
   readCatalogueLogoLeftOut,
   QUAC_LOGO_LEFT_OUT_FIELD,
+  readCatalogueVariables,
+  QUAC_VARIABLES_FIELD,
   readCollectionDisplayField,
   readCollectionDisplayExpression,
   QUAC_DISPLAY_EXPRESSION_FIELD,
@@ -205,6 +207,7 @@ export { generateStacCatalogueFromWfsCapabilities } from './generate/wfsStacCata
 export type { WfsStacCatalogueOptions } from './generate/wfsStacCatalogue.ts'
 export { generateStacCatalogueFromFolder } from './generate/folderStacCatalogue.ts'
 export type { FolderCatalogueFile, FolderStacCatalogueOptions } from './generate/folderStacCatalogue.ts'
+export { isGeneratedDescription } from './generate/generatedDescriptions.ts'
 export { generateCollectionForDroppedFile, generateCollectionForLinkedFile } from './generate/fileLayerCollection.ts'
 export type { DroppedFileCollectionOptions, LinkedFileCollectionOptions } from './generate/fileLayerCollection.ts'
 export {

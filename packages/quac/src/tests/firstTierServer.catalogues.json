@@ -1351,7 +1351,6 @@
       {
         "type": "Collection",
         "id": "Trees",
-        "quac:license_text": "Free to reuse with credit.",
         "quac:visibility_checked": true,
         "quac:editable": false,
         "quac:identifiable": true,
@@ -1735,7 +1734,7 @@
   "project-author-abstract": {
     "type": "Catalog",
     "id": "street-trees",
-    "description": "The street trees the council looks after.",
+    "description": "STAC catalogue generated from QGIS project \"Street trees\".",
     "providers": [
       {
         "name": "Example Council",
@@ -2284,6 +2283,36 @@
         "quac:identifiable": true,
         "quac:opacity": 1,
         "quac:qgis_server_wms_name": "Species",
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
+  "variables": {
+    "type": "Catalog",
+    "id": "variables",
+    "quac:variables": {
+      "quac_site_name": "Riverside Park",
+      "quac_survey_season": "Spring 2026"
+    },
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
         "links": [
           {
             "rel": "wms",

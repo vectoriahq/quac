@@ -12,6 +12,7 @@
   "quac:brand_color": "#077a7d",
   "quac:left_out": [{ "id": "assets", "title": "Assets", "reason": "not_a_file" }],
   "quac:logo_left_out": [{ "variable": "quac_logo_dark", "reason": "not_an_image" }],
+  "quac:variables": { "quac_site_name": "Riverside Park" },
   "quac:wfs_endpoint": "https://example.com/wfs",
   "quac:wfs_version": "2.0.0",
   "quac:wfs_output_formats": ["application/gml+xml; version=3.2", "application/json"],

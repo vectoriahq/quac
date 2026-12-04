@@ -1,3 +1,4 @@
+import { wmsCatalogueDescription, wmsLayerDescription } from './generatedDescriptions.ts'
 import {
   slugify,
   generateStacFromNormalized,
@@ -90,9 +91,7 @@ function wmsProjectToNormalized(project: WmsProject, options: WmsStacCatalogueOp
   return {
     id: slugify(project.title || 'qgis-server-project') || 'qgis-server-project',
     title: project.title,
-    description: project.title
-      ? `STAC catalogue generated from QGIS Server WMS GetProjectSettings for "${project.title}".`
-      : 'STAC catalogue generated from a QGIS Server WMS GetProjectSettings response.',
+    description: wmsCatalogueDescription(project.title),
     bbox: project.bbox ? wmsBboxToNormalized(project.bbox) : null,
     nodes: walkWmsNodes(project.layerTree, {
       resolveWfsSource: buildWfsSourceResolver(project, options),
@@ -124,7 +123,7 @@ function walkWmsNodes(nodes: WmsLayerTreeNode[], context: WmsWalkContext): Norma
         kind: 'group',
         id: subId,
         title: node.title || node.name,
-        description: `Layer group "${node.title || node.name || subId}" from the QGIS Server project.`,
+        description: wmsLayerDescription('group', node.title || node.name || subId),
         ...(node.mutuallyExclusive ? { mutuallyExclusive: true } : {}),
         children: walkWmsNodes(node.children, context)
       })
@@ -142,7 +141,7 @@ function wmsLayerToNormalized(
     kind: 'layer',
     id: layer.name,
     title: layer.title || layer.name,
-    description: `Layer "${layer.title || layer.name}" from the QGIS Server project.`,
+    description: wmsLayerDescription('layer', layer.title || layer.name),
     bbox: layer.bbox ? wmsBboxToNormalized(layer.bbox) : null,
     geometryType: mapWkbGeometryType(layer.geometryType),
     wkbTypes: layer.geometryType ? [layer.geometryType] : [],
@@ -199,7 +198,7 @@ function wmsOnlyLayerToNormalized(layer: WmsLayer, wmsLinks: StacLink[]): Normal
     kind: 'layer',
     id: layer.name,
     title: layer.title || layer.name,
-    description: `Layer "${layer.title || layer.name}" from the QGIS Server project.`,
+    description: wmsLayerDescription('layer', layer.title || layer.name),
     bbox: layer.bbox ? wmsBboxToNormalized(layer.bbox) : null,
     geometryType: mapWkbGeometryType(layer.geometryType),
     wkbTypes: layer.geometryType ? [layer.geometryType] : [],

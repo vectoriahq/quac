@@ -46,3 +46,14 @@ def parse_wms_crs_list(qgis_root: Element) -> list[str]:
     if crs_list:
         return crs_list
     return [f'EPSG:{int(code)}' for code in property_list(properties, 'WMSEpsgList') if _EPSG_CODE.match(code)]
+
+
+def parse_wms_service_abstract(qgis_root: Element) -> Optional[str]:
+    """
+    The project's Abstract under Project Properties → QGIS Server → Service
+    capabilities, saved as `WMSServiceAbstract`, trimmed; None where it is
+    blank or absent. QGIS Server's GetCapabilities gives it whether or not
+    Service capabilities is ticked.
+    """
+    properties = direct_child(qgis_root, 'properties')
+    return property_text(properties, 'WMSServiceAbstract') if properties is not None else None

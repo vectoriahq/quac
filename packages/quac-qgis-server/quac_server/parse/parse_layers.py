@@ -107,6 +107,8 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         id=layer_id,
         name=name,
         short_name=direct_child_text(maplayer, 'shortname') or None,
+        server_abstract=_child_text(maplayer, 'abstract') or None,
+        server_keywords=_parse_server_keywords(maplayer),
         server_hidden_fields=_server_hidden_fields_of(maplayer),
         type=maplayer.get('type') or '',
         geometry_type=maplayer.get('geometry') or None,
@@ -284,6 +286,23 @@ def _child_text(parent: Element, tag: str) -> str:
     """The first child named `tag`'s text, trimmed as JavaScript trims, or empty where there is none."""
     child = direct_child(parent, tag)
     return js_trim(text_content(child)) if child is not None else ''
+
+
+def _parse_server_keywords(maplayer: Element) -> list[str]:
+    """
+    The layer's Keyword list under Layer Properties → QGIS Server,
+    `<maplayer><keywordList><value>`, as QGIS Server's GetCapabilities gives
+    it: each value split at commas, each keyword trimmed, a blank one left out
+    and a repeated one kept once.
+    """
+    keyword_list = direct_child(maplayer, 'keywordList')
+    keywords: dict[str, None] = {}
+    for value in keyword_list if keyword_list is not None else []:
+        for part in text_content(value).split(','):
+            keyword = js_trim(part)
+            if keyword:
+                keywords.setdefault(keyword, None)
+    return list(keywords)
 
 
 def _parse_attribution(maplayer: Element) -> Optional[LayerAttribution]:

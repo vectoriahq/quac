@@ -1,3 +1,4 @@
+import { SYNTHETIC_CATALOG_DESCRIPTION } from './generatedDescriptions.ts'
 import { listQuacExtension } from '../model/quacExtension.ts'
 import { STAC_VERSION } from '../model/Stac.ts'
 import { readDataAsset } from '../model/stacAssetRoles.ts'
@@ -100,7 +101,7 @@ function wrapAsCatalog(root: StacCollection): StacCatalog {
     stac_version: root.stac_version ?? STAC_VERSION,
     id: `${root.id}-catalog`,
     title: root.title,
-    description: 'Synthetic Catalog wrapping the Collection at the endpoint root.',
+    description: SYNTHETIC_CATALOG_DESCRIPTION,
     links: [],
     collections: [root]
   }

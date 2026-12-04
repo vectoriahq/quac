@@ -3,6 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { generateServerStacCatalogue, serverWmsEndpoint } from './serverStacCatalogue.ts'
+import { generateStacCatalogue } from './stacCatalogue.ts'
 import { QUAC_SCHEMA_URL } from '../model/quacExtension.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
@@ -248,6 +249,19 @@ describe('generateServerStacCatalogue', () => {
     expect(description('planted')).toBeUndefined()
   })
 
+  it("writes a field's comment and Label on top from the project, and nothing for a field hidden from WMS", () => {
+    const settings = '<customComments><customComment field="species" value="Common name"/><customComment field="planted" value="Year planted"/></customComments>'
+      + '<labelOnTop><field name="tree_id" labelOnTop="0"/><field name="species" labelOnTop="1"/><field name="planted" labelOnTop="1"/></labelOnTop>'
+    const xml = project({ edit: (text) => flag('planted', 'HideFromWms')(text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${settings}`)) })
+    const served = serve(xml)
+    const trees = byId(served).get('Street trees')!
+    const columns = trees['table:columns'] as TableColumn[]
+    expect(columns.find((column) => column.name === 'species')).toMatchObject({ description: 'Common name', 'quac:label_on_top': true })
+    expect(columns.find((column) => column.name === 'tree_id')!['quac:label_on_top']).toBeUndefined()
+    expect(columnNames(trees)).not.toContain('planted')
+    expect(JSON.stringify(served)).not.toContain('Year planted')
+  })
+
   it("writes each field's length, precision and filling by its data, and the layer's primary key, as QGIS gives them", () => {
     const fieldTypes = {
       [TREES_ID]: {
@@ -282,6 +296,52 @@ describe('generateServerStacCatalogue', () => {
     const served = JSON.parse(JSON.stringify(generateServerStacCatalogue(parsed, { serverAddress: SERVER, layerWgs84Extents: { [TREES_ID]: box } }))) as StacCatalog
     expect(byId(served).get('Street trees')!.extent.spatial.bbox).toEqual([[115.8, -32.0, 115.9, -31.9]])
     expect((served['extent'] as { spatial: { bbox: number[][] } }).spatial.bbox).toEqual([[115.8, -32.0, 115.9, -31.9]])
+  })
+
+  describe('describing layers', () => {
+    const METADATA_TAB = '<resourceMetadata><abstract>From the Metadata tab.</abstract><keywords vocabulary="Keywords"><keyword>metadata keyword</keyword></keywords><license>Free to reuse with credit.</license></resourceMetadata>'
+    const PROJECT_METADATA = '<projectMetadata><abstract>The project from its Metadata tab.</abstract><keywords vocabulary="Keywords"><keyword>project keyword</keyword></keywords></projectMetadata>'
+    const SERVER_SETTINGS = '<abstract> Every street tree the council looks after. </abstract><keywordList><value>trees, urban forest</value><value> canopy </value><value>trees</value></keywordList>'
+
+    /** The fixture with the Street trees layer's and the project's Metadata tabs filled in, and, where asked, their QGIS Server descriptions. */
+    function described(withServer: boolean): string {
+      return project({
+        edit: (xml) => xml
+          .replace('<layername>Street trees</layername>', `<layername>Street trees</layername>${METADATA_TAB}${withServer ? SERVER_SETTINGS : ''}`)
+          .replace('</qgis>', `${PROJECT_METADATA}</qgis>`)
+          .replace('<properties>', withServer ? '<properties><WMSServiceAbstract type="QString">The project as the council serves it.</WMSServiceAbstract>' : '<properties>')
+      })
+    }
+
+    it('describes a layer and the Catalog from their QGIS Server settings, not their Metadata tabs, and gives no licence', () => {
+      const served = serve(described(true))
+      const trees = byId(served).get('Street trees')!
+      expect(served.description).toBe('The project as the council serves it.')
+      expect(trees.description).toBe('Every street tree the council looks after.')
+      expect(trees.keywords).toEqual(['trees', 'urban forest', 'canopy'])
+      expect(trees.license).toBe('other')
+      expect(trees['quac:license_text']).toBeUndefined()
+      expect(byId(served).get('Inspections')!.keywords).toBeUndefined()
+    })
+
+    it('gives the description a layer or project with no QGIS Server abstract takes, and no keywords', () => {
+      const served = serve(described(false))
+      const trees = byId(served).get('Street trees')!
+      expect(served.description).toBe('STAC catalogue generated from QGIS project "Street trees".')
+      expect(trees.description).toBe('Layer "Street trees" from the QGIS project.')
+      expect(trees.keywords).toBeUndefined()
+      expect(trees.license).toBe('other')
+      expect(trees['quac:license_text']).toBeUndefined()
+    })
+
+    it("leaves the project file's catalogue reading the Metadata tabs", () => {
+      const catalogue = generateStacCatalogue(parseQgsXml(described(true)), [])
+      const trees = collectCatalogueCollections(catalogue).find((collection) => collection.id === TREES_ID)!
+      expect(catalogue.description).toBe('The project from its Metadata tab.')
+      expect(trees.description).toBe('From the Metadata tab.')
+      expect(trees.keywords).toEqual(['metadata keyword'])
+      expect(trees['quac:license_text']).toBe('Free to reuse with credit.')
+    })
   })
 
   it.each(serverAddresses.cases)('names $address in a WMS link as $wms', ({ address, wms }) => {

@@ -36,3 +36,17 @@ export function parseWmsCrsList(qgisRoot: Element): string[] {
   if (crsList.length > 0) return crsList
   return propertyList(properties, 'WMSEpsgList').flatMap((code) => /^\s*[+-]?\d+\s*$/.test(code) ? [`EPSG:${Number(code)}`] : [])
 }
+
+/**
+ * The project's **Abstract** under Project Properties → QGIS Server → Service
+ * capabilities, saved as `WMSServiceAbstract`, trimmed; null where it is blank
+ * or absent. QGIS Server's WMS GetCapabilities gives it as the service's and
+ * the root layer's abstract whether or not **Service capabilities** is ticked
+ * (`QgsServerProjectUtils::owsServiceAbstract`,
+ * `src/server/qgsserverprojectutils.cpp`, and `qgswmsgetcapabilities.cpp`,
+ * `qgis/QGIS@release-3_44`, read 2026-12-04).
+ */
+export function parseWmsServiceAbstract(qgisRoot: Element): string | null {
+  const properties = qgisRoot.querySelector(':scope > properties')
+  return properties ? propertyText(properties, 'WMSServiceAbstract') : null
+}

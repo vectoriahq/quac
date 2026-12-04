@@ -1,4 +1,4 @@
-import { fileLayerDescription } from './folderStacCatalogue.ts'
+import { fileLayerDescription } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify } from './normalizedProject.ts'
 import { QUAC_LAYER_NAME } from './stacCatalogue.ts'
 import { encodeAssetPath } from '../model/stacHref.ts'
