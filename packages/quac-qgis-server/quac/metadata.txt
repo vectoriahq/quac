@@ -17,7 +17,7 @@ changelog=0.13.0 (4 Dec 2026)
     - A layer links its QGIS project file with rel related, in place of via. An app that finds the project file by its link needs to look for related.
     - The control a Range widget sets a number with, a spin box, a slider or a dial, is written to the catalogue.
     - A default value can use the first or last point of a line, through start_point and end_point.
-    - A layer variable named quac_not_applicable_ and a field's name gives the value that means the field does not apply, such as -9999.
+    - A layer variable named quac_no_data_ and a field's name gives the value that stands for no data in that field, such as -9999.
     - Upload to an S3 bucket after each export is a box that opens when ticked.
     0.12.0 (2 Dec 2026)
     - Open in STAC Browser first checks that the viewer can read the catalogue, and where it may not, the QUAC page says why and what to do, such as setting the bucket's CORS rule.
