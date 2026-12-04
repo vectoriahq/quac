@@ -19,6 +19,9 @@ from .declared import QUAC_PACKAGE
 EXAMPLES = QUAC_PACKAGE / 'spec' / 'examples'
 GRADE = '("us_level" - "ds_level") / $length'
 OPEN_DRAWING = '[% \'https://files.example.test/drawings/\' || "drawing_ref" || \'.pdf\' %]'
+REPORT_FAULT = 'https://faults.example.test/new?pipe=[% "drawing_ref" %]'
+OPEN_ICON = ':/images/themes/default/mActionOpen.svg'
+FAULT_ICON = 'https://icons.example.test/fault.svg'
 KEY_CONSTRAINT = '"us_level" >= attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
 KEY_DEFAULT = 'attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
 
@@ -37,8 +40,45 @@ def column_of(collection: dict[str, Any], name: str) -> dict[str, Any]:
 
 class VirtualFields(unittest.TestCase):
     def test_are_read_from_the_project_with_the_type_qgis_saves(self) -> None:
-        self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].virtual_fields, [VirtualField(name='grade', expression=GRADE, type=6, type_name='double precision')])
+        self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].virtual_fields, [VirtualField(name='grade', expression=GRADE, type=6, type_name='double precision', length=-1, precision=0)])
+        self.assertEqual(parse_qgs_xml(xml_of('computed-precision')).layers[0].virtual_fields, [VirtualField(name='area_ha', expression='"area_m2" / 10000', type=6, type_name='double precision', length=10, precision=2)])
         self.assertEqual(parse_qgs_xml(xml_of('actions')).layers[0].virtual_fields, [])
+
+    def test_read_a_length_and_a_precision_as_qgis_reads_them(self) -> None:
+        def sized(length: str, precision: str) -> tuple[int, int]:
+            xml = xml_of('computed-precision').replace('length="10"', f'length="{length}"').replace('precision="2"', f'precision="{precision}"')
+            field = parse_qgs_xml(xml).layers[0].virtual_fields[0]
+            return field.length, field.precision
+
+        self.assertEqual(sized(' 12 ', '+3'), (12, 3))
+        self.assertEqual(sized('', 'two'), (0, 0))
+        self.assertEqual(sized('1.5', '99999999999'), (0, 0))
+        self.assertEqual(sized('١', '2'), (0, 2))
+
+    def test_write_the_length_and_precision_qgis_holds_the_value_to(self) -> None:
+        parcels = collections_of(xml_of('computed-precision'))[0]
+        self.assertEqual(column_of(parcels, 'area_ha'), {
+            'name': 'area_ha',
+            'type': 'double',
+            'data_type': 'float64',
+            'title': 'Area (ha)',
+            'quac:editable': False,
+            'quac:computed': {'expression': '"area_m2" / 10000'},
+            'quac:length': 10,
+            'quac:precision': 2,
+        })
+        grade = column_of(collections_of(xml_of('computed'))[0], 'grade')
+        self.assertNotIn('quac:length', grade)
+        self.assertNotIn('quac:precision', grade)
+
+        def as_type(number: str, type_name: str) -> dict[str, Any]:
+            xml = xml_of('computed-precision').replace('typeName="double precision"', f'typeName="{type_name}"').replace('type="6"', f'type="{number}"')
+            return column_of(collections_of(xml)[0], 'area_ha')
+
+        self.assertEqual(as_type('2', 'integer').get('quac:length'), 10)
+        self.assertNotIn('quac:precision', as_type('2', 'integer'))
+        self.assertEqual(as_type('10', 'string').get('quac:length'), 10)
+        self.assertNotIn('quac:length', as_type('14', 'date'))
 
     def test_leave_out_a_field_with_a_blank_expression(self) -> None:
         blank = xml_of('computed').replace('expression="(&quot;us_level&quot; - &quot;ds_level&quot;) / $length"', 'expression="  "')
@@ -79,15 +119,68 @@ class VirtualFields(unittest.TestCase):
 
 class OpenUrlActions(unittest.TestCase):
     def test_are_read_from_the_project_every_other_type_left_out(self) -> None:
-        self.assertEqual(parse_qgs_xml(xml_of('actions')).layers[0].actions, [LayerAction(name='Open drawing', address=OPEN_DRAWING)])
+        self.assertEqual(parse_qgs_xml(xml_of('actions')).layers[0].actions, [
+            LayerAction(name='Open drawing', address=OPEN_DRAWING, short_name='Drawing', icon=OPEN_ICON, scopes=('Canvas', 'Feature')),
+            LayerAction(name='Report a fault', address=REPORT_FAULT, icon=FAULT_ICON, scopes=('Canvas', 'Field', 'Feature'), editable_only=True),
+        ])
         self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].actions, [])
 
     def test_leave_out_an_action_with_a_blank_name(self) -> None:
-        self.assertEqual(parse_qgs_xml(xml_of('actions').replace('name="Open drawing"', 'name=" "')).layers[0].actions, [])
+        actions = parse_qgs_xml(xml_of('actions').replace('name="Open drawing"', 'name=" "')).layers[0].actions
+        self.assertEqual([action.name for action in actions], ['Report a fault'])
+
+    def test_keep_the_short_name_and_icon_as_written(self) -> None:
+        def changed(old: str, new: str) -> LayerAction:
+            self.assertIn(old, xml_of('actions'))
+            return parse_qgs_xml(xml_of('actions').replace(old, new)).layers[0].actions[0]
+
+        self.assertEqual(changed('shortTitle="Drawing"', 'shortTitle=" Drawing "').short_name, ' Drawing ')
+        self.assertIsNone(changed('shortTitle="Drawing"', 'shortTitle=" "').short_name)
+        self.assertIsNone(changed(f'icon="{OPEN_ICON}"', 'icon=""').icon)
+        self.assertEqual(changed(f'icon="{OPEN_ICON}"', 'icon="/home/example/icons/drawing.svg"').icon, '/home/example/icons/drawing.svg')
+
+    def test_read_the_scopes_in_the_order_saved(self) -> None:
+        def scoped(scopes: str) -> tuple[str, ...]:
+            xml = xml_of('actions').replace('<actionScope id="Canvas"/>\n          <actionScope id="Feature"/>', scopes)
+            return parse_qgs_xml(xml).layers[0].actions[0].scopes
+
+        self.assertEqual(scoped('<actionScope id="Layer"/><actionScope id="Form"/><actionScope id="Field"/>'), ('Layer', 'Form', 'Field'))
+        self.assertEqual(scoped('<actionScope id="Feature"/><actionScope id=" "/><actionScope/><actionScope id="Feature"/><actionScope id="ExamplePluginScope"/>'), ('Feature', 'ExamplePluginScope'))
+        self.assertEqual(scoped(''), ('Canvas', 'Field', 'Feature'))
+        self.assertEqual(scoped('<actionScope id=""/>'), ())
+
+    def test_read_enable_only_when_editable_as_qgis_does(self) -> None:
+        def editable(value: str) -> bool:
+            return parse_qgs_xml(xml_of('actions').replace('isEnabledOnlyWhenEditable="1"', f'isEnabledOnlyWhenEditable="{value}"')).layers[0].actions[1].editable_only
+
+        self.assertTrue(editable('1'))
+        self.assertTrue(editable('2'))
+        self.assertFalse(editable('0'))
+        self.assertFalse(editable('true'))
 
     def test_are_written_on_the_collection(self) -> None:
-        self.assertEqual(collections_of(xml_of('actions'))[0]['quac:actions'], [{'name': 'Open drawing', 'address': OPEN_DRAWING}])
+        self.assertEqual(collections_of(xml_of('actions'))[0]['quac:actions'], [
+            {'name': 'Open drawing', 'address': OPEN_DRAWING, 'short_name': 'Drawing', 'icon': OPEN_ICON, 'scopes': ['Canvas', 'Feature']},
+            {'name': 'Report a fault', 'address': REPORT_FAULT, 'icon': FAULT_ICON, 'scopes': ['Canvas', 'Field', 'Feature'], 'editable_only': True},
+        ])
         self.assertNotIn('quac:actions', collections_of(xml_of('computed'))[0])
+
+    def test_write_an_icon_unless_it_is_a_path_on_the_computer(self) -> None:
+        forms = [
+            (OPEN_ICON, True),
+            ('https://icons.example.test/drawing.svg', True),
+            ('icons/drawing.svg', True),
+            ('/home/example/icons/drawing.svg', False),
+            ('~/icons/drawing.svg', False),
+            ('C:\\Users\\example\\icons\\drawing.svg', False),
+            ('\\\\fileserver.example.test\\icons\\drawing.svg', False),
+            ('file:///srv/example/icons/drawing.svg', False),
+        ]
+        for icon, written in forms:
+            with self.subTest(icon=icon):
+                action = collections_of(xml_of('actions').replace(f'icon="{OPEN_ICON}"', f'icon="{icon}"'))[0]['quac:actions'][0]
+                self.assertEqual(action.get('icon'), icon if written else None)
+                self.assertEqual(action['short_name'], 'Drawing')
 
 
 class KeyLookups(unittest.TestCase):

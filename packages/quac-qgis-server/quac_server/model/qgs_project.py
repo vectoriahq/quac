@@ -338,20 +338,26 @@ class DataSource:
 
 @dataclass(frozen=True)
 class VirtualField:
-    """A virtual field of a layer: its name, the QGIS expression that works its value out, as written, and the type QGIS saves for it, a `QMetaType` number, None where it saves none, and the type's name."""
+    """A virtual field of a layer: its name, the QGIS expression that works its value out, as written, the type QGIS saves for it, a `QMetaType` number, None where it saves none, and the type's name, and its length and precision as QGIS saves them, 0 where it saves none that is a whole number, as QGIS reads them."""
 
     name: str
     expression: str
     type: Optional[int]
     type_name: str
+    length: int = 0
+    precision: int = 0
 
 
 @dataclass(frozen=True)
 class LayerAction:
-    """An Open URL action of a layer: the name QGIS shows for it, and its address as written, text holding QGIS expressions between `[%` and `%]`."""
+    """An Open URL action of a layer: the name QGIS shows for it, and its address as written, text holding QGIS expressions between `[%` and `%]`; its short name and icon as written, None where blank; the ids of the scopes it is offered in, in the order saved; and whether it is enabled only while the layer is being edited."""
 
     name: str
     address: str
+    short_name: Optional[str] = None
+    icon: Optional[str] = None
+    scopes: tuple[str, ...] = ()
+    editable_only: bool = False
 
 
 @dataclass

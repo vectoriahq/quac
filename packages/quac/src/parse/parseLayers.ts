@@ -1250,9 +1250,17 @@ function parseAddedMessage(maplayer: Element): string | null {
  * as `QgsExpressionFieldBuffer::writeXml` writes them
  * (`src/core/qgsexpressionfieldbuffer.cpp`, `qgis/QGIS@ff89049`, read
  * 2026-12-04; the block is from `tests/testdata/qgis_server/bug_gh29767_double_vfield.qgs`).
- * `type` is a `QMetaType` number. The expression is kept as written, spaces
- * around it trimmed, and none of it is checked. A field with no name or a
- * blank expression is left out, and a name given twice keeps its first.
+ * `type` is a `QMetaType` number. `length` and `precision` are read as
+ * `QgsExpressionFieldBuffer::readXml` reads them, with `QString::toInt`: a
+ * whole number, spaces around it ignored, and 0 for anything else. QGIS holds
+ * a virtual field's value as `QgsField::convertCompatible` makes it, a
+ * decimal number rounded to `precision` places where that is above 0 and text
+ * cut to `length` characters where that is above 0 (`src/core/qgsfield.cpp`,
+ * called from `QgsVectorLayerFeatureIterator::addExpressionAttribute`,
+ * `src/core/vector/qgsvectorlayerfeatureiterator.cpp`, `qgis/QGIS@release-3_44`,
+ * read 2026-12-04). The expression is kept as written, spaces around it
+ * trimmed, and none of it is checked. A field with no name or a blank
+ * expression is left out, and a name given twice keeps its first.
  */
 function parseVirtualFields(maplayer: Element): VirtualField[] {
   const fields: VirtualField[] = []
@@ -1263,9 +1271,24 @@ function parseVirtualFields(maplayer: Element): VirtualField[] {
     if (!name || !expression || seen.has(name)) continue
     seen.add(name)
     const type = Number(node.getAttribute('type') ?? '')
-    fields.push({ name, expression, type: node.getAttribute('type')?.trim() && Number.isInteger(type) ? type : null, typeName: node.getAttribute('typeName') ?? '' })
+    fields.push({
+      name,
+      expression,
+      type: node.getAttribute('type')?.trim() && Number.isInteger(type) ? type : null,
+      typeName: node.getAttribute('typeName') ?? '',
+      length: readQtInt(node.getAttribute('length')),
+      precision: readQtInt(node.getAttribute('precision'))
+    })
   }
   return fields
+}
+
+/** An attribute read as `QString::toInt` reads it: a whole number, spaces around it ignored, and 0 for anything else or none. */
+function readQtInt(value: string | null): number {
+  const text = (value ?? '').trim()
+  if (!/^[+-]?\d+$/.test(text)) return 0
+  const number = Number(text)
+  return Number.isSafeInteger(number) && Math.abs(number) <= 2147483647 ? number : 0
 }
 
 /** `Qgis::AttributeActionType::OpenUrl`, as `<actionsetting type>` saves it (`src/core/qgis.h`, `qgis/QGIS@ff89049`, read 2026-12-04). */
@@ -1290,8 +1313,19 @@ const OPEN_URL_ACTION_TYPE = '5'
  * with `QgsExpression::replaceExpressionText` before it opens the result
  * (`QgsAction::run`). The address is kept as written, unfilled and unchecked.
  * Any other type of action, such as Python, is left out, and so is an action
- * with a blank name or address. The short title, icon, scopes and default
- * action are not read.
+ * with a blank name or address.
+ *
+ * `shortTitle` and `icon` are kept as written, and left off where blank: QGIS
+ * saves the icon exactly as it was given, a path on the computer, a built-in
+ * resource such as `:/images/themes/default/mActionOpen.svg`, or anything
+ * else typed in. `scopes` are the `id`s of the `<actionScope>`s in the order
+ * saved, a blank one or one given twice left out; where the action saves
+ * none, they are `Canvas`, `Field` and `Feature`, as `QgsAction::readXml`
+ * reads such an action (`src/core/actions/qgsaction.cpp`,
+ * `qgis/QGIS@release-3_44`, read 2026-12-04). `editableOnly` is set where
+ * `isEnabledOnlyWhenEditable` is a whole number other than 0, as QGIS reads it
+ * with `toInt() != 0`. Capture output, the notification message and the
+ * default action are not read.
  */
 function parseActions(maplayer: Element): LayerAction[] {
   const actions: LayerAction[] = []
@@ -1299,9 +1333,33 @@ function parseActions(maplayer: Element): LayerAction[] {
     if (node.getAttribute('type')?.trim() !== OPEN_URL_ACTION_TYPE) continue
     const name = (node.getAttribute('name') ?? '').trim()
     const address = (node.getAttribute('action') ?? '').trim()
-    if (name && address) actions.push({ name, address })
+    if (!name || !address) continue
+    const shortName = node.getAttribute('shortTitle') ?? ''
+    const icon = node.getAttribute('icon') ?? ''
+    actions.push({
+      name,
+      address,
+      ...(shortName.trim() ? { shortName } : {}),
+      ...(icon.trim() ? { icon } : {}),
+      scopes: readActionScopes(node),
+      ...(readQtInt(node.getAttribute('isEnabledOnlyWhenEditable')) !== 0 ? { editableOnly: true as const } : {})
+    })
   }
   return actions
+}
+
+/** The scopes `QgsAction::readXml` gives an action that saves no `<actionScope>`. */
+const DEFAULT_ACTION_SCOPES = ['Canvas', 'Field', 'Feature']
+
+function readActionScopes(actionsetting: Element): string[] {
+  const nodes = actionsetting.querySelectorAll(':scope > actionScope')
+  if (nodes.length === 0) return [...DEFAULT_ACTION_SCOPES]
+  const scopes: string[] = []
+  for (const node of nodes) {
+    const id = node.getAttribute('id') ?? ''
+    if (id.trim() && !scopes.includes(id)) scopes.push(id)
+  }
+  return scopes
 }
 
 /**

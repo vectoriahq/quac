@@ -1,0 +1,31 @@
+{
+  "type": "Catalog",
+  "id": "computed-precision",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "parcels_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Parcels",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "area_ha",
+          "quac:editable": false,
+          "quac:computed": {
+            "expression": "\"area_m2\" / 10000"
+          },
+          "quac:length": 10,
+          "quac:precision": 2
+        }
+      ]
+    }
+  ]
+}

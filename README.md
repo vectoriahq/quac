@@ -155,7 +155,8 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 |---|---|---|
 | Fields tab: Not searchable | `quac:searchable` | [searchable](packages/quac/spec/examples/searchable/) |
 | Fields tab: a virtual field | `quac:computed` | [computed](packages/quac/spec/examples/computed/) |
-| Actions tab: an action of type Open URL | `quac:actions` | [actions](packages/quac/spec/examples/actions/) |
+| Fields tab: a virtual field's length and precision | `quac:length` and `quac:precision` | [computed-precision](packages/quac/spec/examples/computed-precision/) |
+| Actions tab: an action of type Open URL, its Short Name, Icon, Action Scopes and Enable only when editable | `quac:actions` | [actions](packages/quac/spec/examples/actions/) |
 | Display tab: Display Name, a single field | `quac:display_field` | [display-field](packages/quac/spec/examples/display-field/) |
 | Display tab: Display Name, an expression | `quac:display_expression` | [display-expression](packages/quac/spec/examples/display-expression/) |
 | Display tab: HTML Map Tip, with Enable Map Tips | `quac:map_tip` | [map-tip](packages/quac/spec/examples/map-tip/) |

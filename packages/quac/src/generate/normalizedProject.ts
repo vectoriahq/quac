@@ -1,4 +1,5 @@
 import { readHttpsAddress } from '../model/fieldIconAddress.ts'
+import { isComputerPath } from '../parse/parsePrintLayouts.ts'
 import { declareQuacExtension } from '../model/quacExtension.ts'
 import { STAC_VERSION } from '../model/Stac.ts'
 import { PROJ_CODE, PROJECTION_EXTENSION } from '../model/stacProjection.ts'
@@ -84,8 +85,8 @@ export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
 
 /**
  * The key a Collection takes for the layer's Open URL actions: a list of
- * `{ name, address }`, each address text holding QGIS expressions between
- * `[%` and `%]`.
+ * `{ name, address, short_name?, icon?, scopes?, editable_only? }`, each
+ * address text holding QGIS expressions between `[%` and `%]`.
  */
 export const QUAC_ACTIONS_FIELD = 'quac:actions'
 
@@ -543,7 +544,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
-  if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(({ name, address }) => ({ name, address }))
+  if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
 
   // Source-declaring vendor fields (`quac:wfs_*`), copied verbatim so a consumer reads the source structurally rather than by
@@ -606,6 +607,24 @@ export function withDataType(column: TableColumn): TableColumn {
   const type = column.type
   if (!type || !Object.hasOwn(DATA_TYPE_BY_COLUMN_TYPE, type)) return column
   return { ...column, data_type: DATA_TYPE_BY_COLUMN_TYPE[type as TableColumnType] }
+}
+
+/**
+ * An Open URL action as `quac:actions` stores it: a member the project leaves
+ * blank is left off, `editable_only` is written only as `true`, and an icon
+ * that is a path on the computer that saved the project (`isComputerPath`) is
+ * left off, as a print layout's path is, since it would publish the
+ * computer's folder names and names no file a reader can open.
+ */
+function actionToJson(action: LayerAction): CollectionAction {
+  return {
+    name: action.name,
+    address: action.address,
+    ...(action.shortName ? { short_name: action.shortName } : {}),
+    ...(action.icon && !isComputerPath(action.icon) ? { icon: action.icon } : {}),
+    ...(action.scopes.length > 0 ? { scopes: [...action.scopes] } : {}),
+    ...(action.editableOnly ? { editable_only: true as const } : {})
+  }
 }
 
 /** The column types a length applies to: text and numbers. */
@@ -1057,18 +1076,32 @@ export function readCollectionMapTip(collection: StacCollection | null | undefin
 /**
  * A Collection's Open URL actions (`quac:actions`), in its order: each one's
  * name and its address as the source wrote it, text holding QGIS expressions
- * between `[%` and `%]`. An application fills the address in for a feature as
- * it fills a map tip, and decides which results it opens, such as only an
- * `http` or `https` address. An entry without both as non-blank text is left
- * out.
+ * between `[%` and `%]`, and its short name, icon, scopes and `editable_only`
+ * where the entry gives them. An application fills the address in for a
+ * feature as it fills a map tip, and decides which results it opens, such as
+ * only an `http` or `https` address. An entry without both a name and an
+ * address as non-blank text is left out; a short name or icon that is not
+ * non-blank text, scopes that are not a list of non-blank text, and an
+ * `editable_only` other than `true` are left off the entry, which keeps the
+ * rest. A catalogue written before these members holds none of them.
  */
 export function readCollectionActions(collection: StacCollection | null | undefined): CollectionAction[] {
   const actions = collection?.[QUAC_ACTIONS_FIELD]
   if (!Array.isArray(actions)) return []
-  return actions.flatMap((action: { name?: unknown, address?: unknown } | null) => {
+  return actions.flatMap((action: Record<string, unknown> | null) => {
     const name = action?.name
     const address = action?.address
-    return typeof name === 'string' && name.trim() !== '' && typeof address === 'string' && address.trim() !== '' ? [{ name, address }] : []
+    if (typeof name !== 'string' || name.trim() === '' || typeof address !== 'string' || address.trim() === '') return []
+    const { short_name: shortName, icon, scopes, editable_only: editableOnly } = action!
+    const nonBlank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+    return [{
+      name,
+      address,
+      ...(nonBlank(shortName) ? { short_name: shortName } : {}),
+      ...(nonBlank(icon) ? { icon } : {}),
+      ...(Array.isArray(scopes) && scopes.length > 0 && scopes.every(nonBlank) ? { scopes: [...scopes] } : {}),
+      ...(editableOnly === true ? { editable_only: true as const } : {})
+    }]
   })
 }
 

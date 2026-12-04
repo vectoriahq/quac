@@ -360,7 +360,7 @@
           "minLength": 1
         },
         "quac:actions": {
-          "description": "The layer's Open URL actions, in the source's order: a name each, and an address holding QGIS expressions between [% and %], which a reader fills in for a feature as it fills a map tip. Written from a QGIS layer's actions of type Open URL; every other type of action is left out.",
+          "description": "The layer's Open URL actions, in the source's order: a name each, an address holding QGIS expressions between [% and %], which a reader fills in for a feature as it fills a map tip, and the action's short name, icon, scopes and whether it is enabled only while the layer is edited. Written from a QGIS layer's actions of type Open URL; every other type of action is left out.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -368,7 +368,11 @@
             "required": ["name", "address"],
             "properties": {
               "name": { "description": "The name the source shows for the action.", "type": "string", "minLength": 1 },
-              "address": { "description": "The address the action opens, as the source wrote it: text holding QGIS expressions between [% and %], unfilled.", "type": "string", "minLength": 1 }
+              "address": { "description": "The address the action opens, as the source wrote it: text holding QGIS expressions between [% and %], unfilled.", "type": "string", "minLength": 1 },
+              "short_name": { "description": "The short name the source gives the action, as written: QGIS's Short Name, which it shows in place of the name where space is short.", "type": "string", "minLength": 1 },
+              "icon": { "description": "The action's icon, as the source wrote it: a QGIS built-in resource such as :/images/themes/default/mActionOpen.svg, a web address, or a relative path. A path on the computer that saved the project is not written.", "type": "string", "minLength": 1 },
+              "scopes": { "description": "The ids of the places the source offers the action, in the order saved: QGIS's Canvas, Field, Feature, Layer and Form, or one a QGIS plugin registers.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+              "editable_only": { "description": "The action is enabled only while the layer is being edited: QGIS's Enable only when editable.", "const": true }
             },
             "additionalProperties": false
           }

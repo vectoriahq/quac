@@ -10,6 +10,7 @@ import {
   slugify,
   generateStacFromNormalized,
   unionBboxes,
+  withFieldSize,
   withSelfLink
 } from './normalizedProject.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -1371,7 +1372,8 @@ function deriveTableColumns(
     const leftOut = fieldRulesLeftOut[name]
     if (leftOut?.length) column['quac:rules_left_out'] = leftOut.map(ruleLeftOutToJson)
     if (virtualField) column['quac:computed'] = { expression: virtualField.expression }
-    return column
+    // QGIS holds a virtual field's value rounded to its precision and text cut to its length, so the column says both, as QGIS gives them on the server route.
+    return virtualField ? withFieldSize(column, virtualField.length, virtualField.precision) : column
   })
 }
 

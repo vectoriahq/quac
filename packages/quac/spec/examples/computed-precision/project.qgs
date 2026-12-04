@@ -1,0 +1,36 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Computed precision" version="3.44.14-Solothurn">
+  <title>Computed precision</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="parcels_1" name="Parcels" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>parcels_1</id>
+      <datasource>./parcels_1.geojson</datasource>
+      <layername>Parcels</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="area_m2"/>
+        <field configurationFlags="NoFlag" name="area_ha"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="area_m2" index="0" name=""/>
+        <alias field="area_ha" index="1" name="Area (ha)"/>
+      </aliases>
+      <expressionfields>
+        <field name="area_ha" comment="" typeName="double precision" length="10" expression="&quot;area_m2&quot; / 10000" precision="2" subType="0" type="6"/>
+      </expressionfields>
+    </maplayer>
+  </projectlayers>
+</qgis>

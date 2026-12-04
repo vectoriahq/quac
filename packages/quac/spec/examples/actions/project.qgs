@@ -25,10 +25,11 @@
       </fieldConfiguration>
       <attributeactions>
         <defaultAction key="Canvas" value="{00000000-0000-0000-0000-000000000000}"/>
-        <actionsetting action="[% 'https://files.example.test/drawings/' || &quot;drawing_ref&quot; || '.pdf' %]" capture="0" icon="" id="{0b9b8a91-2547-4611-9851-8279358fbe6c}" isEnabledOnlyWhenEditable="0" name="Open drawing" notificationMessage="" shortTitle="Drawing" type="5">
+        <actionsetting action="[% 'https://files.example.test/drawings/' || &quot;drawing_ref&quot; || '.pdf' %]" capture="0" icon=":/images/themes/default/mActionOpen.svg" id="{0b9b8a91-2547-4611-9851-8279358fbe6c}" isEnabledOnlyWhenEditable="0" name="Open drawing" notificationMessage="" shortTitle="Drawing" type="5">
           <actionScope id="Canvas"/>
           <actionScope id="Feature"/>
         </actionsetting>
+        <actionsetting action="https://faults.example.test/new?pipe=[% &quot;drawing_ref&quot; %]" capture="0" icon="https://icons.example.test/fault.svg" id="{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}" isEnabledOnlyWhenEditable="1" name="Report a fault" notificationMessage="" shortTitle="" type="5"/>
         <actionsetting action="from qgis.PyQt import QtWidgets&#xa;&#xa;QtWidgets.QMessageBox.information(None, &quot;Drawing&quot;, &quot;[% &quot;drawing_ref&quot; %]&quot;)" capture="0" icon="" id="{3b81530c-1920-4c0b-800b-d1d1742acad4}" isEnabledOnlyWhenEditable="0" name="Show the drawing's reference" notificationMessage="" shortTitle="Reference" type="1">
           <actionScope id="Canvas"/>
         </actionsetting>

@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "quac:length",
+    "quac:precision"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

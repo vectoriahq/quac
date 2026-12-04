@@ -15,6 +15,7 @@ from ..js_compat import js_trim
 from ..model.qgs_project import BoundingBox, EditLock, LayerAction, LayerScaleRange
 from ..model.quac_extension import declare_quac_extension
 from ..model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION
+from ..parse.parse_print_layouts import is_computer_path
 
 STAC_VERSION = '1.1.0'
 
@@ -329,7 +330,7 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
     if layer.map_tip:
         collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
     if layer.actions:
-        collection[QUAC_ACTIONS_FIELD] = [{'name': action.name, 'address': action.address} for action in layer.actions]
+        collection[QUAC_ACTIONS_FIELD] = [_action_to_json(action) for action in layer.actions]
     if layer.form_order is not None:
         collection[QUAC_FORM_ORDER_FIELD] = layer.form_order
     for key, value in layer.vendor_fields.items():
@@ -382,6 +383,25 @@ def with_data_type(column: dict[str, Any]) -> dict[str, Any]:
 
 # The column types a length applies to: text and numbers.
 _SIZED_COLUMN_TYPES = {'string', 'int', 'long', 'double'}
+
+
+def _action_to_json(action: LayerAction) -> dict[str, Any]:
+    """
+    An Open URL action as `quac:actions` stores it: a member the project leaves
+    blank is left off, `editable_only` is written only as true, and an icon
+    that is a path on the computer that saved the project (`is_computer_path`)
+    is left off, as a print layout's path is.
+    """
+    entry: dict[str, Any] = {'name': action.name, 'address': action.address}
+    if action.short_name:
+        entry['short_name'] = action.short_name
+    if action.icon and not is_computer_path(action.icon):
+        entry['icon'] = action.icon
+    if action.scopes:
+        entry['scopes'] = list(action.scopes)
+    if action.editable_only:
+        entry['editable_only'] = True
+    return entry
 
 
 def with_field_size(column: dict[str, Any], length: Any, precision: Any) -> dict[str, Any]:

@@ -255,11 +255,18 @@ export interface TableColumnComputed {
 
 /**
  * One entry of a Collection's `quac:actions`: an Open URL action's name and
- * its address, text holding QGIS expressions between `[%` and `%]`.
+ * its address, text holding QGIS expressions between `[%` and `%]`; its short
+ * name and icon as the source wrote them; the ids of the scopes it is offered
+ * in; and `editable_only` where it is enabled only while the layer is being
+ * edited.
  */
 export interface CollectionAction {
   name: string
   address: string
+  short_name?: string
+  icon?: string
+  scopes?: string[]
+  editable_only?: true
 }
 
 /** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */

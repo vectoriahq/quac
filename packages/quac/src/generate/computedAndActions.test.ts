@@ -10,11 +10,16 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import actionsXml from '../../spec/examples/actions/project.qgs?raw'
 import computedXml from '../../spec/examples/computed/project.qgs?raw'
+import computedPrecisionXml from '../../spec/examples/computed-precision/project.qgs?raw'
 import keyLookupXml from '../../spec/examples/key-lookup/project.qgs?raw'
 
 import type { StacCollection, TableColumn } from '../model/Stac.ts'
 
 const SERVER = 'https://qgis.example.test/ows'
+const DRAWING_ADDRESS = '[% \'https://files.example.test/drawings/\' || "drawing_ref" || \'.pdf\' %]'
+const FAULT_ADDRESS = 'https://faults.example.test/new?pipe=[% "drawing_ref" %]'
+const OPEN_DRAWING_ACTION = { name: 'Open drawing', address: DRAWING_ADDRESS, shortName: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] }
+const REPORT_FAULT_ACTION = { name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editableOnly: true }
 const KEY_CONSTRAINT = '"us_level" >= attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
 
 const columnsOf = (collection: StacCollection): TableColumn[] => (collection['table:columns'] ?? []) as TableColumn[]
@@ -33,8 +38,55 @@ function hide(xml: string, field: string): string {
 describe('a layer\'s virtual fields', () => {
   it('are read from the project in its order, with the type QGIS saves', () => {
     expect(parseQgsXml(computedXml).layers[0]!.virtualFields).toEqual([
-      { name: 'grade', expression: '("us_level" - "ds_level") / $length', type: 6, typeName: 'double precision' }
+      { name: 'grade', expression: '("us_level" - "ds_level") / $length', type: 6, typeName: 'double precision', length: -1, precision: 0 }
     ])
+    expect(parseQgsXml(computedPrecisionXml).layers[0]!.virtualFields).toEqual([
+      { name: 'area_ha', expression: '"area_m2" / 10000', type: 6, typeName: 'double precision', length: 10, precision: 2 }
+    ])
+  })
+
+  it('read a length and a precision as QGIS reads them, 0 for one that is not a whole number', () => {
+    const sized = (length: string, precision: string) => {
+      const field = parseQgsXml(computedPrecisionXml.replace('length="10"', `length="${length}"`).replace('precision="2"', `precision="${precision}"`)).layers[0]!.virtualFields![0]!
+      return [field.length, field.precision]
+    }
+    expect(sized(' 12 ', '+3')).toEqual([12, 3])
+    expect(sized('', 'two')).toEqual([0, 0])
+    expect(sized('1.5', '99999999999')).toEqual([0, 0])
+    expect(parseQgsXml(computedPrecisionXml.replace(' length="10"', '').replace(' precision="2"', '')).layers[0]!.virtualFields![0]).toMatchObject({ length: 0, precision: 0 })
+  })
+
+  it('write the length and precision QGIS holds the value to, by the rules of quac:length and quac:precision', () => {
+    const [parcels] = collectionsOf(computedPrecisionXml)
+    expect(columnOf(parcels!, 'area_ha')).toEqual({
+      name: 'area_ha',
+      type: 'double',
+      data_type: 'float64',
+      title: 'Area (ha)',
+      'quac:editable': false,
+      'quac:computed': { expression: '"area_m2" / 10000' },
+      'quac:length': 10,
+      'quac:precision': 2
+    })
+    // The Field Calculator's dialog saves a virtual decimal field as length -1 and precision 0: neither is written.
+    expect(columnOf(collectionsOf(computedXml)[0]!, 'grade')).not.toHaveProperty('quac:length')
+    expect(columnOf(collectionsOf(computedXml)[0]!, 'grade')).not.toHaveProperty('quac:precision')
+    const asType = (type: string, typeName: string) => columnOf(collectionsOf(computedPrecisionXml.replace('typeName="double precision"', `typeName="${typeName}"`).replace('type="6"', `type="${type}"`))[0]!, 'area_ha')
+    // A whole number's precision says nothing; a text field's length cuts its value.
+    expect(asType('2', 'integer')).toMatchObject({ type: 'int', 'quac:length': 10 })
+    expect(asType('2', 'integer')).not.toHaveProperty('quac:precision')
+    expect(asType('10', 'string')).toMatchObject({ type: 'string', 'quac:length': 10 })
+    expect(asType('14', 'date')).not.toHaveProperty('quac:length')
+  })
+
+  it('give the same length and precision on the project-file route as QGIS Server gives for the field', () => {
+    const fromProject = columnOf(collectionsOf(computedPrecisionXml)[0]!, 'area_ha')
+    // As QGIS 3.44 gives the field to the server route and the plugin (`QgsField::length`, `QgsField::precision`).
+    const fieldTypes = { parcels_1: { area_ha: { type: 'double', typeName: 'double precision', length: 10, precision: 2 } } }
+    const served = collectCatalogueCollections(JSON.parse(JSON.stringify(generateServerStacCatalogue(parseQgsXml(computedPrecisionXml), { serverAddress: SERVER, fieldTypes }))))[0]!
+    const sizes = (column: TableColumn) => [column['quac:length'], column['quac:precision']]
+    expect(sizes(columnOf(served, 'area_ha'))).toEqual(sizes(fromProject))
+    expect(sizes(columnOf(servedOf(computedPrecisionXml)[0]!, 'area_ha'))).toEqual([10, 2])
   })
 
   it('are absent from a layer with none, and leave out a field with no name or a blank expression', () => {
@@ -101,24 +153,91 @@ describe('a layer\'s virtual fields', () => {
 
 describe('a layer\'s Open URL actions', () => {
   it('are read from the project in its order, every other type left out', () => {
-    expect(parseQgsXml(actionsXml).layers[0]!.actions).toEqual([
-      { name: 'Open drawing', address: '[% \'https://files.example.test/drawings/\' || "drawing_ref" || \'.pdf\' %]' }
-    ])
+    expect(parseQgsXml(actionsXml).layers[0]!.actions).toEqual([OPEN_DRAWING_ACTION, REPORT_FAULT_ACTION])
     expect(parseQgsXml(computedXml).layers[0]!).not.toHaveProperty('actions')
   })
 
+  it('keep the short name and icon as written, and leave each off where blank', () => {
+    const changed = (from: string, to: string) => {
+      expect(actionsXml).toContain(from)
+      return parseQgsXml(actionsXml.replace(from, to)).layers[0]!.actions![0]!
+    }
+    expect(changed('shortTitle="Drawing"', 'shortTitle=" Drawing "').shortName).toBe(' Drawing ')
+    expect(changed('shortTitle="Drawing"', 'shortTitle=" "')).not.toHaveProperty('shortName')
+    expect(changed('icon=":/images/themes/default/mActionOpen.svg"', 'icon=""')).not.toHaveProperty('icon')
+    expect(changed('icon=":/images/themes/default/mActionOpen.svg"', 'icon="/home/example/icons/drawing.svg"').icon).toBe('/home/example/icons/drawing.svg')
+  })
+
+  it('read the scopes in the order saved, and those QGIS reads where none is saved', () => {
+    const scoped = (scopes: string) => parseQgsXml(actionsXml.replace('<actionScope id="Canvas"/>\n          <actionScope id="Feature"/>', scopes)).layers[0]!.actions![0]!.scopes
+    expect(scoped('<actionScope id="Layer"/><actionScope id="Form"/><actionScope id="Field"/>')).toEqual(['Layer', 'Form', 'Field'])
+    expect(scoped('<actionScope id="Feature"/><actionScope id=" "/><actionScope/><actionScope id="Feature"/><actionScope id="ExamplePluginScope"/>')).toEqual(['Feature', 'ExamplePluginScope'])
+    expect(scoped('')).toEqual(['Canvas', 'Field', 'Feature'])
+    expect(scoped('<actionScope id=""/>')).toEqual([])
+  })
+
+  it('read Enable only when editable as QGIS does, any whole number but 0', () => {
+    const editable = (value: string) => parseQgsXml(actionsXml.replace('isEnabledOnlyWhenEditable="1"', `isEnabledOnlyWhenEditable="${value}"`)).layers[0]!.actions![1]!.editableOnly
+    expect(editable('1')).toBe(true)
+    expect(editable('2')).toBe(true)
+    expect(editable('0')).toBeUndefined()
+    expect(editable('true')).toBeUndefined()
+  })
+
   it('leave out an action with a blank name or a blank address', () => {
-    expect(parseQgsXml(actionsXml.replace('name="Open drawing"', 'name=" "')).layers[0]!).not.toHaveProperty('actions')
+    const names = (xml: string) => parseQgsXml(xml).layers[0]!.actions?.map((action) => action.name)
+    expect(names(actionsXml.replace('name="Open drawing"', 'name=" "'))).toEqual(['Report a fault'])
     const noAddress = actionsXml.replace(/action="\[% 'https[^"]*"/, 'action=""')
     expect(noAddress).not.toBe(actionsXml)
-    expect(parseQgsXml(noAddress).layers[0]!).not.toHaveProperty('actions')
+    expect(names(noAddress)).toEqual(['Report a fault'])
+    expect(parseQgsXml(noAddress.replace('name="Report a fault"', 'name=""')).layers[0]!).not.toHaveProperty('actions')
   })
 
   it('are written on the Collection and read back, the address unfilled', () => {
     const [pipes] = collectionsOf(actionsXml)
-    expect(pipes!['quac:actions']).toEqual([{ name: 'Open drawing', address: '[% \'https://files.example.test/drawings/\' || "drawing_ref" || \'.pdf\' %]' }])
+    expect(pipes!['quac:actions']).toEqual([
+      { name: 'Open drawing', address: DRAWING_ADDRESS, short_name: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] },
+      { name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
+    ])
     expect(readCollectionActions(pipes)).toEqual(pipes!['quac:actions'])
     expect(collectionsOf(computedXml)[0]!).not.toHaveProperty('quac:actions')
+  })
+
+  it.each([
+    ['a built-in resource', ':/images/themes/default/mActionOpen.svg', true],
+    ['a web address', 'https://icons.example.test/drawing.svg', true],
+    ['a relative path', 'icons/drawing.svg', true],
+    ['a path from the root', '/home/example/icons/drawing.svg', false],
+    ['a path in a home folder', '~/icons/drawing.svg', false],
+    ['a path on a drive', 'C:\\Users\\example\\icons\\drawing.svg', false],
+    ['a network share', '\\\\fileserver.example.test\\icons\\drawing.svg', false],
+    ['a file: address', 'file:///srv/example/icons/drawing.svg', false]
+  ])('write an icon that is %s %s', (_form, icon, written) => {
+    const xml = actionsXml.replace('icon=":/images/themes/default/mActionOpen.svg"', `icon="${icon}"`)
+    const [action] = collectionsOf(xml)[0]!['quac:actions'] as Array<Record<string, unknown>>
+    if (written) expect(action!.icon).toBe(icon)
+    else expect(action).not.toHaveProperty('icon')
+    expect(action).toMatchObject({ name: 'Open drawing', short_name: 'Drawing' })
+  })
+
+  it('are read back with each member that is not of its form left off, the entry kept', () => {
+    const collection = {
+      'quac:actions': [
+        { name: 'Open', address: 'https://example.test/', short_name: 5, icon: ' ', scopes: ['Canvas', 7], editable_only: 'yes' },
+        { name: 'Also', address: 'https://example.test/', short_name: 'A', icon: 'https://icons.example.test/a.svg', scopes: [], editable_only: false },
+        { name: 'Scoped', address: 'https://example.test/', scopes: 'Canvas' }
+      ]
+    } as unknown as StacCollection
+    expect(readCollectionActions(collection)).toEqual([
+      { name: 'Open', address: 'https://example.test/' },
+      { name: 'Also', address: 'https://example.test/', short_name: 'A', icon: 'https://icons.example.test/a.svg' },
+      { name: 'Scoped', address: 'https://example.test/' }
+    ])
+  })
+
+  it('are read back from a catalogue written before the short name, icon, scopes and editable-only setting', () => {
+    const earlier = { 'quac:actions': [{ name: 'Open drawing', address: DRAWING_ADDRESS }] } as unknown as StacCollection
+    expect(readCollectionActions(earlier)).toEqual([{ name: 'Open drawing', address: DRAWING_ADDRESS }])
   })
 
   it('are read back without an entry that lacks a name or an address', () => {
@@ -129,8 +248,14 @@ describe('a layer\'s Open URL actions', () => {
   })
 
   it('stay in a QGIS Server catalogue, unless the address uses a field the server hides', () => {
-    expect(readCollectionActions(servedOf(actionsXml)[0])).toHaveLength(1)
+    expect(servedOf(actionsXml)[0]!['quac:actions']).toEqual(collectionsOf(actionsXml)[0]!['quac:actions'])
+    expect(readCollectionActions(servedOf(actionsXml)[0])).toHaveLength(2)
     expect(servedOf(hide(actionsXml, 'drawing_ref'))[0]!).not.toHaveProperty('quac:actions')
+    // Only the action whose address uses the hidden field is dropped, whole; the other keeps every member.
+    const oneUses = actionsXml.replace('https://faults.example.test/new?pipe=[% &quot;drawing_ref&quot; %]', 'https://faults.example.test/new')
+    expect(servedOf(hide(oneUses, 'drawing_ref'))[0]!['quac:actions']).toEqual([
+      { name: 'Report a fault', address: 'https://faults.example.test/new', icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
+    ])
   })
 })
 

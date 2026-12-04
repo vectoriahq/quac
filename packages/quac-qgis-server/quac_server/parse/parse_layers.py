@@ -1048,9 +1048,12 @@ def _parse_virtual_fields(maplayer: Element) -> list[VirtualField]:
     """
     A layer's virtual fields from its own `<expressionfields>`, in the order
     QGIS saved them, as `QgsExpressionFieldBuffer::writeXml` writes them:
-    `name`, `expression`, `type`, a `QMetaType` number, and `typeName`. The
-    expression is kept as written, spaces around it trimmed, and none of it is
-    checked. A field with no name or a blank expression is left out, and a
+    `name`, `expression`, `type`, a `QMetaType` number, `typeName`, and
+    `length` and `precision`, read as `QString::toInt` reads them, 0 for
+    anything but a whole number. QGIS holds a virtual field's value rounded to
+    `precision` places and text cut to `length` characters, each where it is
+    above 0 (`QgsField::convertCompatible`). The expression is kept as
+    written, spaces around it trimmed, and none of it is checked. A field with no name or a blank expression is left out, and a
     name given twice keeps its first.
     """
     fields: list[VirtualField] = []
@@ -1063,8 +1066,27 @@ def _parse_virtual_fields(maplayer: Element) -> list[VirtualField]:
         seen.add(name)
         written = node.get('type')
         number = js_number(written) if written is not None and js_trim(written) else None
-        fields.append(VirtualField(name=name, expression=expression, type=int(number) if number is not None and _is_integer(number) else None, type_name=node.get('typeName') or ''))
+        fields.append(VirtualField(
+            name=name,
+            expression=expression,
+            type=int(number) if number is not None and _is_integer(number) else None,
+            type_name=node.get('typeName') or '',
+            length=_read_qt_int(node.get('length')),
+            precision=_read_qt_int(node.get('precision')),
+        ))
     return fields
+
+
+_QT_INT = re.compile(r'[+-]?[0-9]+', re.ASCII)
+
+
+def _read_qt_int(value: Optional[str]) -> int:
+    """An attribute read as `QString::toInt` reads it: a whole number, spaces around it ignored, and 0 for anything else or none."""
+    text = js_trim(value or '')
+    if not _QT_INT.fullmatch(text):
+        return 0
+    number = int(text)
+    return number if abs(number) <= 2147483647 else 0
 
 
 # `Qgis::AttributeActionType::OpenUrl`, as `<actionsetting type>` saves it.
@@ -1078,7 +1100,12 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
     action's description and `action` its address, text holding QGIS
     expressions between `[%` and `%]`, kept as written, unfilled and
     unchecked. Any other type of action is left out, and so is one with a
-    blank name or address.
+    blank name or address. `shortTitle` and `icon` are kept as written, None
+    where blank; the scopes are the `<actionScope>` ids in the order saved, a
+    blank one or one given twice left out, and `Canvas`, `Field` and `Feature`
+    where none is saved, as `QgsAction::readXml` reads such an action; and the
+    action is enabled only when editable where `isEnabledOnlyWhenEditable` is
+    a whole number other than 0.
     """
     actions: list[LayerAction] = []
     for node in _children(direct_child(maplayer, 'attributeactions'), 'actionsetting'):
@@ -1087,9 +1114,35 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
             continue
         name = js_trim(node.get('name') or '')
         address = js_trim(node.get('action') or '')
-        if name and address:
-            actions.append(LayerAction(name=name, address=address))
+        if not name or not address:
+            continue
+        short_name = node.get('shortTitle') or ''
+        icon = node.get('icon') or ''
+        actions.append(LayerAction(
+            name=name,
+            address=address,
+            short_name=short_name if js_trim(short_name) else None,
+            icon=icon if js_trim(icon) else None,
+            scopes=_read_action_scopes(node),
+            editable_only=_read_qt_int(node.get('isEnabledOnlyWhenEditable')) != 0,
+        ))
     return actions
+
+
+# The scopes `QgsAction::readXml` gives an action that saves no `<actionScope>`.
+_DEFAULT_ACTION_SCOPES = ('Canvas', 'Field', 'Feature')
+
+
+def _read_action_scopes(actionsetting: Element) -> tuple[str, ...]:
+    nodes = _children(actionsetting, 'actionScope')
+    if not nodes:
+        return _DEFAULT_ACTION_SCOPES
+    scopes: list[str] = []
+    for node in nodes:
+        scope = node.get('id') or ''
+        if js_trim(scope) and scope not in scopes:
+            scopes.append(scope)
+    return tuple(scopes)
 
 
 def _parse_map_tip(maplayer: Element) -> Optional[str]:
