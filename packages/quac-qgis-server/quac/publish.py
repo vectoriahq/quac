@@ -100,6 +100,10 @@ The folder rules:
   relation written (`_place_table_areas`), following a parent that is a table
   in turn, or the catalogue's area where none has one, in place of the whole
   world: the bounds of the area a table is about, as Portolan asks of a table.
+- In an export, a copied vector layer, with or without geometry, whose
+  layer metadata gives no temporal extent takes the time span of its data as
+  `extent.temporal` (`time_span_columns`, `_place_time_span`), as Portolan
+  asks of a table with a time dimension (PORTO-FMT-037).
 """
 
 from __future__ import annotations
@@ -110,7 +114,7 @@ import posixpath
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 from urllib.parse import unquote
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
@@ -457,6 +461,7 @@ def plan_publication(
     copy_failures: Optional[set[str]] = None,
     unchanged: Optional[set[str]] = None,
     row_counts: Optional[dict[str, int]] = None,
+    time_spans: Optional[dict[str, list[str]]] = None,
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
     updated_at: Optional[str] = None,
     thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
@@ -490,7 +495,9 @@ def plan_publication(
     QGIS Server excludes are left out of it, with whatever uses them. A layer
     in `unchanged` is named among the layers whose copies were kept. A copied
     layer in `row_counts` gives that count as the Table extension's
-    `table:row_count`: how many features its copy holds.
+    `table:row_count`: how many features its copy holds. A copied layer in
+    `time_spans` takes that span, its earliest and latest times as RFC 3339,
+    as its `extent.temporal` where the layer's metadata gives none.
 
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
@@ -571,6 +578,8 @@ def plan_publication(
                 _place_copy(collection, copied, layer)
                 if row_counts and collection['id'] in row_counts:
                     _place_row_count(collection, row_counts[collection['id']])
+                if time_spans and collection['id'] in time_spans:
+                    _place_time_span(collection, time_spans[collection['id']])
                 copied_hidden[collection['id']] = _hidden_fields_of(layer)
                 copy_paths.update(copy.path.lower() for copy in copied)
                 (publication.unchanged if unchanged and collection['id'] in unchanged else publication.copied).append(titles[collection['id']])
@@ -1123,6 +1132,45 @@ def _place_row_count(collection: dict[str, Any], count: int) -> None:
     extensions = collection.setdefault('stac_extensions', [])
     if TABLE_EXTENSION not in extensions:
         extensions.append(TABLE_EXTENSION)
+
+
+def _place_time_span(collection: dict[str, Any], span: list[str]) -> None:
+    """Gives a copied Collection the time span of its data as `extent.temporal`, where it is open at both ends, as the layer's metadata gives none."""
+    temporal = collection['extent']['temporal']
+    if temporal['interval'] == [[None, None]]:
+        temporal['interval'] = [list(span)]
+
+
+def time_span_columns(settings_columns: Optional[list[str]], date_columns: list[str], excluded: frozenset[str]) -> list[str]:
+    """
+    The columns a copied vector layer's time span is read from: where it has
+    QGIS temporal settings that read fields (`settings_columns`, None where
+    it has none), the fields they name, each of them a date or date-time
+    column; otherwise its one date or date-time column, where it has exactly
+    one. A column the copy leaves out (`excluded`) does not count.
+    Empty where the span stays open.
+    """
+    columns = [name for name in date_columns if name not in excluded]
+    if settings_columns is not None:
+        return list(settings_columns) if settings_columns and all(name in columns for name in settings_columns) else []
+    return columns if len(columns) == 1 else []
+
+
+def time_span(values: Iterable[datetime]) -> Optional[list[str]]:
+    """The earliest and latest of `values`, times in UTC, as RFC 3339 in UTC, to the millisecond where it is not whole seconds; None where there are none."""
+    earliest: Optional[datetime] = None
+    latest: Optional[datetime] = None
+    for value in values:
+        earliest = value if earliest is None or value < earliest else earliest
+        latest = value if latest is None or value > latest else latest
+    if earliest is None or latest is None:
+        return None
+    return [_rfc3339(earliest), _rfc3339(latest)]
+
+
+def _rfc3339(value: datetime) -> str:
+    whole = value.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    return f'{whole}.{value.microsecond // 1000:03d}Z' if value.microsecond else f'{whole}Z'
 
 
 # The coordinate systems `copy_data` writes a vector layer's copies in: WGS84, and Web Mercator for PMTiles, as tiles are.

@@ -87,6 +87,7 @@ from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 
 from .file_fields import file_checksum
 from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
+from .qgis_inputs import NO_GEOMETRY
 
 
 # The formats a copy can be written in, by id, in the order a layer's copies are listed: the first ticked is the layer's data.
@@ -420,7 +421,7 @@ def _parent_positions(parent_copy: str, fields: list[str]) -> Optional[dict[tupl
     if any(index < 0 for index in indexes):
         return None
     request = QgsFeatureRequest()
-    request.setFlags(_NO_GEOMETRY)
+    request.setFlags(NO_GEOMETRY)
     request.setSubsetOfAttributes(indexes)
     positions: dict[tuple[Any, ...], int] = {}
     for position, feature in enumerate(parent.getFeatures(request)):
@@ -743,9 +744,6 @@ _RASTER_NO_ERROR = Qgis.RasterFileWriterResult.Success
 _DOUBLE = QMetaType.Type.Double if Qgis.QGIS_VERSION_INT >= 33800 else QVariant.Double
 
 _NO_ERROR = QgsVectorFileWriter.WriterError.NoError
-
-# A request that reads no geometry: `Qgis.FeatureRequestFlag` where QGIS has it, and `QgsFeatureRequest.Flag` before it.
-_NO_GEOMETRY = (getattr(Qgis, 'FeatureRequestFlag', None) or QgsFeatureRequest.Flag).NoGeometry
 
 
 # The parts of a shapefile whose change changes the layer.

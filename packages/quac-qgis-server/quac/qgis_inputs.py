@@ -1,14 +1,16 @@
-"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, and the map canvas extent in WGS84."""
+"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, the map canvas extent in WGS84, and a vector layer's time span."""
 
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException, QgsReadWriteContext, QgsRectangle, QgsVectorLayer
-from qgis.PyQt.QtCore import QBuffer, QIODevice, QMetaType, QVariant
+from qgis.core import Qgis, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException, QgsFeatureRequest, QgsReadWriteContext, QgsRectangle, QgsVectorLayer
+from qgis.PyQt.QtCore import QBuffer, QDate, QDateTime, QIODevice, QMetaType, Qt, QVariant
 
 from .access import LayerAnswer
+from .publish import time_span, time_span_columns
 from .quac_server.model.qgs_project import BoundingBox, MapExtent
 
 
@@ -99,6 +101,71 @@ def layer_extents(project: Any) -> dict[str, BoundingBox]:
             continue
         extents[layer.id()] = BoundingBox(box.xMinimum(), box.yMinimum(), box.xMaximum(), box.yMaximum())
     return extents
+
+
+def _type_number(field_type: Any) -> int:
+    """A field's type by its number, which a `QMetaType.Type`, as QGIS gives it from QGIS 3.38, and a `QVariant.Type`, as before it, share."""
+    return int(getattr(field_type, 'value', field_type))
+
+
+_DATE_TYPES = {_type_number(QMetaType.Type.QDate), _type_number(QMetaType.Type.QDateTime)}
+
+# A request that reads no geometry: `Qgis.FeatureRequestFlag` where QGIS has it, and `QgsFeatureRequest.Flag` before it.
+NO_GEOMETRY = (getattr(Qgis, 'FeatureRequestFlag', None) or QgsFeatureRequest.Flag).NoGeometry
+
+
+def layer_time_span(layer: QgsVectorLayer, excluded: frozenset[str]) -> Optional[list[str]]:
+    """
+    The time span of a vector layer's data, with or without geometry, as its
+    copy holds it, the layer's filter applied and the fields in `excluded`
+    left out: the earliest and latest values of the columns
+    `publish.time_span_columns` names, as RFC 3339 in UTC. A date is read as
+    midnight UTC, and a date-time with no time zone as UTC. None where no
+    column is named or none holds a value.
+    """
+    fields = layer.fields()
+    dates = [field.name() for field in fields if _type_number(field.type()) in _DATE_TYPES]
+    columns = time_span_columns(temporal_settings_columns(layer), dates, excluded)
+    if not columns:
+        return None
+    request = QgsFeatureRequest().setFlags(NO_GEOMETRY).setSubsetOfAttributes(columns, fields)
+    values = (_in_utc(feature[name]) for feature in layer.getFeatures(request) for name in columns)
+    return time_span(value for value in values if value is not None)
+
+
+def temporal_settings_columns(layer: QgsVectorLayer) -> Optional[list[str]]:
+    """
+    The fields a layer's QGIS temporal settings (Layer Properties ▸ Temporal)
+    read its times from, where they are on and read fields: the one field of
+    an instant, the start and end fields, or the start field of a start and
+    a duration. None where it has no such settings, such as settings off, a
+    fixed range or expressions.
+    """
+    properties = layer.temporalProperties()
+    if properties is None or not properties.isActive():
+        return None
+    mode = properties.mode()
+    modes = Qgis.VectorTemporalMode
+    if mode in (modes.FeatureDateTimeInstantFromField, modes.FeatureDateTimeStartAndDurationFromFields):
+        names = [properties.startField()]
+    elif mode == modes.FeatureDateTimeStartAndEndFromFields:
+        names = [properties.startField(), properties.endField()]
+    else:
+        return None
+    return [name for name in names if name]
+
+
+def _in_utc(value: Any) -> Optional[datetime]:
+    """A field's date or date-time value as a time in UTC: a date at midnight, a date-time with no time zone as UTC. None for any other value."""
+    if isinstance(value, QDate) and value.isValid():
+        return datetime(value.year(), value.month(), value.day(), tzinfo=timezone.utc)
+    if not isinstance(value, QDateTime) or not value.isValid():
+        return None
+    if value.timeSpec() == Qt.TimeSpec.LocalTime:
+        value = QDateTime(value.date(), value.time(), Qt.TimeSpec.UTC)
+    utc = value.toUTC()
+    day, time = utc.date(), utc.time()
+    return datetime(day.year(), day.month(), day.day(), time.hour(), time.minute(), time.second(), time.msec() * 1000, tzinfo=timezone.utc)
 
 
 def wgs84_box(project: Any) -> Callable[[MapExtent], Optional[BoundingBox]]:
