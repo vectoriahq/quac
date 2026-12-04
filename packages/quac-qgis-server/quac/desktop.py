@@ -488,6 +488,7 @@ class QuacDesktop:
         self._menu: Any = None
         self._task: Optional[QgsTask] = None
         self._saved_file: Optional[str] = None
+        self._write_timer: Optional[QTimer] = None
 
     def initProcessing(self) -> None:  # noqa: N802 - the name QGIS calls
         from .algorithm import QuacProvider
@@ -502,6 +503,10 @@ class QuacDesktop:
         self.iface.registerProjectPropertiesWidgetFactory(self._factory)
         QgsProject.instance().projectSaved.connect(self.project_saved)
         QgsProject.instance().aboutToBeCleared.connect(self.write_saved)
+        self._write_timer = QTimer()
+        self._write_timer.setSingleShot(True)
+        self._write_timer.setInterval(0)
+        self._write_timer.timeout.connect(self.write_saved)
         self._write_now = QAction(QIcon(ICON), WRITE_NOW_LABEL, self.iface.mainWindow())
         self._write_now.setObjectName('quacWriteCatalogueNow')
         self._write_now.triggered.connect(self.write_now)
@@ -509,6 +514,11 @@ class QuacDesktop:
 
     def unload(self) -> None:
         self._saved_file = None
+        if self._write_timer is not None:
+            # No write is left waiting once the plugin is unloaded.
+            self._write_timer.stop()
+            self._write_timer.timeout.disconnect(self.write_saved)
+            self._write_timer = None
         for signal, slot in ((QgsProject.instance().projectSaved, self.project_saved), (QgsProject.instance().aboutToBeCleared, self.write_saved)):
             try:
                 signal.disconnect(slot)
@@ -555,11 +565,14 @@ class QuacDesktop:
         returned.
         """
         self._saved_file = QgsProject.instance().fileName()
-        QTimer.singleShot(0, self.write_saved)
+        if self._write_timer is not None:
+            self._write_timer.start()
 
     def write_saved(self) -> None:
         """Writes the catalogue of the save `project_saved` noted, where one is still to write and the project is still that file."""
         file_name, self._saved_file = self._saved_file, None
+        if self._write_timer is not None:
+            self._write_timer.stop()
         project = QgsProject.instance()
         if file_name is None or project.fileName() != file_name:
             return
