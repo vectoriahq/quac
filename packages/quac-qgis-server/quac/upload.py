@@ -19,6 +19,14 @@ bucket's folder.
   document naming a file that is not there yet. Then each file the record names and the
   export no longer holds is removed. A file the record does not name is never
   removed, so files put in the bucket another way are left alone.
+- **The record of 0.12.0 and earlier**, `.<project>.stac.upload.json`
+  beside `<project>.stac/` (`earlier_record_name`), whose export's root was
+  `<project>.stac.json`, stands in where there is no readable record and it
+  names the same bucket, folder and endpoint. So the first upload after
+  updating also removes each file of the earlier layout, after the root. It is
+  deleted once the new record is written, which names each of its files not
+  yet removed. One of another target is left as it is, and so are the files
+  it names.
 - **The first failure stops the upload**, so the root is not uploaded before
   what it names. The record is written with what was done, so the next run
   uploads what was missed.
@@ -194,6 +202,17 @@ def record_name(root_file_name: str) -> str:
     return f'{folder}/.{stem}.upload.json' if folder else f'.{stem}.upload.json'
 
 
+def earlier_record_name(root_file_name: str) -> Optional[str]:
+    """
+    The record of an upload by 0.12.0 or earlier, whose export's root was the
+    folder's name with `.json` added, beside the folder, relative to the
+    export's folder: `.Parks.stac.upload.json` for `Parks.stac/catalog.json`.
+    None for a root that is in no folder.
+    """
+    folder = root_file_name.rpartition('/')[0]
+    return record_name(f'{folder}.json') if folder else None
+
+
 def checksum(path: str) -> str:
     """A file's SHA-256 as a multihash in hex, as the catalogue's `file:checksum` gives it."""
     digest = hashlib.sha256()
@@ -252,9 +271,10 @@ def recorded_files(target: UploadTarget, record: Optional[dict[str, Any]]) -> di
     return {path: value for path, value in files.items() if isinstance(path, str) and isinstance(value, str)}
 
 
-def read_record(folder: str, root_file_name: str) -> Optional[dict[str, Any]]:
+def read_record(folder: str, name: str) -> Optional[dict[str, Any]]:
+    """The record at `name`, relative to `folder`, or None where there is none or it is unreadable."""
     try:
-        with open(os.path.join(folder, *record_name(root_file_name).split('/')), 'rb') as handle:
+        with open(os.path.join(folder, *name.split('/')), 'rb') as handle:
             record = json.loads(handle.read().decode('utf-8'))
     except (OSError, ValueError):
         return None
@@ -312,7 +332,13 @@ def upload_export(
     files = {path: checksum(os.path.join(folder, *path.split('/'))) for path in export_files(folder, children_folder)}
     if root_file_name not in files:
         raise UploadFailed(f'{NOT_UPLOADED} to {target.where()}, because the folder holds no {root_file_name}. Export the catalogue again.')
-    record = read_record(folder, root_file_name)
+    record = read_record(folder, record_name(root_file_name))
+    earlier = earlier_record_name(root_file_name) if record is None else None
+    if earlier is not None:
+        record = read_record(folder, earlier)
+        if not recorded_files(target, record):
+            # A record of another bucket, folder or endpoint, or none: it is left as it is.
+            earlier = None
     plan = plan_upload(target, files, record, root_file_name)
     done = recorded_files(target, record)
     result = UploadResult()
@@ -344,6 +370,12 @@ def upload_export(
             progress(100 * (len(plan.uploads) + index + 1) / steps)
     finally:
         write_record(folder, root_file_name, target, done)
+        if earlier is not None:
+            # The record just written names each file of the earlier record not yet removed from the bucket, and is read in its place from now on.
+            try:
+                os.remove(os.path.join(folder, *earlier.split('/')))
+            except OSError:
+                pass
     return result
 
 
