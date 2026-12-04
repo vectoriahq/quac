@@ -85,7 +85,7 @@ An ArcGIS item's licence is read the same way.
 
 Keywords and contacts are each taken from the layer where it has any, separately: a layer with keywords of its own and no contacts takes the project's contacts. The QUAC plugin for QGIS writes one `host`, the first, listed last, and makes any later one a `producer`, as Portolan asks (PORTO-CORE-047). Where no producer has the host's name, trimmed and in any case, Portolan takes the Collection as a mirror (its core.md § Source Provenance), and the plugin adds a `via` link with the type `text/html` to the first web page among the layer's Metadata ▸ Links, or else the project's: a link whose MIME type is `text/html`, or that has no MIME type and whose Format is `HTML` or `text/html`, at an http or https address. It also gives each Catalog and Collection it writes `updated`, the time it was written, which a document that says what it said before keeps.
 
-A QGIS Server catalogue (`generateServerStacCatalogue`) carries the same `license`, `providers` and `keywords`, without the `license` link. The QUAC plugin for QGIS Server serves only the fields its first release declares, which include `license` and the links but not `providers` or `keywords`.
+A QGIS Server catalogue (`generateServerStacCatalogue`) describes a layer as QGIS Server's WMS and WFS GetCapabilities do, from Layer Properties ▸ QGIS Server rather than the Metadata tab: its `description` is the Abstract there, and its `keywords` the Keyword list there, each value split at commas, trimmed and kept once, with none where the layer has none, whatever the project's. GetCapabilities gives a layer no licence, so `license` is `other`, with no link and no `quac:license_text`. The top-level Catalog's `description` is the Abstract under Project Properties ▸ QGIS Server ▸ Service capabilities, which GetCapabilities gives whether or not that box is ticked. Where QGIS Server has no abstract, the Catalog or Collection takes the description a project file's catalogue gives one with none. It carries the same `providers`. The QUAC plugin for QGIS Server serves only the fields it declares, which include `license`, `keywords` and the links but not `providers`.
 
 The Inspections layer of [`settings.qgs`](../src/tests/fixtures/qgis/project-settings/settings.qgs), whose project has an author, four contacts, an originator of the author's organisation, a distributor with neither a name nor an organisation, and two distributors, and a link to a web page whose Format is `HTML`, as the QUAC plugin for QGIS writes it, less its other links and `updated`:
 
@@ -242,7 +242,7 @@ These restate settings most layer sources have, and every producer that has the 
 
 The licence the source gives, as text, trimmed, where it is neither an SPDX identifier nor a web address: `license` is then `other`, with no `rel: "license"` link (§ Licence, providers and keywords). A reader shows it where it would show the licence. Text that starts as an address does, such as `https://` or `ftp://`, is never written, as it may hold a user name and password. Absent where `license` is an SPDX identifier, where a link gives the licence, and where the source gives none.
 
-Written by: QGIS project, QGIS Server, ArcGIS. Experimental. Example: `"Free to reuse with credit."`.
+Written by: QGIS project, ArcGIS. Experimental. Example: `"Free to reuse with credit."`.
 
 #### `quac:display_field`
 

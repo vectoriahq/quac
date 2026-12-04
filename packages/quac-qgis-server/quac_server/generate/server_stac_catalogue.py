@@ -15,6 +15,9 @@ QGIS Server settings, as GetProjectSettings does:
   `server_wms_endpoint`, in the CRS `choose_wms_crs` picks from
   `server_wms_crs_list`.
 - The top-level Catalog's extent covers the served layers only.
+- Layers and the top-level Catalog are described as QGIS Server's
+  GetCapabilities describes them, not from the Metadata tabs
+  (`_described_as_served`).
 - A field the project hides from WMS or from WFS is left out of
   `table:columns`, and dropped as the display field; a lock whose expression
   uses one becomes `True`, so that hiding a field never unlocks an edit.
@@ -36,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -82,7 +86,7 @@ def generate_server_stac_catalogue(
     if not wms_href:
         raise ValueError('The server address must be an http or https address with a host, and hold no user name, password, space or control character, in its query either.')
     extents = layer_wgs84_extents or {}
-    catalogue = generate_stac_catalogue(project, extents)
+    catalogue = generate_stac_catalogue(_described_as_served(project), extents)
     served_layer_ids = wms_published_layer_ids(server_layer_tree(project))
 
     served_ids: dict[str, str] = {}
@@ -125,6 +129,28 @@ def generate_server_stac_catalogue(
     else:
         served.pop('extent', None)
     return declare_quac_extension(served)
+
+
+def _described_as_served(project: QgsProject) -> QgsProject:
+    """
+    The project as QGIS Server's WMS and WFS GetCapabilities describe it, as
+    the JavaScript's `describedAsServed` gives it: each layer's abstract and
+    keywords from Layer Properties → QGIS Server in place of its Metadata
+    tab's, and no licence, since GetCapabilities gives a layer none; the
+    project's abstract from Project Properties → QGIS Server → Service
+    capabilities in place of Project Properties → Metadata, and none of the
+    Metadata tab's keywords, so a layer with no keywords of its own has none.
+    Where QGIS Server has no abstract, the Catalog or Collection takes the
+    description `generate_stac_catalogue` gives one with none.
+    """
+    return replace(
+        project,
+        metadata=replace(project.metadata, abstract=project.wms_service_abstract, keywords=[]),
+        layers=[
+            replace(layer, resource_metadata=replace(layer.resource_metadata, abstract=layer.server_abstract, keywords=list(layer.server_keywords), license=None))
+            for layer in project.layers
+        ],
+    )
 
 
 _SERVER_ADDRESS = re.compile(r'^(https?)://([^/?#]*)([^?#]*)(?:\?([^#]*))?', re.IGNORECASE)

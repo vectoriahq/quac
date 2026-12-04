@@ -58,6 +58,8 @@ export interface QgsProject {
   wmsPublishing?: WmsPublishing | null
   /** The CRSs the project restricts its WMS layers to (`parseWmsCrsList`); absent or empty where it restricts none. */
   wmsCrsList?: string[]
+  /** The project's QGIS Server **Abstract**, under Service capabilities (`parseWmsServiceAbstract`); null or absent where it is blank. */
+  wmsServiceAbstract?: string | null
   /**
    * The filters the Mergin Maps plugin sets up for the project, in its order
    * (`parseMerginFilters`); absent or empty where it sets none.
@@ -201,6 +203,18 @@ export interface LayerEntry {
   wkbType?: string | null
   /** The layer's **Short name**, from Layer Properties → QGIS Server; null or absent where it has none. */
   shortName?: string | null
+  /**
+   * The layer's **Abstract**, from Layer Properties → QGIS Server, saved as
+   * `<maplayer><abstract>`, trimmed; null or absent where it is blank. Not the
+   * Metadata tab's abstract, which is `resourceMetadata.abstract`.
+   */
+  serverAbstract?: string | null
+  /**
+   * The layer's **Keyword list**, from Layer Properties → QGIS Server, saved as
+   * `<maplayer><keywordList><value>`: each value split at commas, trimmed, each
+   * once, in order; absent or empty where it has none.
+   */
+  serverKeywords?: string[]
   /** Layer-level CRS authority id (e.g. "EPSG:4326"). */
   crs: string | null
   /** Layer's declared bounding box, in the layer CRS. */
