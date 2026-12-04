@@ -1,3 +1,4 @@
+import { mapServerLayerDescription, ogcFeaturesCatalogueDescription } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify } from './normalizedProject.ts'
 import { GEOJSON_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 
@@ -89,9 +90,7 @@ function ogcCollectionsToNormalized(
   return {
     id: slugify(title || 'ogc-api-features') || 'ogc-api-features',
     title,
-    description: title
-      ? `STAC catalogue generated from the OGC API - Features service "${title}".`
-      : 'STAC catalogue generated from an OGC API - Features collections document.',
+    description: ogcFeaturesCatalogueDescription(title),
     bbox: unionBbox(selected),
     vendorFields: { 'ogcapi:collections_url': collectionsUrl },
     nodes: selected.map((collection) => ogcCollectionToNormalized(collectionsUrl, collection))
@@ -135,7 +134,7 @@ function ogcCollectionToNormalized(
     id: collection.id,
     title,
     description: collection.description?.trim()
-      || `Layer "${title}" from a map server.`,
+      || mapServerLayerDescription(title),
     bbox: readBbox(collection),
     temporalInterval: readTemporalInterval(collection),
     // The collections document declares no geometry type; it is read off the
