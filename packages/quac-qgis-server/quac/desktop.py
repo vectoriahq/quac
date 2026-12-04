@@ -60,7 +60,7 @@ from dataclasses import dataclass, field
 from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsSettings, QgsTask, QgsVectorLayer
 from qgis.gui import QgsAuthConfigSelect, QgsCollapsibleGroupBox, QgsFileWidget, QgsMessageBar, QgsMessageBarItem, QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import QSize, Qt, QUrl
+from qgis.PyQt.QtCore import QSize, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
 from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget
 from qgis.PyQt.QtXml import QDomDocument
@@ -487,6 +487,7 @@ class QuacDesktop:
         self._write_now: Optional[QAction] = None
         self._menu: Any = None
         self._task: Optional[QgsTask] = None
+        self._saved_file: Optional[str] = None
 
     def initProcessing(self) -> None:  # noqa: N802 - the name QGIS calls
         from .algorithm import QuacProvider
@@ -500,16 +501,19 @@ class QuacDesktop:
         self._factory = SettingsPageFactory()
         self.iface.registerProjectPropertiesWidgetFactory(self._factory)
         QgsProject.instance().projectSaved.connect(self.project_saved)
+        QgsProject.instance().aboutToBeCleared.connect(self.write_saved)
         self._write_now = QAction(QIcon(ICON), WRITE_NOW_LABEL, self.iface.mainWindow())
         self._write_now.setObjectName('quacWriteCatalogueNow')
         self._write_now.triggered.connect(self.write_now)
         self._menu = self._add_to_project_menu(self._write_now)
 
     def unload(self) -> None:
-        try:
-            QgsProject.instance().projectSaved.disconnect(self.project_saved)
-        except (TypeError, RuntimeError):
-            pass
+        self._saved_file = None
+        for signal, slot in ((QgsProject.instance().projectSaved, self.project_saved), (QgsProject.instance().aboutToBeCleared, self.write_saved)):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
         if self._write_now is not None:
             if self._menu is not None:
                 self._menu.removeAction(self._write_now)
@@ -542,7 +546,23 @@ class QuacDesktop:
         return menu
 
     def project_saved(self) -> None:
+        """
+        Notes the saved file, and writes its catalogue once the save has
+        returned, on the event loop's next turn, or before the project is
+        cleared where that comes first. QGIS signals a `.qgz` saved when it has
+        written the project into a temporary `.qgs`, before it zips that into
+        the `.qgz`, so the file on disk holds the save only once the save has
+        returned.
+        """
+        self._saved_file = QgsProject.instance().fileName()
+        QTimer.singleShot(0, self.write_saved)
+
+    def write_saved(self) -> None:
+        """Writes the catalogue of the save `project_saved` noted, where one is still to write and the project is still that file."""
+        file_name, self._saved_file = self._saved_file, None
         project = QgsProject.instance()
+        if file_name is None or project.fileName() != file_name:
+            return
         self._report(project, lambda: publish_project(project), FAILURE_MESSAGE)
 
     def write_now(self) -> None:
