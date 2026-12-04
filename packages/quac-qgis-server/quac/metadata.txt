@@ -8,7 +8,7 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
 changelog=0.13.0 (4 Dec 2026)
     - An export is laid out as a Portolan catalogue. For street-trees.qgz, the folder street-trees.stac holds catalog.json and a folder for each layer with its copies, its style and a thumbnail of the layer. A QGIS group is a catalogue in a folder of its own.
-    - After this update, the first export moves to that layout. It copies every layer again and removes the earlier export's files from the folder. The catalogue's address changes from street-trees.stac.json to street-trees.stac/catalog.json, so change any link to it. In an S3 bucket the earlier export's files stay, and the old address still opens the earlier catalogue, until you remove them.
+    - After this update, the first export moves to that layout. It copies every layer again and removes the earlier export's files from the folder. The catalogue's address changes from street-trees.stac.json to street-trees.stac/catalog.json, so change any link to it. Its first upload removes the earlier export's files from the bucket, where the earlier export was uploaded to the same bucket and folder.
     - Beside each catalogue and layer, an export writes a README.md for people and an AGENTS.md for AI agents. They say what the data holds, its fields, its licence and where it came from, and how a table of related records joins its parent.
     - An export with GeoParquet ticked and no PMTiles copy says it is a Portolan catalogue, once the project's metadata gives what Portolan asks for, and the QUAC page then shows Portolan catalogue. What the metadata still lacks is listed in a box headed Help others reuse this data, each item saying where in QGIS to fill it in.
     - A layer's licence is written from its Metadata in Layer Properties, and its contacts and keywords from there, or else from the project's metadata. A licence that is neither a standard identifier, such as CC-BY-4.0, nor a web address is written with its own words.
@@ -19,6 +19,8 @@ changelog=0.13.0 (4 Dec 2026)
     - A default value can use the first or last point of a line, through start_point and end_point.
     - A layer variable named quac_no_data_ and a field's name gives the value that stands for no data in that field, such as -9999.
     - Upload to an S3 bucket after each export is a box that opens when ticked.
+    - An export's style files give their size and checksum in the catalogue, and a style that has not changed is left as it is.
+    - With writing on save on, saving a .qgz writes the catalogue of that save, not of the save before it.
     0.12.0 (2 Dec 2026)
     - Open in STAC Browser first checks that the viewer can read the catalogue, and where it may not, the QUAC page says why and what to do, such as setting the bucket's CORS rule.
     - After this update, updating the plugin alone no longer copies every layer again on the next export. The first export with this version copies each layer once more.
