@@ -107,8 +107,41 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   start_point: [1, 1],
   end_point: [1, 1],
   get_feature: [3, 3],
-  attribute: [2, 2]
+  attribute: [2, 2],
+  scale_linear: [5, 5],
+  scale_polynomial: [6, 6],
+  scale_exponential: [6, 6]
 }
+
+/**
+ * The functions that scale a number from a domain to a range, which QGIS's
+ * Size Assistant writes into a data-defined size or width: `SCALE_FUNCTIONS`.
+ */
+const SCALES = ['scale_linear', 'scale_polynomial', 'scale_exponential'] as const
+
+/** A scale function's name: the `fnName` of the GeoStyler `custom` function it becomes. */
+export type ScaleFunction = typeof SCALES[number]
+
+/**
+ * The scale functions this reader takes. QGIS's Size Assistant saves a
+ * data-defined size or width as `coalesce(scale_linear(value, domain_min,
+ * domain_max, range_min, range_max), null_size)` for its Linear method and as
+ * `coalesce(scale_polynomial(…, exponent), null_size)` for Area, Flannery and
+ * Exponential (`QgsSizeScaleTransformer::toExpression` and
+ * `QgsGenericNumericTransformer::toExpression`, `src/core/qgspropertytransformer.cpp`,
+ * `qgis/QGIS@ff89049`, read 2026-12-04). `scale_exponential` is QGIS's third,
+ * which the assistant does not write.
+ */
+export const SCALE_FUNCTIONS: readonly ScaleFunction[] = SCALES
+
+/**
+ * Other names QGIS gives a function, and the name each is read as. `scale_exp`
+ * is `scale_polynomial`, not `scale_exponential` (the aliases of
+ * `scale_polynomial`, `src/core/expression/qgsexpressionfunction.cpp`, same
+ * revision).
+ */
+const FUNCTION_ALIASES: Record<string, string> = { scale_exp: 'scale_polynomial' }
+
 
 /**
  * The functions that take a coordinate of a point: of the point a variable
@@ -497,10 +530,15 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * arguments by position or by name. Its form with a map of fields, a
  * `get_feature` anywhere else, and `attribute` of the record itself are not
  * read. See `areKeyLookupsReadable`.
+ *
+ * `scale_linear`, `scale_polynomial` and `scale_exponential` are read only
+ * where the caller says `scales`: the caller then works each one out as
+ * `evaluateScale` does (a data-defined size or width). `scale_exp` is read as
+ * `scale_polynomial`, as QGIS reads it. Each takes its arguments by position.
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -533,6 +571,7 @@ export function readQgisExpression(
 
   if (!areLookupsReadable(parsed.node, options.lookups === true)) return null
   if (!areKeyLookupsReadable(parsed.node, options.keyLookups === true)) return null
+  if (!options.scales && findCalls(parsed.node, ...SCALES).length > 0) return null
 
   const addedIntervals = new Set(findAddedIntervals(parsed.node))
   if (findCalls(parsed.node, 'make_interval').some((call) => !addedIntervals.has(call))) return null
@@ -547,6 +586,53 @@ export function readQgisExpression(
     call.factor = factor
   }
   return read.node
+}
+
+/**
+ * A scale function's value, as QGIS works it out (`fcnLinearScale`,
+ * `fcnPolynomialScale` and `fcnExponentialScale`,
+ * `src/core/expression/qgsexpressionfunction.cpp`, `qgis/QGIS@ff89049`, read
+ * 2026-12-04). A value at or above `domainMax` gives `rangeMax` and one at or
+ * below `domainMin` gives `rangeMin`, so the answer never leaves the range.
+ * Between them `scale_linear` follows the straight line,
+ * `scale_polynomial` gives
+ * `(rangeMax - rangeMin) / (domainMax - domainMin) ^ exponent * (value - domainMin) ^ exponent + rangeMin`,
+ * and `scale_exponential` gives
+ * `(rangeMax - rangeMin) * (exponent ^ (value - domainMin) - 1) / (exponent ^ (domainMax - domainMin) - 1) + rangeMin`.
+ *
+ * Null where QGIS gives no value: a `domainMin` that is not below
+ * `domainMax`, or an `exponent` that is not above 0, which are evaluation
+ * errors in QGIS; any argument that is NULL, for which QGIS gives NULL before
+ * the function runs, which is why the Size Assistant wraps the call in
+ * `coalesce`; and an answer that is not a finite number, such as
+ * `scale_exponential` with an exponent of 1. `scale_linear` takes no exponent.
+ */
+export function evaluateScale(
+  name: ScaleFunction,
+  value: number | null,
+  domainMin: number | null,
+  domainMax: number | null,
+  rangeMin: number | null,
+  rangeMax: number | null,
+  exponent: number | null = null
+): number | null {
+  if (value === null || domainMin === null || domainMax === null || rangeMin === null || rangeMax === null) return null
+  if ([value, domainMin, domainMax, rangeMin, rangeMax].some(Number.isNaN)) return null
+  if (name !== 'scale_linear' && (exponent === null || Number.isNaN(exponent) || exponent <= 0)) return null
+  if (domainMin >= domainMax) return null
+  if (value >= domainMax) return rangeMax
+  if (value <= domainMin) return rangeMin
+  let scaled: number
+  if (name === 'scale_linear') {
+    const m = (rangeMax - rangeMin) / (domainMax - domainMin)
+    scaled = m * value + (rangeMin - domainMin * m)
+  } else if (name === 'scale_polynomial') {
+    scaled = ((rangeMax - rangeMin) / Math.pow(domainMax - domainMin, exponent!)) * Math.pow(value - domainMin, exponent!) + rangeMin
+  } else {
+    const ratio = (Math.pow(exponent!, value - domainMin) - 1) / (Math.pow(exponent!, domainMax - domainMin) - 1)
+    scaled = (rangeMax - rangeMin) * ratio + rangeMin
+  }
+  return Number.isFinite(scaled) ? scaled : null
 }
 
 /** A regular expression written into the expression as text, which `compileQtRegex` translates. */
@@ -841,7 +927,8 @@ function readTerm(tokens: ExpressionToken[], index: number): Read {
     return { node: { kind: 'field', name: token.value }, next: index + 1 }
   }
 
-  const name = token.value.toLowerCase()
+  const written = token.value.toLowerCase()
+  const name = Object.hasOwn(FUNCTION_ALIASES, written) ? FUNCTION_ALIASES[written]! : written
   const argumentRange = argumentRangeOf(name)
   if (!argumentRange) return null
   const list = readArguments(tokens, index + 1, NAMED_PARAMETERS[name])

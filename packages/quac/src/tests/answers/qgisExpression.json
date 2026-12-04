@@ -29,6 +29,9 @@
     "keyLookups": {
       "keyLookups": true
     },
+    "scales": {
+      "scales": true
+    },
     "constraintsWithKeyLookups": {
       "geometry": true,
       "keyLookups": true
@@ -62,6 +65,7 @@
       "aggregates": true,
       "lookups": true,
       "keyLookups": true,
+      "scales": true,
       "variables": true,
       "coordinates": true,
       "dates": true
@@ -81,6 +85,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -129,6 +134,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -194,6 +200,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -242,6 +249,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -290,6 +298,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -355,6 +364,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -380,6 +390,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -405,6 +416,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -430,6 +442,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -485,6 +498,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -557,6 +571,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -612,6 +627,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -669,6 +685,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -694,6 +711,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -745,6 +763,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -796,6 +815,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -864,6 +884,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -921,6 +942,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -992,6 +1014,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1064,6 +1087,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1146,6 +1170,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1171,6 +1196,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1196,6 +1222,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1221,6 +1248,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1246,6 +1274,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1271,6 +1300,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1296,6 +1326,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1321,6 +1352,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1384,6 +1416,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1464,6 +1497,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1541,6 +1575,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -1619,6 +1654,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1644,6 +1680,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1669,6 +1706,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1694,6 +1732,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1719,6 +1758,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1744,6 +1784,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -1769,6 +1810,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2014,6 +2056,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2220,6 +2263,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2303,6 +2347,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2399,6 +2444,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2495,6 +2541,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2592,6 +2639,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2687,6 +2735,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -2804,6 +2853,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2829,6 +2879,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2854,6 +2905,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2879,6 +2931,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2904,6 +2957,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2929,6 +2983,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -2953,6 +3008,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3054,6 +3110,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3160,6 +3217,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3266,6 +3324,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3372,6 +3431,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3456,6 +3516,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3481,6 +3542,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3506,6 +3568,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3531,6 +3594,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3556,6 +3620,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3581,6 +3646,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3605,6 +3671,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -3789,6 +3856,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3814,6 +3882,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -3926,6 +3995,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4043,6 +4113,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4165,6 +4236,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4256,6 +4328,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4353,6 +4426,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4378,6 +4452,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4400,7 +4475,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -4521,6 +4597,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4618,6 +4695,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4666,6 +4744,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4714,6 +4793,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4762,6 +4842,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4810,6 +4891,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4835,6 +4917,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4883,6 +4966,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4931,6 +5015,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -4956,6 +5041,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5021,6 +5107,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5086,6 +5173,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5151,6 +5239,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5216,6 +5305,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5263,6 +5353,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5310,6 +5401,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5358,6 +5450,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5406,6 +5499,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5454,6 +5548,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5502,6 +5597,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5550,6 +5646,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5575,6 +5672,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5623,6 +5721,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5671,6 +5770,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5719,6 +5819,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5767,6 +5868,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5815,6 +5917,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5863,6 +5966,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5911,6 +6015,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -5959,6 +6064,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6007,6 +6113,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6032,6 +6139,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6080,6 +6188,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6105,6 +6214,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6188,6 +6298,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6253,6 +6364,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6318,6 +6430,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6343,6 +6456,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6471,6 +6585,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6496,6 +6611,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6521,6 +6637,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6546,6 +6663,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6571,6 +6689,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6596,6 +6715,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6621,6 +6741,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6686,6 +6807,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6777,6 +6899,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6802,6 +6925,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6827,6 +6951,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -6927,6 +7052,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7027,6 +7153,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7127,6 +7254,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7227,6 +7355,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7301,6 +7430,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7349,6 +7479,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7397,6 +7528,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7483,6 +7615,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7595,6 +7728,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7700,6 +7834,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7819,6 +7954,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7893,6 +8029,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -7984,6 +8121,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8058,6 +8196,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8167,6 +8306,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8268,6 +8408,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8499,6 +8640,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8652,6 +8794,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8769,6 +8912,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8886,6 +9030,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -8977,6 +9122,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9068,6 +9214,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9159,6 +9306,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9250,6 +9398,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9423,6 +9572,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9448,6 +9598,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9473,6 +9624,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9570,6 +9722,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9595,6 +9748,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9691,6 +9845,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9802,6 +9957,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9914,6 +10070,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -9939,6 +10096,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10036,6 +10194,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10148,6 +10307,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10245,6 +10405,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10357,6 +10518,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10465,6 +10627,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10574,6 +10737,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10661,6 +10825,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10686,6 +10851,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10711,6 +10877,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10812,6 +10979,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10928,6 +11096,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10953,6 +11122,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -10978,6 +11148,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11003,6 +11174,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11028,6 +11200,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11053,6 +11226,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11078,6 +11252,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11103,6 +11278,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11168,6 +11344,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11193,6 +11370,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11218,6 +11396,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11243,6 +11422,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11268,6 +11448,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11293,6 +11474,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11318,6 +11500,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11343,6 +11526,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11368,6 +11552,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11498,6 +11683,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11714,6 +11900,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11739,6 +11926,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11764,6 +11952,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11789,6 +11978,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11814,6 +12004,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11953,6 +12144,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -11978,6 +12170,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12064,6 +12257,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12150,6 +12344,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12236,6 +12431,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12322,6 +12518,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12408,6 +12605,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12433,6 +12631,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12458,6 +12657,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12483,6 +12683,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12627,6 +12828,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12716,6 +12918,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12741,6 +12944,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12860,6 +13064,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -12989,6 +13194,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13014,6 +13220,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13129,6 +13336,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13218,6 +13426,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13314,6 +13523,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13339,6 +13549,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13435,6 +13646,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13538,6 +13750,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13634,6 +13847,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13730,6 +13944,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13849,6 +14064,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -13952,6 +14168,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14041,6 +14258,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14113,6 +14331,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14202,6 +14421,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14305,6 +14525,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14401,6 +14622,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14516,6 +14738,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14605,6 +14828,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14694,6 +14918,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14790,6 +15015,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14886,6 +15112,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -14982,6 +15209,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15094,6 +15322,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15155,6 +15384,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15180,6 +15410,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15205,6 +15436,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15230,6 +15462,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15255,6 +15488,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15280,6 +15514,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15305,6 +15540,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15330,6 +15566,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15355,6 +15592,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15380,6 +15618,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15404,6 +15643,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15464,6 +15704,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15536,6 +15777,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15561,6 +15803,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15586,6 +15829,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15611,6 +15855,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15636,6 +15881,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15661,6 +15907,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15685,6 +15932,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15764,6 +16012,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15874,6 +16123,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -15996,6 +16246,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16106,6 +16357,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16200,6 +16452,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16278,6 +16531,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16303,6 +16557,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16327,6 +16582,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16462,6 +16718,7 @@
             "hectares",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -16522,6 +16779,7 @@
             "hectares",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -16583,6 +16841,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16608,6 +16867,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16633,6 +16893,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16657,6 +16918,7 @@
             "hectares",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -16729,7 +16991,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -16813,7 +17076,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -16900,6 +17164,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -16921,7 +17186,8 @@
             "currentValue",
             "representValue",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17029,7 +17295,8 @@
             "currentValue",
             "representValue",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17138,7 +17405,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17256,7 +17524,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17380,7 +17649,8 @@
             "currentValue",
             "representValue",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17547,7 +17817,8 @@
             "representValue",
             "noAreaUnit",
             "lookups",
-            "keyLookups"
+            "keyLookups",
+            "scales"
           ],
           "read": null
         },
@@ -17761,6 +18032,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -17786,6 +18058,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -17882,6 +18155,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -17985,6 +18259,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18010,6 +18285,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18035,6 +18311,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18060,6 +18337,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18085,6 +18363,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18181,6 +18460,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18273,6 +18553,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18365,6 +18646,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18390,6 +18672,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18475,6 +18758,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18560,6 +18844,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -18606,6 +18891,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -18652,6 +18938,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18677,6 +18964,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18788,6 +19076,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -18942,6 +19231,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19031,6 +19321,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19120,6 +19411,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19209,6 +19501,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19298,6 +19591,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19387,6 +19681,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19476,6 +19771,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19501,6 +19797,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19526,6 +19823,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19683,6 +19981,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -19840,6 +20139,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20013,6 +20313,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20135,6 +20436,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20334,6 +20636,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20359,6 +20662,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20384,6 +20688,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20409,6 +20714,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20434,6 +20740,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20591,6 +20898,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20616,6 +20924,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20641,6 +20950,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20798,6 +21108,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -20902,6 +21213,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21000,6 +21312,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21070,6 +21383,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21153,6 +21467,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21178,6 +21493,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21245,6 +21561,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21368,6 +21685,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21470,6 +21788,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21572,6 +21891,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21702,6 +22022,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21727,6 +22048,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21752,6 +22074,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21777,6 +22100,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21802,6 +22126,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -21827,6 +22152,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -21914,6 +22240,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "noVariables"
           ],
@@ -22007,6 +22334,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22103,6 +22431,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22128,6 +22457,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22153,6 +22483,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22256,6 +22587,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22281,6 +22613,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22306,6 +22639,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22402,6 +22736,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22426,6 +22761,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -22531,6 +22867,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -22640,6 +22977,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -22752,6 +23090,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22777,6 +23116,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22802,6 +23142,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22827,6 +23168,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22852,6 +23194,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22877,6 +23220,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22902,6 +23246,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22927,6 +23272,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -22951,6 +23297,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -23121,6 +23468,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23146,6 +23494,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23170,6 +23519,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -23265,6 +23615,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23290,6 +23641,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23314,6 +23666,7 @@
             "hectares",
             "noAreaUnit",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups"
           ],
           "read": null
@@ -23443,6 +23796,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23468,6 +23822,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23493,6 +23848,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23518,6 +23874,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23543,6 +23900,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23568,6 +23926,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -23592,6 +23951,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -23678,6 +24038,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -23784,6 +24145,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -23870,6 +24232,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -23984,6 +24347,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -24121,6 +24485,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -24266,6 +24631,7 @@
             "hectares",
             "noAreaUnit",
             "lookups",
+            "scales",
             "defaults",
             "noVariables"
           ],
@@ -24381,6 +24747,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24406,6 +24773,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24431,6 +24799,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24456,6 +24825,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24481,6 +24851,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24506,6 +24877,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24531,6 +24903,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24556,6 +24929,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24581,6 +24955,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24606,6 +24981,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24631,6 +25007,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24656,6 +25033,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24681,6 +25059,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24706,6 +25085,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24731,6 +25111,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24756,6 +25137,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24781,6 +25163,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24806,6 +25189,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24831,6 +25215,634 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "coalesce(scale_linear(\"flow\", 0, 500, 1, 10), 0)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "scales",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "coalesce",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "scale_linear",
+                  "args": [
+                    {
+                      "kind": "field",
+                      "name": "flow"
+                    },
+                    {
+                      "kind": "number",
+                      "value": 0
+                    },
+                    {
+                      "kind": "number",
+                      "value": 500
+                    },
+                    {
+                      "kind": "number",
+                      "value": 1
+                    },
+                    {
+                      "kind": "number",
+                      "value": 10
+                    }
+                  ]
+                },
+                {
+                  "kind": "number",
+                  "value": 0
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "coalesce",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "scale_linear",
+                  "args": [
+                    {
+                      "name": "property",
+                      "args": [
+                        "flow"
+                      ]
+                    },
+                    0,
+                    500,
+                    1,
+                    10
+                  ]
+                },
+                0
+              ]
+            },
+            "template": null,
+            "fields": [
+              "flow"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "coalesce(scale_polynomial(\"flow\", 0, 500, 1, 10, 0.57), 0)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "scales",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "coalesce",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "scale_polynomial",
+                  "args": [
+                    {
+                      "kind": "field",
+                      "name": "flow"
+                    },
+                    {
+                      "kind": "number",
+                      "value": 0
+                    },
+                    {
+                      "kind": "number",
+                      "value": 500
+                    },
+                    {
+                      "kind": "number",
+                      "value": 1
+                    },
+                    {
+                      "kind": "number",
+                      "value": 10
+                    },
+                    {
+                      "kind": "number",
+                      "value": 0.57
+                    }
+                  ]
+                },
+                {
+                  "kind": "number",
+                  "value": 0
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "coalesce",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "scale_polynomial",
+                  "args": [
+                    {
+                      "name": "property",
+                      "args": [
+                        "flow"
+                      ]
+                    },
+                    0,
+                    500,
+                    1,
+                    10,
+                    0.57
+                  ]
+                },
+                0
+              ]
+            },
+            "template": null,
+            "fields": [
+              "flow"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "coalesce(scale_exp(\"flow\", 0, 500, 1, 10, 0.5), 0)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "scales",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "coalesce",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "scale_polynomial",
+                  "args": [
+                    {
+                      "kind": "field",
+                      "name": "flow"
+                    },
+                    {
+                      "kind": "number",
+                      "value": 0
+                    },
+                    {
+                      "kind": "number",
+                      "value": 500
+                    },
+                    {
+                      "kind": "number",
+                      "value": 1
+                    },
+                    {
+                      "kind": "number",
+                      "value": 10
+                    },
+                    {
+                      "kind": "number",
+                      "value": 0.5
+                    }
+                  ]
+                },
+                {
+                  "kind": "number",
+                  "value": 0
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "coalesce",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "scale_polynomial",
+                  "args": [
+                    {
+                      "name": "property",
+                      "args": [
+                        "flow"
+                      ]
+                    },
+                    0,
+                    500,
+                    1,
+                    10,
+                    0.5
+                  ]
+                },
+                0
+              ]
+            },
+            "template": null,
+            "fields": [
+              "flow"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_exponential(\"flow\", 0, 500, 1, 10, 2)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "scales",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "scale_exponential",
+              "args": [
+                {
+                  "kind": "field",
+                  "name": "flow"
+                },
+                {
+                  "kind": "number",
+                  "value": 0
+                },
+                {
+                  "kind": "number",
+                  "value": 500
+                },
+                {
+                  "kind": "number",
+                  "value": 1
+                },
+                {
+                  "kind": "number",
+                  "value": 10
+                },
+                {
+                  "kind": "number",
+                  "value": 2
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "scale_exponential",
+              "args": [
+                {
+                  "name": "property",
+                  "args": [
+                    "flow"
+                  ]
+                },
+                0,
+                500,
+                1,
+                10,
+                2
+              ]
+            },
+            "template": null,
+            "fields": [
+              "flow"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "SCALE_LINEAR(\"flow\" * 2, \"low\", \"high\", 1, 10)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "scales",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "scale_linear",
+              "args": [
+                {
+                  "kind": "arithmetic",
+                  "op": "*",
+                  "left": {
+                    "kind": "field",
+                    "name": "flow"
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 2
+                  }
+                },
+                {
+                  "kind": "field",
+                  "name": "low"
+                },
+                {
+                  "kind": "field",
+                  "name": "high"
+                },
+                {
+                  "kind": "number",
+                  "value": 1
+                },
+                {
+                  "kind": "number",
+                  "value": 10
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "scale_linear",
+              "args": [
+                {
+                  "name": "mul",
+                  "args": [
+                    {
+                      "name": "property",
+                      "args": [
+                        "flow"
+                      ]
+                    },
+                    2
+                  ]
+                },
+                {
+                  "name": "property",
+                  "args": [
+                    "low"
+                  ]
+                },
+                {
+                  "name": "property",
+                  "args": [
+                    "high"
+                  ]
+                },
+                1,
+                10
+              ]
+            },
+            "template": null,
+            "fields": [
+              "flow",
+              "low",
+              "high"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": []
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_linear(\"flow\", 0, 500, 1)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "scales",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_linear(\"flow\", 0, 500, 1, 10, 2)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "scales",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_polynomial(\"flow\", 0, 500, 1, 10)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "scales",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_linear(value:=\"flow\", domain_min:=0, domain_max:=500, range_min:=1, range_max:=10)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "scales",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "scale_cubic_bezier(\"flow\", 0, 500, 1, 10, 0, 0, 1, 1)",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24856,6 +25868,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -24921,6 +25934,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25000,6 +26014,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25086,6 +26101,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25182,6 +26198,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25305,6 +26322,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25419,6 +26437,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25509,6 +26528,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "scales",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
             "defaults",
@@ -25683,6 +26703,2017 @@
     {
       "text": "\\😀",
       "unescaped": "?\ude00"
+    }
+  ],
+  "scales": [
+    {
+      "args": [
+        "scale_linear",
+        -10,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        -10,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        -10,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 0.4
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        -10,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        0,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        0,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        0,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 0.5
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        0.5,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 1.009
+    },
+    {
+      "args": [
+        "scale_linear",
+        0.5,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 9.991
+    },
+    {
+      "args": [
+        "scale_linear",
+        0.5,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 0.505
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1.284604989415154
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 3.636038969321072
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1.1754860139782242
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 3.205149008256326
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1.009
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1.000009
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1.000000000284605
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.5,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        1,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 1.018
+    },
+    {
+      "args": [
+        "scale_linear",
+        1,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 9.982
+    },
+    {
+      "args": [
+        "scale_linear",
+        1,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 0.51
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 1.402492235949962
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 5.5
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 1.2605131240664125
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 4.870000000000001
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 1.018
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1.000036
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1.0000000032199379
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        125,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 3.25
+    },
+    {
+      "args": [
+        "scale_linear",
+        125,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 7.75
+    },
+    {
+      "args": [
+        "scale_linear",
+        125,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        125,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 5.5
+    },
+    {
+      "args": [
+        "scale_exponential",
+        125,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        125,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 5.083836198927223
+    },
+    {
+      "args": [
+        "scale_exponential",
+        125,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        125,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 3.25
+    },
+    {
+      "args": [
+        "scale_exponential",
+        125,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        125,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1.5625
+    },
+    {
+      "args": [
+        "scale_exponential",
+        125,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        125,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1.0703125
+    },
+    {
+      "args": [
+        "scale_exponential",
+        125,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        250,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 5.5
+    },
+    {
+      "args": [
+        "scale_linear",
+        250,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 5.5
+    },
+    {
+      "args": [
+        "scale_linear",
+        250,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        250,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 7.363961030678928
+    },
+    {
+      "args": [
+        "scale_exponential",
+        250,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        250,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 7.062551095895605
+    },
+    {
+      "args": [
+        "scale_exponential",
+        250,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        250,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 5.5
+    },
+    {
+      "args": [
+        "scale_exponential",
+        250,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        250,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 3.25
+    },
+    {
+      "args": [
+        "scale_exponential",
+        250,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        250,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1.795495128834866
+    },
+    {
+      "args": [
+        "scale_exponential",
+        250,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        499.999,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 9.999982
+    },
+    {
+      "args": [
+        "scale_linear",
+        499.999,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 1.0000180000000007
+    },
+    {
+      "args": [
+        "scale_linear",
+        499.999,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 9.9999909999955
+    },
+    {
+      "args": [
+        "scale_exponential",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 9.999989739995586
+    },
+    {
+      "args": [
+        "scale_exponential",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 9.999982
+    },
+    {
+      "args": [
+        "scale_exponential",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 9.999964000036002
+    },
+    {
+      "args": [
+        "scale_exponential",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 9.993763836914221
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 9.999937000157502
+    },
+    {
+      "args": [
+        "scale_exponential",
+        499.999,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 9.988732192703322
+    },
+    {
+      "args": [
+        "scale_linear",
+        500,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        500,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        500,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        500,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        500,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        500,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        500,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        500,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        501,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        501,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        501,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        501,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        501,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        501,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        501,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        501,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        501,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        501,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        501,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        501,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        501,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        1000000000,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        1000000000,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_linear",
+        1000000000,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": 1
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_exponential",
+        1000000000,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": 10
+    },
+    {
+      "args": [
+        "scale_linear",
+        null,
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        null,
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        null,
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        null,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        null,
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        null,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        null,
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        null,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        null,
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        null,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        null,
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        null,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        null,
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        "NaN",
+        0,
+        500,
+        1,
+        10
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        "NaN",
+        0,
+        500,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        "NaN",
+        -50,
+        50,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        0.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        0.57
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        2
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        "NaN",
+        0,
+        500,
+        1,
+        10,
+        3.5
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        5,
+        10,
+        10,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        5,
+        10,
+        0,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        5,
+        null,
+        10,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        5,
+        0,
+        10,
+        null,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_linear",
+        5,
+        0,
+        10,
+        0,
+        null
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        0,
+        10,
+        0,
+        1,
+        0
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        0,
+        10,
+        0,
+        1,
+        -1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        0,
+        10,
+        0,
+        1,
+        null
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        0,
+        10,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        5,
+        0,
+        10,
+        0,
+        1,
+        0
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        5,
+        0,
+        10,
+        0,
+        1
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        500,
+        0,
+        1000,
+        0,
+        1,
+        1e+300
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        0,
+        1e-300,
+        0,
+        1e+300,
+        300
+      ],
+      "value": 1e+300
+    },
+    {
+      "args": [
+        "scale_polynomial",
+        5,
+        10,
+        0,
+        0,
+        1,
+        2
+      ],
+      "value": null
+    },
+    {
+      "args": [
+        "scale_exponential",
+        0.25,
+        0,
+        1,
+        100,
+        200,
+        0.5
+      ],
+      "value": 131.8207169492571
     }
   ]
 }

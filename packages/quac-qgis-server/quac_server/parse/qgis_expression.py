@@ -100,7 +100,17 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'end_point': (1, 1),
     'get_feature': (3, 3),
     'attribute': (2, 2),
+    'scale_linear': (5, 5),
+    'scale_polynomial': (6, 6),
+    'scale_exponential': (6, 6),
 }
+
+# The functions that scale a number from a domain to a range, which QGIS's Size Assistant writes into a data-defined size or width.
+SCALE_FUNCTIONS = ('scale_linear', 'scale_polynomial', 'scale_exponential')
+
+# Other names QGIS gives a function, and the name each is read as: `scale_exp` is `scale_polynomial`, not `scale_exponential`.
+FUNCTION_ALIASES = {'scale_exp': 'scale_polynomial'}
+
 
 # The functions that take a coordinate of a point: of the point a variable
 # holds (`EXPRESSION_VARIABLE`), or of the record's shape (`SHAPE_COORDINATE`).
@@ -358,6 +368,7 @@ def read_qgis_expression(
     aggregates: bool = False,
     lookups: bool = False,
     key_lookups: bool = False,
+    scales: bool = False,
     variables: bool = False,
     coordinates: bool = False,
     dates: bool = False,
@@ -368,7 +379,7 @@ def read_qgis_expression(
     `CASE` and calls to the functions above. None for any other expression.
     The keyword arguments are the JavaScript's options, and say what the
     caller can answer: `current_value`, `represent_value`, `geometry` (True, or the project's
-    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `variables`, `coordinates` and `dates`.
+    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `scales`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
     tokens = _tokenize_expression(expression)
@@ -418,6 +429,8 @@ def read_qgis_expression(
         return None
     if not _are_key_lookups_readable(parsed, key_lookups is True):
         return None
+    if not scales and _find_calls(parsed, *SCALE_FUNCTIONS):
+        return None
 
     added_intervals = {id(call) for call in _find_added_intervals(parsed)}
     if any(id(call) not in added_intervals for call in _find_calls(parsed, 'make_interval')):
@@ -436,6 +449,46 @@ def read_qgis_expression(
             return None
         call['factor'] = factor
     return root
+
+
+def evaluate_scale(
+    name: str,
+    value: Optional[float],
+    domain_min: Optional[float],
+    domain_max: Optional[float],
+    range_min: Optional[float],
+    range_max: Optional[float],
+    exponent: Optional[float] = None,
+) -> Optional[float]:
+    """
+    A scale function's value, as QGIS works it out and the JavaScript's
+    `evaluateScale` describes: a value at or beyond an end of the domain gives
+    that end of the range, and None where QGIS gives no value, an argument is
+    None, or the answer is not a finite number.
+    """
+    given = [value, domain_min, domain_max, range_min, range_max]
+    if any(number is None or math.isnan(number) for number in given):
+        return None
+    if name != 'scale_linear' and (exponent is None or math.isnan(exponent) or exponent <= 0):
+        return None
+    if domain_min >= domain_max:
+        return None
+    if value >= domain_max:
+        return range_max
+    if value <= domain_min:
+        return range_min
+    try:
+        if name == 'scale_linear':
+            m = (range_max - range_min) / (domain_max - domain_min)
+            scaled = m * value + (range_min - domain_min * m)
+        elif name == 'scale_polynomial':
+            scaled = ((range_max - range_min) / math.pow(domain_max - domain_min, exponent)) * math.pow(value - domain_min, exponent) + range_min
+        else:
+            ratio = (math.pow(exponent, value - domain_min) - 1) / (math.pow(exponent, domain_max - domain_min) - 1)
+            scaled = (range_max - range_min) * ratio + range_min
+    except (OverflowError, ZeroDivisionError):
+        return None
+    return scaled if math.isfinite(scaled) else None
 
 
 def _is_readable_regex(pattern: Optional[ExpressionNode], unicode: bool) -> bool:
@@ -770,7 +823,8 @@ def _read_term(tokens: list[ExpressionToken], index: int) -> Read:
             return None
         return {'kind': 'field', 'name': token['value']}, index + 1
 
-    name = token['value'].lower()
+    written = token['value'].lower()
+    name = FUNCTION_ALIASES.get(written, written)
     argument_range = _argument_range_of(name)
     if not argument_range:
         return None
