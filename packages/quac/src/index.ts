@@ -158,6 +158,7 @@ export {
   readCatalogueInitialView,
   readCataloguePrintLayouts,
   readCatalogueBrandColor,
+  readCatalogueAuthor,
   readCatalogueLogos,
   readCatalogueLeftOut,
   readCatalogueLogoLeftOut,

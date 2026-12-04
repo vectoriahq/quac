@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "providers",
+    "description"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

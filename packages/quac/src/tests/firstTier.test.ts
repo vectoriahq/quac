@@ -27,7 +27,7 @@ import type { WfsCapabilities } from '../model/wfs.ts'
  */
 
 interface ExampleManifest {
-  /** The fields the example shows, as the reference names them. */
+  /** The fields the example shows, as the reference names them: `quac:` fields, and STAC fields of the top-level Catalog. */
   fields: string[]
   /** The kind of source, which picks the producer. */
   source: 'qgis-project' | 'qgis-server' | 'wfs' | 'arcgis' | 'hand-written'
@@ -73,13 +73,19 @@ function collectionEssentials(collection: StacCollection): Record<string, unknow
   return out
 }
 
-/** A Catalog cut down to its tree, its `quac:` fields and its logo's `icon` links. */
-function essentials(catalog: StacCatalog): Record<string, unknown> {
-  const out: Record<string, unknown> = { type: 'Catalog', id: catalog.id, ...quacFieldsOf(catalog) }
+/**
+ * A Catalog cut down to its tree, its `quac:` fields and its logo's `icon`
+ * links, and, on the top-level Catalog, each STAC field in `catalogFields`,
+ * those an example's `fields` names that are not `quac:` fields.
+ */
+function essentials(catalog: StacCatalog, catalogFields: readonly string[] = []): Record<string, unknown> {
+  const out: Record<string, unknown> = { type: 'Catalog', id: catalog.id }
+  for (const [field, value] of Object.entries(catalog)) if (catalogFields.includes(field) && !field.startsWith('quac:')) out[field] = value
+  Object.assign(out, quacFieldsOf(catalog))
   const icons = (catalog.links ?? []).filter((link) => link.rel === 'icon')
   if (icons.length > 0) out['links'] = icons.map((link) => ({ rel: link.rel, href: link.href, ...quacFieldsOf(link) }))
   if (catalog.collections?.length) out['collections'] = catalog.collections.map(collectionEssentials)
-  if (catalog.catalogs?.length) out['catalogs'] = catalog.catalogs.map(essentials)
+  if (catalog.catalogs?.length) out['catalogs'] = catalog.catalogs.map((child) => essentials(child))
   return out
 }
 
@@ -123,7 +129,7 @@ describe('the first-tier examples', () => {
     expect(result.valid ? [] : result.errors.map((error) => `${error.instanceLocation}: ${error.error}`)).toEqual([])
     expect(stacErrors(catalogue)).toEqual([])
 
-    const shown = essentials(catalogue)
+    const shown = essentials(catalogue, manifest.fields)
     for (const field of manifest.fields) expect(JSON.stringify(shown), `the example shows ${field}`).toContain(`"${field}"`)
     await expect(`${JSON.stringify(shown, null, 2)}\n`).toMatchFileSnapshot(`${folderOf(path)}/expected.json`)
   })
@@ -141,7 +147,7 @@ describe('the server route on the first tier', () => {
       const input = FILES[`${folderOf(path)}/${manifest.input}`]!
       const catalogue = generateServerStacCatalogue(parseQgsXml(input, parseOptions(manifest)), { serverAddress: manifest.endpoint ?? SERVER_ADDRESS, ...(manifest.fieldTypes ? { fieldTypes: manifest.fieldTypes } : {}) })
       expect(stacErrors(catalogue), folderOf(path)).toEqual([])
-      served[folderOf(path).split('/').pop()!] = essentials(JSON.parse(JSON.stringify(catalogue)) as StacCatalog)
+      served[folderOf(path).split('/').pop()!] = essentials(JSON.parse(JSON.stringify(catalogue)) as StacCatalog, manifest.fields)
     }
     expect(Object.keys(served).length).toBeGreaterThan(0)
     await expect(`${JSON.stringify(served, null, 2)}\n`).toMatchFileSnapshot('./firstTierServer.catalogues.json')

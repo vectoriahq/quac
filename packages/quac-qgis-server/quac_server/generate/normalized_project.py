@@ -174,7 +174,7 @@ class NormalizedProject:
     vendor_fields: dict[str, Any] = field(default_factory=dict)
     # Links the top-level Catalog carries after its own, such as its logo's `icon` links.
     links: list[dict[str, Any]] = field(default_factory=list)
-    # Project-wide providers, the project's own author say, put on every Collection the tree gives before the layer's own.
+    # Project-wide providers, the project's own author say, written on the top-level Catalog as the project's own and put on every Collection the tree gives before the layer's own.
     providers: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -191,6 +191,7 @@ def generate_stac_from_normalized(project: NormalizedProject) -> dict[str, Any]:
         'id': project.id,
         **({'title': project.title} if project.title else {}),
         'description': project.description,
+        **({'providers': [dict(provider) for provider in project.providers]} if project.providers else {}),
         'links': [{'rel': 'self', 'href': './catalog.json', 'type': 'application/json'}, {'rel': 'root', 'href': './catalog.json', 'type': 'application/json'}, *links, *project.links],
     }
     if project.bbox:

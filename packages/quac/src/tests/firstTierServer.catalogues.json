@@ -1732,6 +1732,41 @@
       }
     ]
   },
+  "project-author-abstract": {
+    "type": "Catalog",
+    "id": "street-trees",
+    "description": "The street trees the council looks after.",
+    "providers": [
+      {
+        "name": "Example Council",
+        "roles": [
+          "producer"
+        ]
+      }
+    ],
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
   "qgis-server-hidden": {
     "type": "Catalog",
     "id": "hidden-from-qgis-server",

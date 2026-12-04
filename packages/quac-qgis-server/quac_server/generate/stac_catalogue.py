@@ -167,9 +167,7 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
     return NormalizedProject(
         id=slugify(title or 'qgs-project') or 'qgs-project',
         title=title,
-        description=project.metadata.abstract
-        if project.metadata.abstract is not None
-        else (f'STAC catalogue generated from QGIS project "{title}".' if title else 'STAC catalogue generated from a QGIS project.'),
+        description=project.metadata.abstract if project.metadata.abstract is not None else qgis_placeholder_description('project', title),
         bbox=union_bboxes([effective_wgs84_bbox(layer, layer_wgs84_extents) for layer in project.layers]),
         initial_view=initial_view,
         active_collection_id=sibling_collection_id(context.siblings_by_id, project.initial_active_layer_id)
@@ -588,7 +586,13 @@ def effective_wgs84_bbox(layer: LayerEntry, layer_wgs84_extents: dict[str, Bound
 
 
 def qgis_placeholder_description(kind: str, name: str) -> str:
-    """The description a Collection takes where its QGIS layer or group has no abstract of its own, since STAC requires one."""
+    """
+    The description a Catalog or Collection takes where its QGIS project, layer
+    or group has no abstract of its own, since STAC requires one: a project's
+    names it by its title, or as a QGIS project where it has none.
+    """
+    if kind == 'project':
+        return f'STAC catalogue generated from QGIS project "{name}".' if name else 'STAC catalogue generated from a QGIS project.'
     return f'{"Layer group" if kind == "group" else "Layer"} "{name}" from the QGIS project.'
 
 

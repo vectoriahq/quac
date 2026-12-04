@@ -79,7 +79,7 @@ A Collection's `license`, `providers` and `keywords` are STAC's own fields ([STA
 |---|---|
 | `license` | The layer's first licence that is not blank, under Metadata ▸ Access ▸ Licenses; a project has no licence of its own. An identifier in the [SPDX License List](https://spdx.org/licenses/) 3.29.0, in any case, is written as the list spells it, such as `CC-BY-4.0`. A web address, http or https, is written as `other` with a `rel: "license"` link to it. Any other text is written as `other` with no link, and the text as `quac:license_text`. No licence is written as `other` with no link. `proprietary` is never written. |
 | `keywords` | The layer's keywords, from every vocabulary, without repeats; where the layer has none, the project's. |
-| `providers` | The project's author as a `producer`; the layer's attribution as a `licensor`, with its link as `url`; then each contact that has a name or an organisation, the layer's own where it has any and the project's where it has none, named by its organisation, or else its name. A contact whose Role is `distributor`, in any case, is a `host`, with its email as `email`; any other is a `producer`, with its email as a `mailto:` `url`. A producer whose name an earlier producer has, trimmed and in any case, is listed once, as the earlier one, with the fields only the later one has, so an author and a contact of the same organisation are one producer. |
+| `providers` | The project's author as a `producer`, the one the top-level Catalog lists as its own (§ The project's author and abstract); the layer's attribution as a `licensor`, with its link as `url`; then each contact that has a name or an organisation, the layer's own where it has any and the project's where it has none, named by its organisation, or else its name. A contact whose Role is `distributor`, in any case, is a `host`, with its email as `email`; any other is a `producer`, with its email as a `mailto:` `url`. A producer whose name an earlier producer has, trimmed and in any case, is listed once, as the earlier one, with the fields only the later one has, so an author and a contact of the same organisation are one producer. |
 
 An ArcGIS item's licence is read the same way.
 
@@ -124,6 +124,19 @@ In this first stage the WFS, ArcGIS and OGC API Features producers take an appli
 **Each field is stable or experimental.** A field is **experimental** where its meaning depends on a single application, and **stable** where it restates a setting a source declares that other applications already act on, such as QGIS, QField, Mergin Maps or an ArcGIS client. Vectoria set this reading on 2026-11-05: only one application read QUAC then, so a field read by only one application would otherwise make every field experimental. Some stable fields are marked **name under review**: their names and value shapes will be reviewed before QUAC 1.0.
 
 ## On a top-level Catalog
+
+### The project's author and abstract: `providers` and `description`
+
+The top-level Catalog's `providers` and `description` are STAC's own fields. `providers` is STAC's common metadata, which STAC 1.1.0's Catalog schema takes (`catalog-spec/json-schema/catalog.json` refers to `item-spec/json-schema/common.json`, which holds `provider.json`). A QGIS project gives them from **Author** and **Abstract** on the Metadata tab of Project Properties, which QGIS saves as `<projectMetadata><author>` and `<projectMetadata><abstract>`:
+
+| Field | From a QGIS project |
+|---|---|
+| `providers` | The author, trimmed, as the one provider, a `producer`: the project's own. Absent where the author is blank. |
+| `description` | The abstract, trimmed. Where it is blank, the Catalog takes the placeholder `STAC catalogue generated from QGIS project "<title>".`, with the project's title, or `STAC catalogue generated from a QGIS project.` where the project has no title, since STAC requires a description. |
+
+A reader takes the name of the first `producer` among the top-level Catalog's `providers` as the project's author, and the `description` as the project's abstract where it is not one of those two placeholders, such as for QGIS's `@project_author` and `@project_abstract`. Each Collection lists the author among its `providers` too (§ Licence, providers and keywords), where a contact of the same name is merged into it. The QUAC plugin for QGIS Server serves the `description` and not `providers`, as it serves no Collection's `providers`.
+
+Written by: QGIS project. Stable. Example: `"description": "The street trees the council looks after."`, `"providers": [{ "name": "Example Council", "roles": ["producer"] }]`.
 
 ### `quac:active_collection`
 
