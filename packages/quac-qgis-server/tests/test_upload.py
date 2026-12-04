@@ -204,6 +204,79 @@ class ALaterUpload(Export):
         self.assertEqual(len(self.run_upload().uploaded), 5)
 
 
+EARLIER_RECORD = '.Parks.stac.upload.json'
+# The files of an upload by 0.12.0 or earlier, whose export's root was Parks.stac.json.
+EARLIER_FILES = ['Parks.stac.json', 'Parks.stac/collections/parks.json', 'Parks.stac/data/parks.parquet']
+
+
+class TheFirstUploadAfterUpdating(Export):
+    """The first upload of an export into a folder that holds the record of an upload by 0.12.0 or earlier."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.plant_earlier(TARGET)
+
+    def plant_earlier(self, target) -> None:
+        for path in EARLIER_FILES:
+            self.store.files[path] = b'earlier'
+        self.write(EARLIER_RECORD, json.dumps({'version': 1, 'target': target.key(), 'files': {path: '1220' + '0' * 64 for path in EARLIER_FILES}}))
+
+    def earlier_record_exists(self) -> bool:
+        return os.path.exists(os.path.join(self.folder, EARLIER_RECORD))
+
+    def test_removes_the_earlier_files_after_the_root_and_deletes_the_earlier_record(self) -> None:
+        result = self.run_upload()
+        self.assertEqual(self.store.calls, [('put', DATA), ('put', TILES), ('put', STYLE), ('put', COLLECTION), ('put', ROOT), *(('remove', path) for path in EARLIER_FILES)])
+        self.assertEqual(result.removed, EARLIER_FILES)
+        self.assertEqual(sorted(self.store.files), sorted([ROOT, COLLECTION, STYLE, DATA, TILES]))
+        self.assertFalse(self.earlier_record_exists())
+        self.assertEqual(set(self.record()['files']), {ROOT, COLLECTION, STYLE, DATA, TILES})
+        self.assertEqual(upload.result_message(TARGET, result), 'Uploaded 5 files to s3://parks-catalogue/catalogues/parks. Removed 3 files the catalogue no longer names.')
+
+    def test_a_failure_before_the_root_leaves_the_removals_to_the_next_upload(self) -> None:
+        self.store.refuse = {COLLECTION}
+        with self.assertRaises(upload.UploadFailed):
+            self.run_upload()
+        self.assertTrue(all(path in self.store.files for path in EARLIER_FILES))
+        self.assertFalse(self.earlier_record_exists())
+        self.assertTrue(set(EARLIER_FILES) <= set(self.record()['files']))
+        self.store.refuse = set()
+        result = self.run_upload()
+        self.assertEqual(result.uploaded, [COLLECTION, ROOT])
+        self.assertEqual(result.removed, EARLIER_FILES)
+        self.assertFalse(any(path in self.store.files for path in EARLIER_FILES))
+
+    def test_a_refused_removal_is_left_to_the_next_upload(self) -> None:
+        self.store.refuse = {EARLIER_FILES[1]}
+        with self.assertRaises(upload.UploadFailed):
+            self.run_upload()
+        self.assertFalse(self.earlier_record_exists())
+        self.assertEqual(set(self.record()['files']) - {ROOT, COLLECTION, STYLE, DATA, TILES}, set(EARLIER_FILES[1:]))
+        self.store.refuse = set()
+        result = self.run_upload()
+        self.assertEqual(self.store.calls, [('remove', path) for path in EARLIER_FILES[1:]])
+        self.assertEqual(result.removed, EARLIER_FILES[1:])
+
+    def test_an_earlier_record_of_another_folder_leaves_the_bucket_and_the_record_alone(self) -> None:
+        self.plant_earlier(upload.UploadTarget('parks-catalogue', 'catalogues/old-parks', '', 'abc1234'))
+        result = self.run_upload()
+        self.assertEqual(len(result.uploaded), 5)
+        self.assertEqual(result.removed, [])
+        self.assertTrue(all(path in self.store.files for path in EARLIER_FILES))
+        self.assertTrue(self.earlier_record_exists())
+
+    def test_the_earlier_record_is_not_read_where_the_new_one_is_there(self) -> None:
+        self.run_upload()
+        self.plant_earlier(TARGET)
+        self.assertEqual(self.run_upload().removed, [])
+        self.assertTrue(all(path in self.store.files for path in EARLIER_FILES))
+
+    def test_the_earlier_record_is_named_after_the_earlier_root(self) -> None:
+        self.assertEqual(upload.earlier_record_name(ROOT), EARLIER_RECORD)
+        self.assertEqual(upload.earlier_record_name('parks/Parks.stac/catalog.json'), 'parks/.Parks.stac.upload.json')
+        self.assertIsNone(upload.earlier_record_name('catalog.json'))
+
+
 class ARefusedUpload(Export):
     def test_stops_at_the_first_refusal_before_the_root(self) -> None:
         self.store.refuse = {COLLECTION}

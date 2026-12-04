@@ -45,8 +45,9 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
-   credentials from QGIS's Authentication Manager: from the menu, then by the
-   algorithm with nothing changed, with GeoParquet ticked and the metadata
+   credentials from QGIS's Authentication Manager: from the menu, into a
+   folder holding the record of an upload by 0.12.0 or earlier, whose files it
+   removes from the bucket, then by the algorithm with nothing changed, with GeoParquet ticked and the metadata
    Portolan needs given, where this QGIS writes GeoParquet, which declares
    every document a Portolan catalogue's and uploads it again, after a layer
    changes and after one is removed; to a bucket that does not exist; through a separate process given
@@ -915,7 +916,7 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
 
     from qgis.core import QgsAuthMethodConfig
 
-    from quac.upload import record_name
+    from quac.upload import earlier_record_name, record_name
 
     manager = QgsApplication.authManager()
     check(manager.setMasterPassword(MASTER_PASSWORD, True), 'a master password is set on the check\'s own credential store')
@@ -966,6 +967,13 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     page.close()
 
     where = f's3://{S3_BUCKET}/{S3_FOLDER} at {endpoint}'
+    # An upload by 0.12.0 or earlier to the same folder: its files in the bucket, and its record beside the export.
+    earlier_files = ['Benches.stac.json', 'Benches.stac/collections/benches.json']
+    for name in earlier_files:
+        urllib.request.urlopen(urllib.request.Request(f'{endpoint}/{S3_BUCKET}/{S3_FOLDER}/{name}', data=b'{}', method='PUT'), timeout=10).close()
+    earlier_record = publish / earlier_record_name('Benches.stac/catalog.json')
+    earlier_record.write_text(json.dumps({'version': 1, 'target': {'endpoint': endpoint, 'bucket': S3_BUCKET, 'folder': S3_FOLDER}, 'files': {name: '1220' + '0' * 64 for name in earlier_files}}), encoding='utf-8')
+    check(set(earlier_files) <= set(bucket_files(endpoint)), 'the bucket holds the files of an earlier upload')
     iface.bar.messages.clear()
     write_now.trigger()
     waited = time.monotonic()
@@ -975,9 +983,10 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     messages = [text for _title, text, _level in iface.bar.messages]
     print('      messages:', messages)
     exported = exported_files(publish)
-    check(plugin._task is None and messages[-1:] == [f'Uploaded {len(exported)} files to {where}.'], 'from the menu, the export is uploaded in a background task, and the message bar says where')
+    check(plugin._task is None and messages[-1:] == [f'Uploaded {len(exported)} files to {where}. Removed 2 files the catalogue no longer names.'], 'from the menu, the export is uploaded in a background task, and the message bar says where')
     uploaded = bucket_files(endpoint)
-    check({name: data for name, data in uploaded.items() if not name.startswith('(')} == exported, f'the bucket holds the export, byte for byte: {sorted(uploaded)}')
+    check({name: data for name, data in uploaded.items() if not name.startswith('(')} == exported, f'the bucket holds the export, byte for byte, and none of the earlier upload\'s files: {sorted(uploaded)}')
+    check(not earlier_record.exists(), f'the earlier upload\'s record is deleted: {earlier_record.name}')
     check(uploaded['(root content type)'] == b'application/json', f'the root is served as JSON: {uploaded["(root content type)"]!r}')
     record = record_name('Benches.stac/catalog.json')
     check(record == 'Benches.stac/.catalog.upload.json' and (publish / record).is_file() and record not in uploaded, f'the record of the upload is beside the export\'s root, and not uploaded: {record}')
