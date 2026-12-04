@@ -1,4 +1,36 @@
 {
+  "actions": {
+    "type": "Catalog",
+    "id": "actions",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Pipes",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:actions": [
+          {
+            "name": "Open drawing",
+            "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]"
+          }
+        ],
+        "quac:qgis_server_wms_name": "Pipes",
+        "summaries": {
+          "quac:geometry_type": [
+            "Line"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
   "active-collection": {
     "type": "Catalog",
     "id": "active-layer",
@@ -336,6 +368,41 @@
           {
             "name": "species",
             "quac:icon": "https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/leaf.svg"
+          }
+        ]
+      }
+    ]
+  },
+  "computed": {
+    "type": "Catalog",
+    "id": "computed",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Pipes",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Pipes",
+        "summaries": {
+          "quac:geometry_type": [
+            "Line"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "grade",
+            "quac:editable": false,
+            "quac:computed": {
+              "expression": "(\"us_level\" - \"ds_level\") / $length"
+            }
           }
         ]
       }
@@ -1067,6 +1134,64 @@
         "quac:identifiable": true,
         "quac:opacity": 1,
         "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
+  "key-lookup": {
+    "type": "Catalog",
+    "id": "key-lookup",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Pipes",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Pipes",
+        "summaries": {
+          "quac:geometry_type": [
+            "Line"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "us_level",
+            "quac:constraints": {
+              "expression": {
+                "expression": "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')",
+                "description": "Not below the floor of the upstream pit",
+                "strength": "enforced"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "Collection",
+        "id": "Pits",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Pits",
         "summaries": {
           "quac:geometry_type": [
             "Point"

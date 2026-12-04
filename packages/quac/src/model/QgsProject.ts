@@ -266,6 +266,17 @@ export interface LayerEntry {
    */
   fieldComments?: Record<string, string>
   /**
+   * The layer's virtual fields, from `<expressionfields>`, in its order: fields
+   * QGIS works out for each feature and never stores. Absent where the layer
+   * has none.
+   */
+  virtualFields?: VirtualField[]
+  /**
+   * The layer's Open URL actions, from `<attributeactions>`, in its order.
+   * Absent where the layer has none.
+   */
+  actions?: LayerAction[]
+  /**
    * The fields QGIS Server leaves out of WMS (GetProjectSettings, GetFeatureInfo)
    * and of WFS (DescribeFeatureType, GetFeature): the **WMS** and **WFS**
    * checkboxes in the Attributes Form's QGIS Server settings. Absent where the
@@ -959,4 +970,26 @@ export type FieldRuleLeftOutKind = 'widget' | 'default' | 'constraint' | 'value_
 export interface ServerHiddenFields {
   wms: string[]
   wfs: string[]
+}
+
+/**
+ * A virtual field of a layer: its name, the QGIS expression that works its
+ * value out, as written, and the type QGIS saves for it, a `QMetaType` number
+ * and the type's name, such as 6 and `double precision`. `type` is null where
+ * the project saves none that is a number.
+ */
+export interface VirtualField {
+  name: string
+  expression: string
+  type: number | null
+  typeName: string
+}
+
+/**
+ * An Open URL action of a layer: the name QGIS shows for it, and its address
+ * as written, text holding QGIS expressions between `[%` and `%]`, unfilled.
+ */
+export interface LayerAction {
+  name: string
+  address: string
 }

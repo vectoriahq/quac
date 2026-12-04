@@ -336,6 +336,24 @@ class DataSource:
     hint: Optional[str] = None
 
 
+@dataclass(frozen=True)
+class VirtualField:
+    """A virtual field of a layer: its name, the QGIS expression that works its value out, as written, and the type QGIS saves for it, a `QMetaType` number, None where it saves none, and the type's name."""
+
+    name: str
+    expression: str
+    type: Optional[int]
+    type_name: str
+
+
+@dataclass(frozen=True)
+class LayerAction:
+    """An Open URL action of a layer: the name QGIS shows for it, and its address as written, text holding QGIS expressions between `[%` and `%]`."""
+
+    name: str
+    address: str
+
+
 @dataclass
 class LayerEntry:
     id: str
@@ -380,6 +398,9 @@ class LayerEntry:
     added_message: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
+    # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.
+    virtual_fields: list[VirtualField] = field(default_factory=list)
+    actions: list[LayerAction] = field(default_factory=list)
     # The address of the icon each field's `quac_icon_<field>` variable names, by field name.
     field_icons: dict[str, str] = field(default_factory=dict)
     field_edit_rules: dict[str, FieldEditRule] = field(default_factory=dict)

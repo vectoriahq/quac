@@ -13,6 +13,7 @@ import { crossLayerNotes } from './projectNotes.ts'
 import { parseWmsCrsList, parseWmsPublishing } from './parseWmsPublishing.ts'
 import { devLog } from '../util/devLog.ts'
 
+import type { ParseOptions } from './parseLayers.ts'
 import type { PresetFilter, ProjectMetadata, ProjectNote, QgsProject } from '../model/QgsProject.ts'
 
 /**
@@ -28,8 +29,11 @@ import type { PresetFilter, ProjectMetadata, ProjectNote, QgsProject } from '../
  * Throws only when `XMLSerializer` is missing, or the XML itself is
  * unparseable or has no <qgis> root.
  * Sub-parser failures yield empty / null fields rather than exceptions.
+ *
+ * `options` say what the caller's reader of the catalogue can answer
+ * (`ParseOptions`).
  */
-export function parseQgsXml(xmlText: string): QgsProject {
+export function parseQgsXml(xmlText: string, options: ParseOptions = {}): QgsProject {
   // Each layer keeps its own XML through `XMLSerializer`. Without one, every
   // layer would fail on its own and be skipped, leaving a project with no
   // layers and no error.
@@ -56,7 +60,7 @@ export function parseQgsXml(xmlText: string): QgsProject {
 
   const mapExtent = parseMapExtent(qgisRoot, projectCrs)
   const notes: ProjectNote[] = []
-  const rawLayers = parseProjectLayers(qgisRoot, notes)
+  const rawLayers = parseProjectLayers(qgisRoot, notes, options)
   const layerTree = parseLegendTree(qgisRoot)
   const relations = parseProjectRelations(qgisRoot)
   const textFilters: PresetFilter[] = []

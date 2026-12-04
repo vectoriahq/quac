@@ -17,6 +17,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 - private layers, such as lookup tables to keep out of a layer list
 - related layers, such as inspections that belong to a site
 - the field or expression that names each feature in a list
+- links to open for a feature, such as its drawing
 - scale range and opacity
 
 **Fields**
@@ -26,6 +27,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 - required and unique fields, and rules with their messages
 - default values, and fields that keep the last value entered
 - fields that can't be changed, or only while a condition holds
+- fields worked out from other fields, such as a pipe's grade
 
 **Forms**
 - field order
@@ -136,7 +138,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |
 | A widget, default or constraint expression QUAC does not read, a Value Relation whose lookup layer is not in the catalogue, or a Relation Reference with no relation for its field | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
 | UUID Generator widget | `quac:editable` and `quac:default` | |
-| Constraints | `quac:constraints` | [constraints](packages/quac/spec/examples/constraints/), [constraint-expression](packages/quac/spec/examples/constraint-expression/) |
+| Constraints | `quac:constraints` | [constraints](packages/quac/spec/examples/constraints/), [constraint-expression](packages/quac/spec/examples/constraint-expression/), [key-lookup](packages/quac/spec/examples/key-lookup/) |
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
 | Editable, unticked | `quac:editable` | [column-editable](packages/quac/spec/examples/column-editable/) |
 | Reuse Last Entered Value | `quac:reuse_last_value` | [reuse-last-value](packages/quac/spec/examples/reuse-last-value/) |
@@ -152,6 +154,8 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | QGIS setting | QUAC field | Example |
 |---|---|---|
 | Fields tab: Not searchable | `quac:searchable` | [searchable](packages/quac/spec/examples/searchable/) |
+| Fields tab: a virtual field | `quac:computed` | [computed](packages/quac/spec/examples/computed/) |
+| Actions tab: an action of type Open URL | `quac:actions` | [actions](packages/quac/spec/examples/actions/) |
 | Display tab: Display Name, a single field | `quac:display_field` | [display-field](packages/quac/spec/examples/display-field/) |
 | Display tab: Display Name, an expression | `quac:display_expression` | [display-expression](packages/quac/spec/examples/display-expression/) |
 | Display tab: HTML Map Tip, with Enable Map Tips | `quac:map_tip` | [map-tip](packages/quac/spec/examples/map-tip/) |

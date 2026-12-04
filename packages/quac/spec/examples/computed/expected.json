@@ -1,0 +1,29 @@
+{
+  "type": "Catalog",
+  "id": "computed",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "pipes_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Pipes",
+      "summaries": {
+        "quac:geometry_type": [
+          "Line"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "grade",
+          "quac:editable": false,
+          "quac:computed": {
+            "expression": "(\"us_level\" - \"ds_level\") / $length"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Computed" version="3.44.8-Solothurn">
+  <title>Computed</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="pipes_1" name="Pipes" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Line" wkbType="LineString">
+      <id>pipes_1</id>
+      <datasource>./pipes_1.geojson</datasource>
+      <layername>Pipes</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="us_level"/>
+        <field configurationFlags="NoFlag" name="ds_level"/>
+        <field configurationFlags="NoFlag" name="grade"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="us_level" index="0" name=""/>
+        <alias field="ds_level" index="1" name=""/>
+        <alias field="grade" index="2" name="Grade"/>
+      </aliases>
+      <expressionfields>
+        <field expression="(&quot;us_level&quot; - &quot;ds_level&quot;) / $length" subType="0" length="-1" precision="0" comment="" typeName="double precision" name="grade" type="6"/>
+      </expressionfields>
+    </maplayer>
+  </projectlayers>
+</qgis>

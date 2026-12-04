@@ -1,0 +1,38 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Actions" version="3.44.8-Solothurn">
+  <title>Actions</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="pipes_1" name="Pipes" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Line" wkbType="LineString">
+      <id>pipes_1</id>
+      <datasource>./pipes_1.geojson</datasource>
+      <layername>Pipes</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="drawing_ref"/>
+      </fieldConfiguration>
+      <attributeactions>
+        <defaultAction key="Canvas" value="{00000000-0000-0000-0000-000000000000}"/>
+        <actionsetting action="[% 'https://files.example.test/drawings/' || &quot;drawing_ref&quot; || '.pdf' %]" capture="0" icon="" id="{0b9b8a91-2547-4611-9851-8279358fbe6c}" isEnabledOnlyWhenEditable="0" name="Open drawing" notificationMessage="" shortTitle="Drawing" type="5">
+          <actionScope id="Canvas"/>
+          <actionScope id="Feature"/>
+        </actionsetting>
+        <actionsetting action="from qgis.PyQt import QtWidgets&#xa;&#xa;QtWidgets.QMessageBox.information(None, &quot;Drawing&quot;, &quot;[% &quot;drawing_ref&quot; %]&quot;)" capture="0" icon="" id="{3b81530c-1920-4c0b-800b-d1d1742acad4}" isEnabledOnlyWhenEditable="0" name="Show the drawing's reference" notificationMessage="" shortTitle="Reference" type="1">
+          <actionScope id="Canvas"/>
+        </actionsetting>
+      </attributeactions>
+    </maplayer>
+  </projectlayers>
+</qgis>

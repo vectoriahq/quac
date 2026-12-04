@@ -36,6 +36,7 @@ from ..model.qgs_project import (
     FieldValueMapEntry,
     FieldRelationReference,
     FieldValueRelation,
+    LayerAction,
     LayerAttribution,
     LayerContact,
     MetadataLink,
@@ -43,6 +44,7 @@ from ..model.qgs_project import (
     LayerResourceMetadata,
     LayerScaleRange,
     ServerHiddenFields,
+    VirtualField,
 )
 from .custom_properties import read_custom_property_list
 from .parse_data_source import parse_data_source
@@ -54,8 +56,8 @@ from .qgis_expression import read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
 
 
-def parse_project_layers(qgis_root: Element) -> list[LayerEntry]:
-    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read."""
+def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False) -> list[LayerEntry]:
+    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read. `key_lookups` keeps a default or constraint expression that reads another layer by a key (the JavaScript's `ParseOptions`)."""
     project_layers = first_descendant(qgis_root, 'projectlayers')
     if project_layers is None:
         return []
@@ -69,7 +71,7 @@ def parse_project_layers(qgis_root: Element) -> list[LayerEntry]:
         if node.tag != 'maplayer':
             continue
         try:
-            layer = _parse_map_layer(node, photo_settings)
+            layer = _parse_map_layer(node, photo_settings, key_lookups)
         except Exception:  # noqa: BLE001 - as the JavaScript, one bad layer does not take down the project
             layer = None
         if layer is not None:
@@ -86,7 +88,7 @@ class _ProjectPhotoSettings:
     max_short_side: Optional[int]
 
 
-def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -> Optional[LayerEntry]:
+def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, key_lookups: bool = False) -> Optional[LayerEntry]:
     id_element = first_descendant(maplayer, 'id')
     layer_id = js_trim(text_content(id_element)) if id_element is not None else ''
     name_element = first_descendant(maplayer, 'layername')
@@ -100,7 +102,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
     field_attachments = _parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings)
     left_out: dict[str, list[FieldRuleLeftOut]] = {}
     _note_unread_widgets(maplayer, field_value_relations, field_attachments, left_out)
-    field_edit_rules = _parse_field_edit_rules(maplayer, left_out)
+    field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups)
     return LayerEntry(
         id=layer_id,
         name=name,
@@ -135,6 +137,8 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings) -
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
         map_tip=_parse_map_tip(maplayer),
+        virtual_fields=_parse_virtual_fields(maplayer),
+        actions=_parse_actions(maplayer),
         field_icons=_parse_field_icons(maplayer),
         field_controls=_parse_field_controls(maplayer),
         field_no_data=_parse_field_no_data(maplayer),
@@ -586,7 +590,7 @@ _NOW_EXPRESSIONS = ('now()', '$now', 'to_date(now())', 'to_datetime(now())')
 _SPACES = re.compile(f'[{JS_SPACE}]+')
 
 
-def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]]) -> dict[str, FieldEditRule]:
+def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]], key_lookups: bool = False) -> dict[str, FieldEditRule]:
     """
     The Attributes Form settings the catalogue records for every field, keyed
     by field name, from the layer's own `<fieldConfiguration>`, `<defaults>`,
@@ -596,7 +600,8 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
     `_parse_default_expression` reads it, as a `default_expression` where only
     `read_qgis_expression` does, and otherwise added to `left_out`; a
     constraint expression is kept only where `read_qgis_expression` reads it,
-    and otherwise added to `left_out` with its strength. A field the
+    and otherwise added to `left_out` with its strength. Either is read with
+    its reads of another layer by a key only where `key_lookups` is given. A field the
     `<editable>` block does not list is editable. A field with none of these
     settings is absent.
     """
@@ -616,7 +621,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
         default_value = _parse_default_expression(expression, on_update)
         if default_value:
             rule_for(name).default_value = default_value
-        elif read_qgis_expression(expression, geometry=True, aggregates=True, lookups=True, variables=True, coordinates=True, dates=True):
+        elif read_qgis_expression(expression, geometry=True, aggregates=True, lookups=True, key_lookups=key_lookups, variables=True, coordinates=True, dates=True):
             rule_for(name).default_expression = FieldDefaultExpression(expression=js_trim(expression), on_update=on_update)
         else:
             left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='default', text=js_trim(expression)))
@@ -672,7 +677,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
         written = constraint_expressions.get(name)
         strength = _constraint_strength(node.get('exp_strength'))
         if mask & 4 and written and strength:
-            if read_qgis_expression(written[0], geometry=True):
+            if read_qgis_expression(written[0], geometry=True, key_lookups=key_lookups):
                 rule_for(name).constraint_expression = FieldConstraintExpression(expression=written[0], strength=strength, description=written[1] or None)
             else:
                 left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='constraint', text=written[0], strength=strength))
@@ -1018,6 +1023,54 @@ def _parse_layer_icon(maplayer: Element) -> Optional[str]:
     """The icon the layer's `quac_icon` variable names, as an address; None where it has none or it names no icon."""
     value = _read_layer_variable(maplayer, _LAYER_ICON_VARIABLE)
     return None if value is None else resolve_field_icon_address(value)
+
+
+def _parse_virtual_fields(maplayer: Element) -> list[VirtualField]:
+    """
+    A layer's virtual fields from its own `<expressionfields>`, in the order
+    QGIS saved them, as `QgsExpressionFieldBuffer::writeXml` writes them:
+    `name`, `expression`, `type`, a `QMetaType` number, and `typeName`. The
+    expression is kept as written, spaces around it trimmed, and none of it is
+    checked. A field with no name or a blank expression is left out, and a
+    name given twice keeps its first.
+    """
+    fields: list[VirtualField] = []
+    seen: set[str] = set()
+    for node in _children(direct_child(maplayer, 'expressionfields'), 'field'):
+        name = node.get('name')
+        expression = js_trim(node.get('expression') or '')
+        if not name or not expression or name in seen:
+            continue
+        seen.add(name)
+        written = node.get('type')
+        number = js_number(written) if written is not None and js_trim(written) else None
+        fields.append(VirtualField(name=name, expression=expression, type=int(number) if number is not None and _is_integer(number) else None, type_name=node.get('typeName') or ''))
+    return fields
+
+
+# `Qgis::AttributeActionType::OpenUrl`, as `<actionsetting type>` saves it.
+_OPEN_URL_ACTION_TYPE = '5'
+
+
+def _parse_actions(maplayer: Element) -> list[LayerAction]:
+    """
+    A layer's Open URL actions from its own `<attributeactions>`, in the order
+    QGIS saved them, as `QgsAction::writeXml` writes them: `name` is the
+    action's description and `action` its address, text holding QGIS
+    expressions between `[%` and `%]`, kept as written, unfilled and
+    unchecked. Any other type of action is left out, and so is one with a
+    blank name or address.
+    """
+    actions: list[LayerAction] = []
+    for node in _children(direct_child(maplayer, 'attributeactions'), 'actionsetting'):
+        action_type = node.get('type')
+        if action_type is None or js_trim(action_type) != _OPEN_URL_ACTION_TYPE:
+            continue
+        name = js_trim(node.get('name') or '')
+        address = js_trim(node.get('action') or '')
+        if name and address:
+            actions.append(LayerAction(name=name, address=address))
+    return actions
 
 
 def _parse_map_tip(maplayer: Element) -> Optional[str]:

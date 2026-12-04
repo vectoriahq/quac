@@ -24,6 +24,7 @@ import type {
   FieldValueMapEntry,
   FieldRelationReference,
   FieldValueRelation,
+  LayerAction,
   LayerAttribution,
   LayerContact,
   MetadataLink,
@@ -32,7 +33,8 @@ import type {
   LayerScaleRange,
   ProjectNote,
   ProjectNoteReason,
-  ServerHiddenFields
+  ServerHiddenFields,
+  VirtualField
 } from '../model/QgsProject.ts'
 
 /**
@@ -59,7 +61,22 @@ import type {
  * Each setting a layer holds that its Collection will not carry is added to
  * `notes` (`ProjectNote`), as is each layer skipped.
  */
-export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = []): LayerEntry[] {
+/**
+ * What the caller of `parseQgsXml` says the reader of its catalogue can
+ * answer, each off unless it is given.
+ *
+ * `keyLookups` keeps a default value or a constraint expression that reads
+ * another layer by a key, `attribute(get_feature(layer, field, value), field)`
+ * (`KeyLookup`, `qgisExpression.ts`). Without it such an expression is left
+ * out, as any expression the reader cannot read is, and listed in the field's
+ * `fieldRulesLeftOut`: an application that checks a constraint or fills a
+ * default from the catalogue then meets none it cannot work out.
+ */
+export interface ParseOptions {
+  keyLookups?: boolean
+}
+
+export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [], options: ParseOptions = {}): LayerEntry[] {
   const projectLayers = qgisRoot.querySelector('projectlayers')
   if (!projectLayers) return []
 
@@ -72,7 +89,7 @@ export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [])
   for (const node of Array.from(projectLayers.children)) {
     if (node.tagName !== 'maplayer') continue
     try {
-      const layer = parseMapLayer(node, notes, photoSettings)
+      const layer = parseMapLayer(node, notes, photoSettings, options)
       if (layer) layers.push(layer)
     } catch (err) {
       notes.push({
@@ -101,7 +118,7 @@ interface ProjectPhotoSettings {
   maxShortSide: number | null
 }
 
-function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: ProjectPhotoSettings): LayerEntry | null {
+function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: ProjectPhotoSettings, options: ParseOptions): LayerEntry | null {
   const id = maplayer.querySelector('id')?.textContent?.trim()
   const name = maplayer.querySelector('layername')?.textContent?.trim() ?? ''
   if (!id) return null
@@ -170,7 +187,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldValueRelations,
     ...(Object.keys(fieldRelationReferences).length > 0 ? { fieldRelationReferences } : {}),
     fieldAttachments,
-    fieldEditRules: parseFieldEditRules(maplayer, note),
+    fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
     mapTip: parseMapTip(maplayer),
@@ -183,6 +200,10 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     rawXml: new XMLSerializer().serializeToString(maplayer)
   }
   if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
+  const virtualFields = parseVirtualFields(maplayer)
+  if (virtualFields.length > 0) layer.virtualFields = virtualFields
+  const actions = parseActions(maplayer)
+  if (actions.length > 0) layer.actions = actions
   // Added once the layer is read whole, so a layer that fails part way leaves one `layer` note.
   notes.push(...layerNotes)
   return layer
@@ -663,11 +684,13 @@ const NOW_EXPRESSIONS = new Set(['now()', '$now', 'to_date(now())', 'to_datetime
  *
  * A default is kept as a `defaultValue` where `parseDefaultExpression` reads it,
  * as a `defaultExpression` where only `readQgisExpression` does, and otherwise
- * left out. A constraint expression follows the same rule. A field the
+ * left out. A constraint expression follows the same rule. Either is read with
+ * its reads of another layer by a key only where the caller says `keyLookups`
+ * (`ParseOptions`). A field the
  * `<editable>` block does not list is editable. A field with none of these
  * settings is absent from the returned map.
  */
-function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, FieldEditRule> {
+function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: boolean): Record<string, FieldEditRule> {
   const result = nameRecord<FieldEditRule>()
   const ruleFor = (name: string): FieldEditRule => {
     result[name] ??= { readOnly: false, defaultValue: null, notNull: null, unique: null, hidden: false, reuseLastValue: false, duplicatePolicy: null }
@@ -685,7 +708,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
     const onUpdate = node.getAttribute('applyOnUpdate') === '1'
     const defaultValue = parseDefaultExpression(expression, onUpdate)
     if (defaultValue) ruleFor(name).defaultValue = defaultValue
-    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
+    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
     else note('default', name, expression.trim())
   }
 
@@ -753,7 +776,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
     const written = constraintExpressions.get(name)
     const strength = constraintStrength(node.getAttribute('exp_strength'))
     if (constraints & 4 && written && strength) {
-      if (readQgisExpression(written.expression, { geometry: true })) {
+      if (readQgisExpression(written.expression, { geometry: true, keyLookups })) {
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression
@@ -1191,6 +1214,71 @@ function parseLayerIcon(maplayer: Element): string | null {
 function parseAddedMessage(maplayer: Element): string | null {
   const value = readLayerVariable(maplayer, ADDED_MESSAGE_VARIABLE)
   return value === null || value.trim() === '' ? null : value
+}
+
+/**
+ * Reads a layer's virtual fields from its own `<expressionfields>`, in the
+ * order QGIS saved them:
+ *
+ *   <expressionfields>
+ *     <field expression=" &quot;id&quot; * 3.14" subType="0" length="-1" precision="0" comment="" typeName="double precision" name="virtdbl" type="6"/>
+ *   </expressionfields>
+ *
+ * as `QgsExpressionFieldBuffer::writeXml` writes them
+ * (`src/core/qgsexpressionfieldbuffer.cpp`, `qgis/QGIS@ff89049`, read
+ * 2026-12-04; the block is from `tests/testdata/qgis_server/bug_gh29767_double_vfield.qgs`).
+ * `type` is a `QMetaType` number. The expression is kept as written, spaces
+ * around it trimmed, and none of it is checked. A field with no name or a
+ * blank expression is left out, and a name given twice keeps its first.
+ */
+function parseVirtualFields(maplayer: Element): VirtualField[] {
+  const fields: VirtualField[] = []
+  const seen = new Set<string>()
+  for (const node of directChild(maplayer, 'expressionfields')?.querySelectorAll(':scope > field') ?? []) {
+    const name = node.getAttribute('name')
+    const expression = (node.getAttribute('expression') ?? '').trim()
+    if (!name || !expression || seen.has(name)) continue
+    seen.add(name)
+    const type = Number(node.getAttribute('type') ?? '')
+    fields.push({ name, expression, type: node.getAttribute('type')?.trim() && Number.isInteger(type) ? type : null, typeName: node.getAttribute('typeName') ?? '' })
+  }
+  return fields
+}
+
+/** `Qgis::AttributeActionType::OpenUrl`, as `<actionsetting type>` saves it (`src/core/qgis.h`, `qgis/QGIS@ff89049`, read 2026-12-04). */
+const OPEN_URL_ACTION_TYPE = '5'
+
+/**
+ * Reads a layer's Open URL actions (Layer Properties › Actions) from its own
+ * `<attributeactions>`, in the order QGIS saved them:
+ *
+ *   <attributeactions>
+ *     <defaultAction key="Canvas" value="{00000000-0000-0000-0000-000000000000}"/>
+ *     <actionsetting action="[% &quot;PATH&quot; %]" capture="0" icon="" id="{0b9b8a91-2547-4611-9851-8279358fbe6c}" isEnabledOnlyWhenEditable="0" name="Open file" notificationMessage="" shortTitle="Open file" type="5">
+ *       <actionScope id="Canvas"/>
+ *       <actionScope id="Feature"/>
+ *     </actionsetting>
+ *   </attributeactions>
+ *
+ * as `QgsAction::writeXml` writes them (`src/core/actions/qgsaction.cpp`, same
+ * revision; the block is from `tests/testdata/project_translation/points_translation.qgs`).
+ * `name` is the action's description and `action` its address: text holding
+ * QGIS expressions between `[%` and `%]`, which QGIS fills in for a feature
+ * with `QgsExpression::replaceExpressionText` before it opens the result
+ * (`QgsAction::run`). The address is kept as written, unfilled and unchecked.
+ * Any other type of action, such as Python, is left out, and so is an action
+ * with a blank name or address. The short title, icon, scopes and default
+ * action are not read.
+ */
+function parseActions(maplayer: Element): LayerAction[] {
+  const actions: LayerAction[] = []
+  for (const node of directChild(maplayer, 'attributeactions')?.querySelectorAll(':scope > actionsetting') ?? []) {
+    if (node.getAttribute('type')?.trim() !== OPEN_URL_ACTION_TYPE) continue
+    const name = (node.getAttribute('name') ?? '').trim()
+    const address = (node.getAttribute('action') ?? '').trim()
+    if (name && address) actions.push({ name, address })
+  }
+  return actions
 }
 
 /**

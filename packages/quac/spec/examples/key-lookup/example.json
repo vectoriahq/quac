@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "quac:constraints"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs",
+  "keyLookups": true
+}

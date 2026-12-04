@@ -10,6 +10,7 @@ import {
   qgisConditionToFilter,
   readCurrentValueFields,
   readExpressionFields,
+  readKeyLookups,
   readLayerLookups,
   readQgisExpression,
   unescapeStringLiteral
@@ -26,7 +27,7 @@ import type { MeasureFactors } from '../parse/parseMeasurement.ts'
  * `answers/<module>.json`: the inputs and the JavaScript's outputs, which the
  * Python port's tests in `packages/quac-qgis-server/tests/` read and match.
  * The inputs hold every case of the modules' own tests (`qgisExpression.test.ts`,
- * `layerLookups.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
+ * `layerLookups.test.ts`, `keyLookups.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
  * `formLayout.test.ts`), and further ones for each form the modules' comments
  * name. A change that moves an answer shows as a diff of the file; the
  * Python's tests then fail until the Python gives the same answer.
@@ -329,9 +330,12 @@ describe('qgisExpression', () => {
     hectares: { geometry: ha },
     noAreaUnit: { geometry: noArea, aggregates: true },
     lookups: { lookups: true },
+    keyLookups: { keyLookups: true },
+    constraintsWithKeyLookups: { geometry: true, keyLookups: true },
+    defaultsWithKeyLookups: { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
-    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true }
+    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true }
   }
 
   const expressions = [
@@ -430,6 +434,19 @@ describe('qgisExpression', () => {
     "array_first(overlay_within('zones', \"name\")) || array_first(overlay_within('zones', \"name\"))", "array_get(overlay_within('zones', \"name\"), \"n\")",
     "array_first(overlay_within('zones', NULL))", "array_first(overlay_within('zones', expression:=\"name\", layer:='z'))",
     "array_first(overlay_within('zones', \"name\", nonsense:=1))", "array_first(\"list\")", "array_first(overlay_within('zones', maximum(\"n\")))",
+    // keyLookups.test.ts
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')", "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature(layer:='Pits', attribute:='pit_no', value:=\"up_pit_no\"), 'floor_level')", "attribute(get_feature(' Pits ', 'pit_no', upper(\"up_pit_no\") || '-A'), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level') - attribute(get_feature('Pits', 'pit_no', \"down_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level') || attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'cover')",
+    "attribute(get_feature('geo_1a4e7b82', 'fid', \"gid\" + 1), 'val') = 1.723", "get_feature('Pits', 'pit_no', \"up_pit_no\")", "attribute('floor_level')",
+    "attribute(\"pit\", 'floor_level')", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), \"which\")", "attribute(get_feature(\"layer\", 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', \"key\", \"up_pit_no\"), 'floor_level')", "attribute(get_feature('Pits', map('pit_no', \"up_pit_no\")), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', NULL), 'floor_level')", "attribute(get_feature('Pits', 'pit_no'), 'floor_level')", "attribute(get_feature('', 'pit_no', \"up_pit_no\"), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', @cloud_useremail), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', $x), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', $length), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', maximum(\"n\")), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', attribute(get_feature('Pipes', 'id', \"id\"), 'pit')), 'floor_level')",
+    "attribute(get_feature('Pits', 'pit_no', array_first(overlay_nearest('Pits', \"pit_no\"))), 'floor_level')", "array_first(overlay_within('zones', attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level')))",
+    "maximum(attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level'))", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), '')",
     // Templates.
     '"name"', "'Lot ' || 5", "'a' || TRUE || 1.5", "'a' || \"name\"", "concat('Lot ', \"lot\", ' DP', \"dp\")", "concat('x', upper(\"a\"))",
     "concat('a', 1e21, 1e-7, 0.1)", "concat(-0, 100, 2.50)"
@@ -448,7 +465,8 @@ describe('qgisExpression', () => {
         template: expressionToTemplate(node),
         fields: readExpressionFields(node),
         currentValueFields: readCurrentValueFields(node),
-        lookups: readLayerLookups(node)
+        lookups: readLayerLookups(node),
+        keyLookups: readKeyLookups(node)
       }
       const text = JSON.stringify(read)
       const same = reads.find((entry) => entry.text === text)

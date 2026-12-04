@@ -105,7 +105,9 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   transform: [3, 3],
   layer_property: [2, 2],
   start_point: [1, 1],
-  end_point: [1, 1]
+  end_point: [1, 1],
+  get_feature: [3, 3],
+  attribute: [2, 2]
 }
 
 /**
@@ -277,7 +279,8 @@ const NAMED_PARAMETERS: Record<string, { names: string[], omitted: ExpressionNod
     omitted: { kind: 'null' }
   },
   overlay_nearest: { names: ['layer', 'expression', 'filter', 'limit', 'max_distance', 'cache'], omitted: { kind: 'null' } },
-  aggregate: { names: ['layer', 'aggregate', 'expression', 'filter', 'concatenator', 'order_by'], omitted: { kind: 'null' } }
+  aggregate: { names: ['layer', 'aggregate', 'expression', 'filter', 'concatenator', 'order_by'], omitted: { kind: 'null' } },
+  get_feature: { names: ['layer', 'attribute', 'value'], omitted: { kind: 'null' } }
 }
 
 /** The calls that read another layer of the project: `LayerLookup`. */
@@ -324,6 +327,40 @@ export interface LayerLookup {
  * the answers before it starts.
  */
 export const LAYER_LOOKUP = 'layer_lookup'
+
+/** The two calls that together read one feature of another layer by a key: `KeyLookup`. */
+const KEY_LOOKUP_CALLS = ['get_feature', 'attribute']
+
+/**
+ * One read of another layer of the project by a key, written
+ * `attribute(get_feature('layer', 'field', value), 'attribute')`: of the first
+ * feature of `layer`, named by its name or its QGIS id, whose `field` equals a
+ * value worked out from the record, the value of `attribute`. `key` tells one
+ * read from another; reads that differ only in the value share one.
+ *
+ * QGIS takes the first feature the layer gives that matches, and no feature
+ * where the layer or `field` is not found (`fcnGetFeature`,
+ * `src/core/expression/qgsexpressionfunction.cpp`). `attribute()` of no
+ * feature is an evaluation error, not NULL (`fcnAttribute`, same file, and
+ * `QgsExpressionUtils::getFeature`, `src/core/expression/qgsexpressionutils.h`),
+ * so a constraint that reads one fails
+ * (`QgsVectorLayerUtils::validateAttribute`, `src/core/vector/qgsvectorlayerutils.cpp`);
+ * `qgis/QGIS@ff89049`, read 2026-12-04.
+ */
+export interface KeyLookup {
+  key: string
+  layer: string
+  field: string
+  attribute: string
+}
+
+/**
+ * The `fnName` of the GeoStyler `custom` function that stands for a
+ * `KeyLookup`. Its arguments are the lookup's `key` and the GeoStyler function
+ * of the value to look up. The evaluator works the value out for the record
+ * and asks its caller for the answer to that key and value.
+ */
+export const KEY_LOOKUP = 'key_lookup'
 
 /** The functions that take a date as their first argument, where `now()` may stand. */
 const DATE_TAKERS = ['format_date', 'year', 'month', 'day', 'week', 'day_of_week', 'hour', 'minute', 'second']
@@ -449,10 +486,21 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * `layer_property(@layer, 'crs')`. `start_point()` or `end_point()` around
  * the `$geometry` or the `transform()` takes the first or last point of a
  * line. A read of another layer cannot use one.
+ *
+ * `get_feature` and `attribute` are read only where the caller says
+ * `keyLookups`, and only together, as
+ * `attribute(get_feature('layer', 'field', value), 'attribute')`: the caller
+ * then answers each `KeyLookup` for the value the record gives (a default
+ * value, a constraint). The layer and both field names are text written into
+ * the expression, and the value reads only the record's own fields: no
+ * variable, shape, aggregate or other read of a layer. `get_feature` takes its
+ * arguments by position or by name. Its form with a map of fields, a
+ * `get_feature` anywhere else, and `attribute` of the record itself are not
+ * read. See `areKeyLookupsReadable`.
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -461,7 +509,7 @@ export function readQgisExpression(
   if (!read || read.next !== tokens.length) return null
   const coordinates = findCoordinateCalls(read.node)
   if (coordinates.length > 0 && (!options.coordinates || !coordinates.every(isReadableCoordinate))) return null
-  if (findCalls(read.node, ...LOOKUPS).some((call) => findCoordinateCalls(call).length > 0)) return null
+  if (findCalls(read.node, ...LOOKUPS, ...KEY_LOOKUP_CALLS).some((call) => findCoordinateCalls(call).length > 0)) return null
   // The rest is checked with each coordinate set aside: its shape, its
   // coordinate systems and `@layer` are read above.
   const parsed = { node: withoutCoordinates(read.node) }
@@ -473,7 +521,7 @@ export function readQgisExpression(
   if (!findCalls(parsed.node, ...POINT_PARTS).every((call) => isVariable(call.args[0]))) return null
   const aggregateCalls = findCalls(parsed.node, ...AGGREGATES)
   if (aggregateCalls.length > 0 && !options.aggregates) return null
-  if (aggregateCalls.some((call) => findCalls(call.args[0]!, ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length > 0)) return null
+  if (aggregateCalls.some((call) => findCalls(call.args[0]!, ...AGGREGATES, ...KEY_LOOKUP_CALLS, ...Object.keys(GEOMETRY_VALUES)).length > 0)) return null
 
   if (!findCalls(parsed.node, ...REGEXP_FUNCTIONS).every((call) => isReadableRegex(call.args[1], true))) return null
   if (!findRegexpPredicates(parsed.node).every((predicate) => isReadableRegex(predicate.args[1], false))) return null
@@ -484,6 +532,7 @@ export function readQgisExpression(
   if (findCalls(parsed.node, 'now').some((call) => !datedNows.has(call))) return null
 
   if (!areLookupsReadable(parsed.node, options.lookups === true)) return null
+  if (!areKeyLookupsReadable(parsed.node, options.keyLookups === true)) return null
 
   const addedIntervals = new Set(findAddedIntervals(parsed.node))
   if (findCalls(parsed.node, 'make_interval').some((call) => !addedIntervals.has(call))) return null
@@ -973,7 +1022,7 @@ function lookupArguments(call: ExpressionNode & { kind: 'call' }): Record<string
 
 /** An expression over the target's own fields: no read of another layer, form, shape or variable. */
 function readsTargetFieldsOnly(node: ExpressionNode): boolean {
-  return findCalls(node, ...LOOKUPS, ...PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
+  return findCalls(node, ...LOOKUPS, ...KEY_LOOKUP_CALLS, ...PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
     && findVariables(node).length === 0
 }
 
@@ -1050,6 +1099,56 @@ export function readLayerLookups(node: ExpressionNode): LayerLookup[] {
   const lookups = new Map<string, LayerLookup>()
   for (const call of findCalls(node, ...LOOKUPS)) {
     const lookup = toLayerLookup(call)
+    lookups.set(lookup.key, lookup)
+  }
+  return [...lookups.values()]
+}
+
+/**
+ * Whether an expression's reads of another layer by a key are ones the caller
+ * can answer. With `allowed` false, it holds none. Otherwise every `attribute`
+ * names a field in text and reads a `get_feature`, every `get_feature` is the
+ * feature an `attribute` reads, and each `get_feature` names its layer and its
+ * key field in text and gives a value that reads only the record's own fields.
+ */
+function areKeyLookupsReadable(root: ExpressionNode, allowed: boolean): boolean {
+  const features = findCalls(root, 'get_feature')
+  const attributes = findCalls(root, 'attribute')
+  if (features.length === 0 && attributes.length === 0) return true
+  if (!allowed || attributes.length !== features.length) return false
+  return attributes.every(isReadableKeyLookup)
+}
+
+function isReadableKeyLookup(call: CallNode): boolean {
+  const [feature, attribute] = call.args
+  if (feature?.kind !== 'call' || feature.name !== 'get_feature') return false
+  if (attribute?.kind !== 'text' || !attribute.value) return false
+  const [layer, field, value] = feature.args
+  return layer?.kind === 'text' && layer.value.trim() !== ''
+    && field?.kind === 'text' && field.value !== ''
+    && value !== undefined && value.kind !== 'null' && readsTargetFieldsOnly(value)
+}
+
+/** The `KeyLookup` a readable `attribute(get_feature(…), …)` makes. */
+function toKeyLookup(call: CallNode): KeyLookup {
+  const [feature, attribute] = call.args as [CallNode, ExpressionNode]
+  const [layer, field] = feature.args
+  const lookup: Omit<KeyLookup, 'key'> = {
+    layer: layer?.kind === 'text' ? layer.value.trim() : '',
+    field: field?.kind === 'text' ? field.value : '',
+    attribute: attribute.kind === 'text' ? attribute.value : ''
+  }
+  return { key: JSON.stringify(lookup), ...lookup }
+}
+
+/**
+ * The reads of other layers by a key in an expression `readQgisExpression`
+ * read with `keyLookups`, one per distinct layer, key field and field read.
+ */
+export function readKeyLookups(node: ExpressionNode): KeyLookup[] {
+  const lookups = new Map<string, KeyLookup>()
+  for (const call of findCalls(node, 'attribute')) {
+    const lookup = toKeyLookup(call)
     lookups.set(lookup.key, lookup)
   }
   return [...lookups.values()]
@@ -1169,6 +1268,10 @@ export function expressionToGeoStylerFunction(node: ExpressionNode): unknown {
       if (node.name === '||') return { name: 'custom', fnName: '||', args }
       if (Object.hasOwn(GEOMETRY_VALUES, node.name)) return { name: 'custom', fnName: node.name, args: [node.factor ?? null] }
       if (node.name === 'overlay_within' || node.name === 'overlay_intersects' || node.name === 'overlay_nearest') return { name: 'custom', fnName: LAYER_LOOKUP, args: [toLayerLookup(node).key] }
+      if (node.name === 'attribute') {
+        const value = (node.args[0] as CallNode).args[2]!
+        return { name: 'custom', fnName: KEY_LOOKUP, args: [toKeyLookup(node).key, expressionToGeoStylerFunction(value)] }
+      }
       if (node.name === 'aggregate') {
         const { aggregate, concatenator } = lookupArguments(node)
         return {

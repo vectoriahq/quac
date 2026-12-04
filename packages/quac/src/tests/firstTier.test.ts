@@ -37,6 +37,8 @@ interface ExampleManifest {
   endpoint?: string
   /** For a QGIS project whose canvas is in WGS84: pass its extent as the initial view, the conversion a caller does being none. */
   canvasAsInitialView?: boolean
+  /** For a QGIS project: read with reads of another layer by a key kept (`ParseOptions`). */
+  keyLookups?: boolean
   /** For a QGIS Server: what QGIS gives for each field beyond the project's text, by layer id and field name. */
   fieldTypes?: Record<string, Record<string, QgisFieldType>>
 }
@@ -81,10 +83,14 @@ function essentials(catalog: StacCatalog): Record<string, unknown> {
   return out
 }
 
+function parseOptions(manifest: ExampleManifest): { keyLookups?: boolean } {
+  return manifest.keyLookups ? { keyLookups: true } : {}
+}
+
 function generate(manifest: ExampleManifest, input: string): StacCatalog {
   switch (manifest.source) {
     case 'qgis-project': {
-      const project = parseQgsXml(input)
+      const project = parseQgsXml(input, parseOptions(manifest))
       const extent = project.mapExtent
       const initialView = manifest.canvasAsInitialView && extent?.crs === 'EPSG:4326'
         ? { xmin: extent.xmin, ymin: extent.ymin, xmax: extent.xmax, ymax: extent.ymax }
@@ -92,7 +98,7 @@ function generate(manifest: ExampleManifest, input: string): StacCatalog {
       return generateStacCatalogue(project, [], { initialView })
     }
     case 'qgis-server':
-      return generateServerStacCatalogue(parseQgsXml(input), { serverAddress: manifest.endpoint!, ...(manifest.fieldTypes ? { fieldTypes: manifest.fieldTypes } : {}) })
+      return generateServerStacCatalogue(parseQgsXml(input, parseOptions(manifest)), { serverAddress: manifest.endpoint!, ...(manifest.fieldTypes ? { fieldTypes: manifest.fieldTypes } : {}) })
     case 'wfs':
       return generateStacCatalogueFromWfsCapabilities(manifest.endpoint!, JSON.parse(input) as WfsCapabilities)
     case 'arcgis':
@@ -133,7 +139,7 @@ describe('the server route on the first tier', () => {
       const manifest = JSON.parse(FILES[path]!) as ExampleManifest
       if (manifest.source !== 'qgis-project' && manifest.source !== 'qgis-server') continue
       const input = FILES[`${folderOf(path)}/${manifest.input}`]!
-      const catalogue = generateServerStacCatalogue(parseQgsXml(input), { serverAddress: manifest.endpoint ?? SERVER_ADDRESS, ...(manifest.fieldTypes ? { fieldTypes: manifest.fieldTypes } : {}) })
+      const catalogue = generateServerStacCatalogue(parseQgsXml(input, parseOptions(manifest)), { serverAddress: manifest.endpoint ?? SERVER_ADDRESS, ...(manifest.fieldTypes ? { fieldTypes: manifest.fieldTypes } : {}) })
       expect(stacErrors(catalogue), folderOf(path)).toEqual([])
       served[folderOf(path).split('/').pop()!] = essentials(JSON.parse(JSON.stringify(catalogue)) as StacCatalog)
     }

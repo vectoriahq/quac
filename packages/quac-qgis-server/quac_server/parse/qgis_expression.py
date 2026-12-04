@@ -98,6 +98,8 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'layer_property': (2, 2),
     'start_point': (1, 1),
     'end_point': (1, 1),
+    'get_feature': (3, 3),
+    'attribute': (2, 2),
 }
 
 # The functions that take a coordinate of a point: of the point a variable
@@ -273,6 +275,7 @@ NAMED_PARAMETERS: dict[str, dict[str, Any]] = {
     },
     'overlay_nearest': {'names': ['layer', 'expression', 'filter', 'limit', 'max_distance', 'cache'], 'omitted': {'kind': 'null'}},
     'aggregate': {'names': ['layer', 'aggregate', 'expression', 'filter', 'concatenator', 'order_by'], 'omitted': {'kind': 'null'}},
+    'get_feature': {'names': ['layer', 'attribute', 'value'], 'omitted': {'kind': 'null'}},
 }
 
 # The calls that read another layer of the project: `LayerLookup`.
@@ -291,6 +294,16 @@ LayerLookup = dict[str, Any]
 
 # The `fnName` of the GeoStyler `custom` function that stands for a `LayerLookup`, with its `key` as its one argument.
 LAYER_LOOKUP = 'layer_lookup'
+
+# The two calls that together read one feature of another layer by a key: `KeyLookup`.
+KEY_LOOKUP_CALLS = ['get_feature', 'attribute']
+
+# One read of another layer of the project by a key, as the JavaScript's
+# `KeyLookup` describes it: `key`, `layer`, `field` and `attribute`.
+KeyLookup = dict[str, str]
+
+# The `fnName` of the GeoStyler `custom` function that stands for a `KeyLookup`, with its `key` and the value to look up as its arguments.
+KEY_LOOKUP = 'key_lookup'
 
 # The functions that take a date as their first argument, where `now()` may stand.
 DATE_TAKERS = ['format_date', 'year', 'month', 'day', 'week', 'day_of_week', 'hour', 'minute', 'second']
@@ -344,6 +357,7 @@ def read_qgis_expression(
     geometry: Union[bool, MeasureFactors, None] = None,
     aggregates: bool = False,
     lookups: bool = False,
+    key_lookups: bool = False,
     variables: bool = False,
     coordinates: bool = False,
     dates: bool = False,
@@ -354,7 +368,7 @@ def read_qgis_expression(
     `CASE` and calls to the functions above. None for any other expression.
     The keyword arguments are the JavaScript's options, and say what the
     caller can answer: `current_value`, `represent_value`, `geometry` (True, or the project's
-    `MeasureFactors`), `aggregates`, `lookups`, `variables`, `coordinates` and `dates`.
+    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
     tokens = _tokenize_expression(expression)
@@ -368,7 +382,7 @@ def read_qgis_expression(
     found_coordinates = _find_coordinate_calls(root)
     if found_coordinates and (not coordinates or not all(_is_readable_coordinate(call) for call in found_coordinates)):
         return None
-    if any(_find_coordinate_calls(call) for call in _find_calls(root, *LOOKUPS)):
+    if any(_find_coordinate_calls(call) for call in _find_calls(root, *LOOKUPS, *KEY_LOOKUP_CALLS)):
         return None
     # The rest is checked with each coordinate set aside: its shape, its coordinate systems and `@layer` are read above.
     parsed = _without_coordinates(root)
@@ -386,7 +400,7 @@ def read_qgis_expression(
     aggregate_calls = _find_calls(parsed, *AGGREGATES)
     if aggregate_calls and not aggregates:
         return None
-    if any(_find_calls(call['args'][0], *AGGREGATES, *GEOMETRY_VALUES) for call in aggregate_calls):
+    if any(_find_calls(call['args'][0], *AGGREGATES, *KEY_LOOKUP_CALLS, *GEOMETRY_VALUES) for call in aggregate_calls):
         return None
 
     if not all(_is_readable_regex(_arg(call, 1), True) for call in _find_calls(parsed, *REGEXP_FUNCTIONS)):
@@ -401,6 +415,8 @@ def read_qgis_expression(
         return None
 
     if not _are_lookups_readable(parsed, lookups is True):
+        return None
+    if not _are_key_lookups_readable(parsed, key_lookups is True):
         return None
 
     added_intervals = {id(call) for call in _find_added_intervals(parsed)}
@@ -946,7 +962,7 @@ def _lookup_arguments(call: ExpressionNode) -> dict[str, ExpressionNode]:
 
 def _reads_target_fields_only(node: ExpressionNode) -> bool:
     """An expression over the target's own fields: no read of another layer, form, shape or variable."""
-    return (not _find_calls(node, *LOOKUPS, *PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', *AGGREGATES, *GEOMETRY_VALUES)
+    return (not _find_calls(node, *LOOKUPS, *KEY_LOOKUP_CALLS, *PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', *AGGREGATES, *GEOMETRY_VALUES)
             and not _find_variables(node))
 
 
@@ -1033,6 +1049,57 @@ def read_layer_lookups(node: ExpressionNode) -> list[LayerLookup]:
     found: dict[str, LayerLookup] = {}
     for call in _find_calls(node, *LOOKUPS):
         lookup = _to_layer_lookup(call)
+        found[lookup['key']] = lookup
+    return list(found.values())
+
+
+def _are_key_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:
+    """
+    Whether an expression's reads of another layer by a key are ones the
+    caller can answer. With `allowed` false, it holds none. Otherwise every
+    `attribute` names a field in text and reads a `get_feature`, every
+    `get_feature` is the feature an `attribute` reads, and each `get_feature`
+    names its layer and its key field in text and gives a value that reads
+    only the record's own fields.
+    """
+    features = _find_calls(root, 'get_feature')
+    attributes = _find_calls(root, 'attribute')
+    if not features and not attributes:
+        return True
+    if not allowed or len(attributes) != len(features):
+        return False
+    return all(_is_readable_key_lookup(call) for call in attributes)
+
+
+def _is_readable_key_lookup(call: ExpressionNode) -> bool:
+    feature, attribute = _arg(call, 0), _arg(call, 1)
+    if feature is None or feature['kind'] != 'call' or feature['name'] != 'get_feature':
+        return False
+    if attribute is None or attribute['kind'] != 'text' or not attribute['value']:
+        return False
+    layer, field, value = _arg(feature, 0), _arg(feature, 1), _arg(feature, 2)
+    return (layer is not None and layer['kind'] == 'text' and js_trim(layer['value']) != ''
+            and field is not None and field['kind'] == 'text' and field['value'] != ''
+            and value is not None and value['kind'] != 'null' and _reads_target_fields_only(value))
+
+
+def _to_key_lookup(call: ExpressionNode) -> KeyLookup:
+    """The `KeyLookup` a readable `attribute(get_feature(…), …)` makes."""
+    feature, attribute = call['args'][0], call['args'][1]
+    layer, field = _arg(feature, 0), _arg(feature, 1)
+    lookup = {
+        'layer': js_trim(layer['value']) if layer is not None and layer['kind'] == 'text' else '',
+        'field': field['value'] if field is not None and field['kind'] == 'text' else '',
+        'attribute': attribute['value'] if attribute['kind'] == 'text' else '',
+    }
+    return {'key': js_json_stringify(lookup), **lookup}
+
+
+def read_key_lookups(node: ExpressionNode) -> list[KeyLookup]:
+    """The reads of other layers by a key in an expression `read_qgis_expression` read with `key_lookups`, one per distinct layer, key field and field read."""
+    found: dict[str, KeyLookup] = {}
+    for call in _find_calls(node, 'attribute'):
+        lookup = _to_key_lookup(call)
         found[lookup['key']] = lookup
     return list(found.values())
 
@@ -1152,6 +1219,8 @@ def expression_to_geo_styler_function(node: ExpressionNode) -> Any:
         return {'name': 'custom', 'fnName': name, 'args': [node.get('factor')]}
     if name in ('overlay_within', 'overlay_intersects', 'overlay_nearest'):
         return {'name': 'custom', 'fnName': LAYER_LOOKUP, 'args': [_to_layer_lookup(node)['key']]}
+    if name == 'attribute':
+        return {'name': 'custom', 'fnName': KEY_LOOKUP, 'args': [_to_key_lookup(node)['key'], expression_to_geo_styler_function(node['args'][0]['args'][2])]}
     if name == 'aggregate':
         lookup_args = _lookup_arguments(node)
         aggregate, concatenator = lookup_args['aggregate'], lookup_args['concatenator']
