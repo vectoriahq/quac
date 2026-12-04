@@ -76,6 +76,22 @@ class MapTip(unittest.TestCase):
             self.assertEqual(self._trees('species: unknown, planted [% &quot;planted&quot; %]', hidden='species')['quac:map_tip'], 'species: unknown, planted [% "planted" %]')
 
 
+class TemplateExpressions(unittest.TestCase):
+    def test_finds_each_expression_from_its_opening_to_the_first_closing(self) -> None:
+        from quac_server.generate.server_stac_catalogue import _template_expressions
+        self.assertEqual(_template_expressions('<b>[% "a" %]</b>[%\n b %] c [% d'), [' "a" ', '\n b '])
+        self.assertEqual(_template_expressions('[% [% x %] %]'), [' [% x '])
+        self.assertEqual(_template_expressions('no expression'), [])
+
+    def test_reads_a_long_template_whose_last_opening_is_never_closed_in_one_pass(self) -> None:
+        # A lazy pattern tried from every `[%` takes time that grows with the square of an unclosed template's length.
+        import time
+        from quac_server.generate.server_stac_catalogue import _template_mentions_any
+        started = time.monotonic()
+        self.assertTrue(_template_mentions_any('[% "email" %]' + '[%a' * 200_000, {'email'}))
+        self.assertLess(time.monotonic() - started, 1)
+
+
 class InputsFromQgisServer(unittest.TestCase):
     def setUp(self) -> None:
         self.xml = (FIXTURES / 'related-datasets' / 'street-trees.qgs').read_text(encoding='utf-8')

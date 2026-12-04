@@ -176,15 +176,25 @@ def _mentions_any(expression: Any, fields: set[str]) -> bool:
     return any(re.search(rf'(^|[^A-Za-z0-9_]){re.escape(field)}(\Z|[^A-Za-z0-9_])', expression) for field in fields)
 
 
-# An expression in a template, as the server route's `_TEMPLATE_EXPRESSION` finds one.
-_TEMPLATE_EXPRESSION = re.compile(r'\[%(.*?)%\]', re.DOTALL)
+# The expressions in a template, found as the server route's `_template_expressions` finds them.
+def _template_expressions(template: str) -> list[str]:
+    """The expressions between `[%` and `%]` in a template: from each `[%` to the first `%]` after it, then on from there, so the scan reads the template once."""
+    expressions = []
+    start = template.find('[%')
+    while start != -1:
+        end = template.find('%]', start + 2)
+        if end == -1:
+            break
+        expressions.append(template[start + 2:end])
+        start = template.find('[%', end + 2)
+    return expressions
 
 
 def _template_mentions_any(template: Any, fields: set[str]) -> bool:
     """Whether one of a template's expressions between `[%` and `%]` names one of the fields, as the server route's own check reads a map tip."""
     if not isinstance(template, str):
         return False
-    return any(_mentions_any(match.group(1), fields) for match in _TEMPLATE_EXPRESSION.finditer(template))
+    return any(_mentions_any(expression, fields) for expression in _template_expressions(template))
 
 
 def _collections(catalog: dict[str, Any]):

@@ -231,10 +231,24 @@ function mentionsAny(expression: unknown, fields: ReadonlySet<string>): boolean 
  */
 function templateMentionsAny(template: unknown, fields: ReadonlySet<string>): boolean {
   if (typeof template !== 'string') return false
-  for (const match of template.matchAll(/\[%([\s\S]*?)%\]/g)) {
-    if (mentionsAny(match[1], fields)) return true
+  return templateExpressions(template).some((expression) => mentionsAny(expression, fields))
+}
+
+/**
+ * The expressions between `[%` and `%]` in a template: from each `[%` to the
+ * first `%]` after it, then on from there, so the scan reads the template once.
+ */
+function templateExpressions(template: string): string[] {
+  const expressions: string[] = []
+  let from = 0
+  for (;;) {
+    const start = template.indexOf('[%', from)
+    if (start === -1) return expressions
+    const end = template.indexOf('%]', start + 2)
+    if (end === -1) return expressions
+    expressions.push(template.slice(start + 2, end))
+    from = end + 2
   }
-  return false
 }
 
 /** Fields that name where a layer's own data comes from, which a server's catalogue never carries. */
