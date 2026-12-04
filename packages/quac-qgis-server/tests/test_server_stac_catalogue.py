@@ -75,6 +75,20 @@ class InputsFromQgisServer(unittest.TestCase):
         descriptions = {column['name']: column.get('description') for column in trees['table:columns']}
         self.assertEqual(descriptions, {'tree_id': 'The tree register number', 'species': 'From the project', 'planted': None})
 
+    def test_writes_a_fields_comment_and_label_on_top_from_the_project_and_nothing_for_a_field_hidden_from_wms_as_the_javascript_does(self) -> None:
+        settings = (
+            '<customComments><customComment field="species" value="Common name"/><customComment field="planted" value="Year planted"/></customComments>'
+            '<labelOnTop><field name="tree_id" labelOnTop="0"/><field name="species" labelOnTop="1"/><field name="planted" labelOnTop="1"/></labelOnTop>'
+        )
+        xml = _published(self.xml).replace(f'<id>{TREES_ID}</id>', f'<id>{TREES_ID}</id>{settings}')
+        xml = xml.replace('<field configurationFlags="NoFlag" name="planted"/>', '<field configurationFlags="HideFromWms" name="planted"/>')
+        served = generate_server_stac_catalogue(parse_qgs_xml(xml), SERVER)
+        columns = {column['name']: column for column in _collections(served)['Street trees']['table:columns']}
+        self.assertEqual((columns['species'].get('description'), columns['species'].get('quac:label_on_top')), ('Common name', True))
+        self.assertNotIn('quac:label_on_top', columns['tree_id'])
+        self.assertNotIn('planted', columns)
+        self.assertNotIn('Year planted', json.dumps(served))
+
     def test_writes_field_sizes_filling_by_data_and_the_primary_key_as_the_javascript_does(self) -> None:
         field_types = {TREES_ID: {
             'tree_id': {'type': 'qlonglong', 'typeName': 'Integer64', 'length': 10, 'precision': 0, 'filledByData': True, 'primaryKey': True},
