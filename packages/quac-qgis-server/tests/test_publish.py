@@ -1102,7 +1102,7 @@ class AnExport(unittest.TestCase):
         self.assertEqual(collection(publication, 'parcels_9')[1]['quac:map_tip'], 'owner withheld, parcel [% "id" %]')
         self.assertEqual(publication.dropped_for_hidden_fields, [publish.DroppedForHiddenField('Owners', 'the map tip')])
         self.assertIn('The map tip of Owners was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
-        self.assertIn('Relations, choices and map tips that use a field QGIS Server excludes, which a copy leaves out, were left out too: Owners (the map tip).', publish.message(publication)[1])
+        self.assertIn('Relations, choices, map tips and field rules that use a field QGIS Server excludes, which a copy leaves out, were left out too: Owners (the map tip).', publish.message(publication)[1])
 
     def test_records_how_each_copy_was_made(self) -> None:
         made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied.'}
@@ -1798,6 +1798,137 @@ class CatalogueFacts(unittest.TestCase):
         publication = plan(project, styles={'sites_point': publish.LayerStyle('default', QML)})
         _name, sites = collection(publication, 'sites_point')
         self.assertFalse(any('style' in asset['roles'] for asset in sites['assets'].values()))
+
+
+# A default and a constraint that read the Pits layer by a key, as `quac:default` and `quac:constraints` in the field reference say.
+KEY_DEFAULT = "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
+KEY_CONSTRAINT = "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
+KEEP_KEY_LOOKUPS = '<quac><catalogue><key_lookups type="int">1</key_lookups></catalogue></quac>'
+
+
+def pits(source: str = './publish/vector/pits.geojson', hidden: tuple[str, ...] = ()) -> str:
+    """The Pits layer a pipe's rules read, with `hidden` the fields QGIS Server hides from WFS."""
+    layer = layer_xml('pits_5', 'Pits', source, fields=('pit_no', 'floor_level'))
+    for name in hidden:
+        layer = layer.replace(f'configurationFlags="NoFlag" name="{name}"', f'configurationFlags="HideFromWfs" name="{name}"')
+    return layer
+
+
+def pipes(default: str = KEY_DEFAULT, constraint: str = KEY_CONSTRAINT) -> str:
+    """The Pipes layer, whose `ds_level` defaults to a pit's floor level and whose `us_level` is checked against it."""
+    layer = layer_xml('pipes_6', 'Pipes', './publish/vector/pipes.geojson', fields=('id', 'up_pit_no', 'us_level', 'ds_level'))
+    return with_layer_parts(layer, form_parts({'us_level': {'constraint': constraint}, 'ds_level': {'default': default}}))
+
+
+def pipes_project(*, keep: bool = True, pits_layer: Optional[str] = None, pipes_layer: Optional[str] = None, properties: str = '') -> bytes:
+    project = project_xml({}, [pipes_layer or pipes(), pits_layer or pits()], top=(('pipes_6', 'Pipes'), ('pits_5', 'Pits')))
+    settings = (KEEP_KEY_LOOKUPS if keep else '') + properties
+    return with_parts(project, f'<properties>{settings}</properties>') if settings else project
+
+
+def pipe_columns(publication) -> dict[str, dict[str, Any]]:
+    return {column['name']: column for column in collection(publication, 'pipes_6')[1]['table:columns']}
+
+
+class KeyLookups(unittest.TestCase):
+    """A field's default or constraint that reads another layer by a key, kept only where the project asks for it (`catalogue/key_lookups`), and then still left out where the export cannot answer it."""
+
+    def test_reads_the_setting_as_qgis_reads_a_bool_entry(self) -> None:
+        def setting(value: str) -> bool:
+            return publish.keeps_key_lookups(f'<qgis><properties><quac><catalogue>{value}</catalogue></quac></properties></qgis>')
+
+        self.assertTrue(setting('<key_lookups type="int">1</key_lookups>'))
+        self.assertTrue(setting('<key_lookups type="bool">true</key_lookups>'))
+        self.assertFalse(setting('<key_lookups type="int">0</key_lookups>'))
+        self.assertFalse(setting('<publish_author type="int">1</publish_author>'))
+        self.assertFalse(publish.keeps_key_lookups('<qgis><properties/></qgis>'))
+        self.assertFalse(publish.keeps_key_lookups('<qgis>'))
+
+    def test_lists_the_rules_as_left_out_unless_the_project_asks_to_keep_them(self) -> None:
+        for publication in (plan(pipes_project(keep=False)), copy_plan(pipes_project(keep=False), copies=every_copy('pipes_6', 'pits_5'))):
+            columns = pipe_columns(publication)
+            self.assertNotIn('quac:default', columns['ds_level'])
+            self.assertNotIn('quac:constraints', columns['us_level'])
+            self.assertEqual(columns['ds_level']['quac:rules_left_out'], [{'rule': 'default', 'text': KEY_DEFAULT}])
+            self.assertEqual([rule['text'] for rule in columns['us_level']['quac:rules_left_out']], [KEY_CONSTRAINT])
+            self.assertEqual((publication.dropped_settings, publication.dropped_for_hidden_fields), ([], []))
+
+    def test_keeps_the_rules_where_the_project_asks(self) -> None:
+        for publication in (plan(pipes_project()), copy_plan(pipes_project(), copies=every_copy('pipes_6', 'pits_5'))):
+            columns = pipe_columns(publication)
+            self.assertEqual(columns['ds_level']['quac:default'], {'kind': 'expression', 'expression': KEY_DEFAULT, 'on_update': False})
+            self.assertEqual(columns['us_level']['quac:constraints'], {'expression': {'expression': KEY_CONSTRAINT, 'strength': 'enforced'}})
+            self.assertNotIn('quac:rules_left_out', columns['ds_level'])
+            self.assertNotIn('quac:rules_left_out', columns['us_level'])
+            self.assertEqual((publication.dropped_settings, publication.dropped_for_hidden_fields), ([], []))
+        self.assertEqual(publish.export_layer_folders('Parks.qgz', qgz(pipes_project())), {'pipes_6': 'Parks.stac/pipes_6', 'pits_5': 'Parks.stac/pits_5'})
+
+    def test_still_leaves_out_a_kept_rule_whose_layer_is_left_out_and_says_so(self) -> None:
+        publication = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson')))
+        columns = pipe_columns(publication)
+        self.assertNotIn('quac:default', columns['ds_level'])
+        self.assertNotIn('quac:constraints', columns['us_level'])
+        self.assertEqual(publication.dropped_settings, [
+            publish.DroppedSetting('Pipes', 'us_level', 'quac:constraints', 'Pits'),
+            publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'),
+        ])
+        self.assertIn('The default value of Pipes, field ds_level, was left out, because it reads Pits, which was left out.', publication.warnings())
+        self.assertNotIn("'Pits'", beyond_left_out(publication))
+
+    def test_still_leaves_out_a_kept_rule_whose_layer_is_left_out_of_wms(self) -> None:
+        publication = plan(pipes_project(properties='<WMSRestrictedLayers type="QStringList"><value>Pits</value></WMSRestrictedLayers>'))
+        self.assertEqual(publication.dropped_settings, [
+            publish.DroppedSetting('Pipes', 'us_level', 'quac:constraints', 'Pits'),
+            publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'),
+        ])
+
+    def test_still_leaves_out_a_kept_rule_naming_a_layer_left_out_by_its_id(self) -> None:
+        by_id = KEY_DEFAULT.replace("'Pits'", "'pits_5'")
+        publication = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson'), pipes_layer=pipes(default=by_id)))
+        self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'])
+        self.assertIn(publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'), publication.dropped_settings)
+        self.assertNotIn('pits_5', beyond_left_out(publication))
+
+    def test_leaves_out_a_kept_rule_reading_a_field_the_copy_leaves_out_and_says_so(self) -> None:
+        # A copy leaves out each field QGIS Server excludes (`CopyRequest.hidden_fields`), so a lookup by that key, or of that field, finds nothing in the export.
+        for hidden in (('floor_level',), ('pit_no',)):
+            publication = copy_plan(pipes_project(pits_layer=pits(hidden=hidden)), copies=every_copy('pipes_6', 'pits_5'))
+            columns = pipe_columns(publication)
+            self.assertNotIn('quac:default', columns['ds_level'], hidden)
+            self.assertNotIn('quac:constraints', columns['us_level'], hidden)
+            self.assertEqual(publication.dropped_for_hidden_fields, [
+                publish.DroppedForHiddenField('Pipes', 'the constraint of field us_level'),
+                publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'),
+            ])
+            self.assertIn('The default value of field ds_level of Pipes was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
+            self.assertIn('field rules that use a field QGIS Server excludes, which a copy leaves out, were left out too: Pipes (the constraint of field us_level), Pipes (the default value of field ds_level).', publish.message(publication)[1])
+
+    def test_leaves_out_a_kept_rule_written_in_upper_case_reading_a_field_the_copy_leaves_out(self) -> None:
+        # QGIS takes a function's name in any case.
+        for call in ('ATTRIBUTE(GET_FEATURE', 'Attribute(Get_Feature'):
+            default, constraint = (rule.replace('attribute(get_feature', call) for rule in (KEY_DEFAULT, KEY_CONSTRAINT))
+            publication = copy_plan(pipes_project(pits_layer=pits(hidden=('floor_level',)), pipes_layer=pipes(default=default, constraint=constraint)), copies=every_copy('pipes_6', 'pits_5'))
+            columns = pipe_columns(publication)
+            self.assertNotIn('quac:default', columns['ds_level'], default)
+            self.assertNotIn('quac:constraints', columns['us_level'], constraint)
+            self.assertEqual(len(publication.dropped_for_hidden_fields), 2, default)
+
+    def test_still_leaves_out_a_kept_rule_in_upper_case_naming_a_layer_left_out(self) -> None:
+        default = KEY_DEFAULT.replace('attribute(get_feature', 'ATTRIBUTE(GET_FEATURE')
+        publication = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson'), pipes_layer=pipes(default=default)))
+        self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'])
+        self.assertIn(publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'), publication.dropped_settings)
+
+    def test_keeps_a_rule_reading_an_excluded_field_where_the_data_is_linked(self) -> None:
+        # Linking writes no copy, so the layer's data keeps every field.
+        publication = plan(pipes_project(pits_layer=pits(hidden=('floor_level',))))
+        self.assertEqual(pipe_columns(publication)['ds_level']['quac:default']['expression'], KEY_DEFAULT)
+        self.assertEqual(publication.dropped_for_hidden_fields, [])
+
+    def test_keeps_a_rule_reading_a_field_the_copy_keeps(self) -> None:
+        publication = copy_plan(pipes_project(pits_layer=pits(hidden=('pit_no',)), pipes_layer=pipes(default="attribute(get_feature('Pits', 'floor_level', \"us_level\"), 'floor_level')")), copies=every_copy('pipes_6', 'pits_5'))
+        self.assertIn('quac:default', pipe_columns(publication)['ds_level'])
+        self.assertEqual(publication.dropped_for_hidden_fields, [publish.DroppedForHiddenField('Pipes', 'the constraint of field us_level')])
 
 
 if __name__ == '__main__':

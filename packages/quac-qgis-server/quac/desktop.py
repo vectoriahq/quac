@@ -75,6 +75,7 @@ from .publish import (
     EXPORT,
     FOLDER_KEY,
     FORMATS_KEY,
+    KEY_LOOKUPS_KEY,
     LINK,
     MODE_KEY,
     PUBLISH_AUTHOR_KEY,
@@ -776,6 +777,11 @@ GEOPARQUET_UNAVAILABLE = "This version of QGIS can't write GeoParquet."
 PMTILES_UNAVAILABLE = "This version of QGIS can't write PMTiles."
 PMTILES_PURPOSE = 'Map tiles for viewing the layer on a web map.'
 CSV_PURPOSE = 'A table for spreadsheets. Point layers get X and Y columns.'
+KEY_LOOKUPS_LABEL = 'Keep rules that read another layer by a key'
+# The plugin page's section that explains these rules, after its homepage (`site/qgis/index.html`).
+KEY_LOOKUPS_ANCHOR = '#rules-that-read-another-layer'
+KEY_LOOKUPS_LINK = 'About these rules'
+KEY_LOOKUPS_PURPOSE = 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.'
 PORTOLAN_ADDRESS = 'https://portolan-sdi.org/'
 ENDPOINT_PURPOSE = 'For an S3-compatible store, such as Cloudflare R2 or MinIO, its address, such as https://storage.example.test. Empty for Amazon S3.'
 NO_FORMAT_NOTE = 'Tick a format to export.'
@@ -845,6 +851,12 @@ def read_publish_author(project: Any) -> bool:
     """Whether the project asks for its author to be named as the producer of its layers; off where it saves no such setting."""
     publish_author, _found = project.readBoolEntry(SETTINGS_SCOPE, PUBLISH_AUTHOR_KEY, False)
     return bool(publish_author)
+
+
+def read_key_lookups(project: Any) -> bool:
+    """Whether the project asks the catalogue to keep the rules that read another layer by a key; off where it saves no such setting."""
+    key_lookups, _found = project.readBoolEntry(SETTINGS_SCOPE, KEY_LOOKUPS_KEY, False)
+    return bool(key_lookups)
 
 
 def metadata_gaps(project: Any, publish_author: Optional[bool] = None) -> list[str]:
@@ -1134,6 +1146,23 @@ class SettingsPage(QgsOptionsPageWidget):
         author_layout.addWidget(self.publish_author)
         author_layout.addWidget(self.author_note)
 
+        # Whether the catalogue keeps a field's default or constraint that reads another layer by a key (`catalogue/key_lookups`).
+        self.key_lookups = QCheckBox(KEY_LOOKUPS_LABEL)
+        self.key_lookups.setToolTip(KEY_LOOKUPS_PURPOSE)
+        self.key_lookups.setChecked(read_key_lookups(project))
+        # A link to the plugin page's section on these rules, beside the tick box rather than in its text, so a click on it
+        # opens the browser and leaves the box as it is; none where the plugin's metadata gives no homepage.
+        homepage = plugin_metadata().get('homepage')
+        self.key_lookups_link = self._label(f'<a href="{escape(homepage + KEY_LOOKUPS_ANCHOR)}">{KEY_LOOKUPS_LINK}</a>', small=True) if homepage else None
+        self.key_lookups_row = QWidget()
+        key_lookups_layout = QHBoxLayout(self.key_lookups_row)
+        key_lookups_layout.setContentsMargins(0, 0, 0, 0)
+        key_lookups_layout.setSpacing(8)
+        key_lookups_layout.addWidget(self.key_lookups)
+        if self.key_lookups_link is not None:
+            key_lookups_layout.addWidget(self.key_lookups_link)
+        key_lookups_layout.addStretch(1)
+
         # What the project's metadata lacks for people reusing the data (`portolan_gaps`), closed until opened.
         self.suggestions_box = self._collapsible(suggestions_title(0))
         self.suggestions_box.setCollapsed(True)
@@ -1219,6 +1248,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(self.where_box)
         layout.addWidget(self.upload)
         layout.addWidget(self.author_row)
+        layout.addWidget(self.key_lookups_row)
         layout.addWidget(self.suggestions_box)
         layout.addStretch(1)
         layout.addWidget(rule)
@@ -1248,7 +1278,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self._enable_options()
         self._show_viewer()
         if not self._saved_as_file:
-            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields, self.publish_author, self.author_note):
+            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields, self.publish_author, self.author_note, self.key_lookups):
                 control.setEnabled(False)
 
     def _label(self, text: str, muted: bool = False, small: bool = False, indent: int = 0) -> QLabel:
@@ -1477,3 +1507,4 @@ class SettingsPage(QgsOptionsPageWidget):
         project.writeEntry(SETTINGS_SCOPE, AUTHCFG_KEY, self.credentials.configId())
         project.writeEntry(SETTINGS_SCOPE, WEB_ADDRESS_KEY, self.web_address.text().strip())
         project.writeEntry(SETTINGS_SCOPE, PUBLISH_AUTHOR_KEY, self.publish_author.isChecked())
+        project.writeEntry(SETTINGS_SCOPE, KEY_LOOKUPS_KEY, self.key_lookups.isChecked())

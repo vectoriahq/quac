@@ -51,7 +51,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    GeoParquet; and a project with an author, exported with the QUAC page's
    author tick box off, by default, and on, checking the author is named
    nowhere and then as the producer, that the tick box names the author and
-   saves its setting, and the page with the author blank;
+   saves its setting, and the page with the author blank; and a project of
+   Pipes whose default and constraint read Pits by a key, exported with the
+   QUAC page's tick box for such rules off, by default, and on, checking they
+   are listed as left out and then kept, and that the tick box saves its setting;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, into a
@@ -84,7 +87,8 @@ with no metadata as `<name>-suggestions-empty.png` and for one lacking some as
 `<name>-suggestions.png`, and for one lacking none, with the Portolan mark, as
 `<name>-portolan.png`. It draws the page with the author tick box naming
 the author as `<name>-author.png`, and with the author blank as
-`<name>-author-blank.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-author-blank.png`, and with the tick box that keeps rules reading
+another layer by a key as `<name>-key-lookups.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -787,6 +791,107 @@ def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: An
     if screenshot:
         show_whole(page)
         check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-author-blank.png'))), 'the page with no author is saved as -author-blank.png')
+    page.close()
+    project.clear()
+
+
+# A made-up default and constraint that read the Pits layer by a key, as the field reference's examples do.
+KEY_DEFAULT = "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
+KEY_CONSTRAINT = '"us_level" >= ' + KEY_DEFAULT
+
+
+def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) -> None:
+    """
+    A field's default and constraint that read another layer by a key are kept
+    in an export only where the QUAC page's tick box asks: off by default, the
+    Collection lists each in `quac:rules_left_out`; ticked, it writes them as
+    QGIS holds them. The tick box carries its label alone, with a tooltip, and
+    saves its setting in the project, read back from the file QGIS saves.
+    """
+    import zipfile
+
+    from qgis.core import QgsDefaultValue, QgsFieldConstraints
+
+    from qgis.PyQt.QtCore import QObject, Qt, QUrl, pyqtSlot
+    from qgis.PyQt.QtGui import QDesktopServices
+    from qgis.PyQt.QtTest import QTest
+
+    from quac.publish import keeps_key_lookups
+
+    publish = home / 'publish'
+    pits_file = write(publish / 'pits.geojson', points([{'pit_no': 'P1', 'floor_level': 10.5}]))
+    pipes_file = write(publish / 'pipes.geojson', points([{'id': 1, 'up_pit_no': 'P1', 'us_level': 11.0, 'ds_level': 10.0}]))
+    project = QgsProject.instance()
+    project.clear()
+    root = project.layerTreeRoot()
+    pipes = layer(project, pipes_file, 'Pipes', root)
+    layer(project, pits_file, 'Pits', root)
+    pipes.setDefaultValueDefinition(pipes.fields().indexOf('ds_level'), QgsDefaultValue(KEY_DEFAULT))
+    pipes.setConstraintExpression(pipes.fields().indexOf('us_level'), KEY_CONSTRAINT, 'Above the pit floor')
+    pipes.setFieldConstraint(pipes.fields().indexOf('us_level'), QgsFieldConstraints.ConstraintExpression, QgsFieldConstraints.ConstraintStrengthHard)
+    project.writeEntry('quac', 'catalogue/folder', 'publish')
+    project.writeEntry('quac', 'catalogue/mode', 'export')
+    project.writeEntry('quac', 'catalogue/formats', ['geojson'])
+    project_file = home / 'Pipes.qgz'
+    check(save(project, str(project_file)), 'the Pipes project saves, with a default and a constraint reading Pits by a key')
+
+    def pipe_columns() -> dict[str, Any]:
+        processing.run('quac:writequaccatalogue', {'PROJECT': str(project_file)}, feedback=Feedback())
+        found = [json.loads(path.read_text(encoding='utf-8')) for path in (publish / 'Pipes.stac').rglob('collection.json')]
+        pipes_collection = next(document for document in found if document.get('title') == 'Pipes')
+        return {column['name']: column for column in pipes_collection['table:columns']}
+
+    columns = pipe_columns()
+    left_out = [rule.get('text') for name in ('us_level', 'ds_level') for rule in columns[name].get('quac:rules_left_out', [])]
+    check('quac:default' not in columns['ds_level'] and 'quac:constraints' not in columns['us_level'] and left_out == [KEY_CONSTRAINT, KEY_DEFAULT], f'by default, the export lists both rules as left out: {left_out}')
+
+    page = iface.factories[0].createWidget(None)
+    page.show()
+    QgsApplication.processEvents()
+    box = page.key_lookups
+    print('      tick box:', box.text(), '|', box.toolTip())
+    check(not box.isChecked() and box.isEnabled() and box.text() == 'Keep rules that read another layer by a key', f'the tick box is off by default and carries its label alone: {box.text()}')
+    check(box.toolTip() == 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.', f'and its tooltip says what ticking it does: {box.toolTip()}')
+    check(box.parent() is page.key_lookups_row and page.key_lookups_row.parent() is page.author_row.parent() and not isinstance(page.key_lookups_row, QGroupBox), 'the tick box is in a row of its own, in no box')
+    link = page.key_lookups_link
+    href = link.text().split('href="', 1)[-1].split('"', 1)[0] if link is not None else ''
+    print('      link:', link.text() if link is not None else None)
+    anchor = '#rules-that-read-another-layer'
+    check(link is not None and link.parent() is page.key_lookups_row and '>About these rules</a>' in link.text() and href == read_metadata()['homepage'] + anchor, f"beside the tick box, About these rules opens the plugin page's section: {href}")
+    site_page = (Path(__file__).resolve().parents[4] / 'site' / 'qgis' / 'index.html').read_text(encoding='utf-8')
+    check(f'id="{anchor[1:]}"' in site_page, f'and site/qgis/index.html holds an element with the id {anchor[1:]}')
+    caught: list[str] = []
+
+    class Catcher(QObject):
+        @pyqtSlot(QUrl)
+        def catch(self, url: Any) -> None:
+            caught.append(url.toString())
+
+    catcher = Catcher()
+    QDesktopServices.setUrlHandler('https', catcher, 'catch')
+    try:
+        QTest.mouseClick(link, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, link.rect().center())
+        QgsApplication.processEvents()
+    finally:
+        QDesktopServices.unsetUrlHandler('https')
+    check(caught == [href] and not box.isChecked(), f'a click on the link opens it in the browser and leaves the tick box as it is: {caught}')
+    if screenshot:
+        box.setChecked(True)
+        show_whole(page)
+        check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-key-lookups.png'))), 'the page with the tick box ticked is saved as -key-lookups.png')
+    box.setChecked(True)
+    page.apply()
+    check(project.readBoolEntry('quac', 'catalogue/key_lookups', False)[0] is True, 'the tick box is saved in the project')
+    check(save(project), 'the Pipes project saves, set to keep the rules')
+    with zipfile.ZipFile(project_file) as archive:
+        saved = archive.read(next(name for name in archive.namelist() if name.endswith('.qgs'))).decode('utf-8')
+    check(keeps_key_lookups(saved), 'the setting QGIS saves reads back as ticked')
+
+    columns = pipe_columns()
+    default = columns['ds_level'].get('quac:default', {})
+    constraint = columns['us_level'].get('quac:constraints', {}).get('expression', {})
+    check(default.get('expression') == KEY_DEFAULT and constraint.get('expression') == KEY_CONSTRAINT, f'ticked, the export keeps both rules: {default}, {constraint}')
+    check('quac:rules_left_out' not in columns['ds_level'] and 'quac:rules_left_out' not in columns['us_level'], 'and lists neither as left out')
     page.close()
     project.clear()
 
@@ -1902,6 +2007,8 @@ def main() -> int:
         check(project.read(str(project_file)), 'the Parks project reads again after the Visits export')
         check_publish_author(work / 'Author Project', processing, iface, screenshot)
         check(project.read(str(project_file)), 'the Parks project reads again after the author export')
+        check_key_lookups(work / 'Pipes Project', processing, iface, screenshot)
+        check(project.read(str(project_file)), 'the Parks project reads again after the Pipes export')
 
         # 9. An export uploaded to a bucket on an S3 emulator.
         endpoint = os.environ.get('QUAC_S3_ENDPOINT')
