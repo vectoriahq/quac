@@ -1418,8 +1418,9 @@ def main() -> int:
             container.addChildElement(QgsAttributeEditorField(field_name, parks_fields.indexOf(field_name), container))
             form_root.addChildElement(container)
         parks_layer.setEditFormConfig(form)
-        # A map canvas writes its extent into the project on save, as QGIS Desktop's does.
+        # A map canvas writes its extent into the project on save, as QGIS Desktop's does. Frozen, it draws nothing: a drawing job it started as the event loop turned was deleted only as QGIS 4.2 exited, and QGIS crashed.
         canvas = QgsMapCanvas()
+        canvas.freeze(True)
         canvas.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
         canvas.setExtent(QgsRectangle(12890000, -3760000, 12900000, -3750000))
         project_file = home / 'Parks.qgz'
