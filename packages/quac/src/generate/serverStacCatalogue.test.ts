@@ -248,6 +248,19 @@ describe('generateServerStacCatalogue', () => {
     expect(description('planted')).toBeUndefined()
   })
 
+  it("writes a field's comment and Label on top from the project, and nothing for a field hidden from WMS", () => {
+    const settings = '<customComments><customComment field="species" value="Common name"/><customComment field="planted" value="Year planted"/></customComments>'
+      + '<labelOnTop><field name="tree_id" labelOnTop="0"/><field name="species" labelOnTop="1"/><field name="planted" labelOnTop="1"/></labelOnTop>'
+    const xml = project({ edit: (text) => flag('planted', 'HideFromWms')(text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${settings}`)) })
+    const served = serve(xml)
+    const trees = byId(served).get('Street trees')!
+    const columns = trees['table:columns'] as TableColumn[]
+    expect(columns.find((column) => column.name === 'species')).toMatchObject({ description: 'Common name', 'quac:label_on_top': true })
+    expect(columns.find((column) => column.name === 'tree_id')!['quac:label_on_top']).toBeUndefined()
+    expect(columnNames(trees)).not.toContain('planted')
+    expect(JSON.stringify(served)).not.toContain('Year planted')
+  })
+
   it("writes each field's length, precision and filling by its data, and the layer's primary key, as QGIS gives them", () => {
     const fieldTypes = {
       [TREES_ID]: {

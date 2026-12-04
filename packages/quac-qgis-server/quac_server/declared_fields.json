@@ -4,5 +4,5 @@
   "summaries": ["quac:geometry_type"],
   "link": ["rel", "href", "type", "title", "wms:layers", "wms:styles", "wms:transparent", "quac:wms_crs"],
   "asset": ["href", "type", "title", "roles"],
-  "column": ["name", "title", "description", "type", "data_type", "quac:values", "quac:value_relation", "quac:length", "quac:precision", "quac:filled_by_data"]
+  "column": ["name", "title", "description", "type", "data_type", "quac:values", "quac:value_relation", "quac:length", "quac:precision", "quac:filled_by_data", "quac:label_on_top"]
 }
