@@ -105,7 +105,7 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'scale_exponential': (6, 6),
 }
 
-# The functions that scale a number from a domain to a range, which QGIS's Size Assistant writes into a data-defined size or width.
+# The functions that scale a number from a domain to a range, which the expression form of a data-defined size or width's size transformer uses; a project file saves the transformer beside the field, and QgsProperty.asExpression() writes the expression form from it.
 SCALE_FUNCTIONS = ('scale_linear', 'scale_polynomial', 'scale_exponential')
 
 # Other names QGIS gives a function, and the name each is read as: `scale_exp` is `scale_polynomial`, not `scale_exponential`.

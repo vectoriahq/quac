@@ -114,8 +114,9 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
 }
 
 /**
- * The functions that scale a number from a domain to a range, which QGIS's
- * Size Assistant writes into a data-defined size or width: `SCALE_FUNCTIONS`.
+ * The functions that scale a number from a domain to a range, which the
+ * expression form of a data-defined size or width's size transformer uses:
+ * `SCALE_FUNCTIONS`.
  */
 const SCALES = ['scale_linear', 'scale_polynomial', 'scale_exponential'] as const
 
@@ -123,14 +124,18 @@ const SCALES = ['scale_linear', 'scale_polynomial', 'scale_exponential'] as cons
 export type ScaleFunction = typeof SCALES[number]
 
 /**
- * The scale functions this reader takes. QGIS's Size Assistant saves a
- * data-defined size or width as `coalesce(scale_linear(value, domain_min,
- * domain_max, range_min, range_max), null_size)` for its Linear method and as
- * `coalesce(scale_polynomial(…, exponent), null_size)` for Area, Flannery and
- * Exponential (`QgsSizeScaleTransformer::toExpression` and
- * `QgsGenericNumericTransformer::toExpression`, `src/core/qgspropertytransformer.cpp`,
- * `qgis/QGIS@ff89049`, read 2026-12-04). `scale_exponential` is QGIS's third,
- * which the assistant does not write.
+ * The scale functions this reader takes. QGIS's Size Assistant does not save
+ * these expressions in a project: a data-defined size or width is saved as the
+ * property's `field` and, beside it, an `<Option name="transformer">` holding
+ * `d` (`exponent`, `maxSize`, `maxValue`, `minSize`, `minValue`, `nullSize`,
+ * `scaleType`) and `t`, checked against a project saved by QGIS 3.44.14. The
+ * expression form comes from `QgsProperty::asExpression()`, which asks the
+ * transformer (`QgsSizeScaleTransformer::toExpression`,
+ * `src/core/qgspropertytransformer.cpp`, `qgis/QGIS@ff89049`), and is
+ * `coalesce(scale_linear("a", 0, 100, 1, 10), 0)` for the Linear method; the
+ * other methods give `scale_polynomial(…, exponent)`, with the null size as
+ * `coalesce`'s last argument. `scale_exponential` is QGIS's third, which the
+ * transformer does not write.
  */
 export const SCALE_FUNCTIONS: readonly ScaleFunction[] = SCALES
 
@@ -374,11 +379,14 @@ const KEY_LOOKUP_CALLS = ['get_feature', 'attribute']
  * QGIS takes the first feature the layer gives that matches, and no feature
  * where the layer or `field` is not found (`fcnGetFeature`,
  * `src/core/expression/qgsexpressionfunction.cpp`). `attribute()` of no
- * feature is an evaluation error, not NULL (`fcnAttribute`, same file, and
- * `QgsExpressionUtils::getFeature`, `src/core/expression/qgsexpressionutils.h`),
- * so a constraint that reads one fails
- * (`QgsVectorLayerUtils::validateAttribute`, `src/core/vector/qgsvectorlayerutils.cpp`);
- * `qgis/QGIS@ff89049`, read 2026-12-04.
+ * feature is NULL, with no error (`fcnAttribute`, same file, and
+ * `QgsExpressionUtils::getFeature`, `src/core/expression/qgsexpressionutils.h`;
+ * `qgis/QGIS@ff89049`; a run of QGIS 3.44.14 gave NULL with no parser or
+ * evaluation error for a key that matches nothing and for a layer that does
+ * not exist). A default then fills nothing, and a constraint that compares the
+ * NULL is not met, while one that allows for no match, such as
+ * `coalesce(attribute(…), 0) <= 5` or `attribute(…) IS NULL OR …`, is met.
+ * This reader parses the expression and evaluates none of it.
  */
 export interface KeyLookup {
   key: string
@@ -603,8 +611,8 @@ export function readQgisExpression(
  * Null where QGIS gives no value: a `domainMin` that is not below
  * `domainMax`, or an `exponent` that is not above 0, which are evaluation
  * errors in QGIS; any argument that is NULL, for which QGIS gives NULL before
- * the function runs, which is why the Size Assistant wraps the call in
- * `coalesce`; and an answer that is not a finite number, such as
+ * the function runs, which is why the size transformer's expression form wraps
+ * the call in `coalesce`; and an answer that is not a finite number, such as
  * `scale_exponential` with an exponent of 1. `scale_linear` takes no exponent.
  */
 export function evaluateScale(

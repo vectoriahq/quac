@@ -10,8 +10,8 @@ function read(expression: string, scales = true) {
   return readQgisExpression(expression, { scales })
 }
 
-describe('the scale functions QGIS\'s Size Assistant writes', () => {
-  it('are read where the caller says scales, as the assistant saves a size', () => {
+describe('the scale functions of a size transformer\'s expression form', () => {
+  it('are read where the caller says scales, as the transformer writes a size', () => {
     expect(readExpressionFields(read(LINEAR)!)).toEqual(['flow'])
     expect(expressionToGeoStylerFunction(read(LINEAR)!)).toEqual({
       name: 'custom',
