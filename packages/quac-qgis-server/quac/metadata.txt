@@ -18,6 +18,7 @@ changelog=0.13.0 (4 Dec 2026)
     - The control a Range widget sets a number with, a spin box, a slider or a dial, is written to the catalogue.
     - A default value can use the first or last point of a line, through start_point and end_point.
     - A layer variable named quac_no_data_ and a field's name gives the value that stands for no data in that field, such as -9999.
+    - A text field set to Multiline, and which of a form's group boxes start collapsed, are written to the catalogue.
     - Upload to an S3 bucket after each export is a box that opens when ticked.
     - An export's style files give their size and checksum in the catalogue, and a style that has not changed is left as it is.
     - With writing on save on, saving a .qgz writes the catalogue of that save, not of the save before it.
