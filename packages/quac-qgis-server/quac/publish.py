@@ -150,6 +150,9 @@ MODE_KEY = 'catalogue/mode'
 LINK = 'link'
 EXPORT = 'export'
 FORMATS_KEY = 'catalogue/formats'
+# Whether the catalogue names the project's author as the producer of its layers, off by default. The catalogue reads it
+# from the project file, where QGIS saves it as `<properties><quac><catalogue><publish_author>` (`parse_qgs_xml`).
+PUBLISH_AUTHOR_KEY = 'catalogue/publish_author'
 
 # The root Catalog's file name in an export's folder, which Portolan names (PORTO-CORE-001).
 EXPORT_ROOT_FILE_NAME = 'catalog.json'

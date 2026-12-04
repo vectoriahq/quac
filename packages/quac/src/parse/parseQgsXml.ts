@@ -10,6 +10,7 @@ import { parseProjectVariables } from './parseProjectVariables.ts'
 import { parseInitialActiveLayerId, parseWfsTransactionLayers } from './parseQfieldSync.ts'
 import { parseProjectRelations } from './parseRelations.ts'
 import { crossLayerNotes } from './projectNotes.ts'
+import { propertyBool, propertyChild, readPropertyBlock } from './projectProperties.ts'
 import { parseWmsCrsList, parseWmsPublishing, parseWmsServiceAbstract } from './parseWmsPublishing.ts'
 import { devLog } from '../util/devLog.ts'
 
@@ -133,7 +134,20 @@ function parseProjectMetadata(qgisRoot: Element): ProjectMetadata {
     author: authorText && authorText.length > 0 ? authorText : null,
     keywords: block ? parseMetadataKeywords(block) : [],
     contacts: block ? parseMetadataContacts(block) : [],
-    links: block ? parseMetadataLinks(block) : []
+    links: block ? parseMetadataLinks(block) : [],
+    publishAuthor: parsePublishAuthor(qgisRoot)
   }
+}
+
+/**
+ * Whether the project asks for its author to be named as the producer of its
+ * layers: the tickbox on the QUAC page of Project Properties, which the QUAC
+ * plugin for QGIS saves as `<properties><quac><catalogue><publish_author>`.
+ * False where the project saves none.
+ */
+function parsePublishAuthor(qgisRoot: Element): boolean {
+  const catalogue = readPropertyBlock(qgisRoot, 'quac')
+  const settings = catalogue ? propertyChild(catalogue, 'catalogue') : null
+  return settings ? propertyBool(settings, 'publish_author') : false
 }
 

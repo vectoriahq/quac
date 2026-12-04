@@ -180,7 +180,8 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
         nodes=nodes,
         vendor_fields=_project_vendor_fields(project, logos_left_out),
         links=logo_links,
-        providers=[{'name': project.metadata.author, 'roles': ['producer']}] if project.metadata.author else [],
+        # The author only where the project asks for it to be named (`publish_author`).
+        providers=[{'name': project.metadata.author, 'roles': ['producer']}] if project.metadata.author and project.metadata.publish_author else [],
     )
 
 

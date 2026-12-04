@@ -143,6 +143,14 @@ export interface ProjectMetadata {
   contacts: LayerContact[]
   /** Every `<projectMetadata><links><link>` with a url. */
   links: MetadataLink[]
+  /**
+   * Whether the project asks for `author` to be named as the producer of its
+   * layers, from the QUAC plugin's setting saved in `<properties><quac>`.
+   * QGIS fills in a blank author from the name of the computer's user account
+   * when it creates or saves a project, so the project file cannot tell an
+   * author someone typed from one QGIS filled in.
+   */
+  publishAuthor: boolean
 }
 
 /**

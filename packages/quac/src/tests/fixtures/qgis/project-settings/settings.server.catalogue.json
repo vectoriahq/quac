@@ -4,14 +4,6 @@
   "id": "project-settings",
   "title": "Project settings",
   "description": "Street trees, their inspections and the city's parks, as the council serves them.",
-  "providers": [
-    {
-      "name": "Example Council",
-      "roles": [
-        "producer"
-      ]
-    }
-  ],
   "links": [
     {
       "rel": "self",
@@ -295,12 +287,6 @@
       "description": "Layer \"Parcels\" from the QGIS project.",
       "license": "other",
       "providers": [
-        {
-          "name": "Example Council",
-          "roles": [
-            "producer"
-          ]
-        },
         {
           "name": "Example Lands Office",
           "roles": [

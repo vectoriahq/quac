@@ -33,4 +33,11 @@
     <author>Example Council</author>
     <creation></creation>
   </projectMetadata>
+  <properties>
+    <quac>
+      <catalogue>
+        <publish_author type="int">1</publish_author>
+      </catalogue>
+    </quac>
+  </properties>
 </qgis>

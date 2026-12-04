@@ -218,5 +218,58 @@ def _style_fields_of_example(expected: dict[str, Any]) -> dict[str, dict[str, Op
     }
 
 
+def _publish_author_xml(value: str, kind: str = 'int') -> str:
+    """The QUAC page's tickbox that names the project's author, as QGIS 3.44 saves the value the plugin writes for it."""
+    return f'<properties><quac><catalogue><publish_author type="{kind}">{value}</publish_author></catalogue></quac></properties>'
+
+
+def _project_with_author(author: str, properties: str) -> str:
+    return f"""<qgis version="3.44.8-Solothurn"><title>Trees</title>
+  <projectMetadata><author>{author}</author><contact><name>Open data</name><organization>Example Hosting</organization><email>opendata@example.test</email><role>distributor</role></contact></projectMetadata>
+  <projectlayers><maplayer type="vector" geometry="Point"><id>trees</id><layername>Trees</layername><datasource>./trees.geojson</datasource><provider>ogr</provider></maplayer></projectlayers>
+  <layer-tree-group><layer-tree-layer id="trees" checked="Qt::Checked" name="Trees"/></layer-tree-group>
+  {properties}
+</qgis>"""
+
+
+class PublishAuthor(unittest.TestCase):
+    """The project's author is named, on the top-level Catalog and every Collection, only where the project asks."""
+
+    HOST = {'name': 'Example Hosting', 'roles': ['host'], 'email': 'opendata@example.test'}
+
+    def named(self, xml: str) -> tuple[Any, Any]:
+        catalog = generate_stac_catalogue(parse_qgs_xml(xml))
+        return catalog.get('providers'), catalog['collections'][0].get('providers')
+
+    def test_names_it_where_the_tickbox_is_on(self) -> None:
+        self.assertEqual(self.named(_project_with_author('Alex Example', _publish_author_xml('1'))), ([{'name': 'Alex Example', 'roles': ['producer']}], [{'name': 'Alex Example', 'roles': ['producer']}, self.HOST]))
+
+    def test_names_it_nowhere_where_the_tickbox_is_off(self) -> None:
+        self.assertEqual(self.named(_project_with_author('Alex Example', _publish_author_xml('0'))), (None, [self.HOST]))
+
+    def test_names_it_nowhere_where_the_project_saves_no_such_setting(self) -> None:
+        self.assertEqual(self.named(_project_with_author('Alex Example', '')), (None, [self.HOST]))
+
+    def test_names_no_one_where_the_author_is_blank(self) -> None:
+        self.assertEqual(self.named(_project_with_author('  ', _publish_author_xml('1'))), (None, [self.HOST]))
+
+    def test_reads_the_setting_as_qgis_reads_it(self) -> None:
+        for value, kind, expected in (
+            ('1', 'int', True), ('0', 'int', False), (' 2 ', 'int', True), ('true', 'int', False),
+            ('true', 'bool', True), ('false', 'bool', False), ('FALSE', 'QString', False), ('', 'bool', False),
+            ('0.5', 'double', True), ('0', 'double', False),
+        ):
+            with self.subTest(value=value, kind=kind):
+                self.assertEqual(parse_qgs_xml(_project_with_author('Alex Example', _publish_author_xml(value, kind))).metadata.publish_author, expected)
+
+    def test_reads_it_as_qgis_4_saves_it(self) -> None:
+        qgis4 = '<properties><properties name="quac"><properties name="catalogue"><properties name="publish_author" type="bool">true</properties></properties></properties></properties>'
+        self.assertTrue(parse_qgs_xml(_project_with_author('Alex Example', qgis4)).metadata.publish_author)
+
+    def test_reads_it_with_no_metadata_block(self) -> None:
+        xml = _project_with_author('Alex Example', _publish_author_xml('1')).replace('<projectMetadata>', '<ignored>').replace('</projectMetadata>', '</ignored>')
+        self.assertTrue(parse_qgs_xml(xml).metadata.publish_author)
+
+
 if __name__ == '__main__':
     unittest.main()

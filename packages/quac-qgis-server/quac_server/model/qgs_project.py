@@ -512,6 +512,8 @@ class ProjectMetadata:
     contacts: list[LayerContact] = field(default_factory=list)
     # Every `<links><link>` with a url.
     links: list[MetadataLink] = field(default_factory=list)
+    # Whether the project asks for `author` to be named as the producer of its layers, from the QUAC plugin's setting in `<properties><quac>`.
+    publish_author: bool = False
 
 
 @dataclass

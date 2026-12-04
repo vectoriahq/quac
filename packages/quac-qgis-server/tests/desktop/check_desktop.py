@@ -48,7 +48,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    table's Collection giving the time span of its date column as its
    `extent.temporal`, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
-   GeoParquet;
+   GeoParquet; and a project with an author, exported with the QUAC page's
+   author tick box off, by default, and on, checking the author is named
+   nowhere and then as the producer, that the tick box names the author and
+   saves its setting, and the page with the author blank;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, into a
@@ -79,7 +82,9 @@ with GeoParquet ticked, it draws the page with its box of suggestions for the
 metadata closed, as `<name>-suggestions-closed.png`, and open, for a project
 with no metadata as `<name>-suggestions-empty.png` and for one lacking some as
 `<name>-suggestions.png`, and for one lacking none, with the Portolan mark, as
-`<name>-portolan.png`. It prints what it checked and exits non-zero on a failure. It is not
+`<name>-portolan.png`. It draws the page with the author tick box naming
+the author as `<name>-author.png`, and with the author blank as
+`<name>-author-blank.png`. It prints what it checked and exits non-zero on a failure. It is not
 one of the unit tests: it needs QGIS and its Processing plugin, which it looks
 for in QGIS's own `python/plugins` folder.
 """
@@ -138,7 +143,7 @@ from qgis.core import (  # noqa: E402
     QgsVectorLayer,
 )
 from qgis.gui import QgsMapCanvas  # noqa: E402
-from qgis.PyQt.QtWidgets import QLabel, QMainWindow, QMenu  # noqa: E402
+from qgis.PyQt.QtWidgets import QGroupBox, QLabel, QMainWindow, QMenu  # noqa: E402
 
 try:
     from qgis.PyQt.QtGui import QAction  # noqa: E402
@@ -201,8 +206,8 @@ def check_suggestions(page: Any, project: Any, screenshot: Any) -> None:
     text = shown_again()
     print('      suggestions:', page.suggestions_box.title(), text)
     check(page.suggestions_box.isVisibleTo(page) and page.suggestions_box.isCollapsed() and not page.suggestions.isVisibleTo(page), 'the suggestions are in a box that is closed when the page opens')
-    check(page.suggestions_box.title() == 'Help others reuse this data: 2 suggestions', f'its heading counts them: {page.suggestions_box.title()}')
-    check("No contact has the role distributor, so people using the data can't tell who hosts it." in text and "No licence link for any layer, so people can't tell how they may use the data." in text, 'for a project with no metadata, no layer has a distributor or a licence link')
+    check(page.suggestions_box.title() == 'Help others reuse this data: 3 suggestions', f'its heading counts them: {page.suggestions_box.title()}')
+    check("No contact names who made the data, so people using it can't tell where it comes from." in text and "No contact has the role distributor, so people using the data can't tell who hosts it." in text and "No licence link for any layer, so people can't tell how they may use the data." in text, 'for a project with no metadata, and its author not named, no layer has a producer, a distributor or a licence link')
     check('Benches' not in text and 'Portolan' not in text, 'the suggestions leave out Benches, which QGIS could not open, and do not name Portolan')
     check(not page.portolan_mark.isVisibleTo(page) and says_nothing_against_portolan(), 'with something lacking, the page has no Portolan mark and says nothing against Portolan')
     drawn('suggestions-closed', open_box=False)
@@ -688,6 +693,104 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
     project.clear()
 
 
+# A made-up name for the project's author.
+AUTHOR = 'Alex Example'
+
+
+def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: Any) -> None:
+    """
+    The project's author, which QGIS holds, is named in an export only where
+    the QUAC page's tickbox asks: off by default, the export names it nowhere,
+    in its catalogue, its README.md files or its AGENTS.md files, and the
+    page's suggestions say no contact names who made the data, with both ways
+    to give one. The tickbox names the author, saves its setting in the
+    project, and ticked, the export names the author as the producer, on the
+    top-level Catalog, on the layer's Collection and in the README. Where the
+    author is blank, the page says so, read again as it is shown, and the
+    tickbox is off and cannot be ticked.
+    """
+    import zipfile
+    from html import unescape
+
+    from quac_server import parse_qgs_xml
+
+    publish = home / 'publish'
+    trees_file = write(publish / 'trees.geojson', points([{'id': 1, 'name': 'Oak'}]))
+    project = QgsProject.instance()
+    project.clear()
+    layer(project, trees_file, 'Trees', project.layerTreeRoot())
+    metadata = QgsProjectMetadata(project.metadata())
+    metadata.setAuthor(AUTHOR)
+    metadata.setContacts([contact('Open data', 'Example Hosting', 'opendata@example.test', 'distributor')])
+    project.setMetadata(metadata)
+    project.writeEntry('quac', 'catalogue/folder', 'publish')
+    project.writeEntry('quac', 'catalogue/mode', 'export')
+    project.writeEntry('quac', 'catalogue/formats', ['geojson'])
+    project_file = home / 'Trees.qgz'
+    check(save(project, str(project_file)), 'the author project saves, with an author and a distributor, and no setting to name the author')
+
+    def exported_text() -> dict[str, str]:
+        processing.run('quac:writequaccatalogue', {'PROJECT': str(project_file)}, feedback=Feedback())
+        return {path.relative_to(publish).as_posix(): path.read_text(encoding='utf-8') for path in sorted((publish / 'Trees.stac').rglob('*')) if path.suffix in ('.json', '.md')}
+
+    texts = exported_text()
+    named = sorted(name for name, text in texts.items() if AUTHOR in text)
+    documents = sorted(name for name in texts if name.endswith(('README.md', 'AGENTS.md', 'catalog.json', 'collection.json')))
+    check(len(documents) == 6 and not named, f'by default, the export names the author nowhere, in {documents}: {named}')
+    check(any('Example Hosting' in text for name, text in texts.items() if name.endswith('README.md')), 'and its README still names the distributor, a contact on the Metadata tab')
+
+    page = iface.factories[0].createWidget(None)
+    page.show()
+    QgsApplication.processEvents()
+    label = page.publish_author.text()
+    print('      tickbox:', label, '|', page.author_note.text())
+    check(page.publish_author.parent() is page.author_row and page.author_row.parent() is not page.upload and not isinstance(page.author_row, QGroupBox), 'the tickbox is in a row of its own, in no box')
+    check(not page.publish_author.isChecked() and page.publish_author.isEnabled() and label == f"Name the project's author, {AUTHOR}, as the producer of its layers", f'the tickbox is off by default and names the author: {label}')
+    note = unescape(page.author_note.text())
+    check("QGIS fills this in from your computer's account name." in note and 'Change it under Project Properties ▸ Metadata ▸ Author.' in note, f'the note says QGIS fills in the author from the account name, and where to change it: {note}')
+    gaps = page.suggestions.text()
+    print('      suggestions:', page.suggestions_box.title(), gaps)
+    check("No contact names who made the data, so people using it can't tell where it comes from." in gaps and 'with a role other than distributor' in gaps and 'tick the box on this page that names the author as the producer' in gaps, 'the suggestions say no contact names who made the data, and both ways to name one')
+    check(not page.portolan_mark.isVisibleTo(page), 'with no producer, the export is not marked a Portolan catalogue')
+    if screenshot:
+        show_whole(page)
+        check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-author.png'))), 'the page with the tickbox is saved as -author.png')
+    page.publish_author.setChecked(True)
+    check('No contact names who made the data' not in page.suggestions.text(), 'ticked, the page no longer says no contact names who made the data')
+    page.apply()
+    check(project.readBoolEntry('quac', 'catalogue/publish_author', False)[0] is True, 'the tickbox is saved in the project')
+    check(save(project), 'the author project saves, set to name the author')
+    with zipfile.ZipFile(project_file) as archive:
+        saved = archive.read(next(name for name in archive.namelist() if name.endswith('.qgs'))).decode('utf-8')
+    at = saved.find('publish_author')
+    setting = saved[max(at - 160, 0):at + 80] if at >= 0 else ''
+    print('      saved as:', ' '.join(setting.split()))
+    # QGIS 3 writes the entry as <quac><catalogue><publish_author type="int">1, and QGIS 4 as nested <properties name="..."> elements.
+    check(parse_qgs_xml(saved).metadata.publish_author is True, f'the setting QGIS saves reads back as ticked: {" ".join(setting.split())}')
+
+    texts = exported_text()
+    catalog = json.loads(texts['Trees.stac/catalog.json'])
+    collections = [json.loads(text) for name, text in texts.items() if name.endswith('collection.json')]
+    producer = {'name': AUTHOR, 'roles': ['producer']}
+    check(catalog.get('providers') == [producer], f'ticked, the top-level Catalog names the author as its producer: {catalog.get("providers")}')
+    check(len(collections) == 1 and collections[0]['providers'][0] == producer, f"and the layer's Collection lists the author first among its providers: {[collection.get('providers') for collection in collections]}")
+    check(f'The project names {AUTHOR} as the producer of its layers.' in texts['Trees.stac/README.md'], 'and the README names the author as the producer of its layers')
+
+    metadata.setAuthor('')
+    project.setMetadata(metadata)
+    page.hide()
+    page.show()
+    QgsApplication.processEvents()
+    print('      tickbox:', page.publish_author.text(), '|', page.author_note.text())
+    check(not page.publish_author.isChecked() and not page.publish_author.isEnabled() and page.publish_author.text() == "Name the project's author as the producer of its layers", 'shown again with the author blank, the tickbox is off, cannot be ticked, and names no one')
+    check(page.author_note.text().startswith('The project has no author.'), f'and the page says the project has no author: {page.author_note.text()}')
+    if screenshot:
+        show_whole(page)
+        check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-author-blank.png'))), 'the page with no author is saved as -author-blank.png')
+    page.close()
+    project.clear()
+
+
 def check_parent_order(home: Path, processing: Any) -> None:
     """
     Exports a made-up project of 600 Sites, points whose ids do not follow
@@ -1115,6 +1218,8 @@ def check_upload(home: Path, processing: Any, iface: Any, plugin: Any, write_now
         metadata.setAuthor('Example Council')
         metadata.setContacts([contact('Open data', 'Example Council', 'opendata@example.test', 'distributor')])
         project.setMetadata(metadata)
+        # The author is the producer only where the project asks for it to be named.
+        project.writeEntry('quac', 'catalogue/publish_author', True)
         for each in project.mapLayers().values():
             set_licence(each, 'CC-BY-4.0')
         check(save(project), 'the project saves with the metadata Portolan needs')
@@ -1795,6 +1900,8 @@ def main() -> int:
         check(project.read(str(project_file)), 'the Parks project reads again after the export')
         check_parent_order(work / 'Visits Project', processing)
         check(project.read(str(project_file)), 'the Parks project reads again after the Visits export')
+        check_publish_author(work / 'Author Project', processing, iface, screenshot)
+        check(project.read(str(project_file)), 'the Parks project reads again after the author export')
 
         # 9. An export uploaded to a bucket on an S3 emulator.
         endpoint = os.environ.get('QUAC_S3_ENDPOINT')

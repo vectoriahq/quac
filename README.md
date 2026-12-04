@@ -190,7 +190,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | QGIS Server: a layer's published names | `quac:qgis_server_wms_name` and `quac:qgis_server_wfs_type_name` | [server-names](packages/quac/spec/examples/server-names/) |
 | QGIS Server: WMS CRS restrictions | `quac:wms_crs` | [server-wms-crs](packages/quac/spec/examples/server-wms-crs/) |
 | Layout Manager: the print layouts, less those under QGIS Server's Exclude layouts | `quac:print_layouts` | [print-layouts](packages/quac/spec/examples/print-layouts/) |
-| Metadata: Author and Abstract | `providers` and `description`, on the top-level Catalog | [project-author-abstract](packages/quac/spec/examples/project-author-abstract/) |
+| Metadata: Author, where the QUAC page's author tick box names it, and Abstract | `providers` and `description`, on the top-level Catalog | [project-author-abstract](packages/quac/spec/examples/project-author-abstract/) |
 | Colors: the colour labelled Brand | `quac:brand_color` | [brand-color](packages/quac/spec/examples/brand-color/) |
 | Variables: `quac_logo` and `quac_logo_dark`, the logo and the logo for a dark theme | `icon` links and `quac:theme` | [logo](packages/quac/spec/examples/logo/) |
 | Variables: `quac_logo` or `quac_logo_dark` set to a value that writes no link | `quac:logo_left_out` | [logo-left-out](packages/quac/spec/examples/logo-left-out/) |
