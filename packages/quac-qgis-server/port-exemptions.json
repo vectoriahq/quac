@@ -24,6 +24,7 @@
       "readCataloguePrintLayouts": "A reader of a catalogue, for an application, not a producer.",
       "readCatalogueBrandColor": "A reader of a catalogue, for an application, not a producer.",
       "readCatalogueLogoLeftOut": "A reader of a catalogue, for an application, not a producer.",
+      "readCatalogueVariables": "A reader of a catalogue, for an application, not a producer.",
       "readCollectionServerHiddenFields": "A reader of a catalogue, for an application, not a producer.",
       "readCollectionFieldRulesLeftOut": "A reader of a catalogue, for an application, not a producer.",
       "readCollectionDisplayField": "A reader of a catalogue, for an application, not a producer.",

@@ -3,7 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { QUAC_ACTIVE_COLLECTION_FIELD, QUAC_FILTERS_FIELD, QUAC_LOCKS_FIELD, readCatalogueActiveCollection, readCatalogueLogoLeftOut, readCollectionFilters, readCollectionLocks, readCatalogueInitialView, readCollectionFieldAliases,
-  readCatalogueLeftOut, readCatalogueLogos, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
+  readCatalogueLeftOut, readCatalogueLogos, readCatalogueVariables, readCollectionFieldComments, readCollectionGeometryTypes, readCollectionOpacity } from './normalizedProject.ts'
 import { generateStacCatalogue, isProjectRelativeFolder, parseQgisStyleAssetHref, QUAC_GEOMETRY_FILTER, readCollectionGeometryFilter, wmsExcludedLayerIds } from './stacCatalogue.ts'
 import { QUAC_DELIMITED_TEXT, readCollectionDelimitedText } from '../model/delimitedText.ts'
 import { QUAC_FEATURE_FILTER, readCollectionFeatureFilter } from '../model/featureFilter.ts'
@@ -1239,6 +1239,40 @@ describe('generateStacCatalogue — the logo', () => {
   it('reads only the variables and reasons it knows', () => {
     const catalog = { type: 'Catalog', stac_version: '1.1.0', id: 'parks', description: '', links: [], 'quac:logo_left_out': [{ variable: 'quac_icon', reason: 'not_read' }, { variable: 'quac_logo', reason: 'lost' }, { variable: 'quac_logo_dark', reason: 'not_read' }] } as unknown as StacCatalog
     expect(readCatalogueLogoLeftOut(catalog)).toEqual([{ variable: 'quac_logo_dark', reason: 'not_read' }])
+  })
+})
+
+describe('generateStacCatalogue — the quac_ variables', () => {
+  const project = (variables: [string, string][]) => {
+    const names = variables.map(([name]) => `<value>${name}</value>`).join('')
+    const values = variables.map(([, value]) => `<value>${value}</value>`).join('')
+    return parseQgsXml(`<qgis version="3.44.8"><properties><Variables><variableNames type="QStringList">${names}</variableNames><variableValues type="QStringList">${values}</variableValues></Variables></properties></qgis>`)
+  }
+
+  it('writes each variable whose name starts with quac_, as the project holds it and in its order, and no other', () => {
+    const catalogue = generateStacCatalogue(project([['quac_site_name', 'Riverside Park'], ['site_code', 'RP-04'], ['Quac_upper', 'x'], ['quacsite', 'y'], ['quac_blank', ''], ['quac_padded', ' a b ']]))
+    expect(catalogue['quac:variables']).toEqual({ quac_site_name: 'Riverside Park', quac_blank: '', quac_padded: ' a b ' })
+    expect(Object.keys(catalogue['quac:variables'] as object)).toEqual(['quac_site_name', 'quac_blank', 'quac_padded'])
+    expect(JSON.stringify(catalogue)).not.toContain('RP-04')
+    expect(readCatalogueVariables(catalogue)).toEqual({ quac_site_name: 'Riverside Park', quac_blank: '', quac_padded: ' a b ' })
+  })
+
+  it('leaves out the logo variables, whose values can be a path on the author\'s computer', () => {
+    const catalogue = generateStacCatalogue(project([['quac_logo', '/home/someone/logo.svg'], ['quac_logo_dark', 'images/dark.svg'], ['quac_logo_small', 's.svg']]))
+    expect(catalogue['quac:variables']).toEqual({ quac_logo_small: 's.svg' })
+    expect(JSON.stringify(catalogue)).not.toContain('/home/someone')
+  })
+
+  it('writes none where the project sets no quac_ variable', () => {
+    expect(generateStacCatalogue(project([]))['quac:variables']).toBeUndefined()
+    expect(generateStacCatalogue(project([['site_code', 'RP-04'], ['quac_logo', 'logo.svg']]))['quac:variables']).toBeUndefined()
+  })
+
+  it('reads only text values under quac_ names', () => {
+    const catalog = (value: unknown) => ({ type: 'Catalog', stac_version: '1.1.0', id: 'parks', description: '', links: [], 'quac:variables': value }) as unknown as StacCatalog
+    expect(readCatalogueVariables(catalog({ quac_site_name: 'Riverside Park', site_code: 'RP-04', quac_count: 3, quac_none: null }))).toEqual({ quac_site_name: 'Riverside Park' })
+    expect(readCatalogueVariables(catalog(['quac_site_name']))).toEqual({})
+    expect(readCatalogueVariables(catalog(undefined))).toEqual({})
   })
 })
 

@@ -162,6 +162,8 @@ export {
   readCatalogueLeftOut,
   readCatalogueLogoLeftOut,
   QUAC_LOGO_LEFT_OUT_FIELD,
+  readCatalogueVariables,
+  QUAC_VARIABLES_FIELD,
   readCollectionDisplayField,
   readCollectionDisplayExpression,
   QUAC_DISPLAY_EXPRESSION_FIELD,
