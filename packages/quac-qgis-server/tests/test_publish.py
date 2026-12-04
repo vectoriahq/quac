@@ -1683,6 +1683,14 @@ class CatalogueFacts(unittest.TestCase):
         linked = plan(project, read_file={f'{PROJECT_FOLDER}/images/logo.svg': SVG}.get)
         self.assertNotIn(publish.QUAC_LOGO_LEFT_OUT_FIELD, documents(linked)['Parks.stac.json'])
 
+    def test_writes_the_quac_variables_on_the_root_in_both_layouts_and_no_other(self) -> None:
+        project = with_parts(parks_project(), project_variables(quac_site_name='Riverside Park', site_code='RP-04', quac_logo='/srv/branding/logo.svg'))
+        for publication, root_name in ((plan(project, read_file={}.get), 'Parks.stac.json'), (copy_plan(project, copies=every_copy(*PARKS_LAYERS)), 'Parks.stac/catalog.json')):
+            written = documents(publication)
+            self.assertEqual(written[root_name]['quac:variables'], {'quac_site_name': 'Riverside Park'}, root_name)
+            self.assertNotIn('RP-04', json.dumps(written), root_name)
+            self.assertNotIn('/srv/branding', json.dumps(written), root_name)
+
     def test_removes_an_earlier_logo_copy_it_no_longer_writes(self) -> None:
         earlier = plan(with_parts(parks_project(), project_variables(quac_logo='images/logo.png')), read_file={f'{PROJECT_FOLDER}/images/logo.png': PNG}.get)
         project = with_parts(parks_project(), project_variables(quac_logo='images/logo.svg'))

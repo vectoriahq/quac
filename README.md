@@ -193,6 +193,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Colors: the colour labelled Brand | `quac:brand_color` | [brand-color](packages/quac/spec/examples/brand-color/) |
 | Variables: `quac_logo` and `quac_logo_dark`, the logo and the logo for a dark theme | `icon` links and `quac:theme` | [logo](packages/quac/spec/examples/logo/) |
 | Variables: `quac_logo` or `quac_logo_dark` set to a value that writes no link | `quac:logo_left_out` | [logo-left-out](packages/quac/spec/examples/logo-left-out/) |
+| Variables: any whose name starts with `quac_`, other than `quac_logo` and `quac_logo_dark` | `quac:variables` | [variables](packages/quac/spec/examples/variables/) |
 
 **The field apps' QGIS plugins**, which save their settings in the project:
 

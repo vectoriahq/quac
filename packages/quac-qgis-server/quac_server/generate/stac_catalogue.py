@@ -89,6 +89,10 @@ LOGO_VARIABLE = 'quac_logo'
 LOGO_DARK_VARIABLE = 'quac_logo_dark'
 # The top-level Catalog's field listing the logo variables that write no `icon` link, and why.
 QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
+# The top-level Catalog's field holding the project's variables whose names start with `quac_`, other than the logo's, by name.
+QUAC_VARIABLES_FIELD = 'quac:variables'
+# The start of the name of every variable `quac:variables` holds.
+QUAC_VARIABLE_PREFIX = 'quac_'
 # The logo files a catalogue links, by extension, with the media type of each.
 LOGO_MEDIA_TYPES = {'svg': 'image/svg+xml', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp'}
 
@@ -183,7 +187,7 @@ def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[st
 
 
 def _project_vendor_fields(project: QgsProject, logos_left_out: list[dict[str, str]]) -> dict[str, Any]:
-    """The top-level Catalog's fields the project sets: its print layouts, its Brand colour and the logos it leaves out."""
+    """The top-level Catalog's fields the project sets: its print layouts, its Brand colour, the logos it leaves out and its `quac_` variables."""
     fields: dict[str, Any] = {}
     if project.print_layouts:
         fields[QUAC_PRINT_LAYOUTS_FIELD] = [{'name': layout.name, 'template': layout.template} for layout in project.print_layouts]
@@ -192,7 +196,19 @@ def _project_vendor_fields(project: QgsProject, logos_left_out: list[dict[str, s
         fields[QUAC_BRAND_COLOR_FIELD] = brand_color
     if logos_left_out:
         fields[QUAC_LOGO_LEFT_OUT_FIELD] = logos_left_out
+    variables = _published_variables(project.variables)
+    if variables:
+        fields[QUAC_VARIABLES_FIELD] = variables
     return fields
+
+
+def _published_variables(variables: dict[str, str]) -> dict[str, str]:
+    """
+    The project variables `quac:variables` holds: each whose name starts with
+    `quac_`, other than `quac_logo` and `quac_logo_dark`, with its value as the
+    project holds it, in the project's order. Every other variable is left out.
+    """
+    return {name: value for name, value in variables.items() if name.startswith(QUAC_VARIABLE_PREFIX) and name not in (LOGO_VARIABLE, LOGO_DARK_VARIABLE)}
 
 
 def _collect_filters_by_collection_id(
