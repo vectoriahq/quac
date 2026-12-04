@@ -1351,7 +1351,6 @@
       {
         "type": "Collection",
         "id": "Trees",
-        "quac:license_text": "Free to reuse with credit.",
         "quac:visibility_checked": true,
         "quac:editable": false,
         "quac:identifiable": true,

@@ -105,6 +105,49 @@ class InputsFromQgisServer(unittest.TestCase):
         self.assertEqual(served['extent']['spatial']['bbox'], [[115.8, -32.0, 115.9, -31.9]])
 
 
+_METADATA_TAB = '<resourceMetadata><abstract>From the Metadata tab.</abstract><keywords vocabulary="Keywords"><keyword>metadata keyword</keyword></keywords><license>Free to reuse with credit.</license></resourceMetadata>'
+_PROJECT_METADATA = '<projectMetadata><abstract>The project from its Metadata tab.</abstract><keywords vocabulary="Keywords"><keyword>project keyword</keyword></keywords></projectMetadata>'
+_SERVER_SETTINGS = '<abstract> Every street tree the council looks after. </abstract><keywordList><value>trees, urban forest</value><value> canopy </value><value>trees</value></keywordList>'
+
+
+class DescribingLayers(unittest.TestCase):
+    """The cases `serverStacCatalogue.test.ts` checks under 'describing layers'."""
+
+    def described(self, with_server: bool) -> str:
+        """The street trees fixture with the Street trees layer's and the project's Metadata tabs filled in, and, where asked, their QGIS Server descriptions."""
+        xml = _published((FIXTURES / 'related-datasets' / 'street-trees.qgs').read_text(encoding='utf-8'))
+        xml = xml.replace('<layername>Street trees</layername>', f'<layername>Street trees</layername>{_METADATA_TAB}{_SERVER_SETTINGS if with_server else ""}')
+        xml = xml.replace('</qgis>', f'{_PROJECT_METADATA}</qgis>')
+        if with_server:
+            xml = xml.replace('<properties>', '<properties><WMSServiceAbstract type="QString">The project as the council serves it.</WMSServiceAbstract>')
+        return xml
+
+    def test_describes_a_layer_and_the_catalog_from_their_qgis_server_settings_and_gives_no_licence(self) -> None:
+        served = generate_server_stac_catalogue(parse_qgs_xml(self.described(True)), SERVER)
+        trees = _collections(served)['Street trees']
+        self.assertEqual(served['description'], 'The project as the council serves it.')
+        self.assertEqual(trees['description'], 'Every street tree the council looks after.')
+        self.assertEqual(trees['keywords'], ['trees', 'urban forest', 'canopy'])
+        self.assertEqual(trees['license'], 'other')
+        self.assertNotIn('keywords', _collections(served)['Inspections'])
+
+    def test_gives_the_description_a_layer_or_project_with_no_qgis_server_abstract_takes_and_no_keywords(self) -> None:
+        served = generate_server_stac_catalogue(parse_qgs_xml(self.described(False)), SERVER)
+        trees = _collections(served)['Street trees']
+        self.assertEqual(served['description'], 'STAC catalogue generated from QGIS project "Street trees".')
+        self.assertEqual(trees['description'], 'Layer "Street trees" from the QGIS project.')
+        self.assertNotIn('keywords', trees)
+        self.assertEqual(trees['license'], 'other')
+
+    def test_leaves_the_project_files_catalogue_reading_the_metadata_tabs(self) -> None:
+        catalogue = generate_stac_catalogue(parse_qgs_xml(self.described(True)))
+        trees = _collections(catalogue)[TREES_ID]
+        self.assertEqual(catalogue['description'], 'The project from its Metadata tab.')
+        self.assertEqual(trees['description'], 'From the Metadata tab.')
+        self.assertEqual(trees['keywords'], ['metadata keyword'])
+        self.assertEqual(trees['quac:license_text'], 'Free to reuse with credit.')
+
+
 class DataSourceKinds(unittest.TestCase):
     def test_reads_each_source_of_an_image_provider_as_the_javascript_does(self) -> None:
         for source, provider, kind in (
