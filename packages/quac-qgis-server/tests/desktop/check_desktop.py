@@ -26,7 +26,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the other, as batch mode runs them, and on a file that is not a project,
    checking the project on screen is untouched;
 7. a project of its own holding a GeoPackage layer, and checks its primary
-   key, its feature id filled by the data, and a text field's length;
+   key, its feature id filled by the data, and a text field's length; and
+   the time span QGIS gives a made-up table's export
+   (`qgis_inputs.table_time_span`), by its temporal settings, its one date
+   column, its filter and the fields its copy leaves out, in UTC;
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
    through Project ▸ Write STAC, in QGIS's task manager, and
@@ -40,7 +43,9 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    layer and a table of its related records with no geometry, checking the
    table has no thumbnail, the parent's is drawn though its scale range
    hides it at its whole extent, and drawn the same in another process, where
-   the parent's style file and its document are left as they are, and the table's GeoParquet copy follows the parent copy's order
+   the parent's style file and its document are left as they are, the
+   table's Collection giving the time span of its date column as its
+   `extent.temporal`, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
@@ -426,6 +431,71 @@ def check_field_facts(home: Path) -> None:
     project.clear()
 
 
+def check_time_spans(home: Path) -> None:
+    """
+    Checks the time span QGIS gives a made-up table's export
+    (`qgis_inputs.table_time_span`): Bookings, a GeoJSON table of three
+    records with two date columns and a date-time column whose values carry
+    a time zone, and Visits, one with a single date column. Visits gives its
+    date column's span, its filter applied, and none where its copy leaves
+    that column out; Bookings gives none, until its temporal settings are on
+    and name its fields: an instant, its start and end fields, and its
+    date-time field, in UTC. Settings that are off, or a fixed range, count
+    as none.
+    """
+    from quac.qgis_inputs import table_time_span
+
+    home.mkdir(parents=True)
+    bookings_file = write(home / 'bookings.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'geometry': None, 'properties': {'id': 1, 'booked': '2025-03-01', 'arrived': '2025-03-10', 'paid': '2025-03-01T09:00:00+08:00'}},
+        {'type': 'Feature', 'geometry': None, 'properties': {'id': 2, 'booked': '2025-01-15', 'arrived': '2025-06-30', 'paid': '2025-01-15T23:30:00Z'}},
+        {'type': 'Feature', 'geometry': None, 'properties': {'id': 3, 'booked': '2025-02-20', 'arrived': None, 'paid': None}},
+    ]}))
+    visits_file = write(home / 'visits.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'geometry': None, 'properties': {'site': 'A', 'visited': '2024-11-02'}},
+        {'type': 'Feature', 'geometry': None, 'properties': {'site': 'B', 'visited': '2025-07-19'}},
+        {'type': 'Feature', 'geometry': None, 'properties': {'site': 'A', 'visited': '2024-05-23'}},
+    ]}))
+    bookings = QgsVectorLayer(str(bookings_file), 'Bookings', 'ogr')
+    visits = QgsVectorLayer(str(visits_file), 'Visits', 'ogr')
+    kinds = {field_.name(): field_.typeName() for field_ in bookings.fields()}
+    check(bookings.isValid() and visits.isValid() and not bookings.isSpatial() and kinds.get('booked') == 'Date' and kinds.get('paid') == 'DateTime', f'QGIS opens the made-up tables, reading their dates as dates: {kinds}')
+
+    span = table_time_span(visits, frozenset())
+    check(span == ['2024-05-23T00:00:00Z', '2025-07-19T00:00:00Z'], f'Visits gives the span of its one date column: {span}')
+    span = table_time_span(visits, frozenset({'visited'}))
+    check(span is None, f'and none where its copy leaves that column out: {span}')
+    visits.setSubsetString('"site" = \'A\'')
+    span = table_time_span(visits, frozenset())
+    check(span == ['2024-05-23T00:00:00Z', '2024-11-02T00:00:00Z'], f'and the span of the records its filter keeps: {span}')
+
+    span = table_time_span(bookings, frozenset())
+    check(span is None, f'Bookings, with several date columns and no temporal settings, gives none: {span}')
+    settings = bookings.temporalProperties()
+    modes = Qgis.VectorTemporalMode
+    settings.setMode(modes.FeatureDateTimeInstantFromField)
+    settings.setStartField('arrived')
+    span = table_time_span(bookings, frozenset())
+    check(span is None, f'nor with temporal settings that are off: {span}')
+    settings.setIsActive(True)
+    span = table_time_span(bookings, frozenset())
+    check(span == ['2025-03-10T00:00:00Z', '2025-06-30T00:00:00Z'], f'with its temporal settings on, an instant from arrived, it gives the span of arrived: {span}')
+    span = table_time_span(bookings, frozenset({'arrived'}))
+    check(span is None, f'and none where its copy leaves arrived out: {span}')
+    settings.setMode(modes.FeatureDateTimeStartAndEndFromFields)
+    settings.setStartField('booked')
+    settings.setEndField('arrived')
+    span = table_time_span(bookings, frozenset())
+    check(span == ['2025-01-15T00:00:00Z', '2025-06-30T00:00:00Z'], f'from booked to arrived, the earliest and latest of both: {span}')
+    settings.setMode(modes.FeatureDateTimeInstantFromField)
+    settings.setStartField('paid')
+    span = table_time_span(bookings, frozenset())
+    check(span == ['2025-01-15T23:30:00Z', '2025-03-01T01:00:00Z'], f'an instant from paid, a date-time, in UTC: {span}')
+    settings.setMode(modes.FixedTemporalRange)
+    span = table_time_span(bookings, frozenset())
+    check(span is None, f'a fixed range counts as no settings, so with several date columns it gives none: {span}')
+
+
 def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now: Any) -> None:
     """
     Saves a made-up project set to export a copy of every layer, with
@@ -689,6 +759,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
         return [publish / posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(asset['href']))) for asset in assets]
 
     check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
+    visits_interval = documents['Visits'][1]['extent']['temporal']['interval']
+    check(visits_interval == [['2025-01-01T00:00:00Z', '2025-12-01T00:00:00Z']], f'Visits gives the time span of its one date column as its extent.temporal: {visits_interval}')
+    sites_interval = documents['Sites'][1]['extent']['temporal']['interval']
+    check(sites_interval == [[None, None]], f'Sites, a layer with geometry and no temporal extent in its metadata, keeps extent.temporal open: {sites_interval}')
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
     sites_thumbnail = (publish / documents['Sites'][0]).parent / 'thumbnail.png'
     drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
@@ -752,8 +826,11 @@ def check_parent_order(home: Path, processing: Any) -> None:
         return {path.name: path.stat().st_mtime_ns for path in export_copies(publish / 'Sites.stac')}
 
     before = files()
+    visits_document = publish / documents['Visits'][0]
+    visits_written = visits_document.read_bytes()
     result = processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Sites.qgz')}, feedback=Feedback())
     check(result['LAYERS_COPIED'] == 0 and result['LAYERS_UNCHANGED'] == 2 and files() == before, f'exported again with nothing changed, Sites and Visits are kept as they are: {result}')
+    check(visits_document.read_bytes() == visits_written, "and Visits's collection.json, giving its time span, is written byte for byte the same")
 
     dataset = ogr.Open(str(visits_file), 1)
     dataset.ExecuteSQL("UPDATE visits SET note = 'Visit again' WHERE note = 'Visit 0'")
@@ -1696,6 +1773,7 @@ def main() -> int:
 
         # 7. A GeoPackage layer, in a project of its own.
         check_field_facts(work / 'Sites Project')
+        check_time_spans(work / 'Time Span Project')
 
         # 8. A project that copies the data of a layer outside its folder.
         check_export(work / 'Export Project', processing, iface, plugin, write_now)

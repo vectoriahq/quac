@@ -20,6 +20,7 @@ import re
 import tempfile
 import unittest
 import zipfile
+from datetime import datetime, timezone
 from typing import Any, Iterator, Optional
 from xml.etree import ElementTree  # nosec B405
 from xml.sax.saxutils import escape, quoteattr
@@ -1112,6 +1113,59 @@ class AnExport(unittest.TestCase):
         self.assertEqual(publish.copy_path('Parks.stac/a_b', 'a:b', 'fgb'), 'Parks.stac/a_b/a_b.fgb')
         self.assertEqual(copy_plan(parks_project(), copies={}).layer_folders, PARKS_FOLDERS)
         self.assertEqual(publish.export_layer_folders('Parks.qgz', qgz(parks_project())), PARKS_FOLDERS)
+
+
+
+def utc(*parts: int) -> datetime:
+    return datetime(*parts, tzinfo=timezone.utc)
+
+
+class TableTimeSpans(unittest.TestCase):
+    """A copied table's `extent.temporal`, the time span of its data, which Portolan asks of a table with a time dimension (PORTO-FMT-037)."""
+
+    def plan(self, inspections: str = INSPECTIONS, **options: Any):
+        project = project_xml({}, [PARKS, inspections], top=(('parks_1', 'Parks'), ('inspections_8', 'Inspections')))
+        return copy_plan(project, copies=every_copy('parks_1', 'inspections_8'), **options)
+
+    def interval(self, publication, layer_id: str) -> list[list[Optional[str]]]:
+        return collection(publication, layer_id)[1]['extent']['temporal']['interval']
+
+    def test_reads_the_fields_the_layers_temporal_settings_name(self) -> None:
+        self.assertEqual(publish.time_span_columns(['visited'], ['visited', 'booked'], frozenset()), ['visited'])
+        self.assertEqual(publish.time_span_columns(['opened', 'closed'], ['opened', 'closed', 'booked'], frozenset()), ['opened', 'closed'])
+
+    def test_otherwise_reads_the_tables_one_date_column(self) -> None:
+        self.assertEqual(publish.time_span_columns(None, ['visited'], frozenset()), ['visited'])
+        self.assertEqual(publish.time_span_columns(None, ['visited', 'booked'], frozenset({'booked'})), ['visited'])
+
+    def test_stays_open_for_several_date_columns_none_or_settings_it_cannot_follow(self) -> None:
+        self.assertEqual(publish.time_span_columns(None, ['visited', 'booked'], frozenset()), [])
+        self.assertEqual(publish.time_span_columns(None, [], frozenset()), [])
+        self.assertEqual(publish.time_span_columns(None, ['visited'], frozenset({'visited'})), [])
+        # Settings naming a field that is not a date or date-time column, one the copy leaves out, or none at all.
+        self.assertEqual(publish.time_span_columns(['note'], ['visited'], frozenset()), [])
+        self.assertEqual(publish.time_span_columns(['visited'], ['visited', 'booked'], frozenset({'visited'})), [])
+        self.assertEqual(publish.time_span_columns([], ['visited'], frozenset()), [])
+
+    def test_gives_the_earliest_and_latest_times_in_utc(self) -> None:
+        self.assertEqual(publish.time_span([utc(2026, 5, 11), utc(2025, 4, 8), utc(2026, 4, 20)]), ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z'])
+        self.assertEqual(publish.time_span([utc(2025, 4, 8, 10, 30, 5, 250_000)]), ['2025-04-08T10:30:05.250Z', '2025-04-08T10:30:05.250Z'])
+        self.assertIsNone(publish.time_span([]))
+
+    def test_gives_a_copied_table_its_time_span(self) -> None:
+        publication = self.plan(time_spans={'inspections_8': ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']})
+        self.assertEqual(self.interval(publication, 'inspections_8'), [['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']])
+        self.assertEqual(self.interval(publication, 'parks_1'), [[None, None]])
+
+    def test_keeps_the_temporal_extent_the_layers_metadata_gives(self) -> None:
+        period = '<resourceMetadata><extent><temporal><period><start>2020-01-01T00:00:00Z</start><end>2020-12-31T00:00:00Z</end></period></temporal></extent></resourceMetadata>'
+        publication = self.plan(with_layer_parts(INSPECTIONS, period), time_spans={'inspections_8': ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']})
+        self.assertEqual(self.interval(publication, 'inspections_8'), [['2020-01-01T00:00:00Z', '2020-12-31T00:00:00Z']])
+
+    def test_writes_the_same_bytes_with_no_time_span(self) -> None:
+        stamp = '2026-12-04T00:00:00Z'
+        self.assertEqual(self.plan(updated_at=stamp).files, self.plan(updated_at=stamp, time_spans={}).files)
+        self.assertEqual(self.interval(self.plan(), 'inspections_8'), [[None, None]])
 
 
 class AnExportsLayout(unittest.TestCase):
