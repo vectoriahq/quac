@@ -93,7 +93,7 @@
   </div>
 
   <figure>
-    <img src="settings-link.webp" width="1280" height="1422" alt="The QUAC page of Project Properties in QGIS: a status line saying the catalogue is written on each save and when it last changed, with Open folder and Open in STAC Browser buttons, then How to publish, with Link the data where it is chosen, Where, with the folder, the catalogue's name and its web address, and a closed box headed Help others reuse this data: 2 suggestions.">
+    <img src="settings-link.webp" width="1280" height="1786" alt="The QUAC page of Project Properties in QGIS: a status line saying the catalogue is written on each save and when it last changed, with Open folder and Open in STAC Browser buttons, then How to publish, with Link the data where it is chosen, Where, with the folder, the catalogue's name and its web address, the author tick box, greyed out since the project has no author, the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it, and a closed box headed Help others reuse this data: 3 suggestions.">
     <figcaption>The QUAC page in Project Properties, for a made-up street-trees project.</figcaption>
   </figure>
 
@@ -130,7 +130,7 @@
   </ol>
 
   <figure>
-    <img src="settings-export.webp" width="1280" height="1904" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and the Upload to an S3 bucket after each export box ticked and open, with a bucket named street-trees-catalogue.">
+    <img src="settings-export.webp" width="1280" height="2268" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and the Upload to an S3 bucket after each export box ticked and open, with a bucket named street-trees-catalogue, then the author tick box and the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it.">
     <figcaption>Exporting GeoParquet and PMTiles copies, and uploading them to an S3 bucket after each export.</figcaption>
   </figure>
 
@@ -178,6 +178,10 @@
     </div>
   </div>
   <p>The <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">field reference</a> lists every setting, with an example.</p>
+
+  <h2 id="rules-that-read-another-layer">Rules that read another layer</h2>
+  <p>A field's default value or constraint can look up a feature of another layer by a key. In a Pipes layer, <code>attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')</code> fills a pipe's level with the floor level of the pit whose <code>pit_no</code> matches the pipe's <code>up_pit_no</code>, and a constraint can check the pipe against it.</p>
+  <p>An app can only use such a rule if it can look up a feature of another layer, so QUAC keeps these rules only where you tick <strong>Keep rules that read another layer by a key</strong> on its page. Unticked, the catalogue lists them as left out, so an app knows the form had a rule it isn't given. Ticked, a rule is still left out, and QUAC says so when it writes, where it reads a layer the catalogue leaves out, or, in an export, where the field it looks up by or the field it reads is one QGIS Server hides, since the copy leaves that field out.</p>
 
   <h2>Good to know</h2>
   <ul>
