@@ -12,7 +12,24 @@
       "quac:actions": [
         {
           "name": "Open drawing",
-          "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]"
+          "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]",
+          "short_name": "Drawing",
+          "icon": ":/images/themes/default/mActionOpen.svg",
+          "scopes": [
+            "Canvas",
+            "Feature"
+          ]
+        },
+        {
+          "name": "Report a fault",
+          "address": "https://faults.example.test/new?pipe=[% \"drawing_ref\" %]",
+          "icon": "https://icons.example.test/fault.svg",
+          "scopes": [
+            "Canvas",
+            "Field",
+            "Feature"
+          ],
+          "editable_only": true
         }
       ],
       "quac:qgis_server_wms_name": "Pipes",

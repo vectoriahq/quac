@@ -998,20 +998,31 @@ export interface ServerHiddenFields {
  * A virtual field of a layer: its name, the QGIS expression that works its
  * value out, as written, and the type QGIS saves for it, a `QMetaType` number
  * and the type's name, such as 6 and `double precision`. `type` is null where
- * the project saves none that is a number.
+ * the project saves none that is a number. `length` and `precision` are the
+ * field's length and digits after the decimal point, as QGIS saves them, 0
+ * where it saves none that is a whole number, as QGIS reads them.
  */
 export interface VirtualField {
   name: string
   expression: string
   type: number | null
   typeName: string
+  length: number
+  precision: number
 }
 
 /**
  * An Open URL action of a layer: the name QGIS shows for it, and its address
- * as written, text holding QGIS expressions between `[%` and `%]`, unfilled.
+ * as written, text holding QGIS expressions between `[%` and `%]`, unfilled;
+ * its short name and icon as written, absent where blank; the ids of the
+ * scopes it is offered in, in the order saved; and `editableOnly` where it is
+ * enabled only while the layer is being edited.
  */
 export interface LayerAction {
   name: string
   address: string
+  shortName?: string
+  icon?: string
+  scopes: string[]
+  editableOnly?: true
 }

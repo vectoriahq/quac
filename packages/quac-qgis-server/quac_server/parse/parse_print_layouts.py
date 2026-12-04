@@ -33,6 +33,11 @@ _SOURCE_ATTRIBUTE = re.compile(r'^(source|provider)$|(Source|Provider)$')
 _ABSOLUTE_PATH = re.compile(r'^\s*(/|\\|~[\\/]|[A-Za-z]:([\\/]|$)|file:)', re.IGNORECASE)
 
 
+def is_computer_path(value: str) -> bool:
+    """Whether a value is a path on the computer that saved the project (`_ABSOLUTE_PATH`), which a catalogue never writes."""
+    return _ABSOLUTE_PATH.match(value) is not None
+
+
 def write_layout_template(element: Element) -> str:
     """
     A layout element as XML text, by the JavaScript's fixed rule: attributes in
@@ -45,7 +50,7 @@ def write_layout_template(element: Element) -> str:
     written empty.
     """
     attributes = ''.join(
-        f' {name}="{"" if _ABSOLUTE_PATH.match(value) else _escape_attribute(value)}"'
+        f' {name}="{"" if is_computer_path(value) else _escape_attribute(value)}"'
         for name, value in element.attrib.items()
         if not _SOURCE_ATTRIBUTE.search(name)
     )

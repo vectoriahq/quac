@@ -13,7 +13,24 @@
         "quac:actions": [
           {
             "name": "Open drawing",
-            "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]"
+            "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]",
+            "short_name": "Drawing",
+            "icon": ":/images/themes/default/mActionOpen.svg",
+            "scopes": [
+              "Canvas",
+              "Feature"
+            ]
+          },
+          {
+            "name": "Report a fault",
+            "address": "https://faults.example.test/new?pipe=[% \"drawing_ref\" %]",
+            "icon": "https://icons.example.test/fault.svg",
+            "scopes": [
+              "Canvas",
+              "Field",
+              "Feature"
+            ],
+            "editable_only": true
           }
         ],
         "quac:qgis_server_wms_name": "Pipes",
@@ -368,6 +385,43 @@
           {
             "name": "species",
             "quac:icon": "https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/leaf.svg"
+          }
+        ]
+      }
+    ]
+  },
+  "computed-precision": {
+    "type": "Catalog",
+    "id": "computed-precision",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Parcels",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Parcels",
+        "summaries": {
+          "quac:geometry_type": [
+            "Polygon"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "area_ha",
+            "quac:editable": false,
+            "quac:computed": {
+              "expression": "\"area_m2\" / 10000"
+            },
+            "quac:length": 10,
+            "quac:precision": 2
           }
         ]
       }

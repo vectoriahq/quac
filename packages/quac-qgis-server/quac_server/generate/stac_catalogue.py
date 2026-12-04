@@ -70,6 +70,7 @@ from .normalized_project import (
     generate_stac_from_normalized,
     slugify,
     union_bboxes,
+    with_field_size,
 )
 from .wfs_stac_catalogue import wfs_get_feature_asset
 from .wms_stac_catalogue import map_qt_type_to_stac_table_type
@@ -820,6 +821,8 @@ def _derive_table_columns(
             column['quac:rules_left_out'] = [_rule_left_out_to_json(rule) for rule in left_out]
         if virtual is not None:
             column['quac:computed'] = {'expression': virtual.expression}
+            # QGIS holds a virtual field's value rounded to its precision and text cut to its length, as QGIS gives them on the server route.
+            column = with_field_size(column, virtual.length, virtual.precision)
         columns.append(column)
     return columns
 

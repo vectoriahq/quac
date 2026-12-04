@@ -41,6 +41,11 @@ const SOURCE_ATTRIBUTE = /^(source|provider)$|(Source|Provider)$/
  */
 const ABSOLUTE_PATH = /^\s*(\/|\\|~[\\/]|[A-Za-z]:([\\/]|$)|file:)/i
 
+/** Whether a value is a path on the computer that saved the project (`ABSOLUTE_PATH`), which a catalogue never writes. */
+export function isComputerPath(value: string): boolean {
+  return ABSOLUTE_PATH.test(value)
+}
+
 /**
  * A layout element as XML text, written by one fixed rule so that the
  * plugin's Python writes the same text: attributes in the order the document
@@ -76,7 +81,7 @@ export function writeLayoutTemplate(element: Element): string {
 export function writeXmlElement(tagName: string, attributes: ReadonlyArray<readonly [string, string]>, children: string): string {
   const written = attributes
     .filter(([name]) => !SOURCE_ATTRIBUTE.test(name))
-    .map(([name, value]) => ` ${name}="${ABSOLUTE_PATH.test(value) ? '' : escapeAttribute(value)}"`)
+    .map(([name, value]) => ` ${name}="${isComputerPath(value) ? '' : escapeAttribute(value)}"`)
     .join('')
   return children === '' ? `<${tagName}${written}/>` : `<${tagName}${written}>${children}</${tagName}>`
 }
