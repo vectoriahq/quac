@@ -37,13 +37,12 @@ run anywhere; QGIS is imported only inside `render_thumbnail`.
 
 from __future__ import annotations
 
-import hashlib
 import posixpath
 from typing import Any, Optional, Sequence
 
+from .file_fields import declare_file_extension, file_fields
 from .quac_server.model.qgs_project import LayerEntry
 from .quac_server.model.stac_href import encode_asset_path
-from .quac_server.model.stac_size_and_count import FILE_EXTENSION, FILE_SIZE_FIELD
 
 # The thumbnail's file name in its Collection's folder, as Portolan's core.md § Single-File Collections names it.
 THUMBNAIL_FILE_NAME = 'thumbnail.png'
@@ -58,8 +57,6 @@ MARGIN = 0.05
 # Half the width of the area drawn around a layer of one point, in metres.
 _POINT_REACH = 100
 _DPI = 96
-
-_FILE_CHECKSUM_FIELD = 'file:checksum'
 
 
 def draws_thumbnail(layers: Sequence[Optional[LayerEntry]]) -> bool:
@@ -84,12 +81,9 @@ def place_thumbnail(collection: dict[str, Any], document_path: str, thumbnail_pa
         'title': THUMBNAIL_TITLE,
         'description': f'{title}, drawn in its QGIS style with no basemap.',
         'roles': [THUMBNAIL_ROLE],
-        FILE_SIZE_FIELD: len(png),
-        _FILE_CHECKSUM_FIELD: '1220' + hashlib.sha256(png).hexdigest(),
+        **file_fields(png),
     }
-    extensions = collection.setdefault('stac_extensions', [])
-    if FILE_EXTENSION not in extensions:
-        extensions.append(FILE_EXTENSION)
+    declare_file_extension(collection)
 
 
 def output_size(width: float, height: float) -> tuple[int, int]:

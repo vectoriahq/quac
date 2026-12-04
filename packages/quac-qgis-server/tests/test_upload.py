@@ -6,6 +6,7 @@ messages. The QGIS Desktop check uploads to an S3 emulator through GDAL.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -107,7 +108,8 @@ class TheFirstUpload(Export):
         record = self.record()
         self.assertEqual(record['target'], {'endpoint': '', 'bucket': 'parks-catalogue', 'folder': 'catalogues/parks'})
         self.assertEqual(set(record['files']), set(self.store.files))
-        self.assertEqual(record['files'][ROOT], upload.checksum(os.path.join(self.folder, *ROOT.split('/'))))
+        with open(os.path.join(self.folder, *ROOT.split('/')), 'rb') as handle:
+            self.assertEqual(record['files'][ROOT], '1220' + hashlib.sha256(handle.read()).hexdigest())
         self.assertNotIn(RECORD, self.store.files)
         self.assertTrue(record['files'][ROOT].startswith('1220'))
 

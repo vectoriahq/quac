@@ -32,14 +32,15 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    through Project ▸ Write STAC, in QGIS's task manager, and
    the Processing algorithm, checking each layer is copied in each format
    this QGIS writes, the filter, the field QGIS Server excludes left out,
-   WGS84, each copy's size and checksum in the catalogue and the layer made
-   read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
+   WGS84, each copy's and style's size and checksum in the catalogue and the
+   layer made read-only; each layer's thumbnail, a PNG drawn in its style, kept as it is
    when nothing changed, and removed with its layer's folder; a save writing
    nothing; the export removed once the project links its data again, and
    the linked catalogue once it exports again. It prints the formats this QGIS writes; then a project of a parent
    layer and a table of its related records with no geometry, checking the
    table has no thumbnail, the parent's is drawn though its scale range
-   hides it at its whole extent, and drawn the same in another process, and the table's GeoParquet copy follows the parent copy's order
+   hides it at its whole extent, and drawn the same in another process, where
+   the parent's style file and its document are left as they are, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
@@ -509,8 +510,10 @@ def check_export(home: Path, processing: Any, iface: Any, plugin: Any, write_now
             if 'pmtiles' in writable:
                 check_pmtiles(how, name, collection, document_path, publish)
             check_thumbnail(how, name, collection, document_path, publish)
+            check_style_file(how, name, collection, document_path, publish)
         document_path, collection = next((path, document) for path, document in documents.items() if document.get('title') == 'Elevation')
         check_thumbnail(how, 'Elevation', collection, document_path, publish)
+        check_style_file(how, 'Elevation', collection, document_path, publish)
         data = collection['assets']['data']
         file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(data['href'])))
         check(collection['quac:editable'] is False and 'pmtiles' not in collection['assets'] and 'table:row_count' not in collection, f'{how}: Elevation is read-only, with no PMTiles copy and no feature count')
@@ -681,11 +684,14 @@ def check_parent_order(home: Path, processing: Any) -> None:
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
     sites_thumbnail = (publish / documents['Sites'][0]).parent / 'thumbnail.png'
     drawn = sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns
+    sites_style = check_style_file('Sites', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
+    styled = {file_: (file_.read_bytes(), file_.stat().st_mtime_ns) for file_ in (sites_style, publish / documents['Sites'][0])}
     import quac
     plugins = str(Path(quac.__file__).resolve().parent.parent)
     elsewhere = subprocess.run([sys.executable, __file__, '--unattended', plugins, str(home / 'Sites.qgz')], capture_output=True, text=True, timeout=300)
     print('      in another process:', elsewhere.stdout.strip().splitlines()[-1:] or elsewhere.stderr[-400:])
     check(elsewhere.returncode == 0 and (sites_thumbnail.read_bytes(), sites_thumbnail.stat().st_mtime_ns) == drawn, "exported again in another process, Sites's thumbnail is drawn byte for byte the same and left as it is")
+    check({file_: (file_.read_bytes(), file_.stat().st_mtime_ns) for file_ in styled} == styled, "and Sites's style file, and its collection.json giving the style's checksum, are left as they are")
 
     geoparquet = 'geoparquet' in writable_formats()
     check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
@@ -1274,6 +1280,24 @@ def check_pmtiles(how: str, name: str, collection: dict[str, Any], document_path
     tile_layer = archive.GetLayerByName(links[0]['pmtiles:layers'][0]) if archive is not None else None
     count = tile_layer.GetFeatureCount() if tile_layer is not None else -1
     check(file_.suffix == '.pmtiles' and count == {'Roads': 1, 'Benches': 3}.get(name, count), f'{how}: {name}\'s PMTiles holds its tile layer with its features at the largest zoom: {count}')
+
+
+def check_style_file(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> Path:
+    """
+    Checks a layer's style asset, keyed `default`, with the `style` and
+    `default` roles, names a QML file in the `styles` folder beside the
+    Collection's document, with its size and checksum. Returns the file.
+    """
+    import hashlib
+
+    asset = collection['assets'].get('default', {})
+    file_ = publish / posixpath.normpath(posixpath.join(posixpath.dirname(document_path), unquote(asset.get('href', 'missing'))))
+    check(
+        asset.get('roles') == ['style', 'default'] and file_.is_file() and file_.suffix == '.qml' and file_.parent == (publish / document_path).parent / 'styles'
+        and asset.get('file:size') == file_.stat().st_size and asset.get('file:checksum') == '1220' + hashlib.sha256(file_.read_bytes()).hexdigest(),
+        f'{how}: {name} has a style asset, with its size and checksum, in the styles folder beside its Collection: {asset}',
+    )
+    return file_
 
 
 def check_thumbnail(how: str, name: str, collection: dict[str, Any], document_path: str, publish: Path) -> None:

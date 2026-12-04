@@ -55,7 +55,6 @@ main thread: it opens each layer afresh from its source.
 from __future__ import annotations
 
 import configparser
-import hashlib
 import math
 import os
 import shutil
@@ -86,6 +85,7 @@ from qgis.core import (
 
 from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 
+from .file_fields import file_checksum
 from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
 
 
@@ -230,15 +230,6 @@ def copy_formats(chosen: list[str]) -> tuple[list[CopyFormat], bool]:
     return [writable[format_id] for format_id in ids], fallback
 
 
-def checksum(file_path: str) -> str:
-    """The file's SHA-256 as a multihash in hex, as the File extension's `file:checksum` holds it: `1220` and the digest."""
-    digest = hashlib.sha256()
-    with open(file_path, 'rb') as stream:
-        for block in iter(lambda: stream.read(1 << 20), b''):
-            digest.update(block)
-    return '1220' + digest.hexdigest()
-
-
 def copy_layers(
     sources: list[LayerSource],
     folder: str,
@@ -306,7 +297,7 @@ def copy_layers(
                 continue
             if format_.id == GEOPACKAGE and source.last_edit is not None:
                 _stamp_geopackage(temporary, source.last_edit)
-            digest = checksum(temporary)
+            digest = file_checksum(temporary)
             earlier = source.previous.get(relative)
             if earlier is not None and os.path.isfile(target) and (earlier == digest or (format_.id in (FLATGEOBUF, GEOPACKAGE) and _same_data(target, temporary))):
                 _remove(temporary)
