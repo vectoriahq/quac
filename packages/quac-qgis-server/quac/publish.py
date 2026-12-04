@@ -116,6 +116,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
 from urllib.parse import unquote
+from xml.etree import ElementTree  # nosec B405
 from xml.etree.ElementTree import ParseError, canonicalize  # nosec B405
 
 from .file_fields import FILE_CHECKSUM_FIELD, declare_file_extension, file_fields
@@ -135,6 +136,8 @@ from .quac_server.model.stac_wms import WEB_MAP_LINKS_EXTENSION
 from .quac_server.parse.geometry_siblings import find_geometry_siblings, read_sibling_shapes, sibling_collection_id
 from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
+from .quac_server.parse.project_properties import property_bool, property_child, read_property_block
+from .quac_server.parse.qgis_expression import read_key_lookups, read_qgis_expression
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
 from .readme import AGENTS_REL, README_REL, place_documentation
@@ -153,6 +156,10 @@ FORMATS_KEY = 'catalogue/formats'
 # Whether the catalogue names the project's author as the producer of its layers, off by default. The catalogue reads it
 # from the project file, where QGIS saves it as `<properties><quac><catalogue><publish_author>` (`parse_qgs_xml`).
 PUBLISH_AUTHOR_KEY = 'catalogue/publish_author'
+# Whether the catalogue keeps a field's default or constraint expression that reads another layer by a key
+# (`attribute(get_feature(…), …)`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
+# the project file, where QGIS saves it as `<properties><quac><catalogue><key_lookups>` (`keeps_key_lookups`).
+KEY_LOOKUPS_KEY = 'catalogue/key_lookups'
 
 # The root Catalog's file name in an export's folder, which Portolan names (PORTO-CORE-001).
 EXPORT_ROOT_FILE_NAME = 'catalog.json'
@@ -264,7 +271,7 @@ class DroppedSetting:
 
 @dataclass(frozen=True)
 class DroppedForHiddenField:
-    """A relation, a field's choices or a map tip not written because it uses a field QGIS Server excludes, which a copy leaves out: the layer holding it and what it is, such as `the relation Inspections`."""
+    """A relation, a field's choices, a map tip, or a field's default or constraint that reads another layer by a key, not written because it uses a field QGIS Server excludes, which a copy leaves out: the layer holding it and what it is, such as `the relation Inspections`."""
 
     layer: str
     what: str
@@ -407,11 +414,34 @@ def export_layer_folders(project_file_name: str, project_bytes: bytes) -> dict[s
     folders of its layers. Each of QGIS's per-shape layers over one file has
     the folder of the Collection they make.
     """
-    project = parse_qgs_xml(read_project_xml(project_file_name, project_bytes))
+    project = _parse_project(project_file_name, project_bytes)
     _root, children_folder = catalogue_names(project_file_name, exported=True)
     folders = _collection_folders(generate_stac_catalogue(project), children_folder)
     siblings = find_geometry_siblings(project)
     return {layer.id: folders[sibling_collection_id(siblings, layer.id)] for layer in project.layers if sibling_collection_id(siblings, layer.id) in folders}
+
+
+def keeps_key_lookups(xml_text: str) -> bool:
+    """
+    Whether the project asks for the catalogue to keep a field's default or
+    constraint expression that reads another layer by a key: the setting
+    saved as `<properties><quac><catalogue><key_lookups>`, read as QGIS's
+    `readBoolEntry` reads it. False where the project saves none, or its XML
+    cannot be read, which `parse_qgs_xml` then reports.
+    """
+    try:
+        qgis_root = ElementTree.fromstring(xml_text)  # nosec B314
+    except ParseError:
+        return False
+    block = read_property_block(qgis_root, SETTINGS_SCOPE)
+    settings = property_child(block, KEY_LOOKUPS_KEY.split('/')[0]) if block is not None else None
+    return property_bool(settings, KEY_LOOKUPS_KEY.split('/')[1]) if settings is not None else False
+
+
+def _parse_project(project_file_name: str, project_bytes: bytes) -> Any:
+    """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`)."""
+    xml_text = read_project_xml(project_file_name, project_bytes)
+    return parse_qgs_xml(xml_text, key_lookups=keeps_key_lookups(xml_text))
 
 
 def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
@@ -546,7 +576,7 @@ def plan_publication(
             )
             return publication
 
-    project = parse_qgs_xml(read_project_xml(project_file_name, project_bytes))
+    project = _parse_project(project_file_name, project_bytes)
     initial_view = wgs84_box(project.map_extent) if wgs84_box is not None and project.map_extent is not None else None
     catalogue = generate_stac_catalogue(project, layer_wgs84_extents, initial_view)
     layers_by_id = {layer.id: layer for layer in project.layers}
@@ -599,6 +629,7 @@ def plan_publication(
 
     project_href = _inside(path.join(project_folder, project_file_name), folder, path)
     unwritten = _unwritten_layers(project, catalogue)
+    lookup_collections = _lookup_collections(project) if copied_hidden else {}
     for collection in _collections(catalogue):
         for key in _SERVER_FIELDS:
             collection.pop(key, None)
@@ -636,6 +667,7 @@ def plan_publication(
                     column = {key: value for key, value in column.items() if key != 'quac:value_relation'}
                     publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, f"the choices for field {column['name']}"))
                 column = _without_unwritten_lookups(column, unwritten, title, publication)
+                column = _without_hidden_key_lookups(column, copied_hidden, lookup_collections, title, publication)
                 _note_local_folder(column, layers_by_id.get(collection['id']), title, publication)
                 kept.append(with_field_type(column, types.get(column['name']), project_comments))
             collection['table:columns'] = kept
@@ -800,7 +832,7 @@ def message(publication: Publication) -> tuple[str, str]:
         )
     if publication.dropped_for_hidden_fields:
         listed = ', '.join(f'{dropped.layer} ({dropped.what})' for dropped in publication.dropped_for_hidden_fields)
-        sentences.append(f'Relations, choices and map tips that use a field QGIS Server excludes, which a copy leaves out, were left out too: {listed}.')
+        sentences.append(f'Relations, choices, map tips and field rules that use a field QGIS Server excludes, which a copy leaves out, were left out too: {listed}.')
     if publication.skipped_styles:
         sentences.append(f"The style of {', '.join(publication.skipped_styles)} was not written, because it names a folder on this computer.")
     sentences += [_NEXT_STEPS[reason] for reason in (NOT_OPENED, COPY_FAILED, OUTSIDE_FOLDER, NOT_A_FILE, HOLDS_CREDENTIALS) if any(layer.reason == reason for layer in publication.left_out)]
@@ -886,6 +918,73 @@ def _without_unwritten_lookups(column: dict[str, Any], unwritten: dict[str, str]
     if lookup is not None:
         del column['quac:editable_when']
         drop('quac:editable_when', lookup)
+    return column
+
+
+def _lookup_collections(project: Any) -> dict[str, str]:
+    """
+    The Collection each layer of the project is written in, by the layer's id
+    and by its name, as `get_feature` names a layer: an id before a name, and
+    the first of several layers with one name (`QgsExpressionUtils::getVectorLayer`).
+    """
+    siblings = find_geometry_siblings(project)
+    found: dict[str, str] = {}
+    for layer in project.layers:
+        if layer.name:
+            found.setdefault(layer.name, sibling_collection_id(siblings, layer.id))
+    for layer in project.layers:
+        found[layer.id] = sibling_collection_id(siblings, layer.id)
+    return found
+
+
+def _reads_hidden_key_field(expression: Any, copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str]) -> bool:
+    """
+    Whether an expression reads another layer by a key (`attribute(get_feature(…), …)`)
+    whose key field or field read is one the layer's copy leaves out, as a
+    field QGIS Server excludes, so the lookup would find nothing in the export.
+    """
+    if not isinstance(expression, str) or 'get_feature' not in expression:
+        return False
+    node = read_qgis_expression(
+        expression, current_value=True, represent_value=True, geometry=True, aggregates=True, lookups=True,
+        key_lookups=True, scales=True, variables=True, coordinates=True, dates=True,
+    )
+    if node is None:
+        return False
+    for lookup in read_key_lookups(node):
+        hidden = copied_hidden.get(lookup_collections.get(lookup['layer'], ''), set())
+        if lookup['field'] in hidden or lookup['attribute'] in hidden:
+            return True
+    return False
+
+
+def _without_hidden_key_lookups(column: dict[str, Any], copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str], title: str, publication: Publication) -> dict[str, Any]:
+    """
+    The column less a kept `quac:default` or constraint expression that reads
+    another layer by a key through a field that layer's copy leaves out
+    (`_reads_hidden_key_field`), the field's constraints going where nothing
+    is left. Only an export's copies leave fields out.
+    """
+    if not copied_hidden:
+        return column
+    default = column.get('quac:default')
+    constraints = column.get('quac:constraints')
+    expression = constraints.get('expression') if isinstance(constraints, dict) else None
+    drops_default = isinstance(default, dict) and _reads_hidden_key_field(default.get('expression'), copied_hidden, lookup_collections)
+    drops_constraint = isinstance(expression, dict) and _reads_hidden_key_field(expression.get('expression'), copied_hidden, lookup_collections)
+    if not (drops_default or drops_constraint):
+        return column
+    column = dict(column)
+    if drops_default:
+        del column['quac:default']
+        publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, f"the default value of field {column['name']}"))
+    if drops_constraint:
+        kept = {key: value for key, value in constraints.items() if key != 'expression'}
+        if kept:
+            column['quac:constraints'] = kept
+        else:
+            del column['quac:constraints']
+        publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, f"the constraint of field {column['name']}"))
     return column
 
 
