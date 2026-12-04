@@ -262,13 +262,13 @@
           <attributeEditorField index="8" name="healthy" showLabel="1"/>
           <attributeEditorContainer name="When unhealthy" columnCount="1" groupBox="1" visibilityExpressionEnabled="1" visibilityExpression=" &quot;healthy&quot; = 'no' ">
             <attributeEditorField index="15" name="condition" showLabel="1"/>
-            <attributeEditorContainer name="Notes" columnCount="1" groupBox="1" visibilityExpressionEnabled="0" visibilityExpression="&quot;condition&quot; = 'poor'">
+            <attributeEditorContainer name="Notes" columnCount="1" groupBox="1" collapsed="1" visibilityExpressionEnabled="0" visibilityExpression="&quot;condition&quot; = 'poor'">
               <attributeEditorField index="10" name="notes" showLabel="1"/>
             </attributeEditorContainer>
           </attributeEditorContainer>
           <attributeEditorField index="1" name="code" showLabel="1"/>
         </attributeEditorContainer>
-        <attributeEditorContainer name="Kind" columnCount="1" groupBox="1" visibilityExpressionEnabled="1" visibilityExpression="aggregate('Site kinds', 'count', &quot;code&quot;) > 0">
+        <attributeEditorContainer name="Kind" columnCount="1" groupBox="1" collapsed="0" visibilityExpressionEnabled="1" visibilityExpression="aggregate('Site kinds', 'count', &quot;code&quot;) > 0">
           <attributeEditorField index="16" name="remarks" showLabel="1"/>
           <attributeEditorField index="11" name="photo" showLabel="1"/>
           <attributeEditorField index="12" name="sketch" showLabel="1"/>

@@ -229,6 +229,7 @@ class FormLayoutField:
     visible_when: list[str]
     editable_when: Optional[str] = None
     section: list[str] = field(default_factory=list)
+    section_collapsed: list[bool] = field(default_factory=list)
 
 
 @dataclass
@@ -263,6 +264,7 @@ class FieldEditRule:
     colour: bool = False
     not_searchable: bool = False
     label_on_top: bool = False
+    multiline: bool = False
 
 
 @dataclass

@@ -196,6 +196,11 @@ export interface TableColumn {
    * shows a title.
    */
   'quac:form_section'?: string[]
+  /**
+   * Which of `quac:form_section`'s group boxes start closed, one entry per
+   * title, in its order. Written only where one does.
+   */
+  'quac:form_section_collapsed'?: boolean[]
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
   /** Written only as `true`: the column holds a colour. */
@@ -220,6 +225,8 @@ export interface TableColumn {
   'quac:no_data'?: string
   /** Written only as `true`: the source's form puts the column's name above its value. */
   'quac:label_on_top'?: true
+  /** Written only as `true`: the source's form gives the column a text box of several lines. */
+  'quac:multiline'?: true
   /**
    * The QGIS Server services that leave the column's values out, `wms` before
    * `wfs`. Written only where the source hides the column from one.

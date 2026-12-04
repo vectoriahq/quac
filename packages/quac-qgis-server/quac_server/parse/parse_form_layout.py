@@ -32,6 +32,11 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     tab at the top level and a group box inside another container. A blank
     name shows no title.
 
+    A field's `section_collapsed` says which of those containers start closed,
+    one entry per title: a group box whose `collapsed` reads as a number other
+    than zero. QGIS closes only a group box, so a tab's entry is False. It is
+    empty where no entry is True.
+
     A placed field also carries its active data-defined Editable property as
     `editable_when` (`parse_data_defined_editable`). QGIS registers it only for
     a field in this form, so a field the tree does not place has none.
@@ -44,27 +49,31 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
         return None
 
     fields: list[FormLayoutField] = []
-    _collect_fields(form, [], [], fields, set())
+    _collect_fields(form, [], [], [], fields, set())
     editable = parse_data_defined_editable(maplayer)
     for field in fields:
         field.editable_when = editable.get(field.name)
     return LayerFormLayout(fields=fields)
 
 
-def _collect_fields(parent: Element, visible_when: list[str], section: list[str], fields: list[FormLayoutField], placed: set[str]) -> None:
+def _collect_fields(parent: Element, visible_when: list[str], section: list[str], section_collapsed: list[bool], fields: list[FormLayoutField], placed: set[str]) -> None:
     for child in parent:
         if child.tag == 'attributeEditorField':
             name = js_trim(child.get('name') or '')
             if not name or name in placed:
                 continue
             placed.add(name)
-            fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section))
+            fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section, section_collapsed=section_collapsed if True in section_collapsed else []))
         elif child.tag == 'attributeEditorContainer':
             expression = js_trim(child.get('visibilityExpression') or '')
             enabled = js_parse_int(child.get('visibilityExpressionEnabled') or '')
             inside = [*visible_when, expression] if expression and is_finite(enabled) and enabled != 0 else visible_when
-            title = _shown_title(child, parent.tag == 'attributeEditorForm')
-            _collect_fields(child, inside, [*section, title] if title else section, fields, placed)
+            top_level = parent.tag == 'attributeEditorForm'
+            title = _shown_title(child, top_level)
+            if title:
+                _collect_fields(child, inside, [*section, title], [*section_collapsed, _starts_collapsed(child, top_level)], fields, placed)
+            else:
+                _collect_fields(child, inside, section, section_collapsed, fields, placed)
 
 
 def _shown_title(container: Element, top_level: bool) -> Optional[str]:
@@ -82,6 +91,14 @@ def _shown_title(container: Element, top_level: bool) -> Optional[str]:
         return title
     shown = js_parse_int(show_label)
     return title if is_finite(shown) and shown != 0 else None
+
+
+def _starts_collapsed(container: Element, top_level: bool) -> bool:
+    """Whether QGIS opens the form with the container closed: a group box whose `collapsed` is a number other than zero."""
+    if _container_kind(container, top_level) != 'GroupBox':
+        return False
+    collapsed = js_parse_int(container.get('collapsed') or '')
+    return is_finite(collapsed) and collapsed != 0
 
 
 def _container_kind(container: Element, top_level: bool) -> str:

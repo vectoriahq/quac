@@ -1201,12 +1201,13 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:color**  that the field holds a colour, when QGIS's Color edit
  *                  widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
- *   **quac:form_section**
+ *   **quac:form_section** / **quac:form_section_collapsed**
  *                  the expressions that decide whether the form shows the
  *                  field, that the form layout does not place it, the
- *                  expression that locks it while false, and the titles of
- *                  the tabs and group boxes around it, from QGIS's Drag and
- *                  Drop Designer
+ *                  expression that locks it while false, the titles of
+ *                  the tabs and group boxes around it, and which of those
+ *                  group boxes start closed, from QGIS's Drag and Drop
+ *                  Designer
  * - **quac:icon**   the address of the icon drawn beside the field's name,
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
@@ -1217,6 +1218,9 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:label_on_top**
  *                  that the form puts the field's name above its value,
  *                  from QGIS's Label on top in the Attributes Form
+ * - **quac:multiline**
+ *                  that the form gives the field a text box of several
+ *                  lines, from a QGIS Text Edit widget's Multiline
  *
  * The QGS fieldConfiguration is the source of truth for "what fields
  * exist": this means a hidden WFS layer's schema is fully visible to the
@@ -1322,11 +1326,13 @@ function deriveTableColumns(
     const noData = fieldNoData[name]
     if (noData) column['quac:no_data'] = noData
     if (editRule?.labelOnTop) column['quac:label_on_top'] = true
+    if (editRule?.multiline) column['quac:multiline'] = true
     if (formLayout) {
       const placed = placedFields.get(name)
       if (!placed) column['quac:in_form'] = false
       else if (placed.visibleWhen.length > 0) column['quac:visible_when'] = [...placed.visibleWhen]
       if (placed?.section?.length) column['quac:form_section'] = [...placed.section]
+      if (placed?.section?.length && placed.sectionCollapsed?.includes(true)) column['quac:form_section_collapsed'] = [...placed.sectionCollapsed]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
     }
     const hiddenFrom: TableColumnServerService[] = []

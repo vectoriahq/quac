@@ -1109,7 +1109,7 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
  * Only `quac:editable: false` makes a field read-only, only
  * `quac:searchable: false` keeps it out of a search, and only
  * `quac:hidden: true`, `quac:reuse_last_value: true`, `quac:color: true` and
- * `quac:label_on_top: true` set theirs. A `quac:icon` that is not an `https://` address is left out, as
+ * `quac:label_on_top: true` and `quac:multiline: true` set theirs. A `quac:icon` that is not an `https://` address is left out, as
  * is a `quac:control` other than `buttons` or `dropdown`. A
  * `quac:no_data` is read without its surrounding spaces, and a blank
  * one is left out.
@@ -1144,11 +1144,12 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const control = candidate['quac:control'] === 'buttons' || candidate['quac:control'] === 'dropdown' ? candidate['quac:control'] : null
     const noData = readNonBlank(candidate['quac:no_data'])
     const labelOnTop = candidate['quac:label_on_top'] === true
+    const multiline = candidate['quac:multiline'] === true
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1162,6 +1163,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(control ? { control } : {}),
         ...(noData ? { noData } : {}),
         ...(labelOnTop ? { labelOnTop } : {}),
+        ...(multiline ? { multiline } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
     }
@@ -1177,7 +1179,8 @@ export interface CollectionFormLayout extends LayerFormLayout {
 
 /**
  * The form layout the source declared, counterpart of the `quac:form_order`,
- * `quac:visible_when`, `quac:in_form`, `quac:editable_when` and `quac:form_section` writes in `stacCatalogue.ts`. Null for
+ * `quac:visible_when`, `quac:in_form`, `quac:editable_when`, `quac:form_section` and
+ * `quac:form_section_collapsed` writes in `stacCatalogue.ts`. Null for
  * a Collection with no `quac:form_order`, whose form places every field.
  *
  * A placed field's `visibleWhen` is its column's `quac:visible_when`, with a
@@ -1185,7 +1188,9 @@ export interface CollectionFormLayout extends LayerFormLayout {
  * it can be read is for the caller. A name in the order that is not text is
  * skipped. Its `editableWhen` is its column's `quac:editable_when`, as written,
  * and its `section` its column's `quac:form_section`, read as `visibleWhen` is
- * and left out when it holds no title.
+ * and left out when it holds no title. Its `sectionCollapsed` has one entry
+ * per title kept, true where `quac:form_section_collapsed` holds `true` at
+ * the title's place, and is left out where none is.
  * A column is unplaced only when it says `quac:in_form: false` and the
  * order does not list it.
  */
@@ -1205,8 +1210,22 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     const visibleWhen = Array.isArray(chain) ? chain.flatMap((expression) => readNonBlank(expression) ?? []) : []
     const editableWhen = readNonBlank(columns.get(name)?.['quac:editable_when'])
     const titles = columns.get(name)?.['quac:form_section']
-    const section = Array.isArray(titles) ? titles.flatMap((title) => readNonBlank(title) ?? []) : []
-    fields.push({ name, visibleWhen, ...(section.length > 0 ? { section } : {}), ...(editableWhen ? { editableWhen } : {}) })
+    const closed = columns.get(name)?.['quac:form_section_collapsed']
+    const section: string[] = []
+    const sectionCollapsed: boolean[] = []
+    for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
+      const title = readNonBlank(entry)
+      if (!title) continue
+      section.push(title)
+      sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
+    }
+    fields.push({
+      name,
+      visibleWhen,
+      ...(section.length > 0 ? { section } : {}),
+      ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+      ...(editableWhen ? { editableWhen } : {})
+    })
   }
   const unplaced = Array.from(columns).filter(([name, column]) => column['quac:in_form'] === false && !placed.has(name)).map(([name]) => name)
   return { fields, unplaced }

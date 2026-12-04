@@ -123,6 +123,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Alias | the column's `title` | |
 | Comment (QGIS 4.2 and later) | the column's `description` | |
 | Label on top | `quac:label_on_top` | [label-on-top](packages/quac/spec/examples/label-on-top/) |
+| Text Edit widget: Multiline | `quac:multiline` | [multiline](packages/quac/spec/examples/multiline/) |
 | Value Map widget | `quac:values` | [value-map](packages/quac/spec/examples/value-map/) |
 | Value Relation widget | `quac:value_relation` | [value-relation](packages/quac/spec/examples/value-relation/) |
 | Relation Reference widget | `quac:relation_reference` | [relation-reference](packages/quac/spec/examples/relation-reference/) |
@@ -143,6 +144,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Drag and Drop Designer: the fields placed, in order | `quac:form_order` and `quac:in_form` | [form-order](packages/quac/spec/examples/form-order/) |
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |
 | Drag and Drop Designer: the titles of the tabs and group boxes | `quac:form_section` | [form-section](packages/quac/spec/examples/form-section/) |
+| Drag and Drop Designer: a group box's Collapsed | `quac:form_section_collapsed` | [form-section-collapsed](packages/quac/spec/examples/form-section-collapsed/) |
 | Drag and Drop Designer: a field's data-defined Editable | `quac:editable_when` | [editable-when](packages/quac/spec/examples/editable-when/) |
 
 **The rest of Layer Properties**, and the Layers panel:
