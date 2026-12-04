@@ -283,11 +283,7 @@ function qgsProjectToNormalized(
   return {
     id: slugify(project.title || 'qgs-project') || 'qgs-project',
     title: project.title,
-    description: project.metadata.abstract ?? (
-      project.title
-        ? `STAC catalogue generated from QGIS project "${project.title}".`
-        : 'STAC catalogue generated from a QGIS project.'
-    ),
+    description: project.metadata.abstract ?? qgisPlaceholderDescription('project', project.title),
     bbox: unionExtent(project.layers, layerWgs84Extents),
     providers: project.metadata.author ? [{ name: project.metadata.author, roles: ['producer'] }] : undefined,
     initialView,
@@ -811,14 +807,16 @@ function projectLink(projectFileName: string): StacLink {
   return { rel: 'related', href: `./${encodeAssetPath(projectFileName)}`, title: QGIS_PROJECT_LINK_TITLE }
 }
 
-const PLACEHOLDER_DESCRIPTION = /^Layer (group )?"[\s\S]*" from the QGIS project\.$/
+const PLACEHOLDER_DESCRIPTION = /^(?:Layer (?:group )?"[\s\S]*" from the QGIS project|STAC catalogue generated from (?:QGIS project "[\s\S]*"|a QGIS project))\.$/
 
 /**
- * The description a Collection takes where its QGIS layer or group has no
- * abstract of its own, since STAC requires one. `isQgisPlaceholderDescription`
- * tells it apart from one the project wrote.
+ * The description a Catalog or Collection takes where its QGIS project, layer
+ * or group has no abstract of its own, since STAC requires one: a project's
+ * names it by its title, or as a QGIS project where it has none.
+ * `isQgisPlaceholderDescription` tells it apart from one the project wrote.
  */
-export function qgisPlaceholderDescription(kind: 'layer' | 'group', name: string): string {
+export function qgisPlaceholderDescription(kind: 'project' | 'layer' | 'group', name: string): string {
+  if (kind === 'project') return name ? `STAC catalogue generated from QGIS project "${name}".` : 'STAC catalogue generated from a QGIS project.'
   return `${kind === 'group' ? 'Layer group' : 'Layer'} "${name}" from the QGIS project.`
 }
 

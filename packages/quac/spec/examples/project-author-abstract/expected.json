@@ -1,0 +1,29 @@
+{
+  "type": "Catalog",
+  "id": "street-trees",
+  "description": "The street trees the council looks after.",
+  "providers": [
+    {
+      "name": "Example Council",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    }
+  ]
+}

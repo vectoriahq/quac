@@ -26,6 +26,11 @@ export interface StacCatalog {
   id: string
   title?: string
   description: string
+  /**
+   * STAC's common metadata, which a Catalog may carry: on the top-level
+   * Catalog of a QGIS project, the project's own author as a `producer`.
+   */
+  providers?: StacProvider[]
   links: StacLink[]
   /**
    * Phase 5 emits child Collections inline. A real server-side STAC endpoint

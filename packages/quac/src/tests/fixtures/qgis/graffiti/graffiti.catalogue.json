@@ -3,6 +3,14 @@
   "stac_version": "1.1.0",
   "id": "qgs-project",
   "description": "STAC catalogue generated from a QGIS project.",
+  "providers": [
+    {
+      "name": "Vectoria",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
   "links": [
     {
       "rel": "self",

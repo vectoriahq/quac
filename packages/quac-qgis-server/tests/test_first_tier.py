@@ -1,7 +1,8 @@
 """
 The first tier: for every QGIS project among the per-field examples
 (`packages/quac/spec/examples/`), the plugin's catalogue, cut down as the
-examples are to its tree and its `quac:` fields, is the one the JavaScript's
+examples are to its tree, its `quac:` fields and the STAC fields of the
+top-level Catalog an example names, is the one the JavaScript's
 server route saved in `packages/quac/src/tests/firstTierServer.catalogues.json`,
 less the fields the plugin does not declare.
 """
@@ -46,9 +47,15 @@ def _collection_essentials(collection: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def essentials(catalog: dict[str, Any]) -> dict[str, Any]:
-    """A Catalog cut down to its tree, its declared `quac:` fields and its logo's `icon` links, as `firstTier.test.ts` cuts one down."""
-    out: dict[str, Any] = {'type': 'Catalog', 'id': catalog['id'], **_quac(catalog, 'catalog')}
+def essentials(catalog: dict[str, Any], catalog_fields: tuple[str, ...] = ()) -> dict[str, Any]:
+    """
+    A Catalog cut down to its tree, its declared `quac:` fields and its logo's
+    `icon` links, and, on the top-level Catalog, each declared STAC field in
+    `catalog_fields`, as `firstTier.test.ts` cuts one down.
+    """
+    out: dict[str, Any] = {'type': 'Catalog', 'id': catalog['id']}
+    out.update({key: value for key, value in catalog.items() if key in catalog_fields and not key.startswith('quac:') and key in DECLARED['catalog']})
+    out.update(_quac(catalog, 'catalog'))
     icons = [{'rel': link['rel'], 'href': link['href'], **_quac(link, 'link')} for link in catalog.get('links') or [] if link.get('rel') == 'icon']
     if icons:
         out['links'] = icons
@@ -70,7 +77,8 @@ class FirstTierMatchesTheJavaScript(unittest.TestCase):
                 path = EXAMPLES / name / manifest['input']
                 project = parse_qgs_xml(read_project_xml(path.name, path.read_bytes()), key_lookups=manifest.get('keyLookups', False))
                 catalogue = generate_server_stac_catalogue(project, manifest.get('endpoint', SERVER_ADDRESS), field_types=manifest.get('fieldTypes'))
-                self.assertEqual(essentials(catalogue), essentials(saved))
+                fields = tuple(manifest['fields'])
+                self.assertEqual(essentials(catalogue, fields), essentials(saved, fields))
 
 
 if __name__ == '__main__':

@@ -2,7 +2,8 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { generateStacCatalogue } from './stacCatalogue.ts'
+import { readCatalogueAuthor } from './normalizedProject.ts'
+import { generateStacCatalogue, isQgisPlaceholderDescription, qgisPlaceholderDescription } from './stacCatalogue.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import graffitiFixtureXml from '../tests/fixtures/qgis/graffiti/graffiti.qgs?raw'
@@ -143,8 +144,14 @@ describe('QGIS metadata flowing into the generated catalogue', () => {
   const catalog = generateStacCatalogue(project)
   const collection = catalog.collections![0]!
 
-  it('takes the project abstract as the Catalog description', () => {
+  it('takes the project abstract as the Catalog description, which reads as no placeholder', () => {
     expect(catalog.description).toBe('Quarterly monitoring project for the coastal catchments region.')
+    expect(isQgisPlaceholderDescription(catalog.description)).toBe(false)
+  })
+
+  it('writes the project author once on the Catalog, as its own producer', () => {
+    expect(catalog.providers).toEqual([{ name: 'Jamie Lee', roles: ['producer'] }])
+    expect(readCatalogueAuthor(catalog)).toBe('Jamie Lee')
   })
 
   it('takes the layer abstract as the Collection description', () => {
@@ -276,8 +283,14 @@ describe('a project with no metadata filled in', () => {
   const catalog = generateStacCatalogue(project)
   const collection = catalog.collections![0]!
 
-  it('keeps the boilerplate Catalog description', () => {
+  it('keeps the boilerplate Catalog description, which reads as a placeholder', () => {
     expect(catalog.description).toBe('STAC catalogue generated from a QGIS project.')
+    expect(isQgisPlaceholderDescription(catalog.description)).toBe(true)
+  })
+
+  it('lists no providers on the Catalog, so it reads no author', () => {
+    expect(catalog.providers).toBeUndefined()
+    expect(readCatalogueAuthor(catalog)).toBeNull()
   })
 
   it('keeps the boilerplate Collection description and the default licence', () => {
@@ -304,6 +317,55 @@ describe('the real graffiti fixture, whose project author is filled in but its l
 
   it('puts the project author on a layer that declares no attribution or contact of its own', () => {
     expect(collection.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  })
+
+  it('puts it on the Catalog too, as the project’s own', () => {
+    expect(catalog.providers).toEqual([{ name: 'Vectoria', roles: ['producer'] }])
+  })
+})
+
+describe('the placeholder descriptions', () => {
+  it.each([
+    ['a titled project', qgisPlaceholderDescription('project', 'Street trees'), 'STAC catalogue generated from QGIS project "Street trees".'],
+    ['an untitled project', qgisPlaceholderDescription('project', ''), 'STAC catalogue generated from a QGIS project.'],
+    ['a layer', qgisPlaceholderDescription('layer', 'Trees'), 'Layer "Trees" from the QGIS project.'],
+    ['a group', qgisPlaceholderDescription('group', 'Parks'), 'Layer group "Parks" from the QGIS project.']
+  ])('recognises the one written for %s', (_kind, written, text) => {
+    expect(written).toBe(text)
+    expect(isQgisPlaceholderDescription(written)).toBe(true)
+  })
+
+  it.each([
+    'Street trees the council looks after.',
+    'STAC catalogue generated from QGIS project "Street trees". Updated each week.',
+    'STAC catalogue generated from QGIS Server WMS GetProjectSettings for "Street trees".'
+  ])('does not take %j for one', (text) => {
+    expect(isQgisPlaceholderDescription(text)).toBe(false)
+  })
+
+  it('does not take a missing description for one', () => {
+    expect(isQgisPlaceholderDescription(undefined)).toBe(false)
+  })
+})
+
+describe('reading the project’s author back off a Catalog', () => {
+  const catalogWith = (providers: unknown) => ({ ...generateStacCatalogue(parseQgsXml(NO_METADATA_XML)), providers }) as Parameters<typeof readCatalogueAuthor>[0]
+
+  it('reads the first producer, past a provider in any other role', () => {
+    expect(readCatalogueAuthor(catalogWith([
+      { name: 'Example Licensing', roles: ['licensor'] },
+      { name: 'Example Council', roles: ['producer'] },
+      { name: 'Example Survey', roles: ['producer'] }
+    ]))).toBe('Example Council')
+  })
+
+  it.each([
+    ['no providers', undefined],
+    ['providers that are not a list', { name: 'Example Council', roles: ['producer'] }],
+    ['no producer', [{ name: 'Example Hosting', roles: ['host'] }]],
+    ['a producer with a blank name', [{ name: ' ', roles: ['producer'] }]]
+  ])('reads none from %s', (_case, providers) => {
+    expect(readCatalogueAuthor(catalogWith(providers))).toBeNull()
   })
 })
 

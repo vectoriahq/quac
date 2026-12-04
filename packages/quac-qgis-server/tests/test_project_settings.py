@@ -15,6 +15,9 @@ Each Collection's STAC metadata a project's and its layers' QGIS metadata
 give, its `license` and the `rel: "license"` link that goes with it, its
 `providers` and its `keywords`, is compared with each fixture's too. An
 example's `expected.json` shows only the `quac:` fields, so not with those.
+The top-level Catalog's `description` and `providers`, the project's abstract
+or its placeholder and the project's author, are compared with each
+fixture's, and with an example's where it shows them.
 """
 
 from __future__ import annotations
@@ -80,6 +83,9 @@ def settings(catalog: dict[str, Any]) -> dict[str, Any]:
 
 METADATA_FIELDS = ('license', 'providers', 'keywords')
 
+# The top-level Catalog's STAC fields a project's own metadata gives: its abstract, or the placeholder, and its author.
+PROJECT_FIELDS = ('description', 'providers')
+
 
 def metadata(catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Each Collection's `license`, `rel: "license"` links, `providers` and `keywords`, by Collection id."""
@@ -138,8 +144,11 @@ class ProjectSettingsMatchTheJavaScript(unittest.TestCase):
         written: set[str] = set()
         for path in projects:
             with self.subTest(project=str(path.relative_to(FIXTURES))):
-                saved = metadata(json.loads(path.with_suffix('.catalogue.json').read_text(encoding='utf-8')))
-                self.assertEqual(metadata(generate_stac_catalogue(_project_of(path))), saved)
+                saved_catalogue = json.loads(path.with_suffix('.catalogue.json').read_text(encoding='utf-8'))
+                catalogue = generate_stac_catalogue(_project_of(path))
+                self.assertEqual(_pick(catalogue, PROJECT_FIELDS), _pick(saved_catalogue, PROJECT_FIELDS))
+                saved = metadata(saved_catalogue)
+                self.assertEqual(metadata(catalogue), saved)
                 for fields in saved.values():
                     written.update(name for name, value in fields.items() if value and value != 'other')
         # Each is written somewhere among the fixtures, so one the Python stopped writing fails above.
@@ -154,11 +163,26 @@ class ProjectSettingsMatchTheJavaScript(unittest.TestCase):
             with self.subTest(example=manifest_path.parent.name):
                 expected = json.loads((manifest_path.parent / 'expected.json').read_text(encoding='utf-8'))
                 project = _project_of(manifest_path.parent / manifest['input'])
-                self.assertEqual(settings(generate_stac_catalogue(project, initial_view=_initial_view(project, manifest))), settings(expected))
+                catalogue = generate_stac_catalogue(project, initial_view=_initial_view(project, manifest))
+                self.assertEqual(settings(catalogue), settings(expected))
+                shown = tuple(name for name in PROJECT_FIELDS if name in expected)
+                self.assertEqual(_pick(catalogue, shown), _pick(expected, PROJECT_FIELDS))
                 styles = _style_fields_of_example(expected)
                 self.assertEqual(_parsed_style_fields(project, styles), styles)
                 checked += 1
         self.assertGreater(checked, 0)
+
+    def test_an_example_shows_the_projects_author_and_abstract(self) -> None:
+        """An example shows both fields, with an abstract rather than the placeholder, so the Python writing either differently fails above."""
+        shown = [
+            json.loads((path.parent / 'expected.json').read_text(encoding='utf-8'))
+            for path in EXAMPLES.glob('*/example.json')
+            if json.loads(path.read_text(encoding='utf-8'))['source'] == 'qgis-project'
+        ]
+        self.assertTrue(any(
+            set(PROJECT_FIELDS) <= set(expected) and not expected['description'].startswith('STAC catalogue generated from')
+            for expected in shown
+        ))
 
     def test_the_comparisons_cover_every_field(self) -> None:
         """Each field compared is written somewhere among the fixtures and examples, so one the Python stopped writing fails above."""

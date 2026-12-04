@@ -344,9 +344,9 @@ export interface NormalizedProject {
   /** Links the top-level Catalog carries after its own, such as its logo's `icon` links. */
   links?: StacLink[]
   /**
-   * Project-wide providers — the project's own author, say — merged onto
-   * every Collection the tree produces, alongside whatever that layer
-   * declares of its own.
+   * Project-wide providers — the project's own author, say — written on the
+   * top-level Catalog as the project's own, and merged onto every Collection
+   * the tree produces, alongside whatever that layer declares of its own.
    */
   providers?: StacProvider[]
   /** Ordered top-level tree (the source root group's children, flattened one level). */
@@ -383,6 +383,7 @@ export function generateStacFromNormalized(project: NormalizedProject): StacCata
     id: project.id,
     title: project.title || undefined,
     description: project.description,
+    providers: project.providers && project.providers.length > 0 ? project.providers.map((provider) => ({ ...provider })) : undefined,
     links: [
       { rel: 'self', href: './catalog.json', type: 'application/json' },
       { rel: 'root', href: './catalog.json', type: 'application/json' },
@@ -676,6 +677,22 @@ export function readCatalogueVariables(catalog: StacCatalog): Record<string, str
   const value: unknown = catalog[QUAC_VARIABLES_FIELD]
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
+}
+
+/**
+ * The top-level Catalog's own author: the name of the first of its `providers`
+ * with the `producer` role, which a QGIS project writes from its author. Null
+ * where the Catalog lists none.
+ */
+export function readCatalogueAuthor(catalog: StacCatalog): string | null {
+  const providers: unknown = catalog.providers
+  if (!Array.isArray(providers)) return null
+  for (const provider of providers as unknown[]) {
+    if (!provider || typeof provider !== 'object') continue
+    const { name, roles } = provider as Record<string, unknown>
+    if (typeof name === 'string' && name.trim() !== '' && Array.isArray(roles) && roles.includes('producer')) return name
+  }
+  return null
 }
 
 /** A logo a top-level Catalog links: its address and, where the link gives it, its media type. */

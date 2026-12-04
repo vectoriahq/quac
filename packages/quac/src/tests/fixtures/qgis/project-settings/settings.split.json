@@ -10,6 +10,14 @@
           "id": "project-settings",
           "title": "Project settings",
           "description": "STAC catalogue generated from QGIS project \"Project settings\".",
+          "providers": [
+            {
+              "name": "Example Council",
+              "roles": [
+                "producer"
+              ]
+            }
+          ],
           "links": [
             {
               "rel": "self",
@@ -627,6 +635,14 @@
           "id": "project-settings",
           "title": "Project settings",
           "description": "STAC catalogue generated from QGIS project \"Project settings\".",
+          "providers": [
+            {
+              "name": "Example Council",
+              "roles": [
+                "producer"
+              ]
+            }
+          ],
           "links": [
             {
               "rel": "self",
