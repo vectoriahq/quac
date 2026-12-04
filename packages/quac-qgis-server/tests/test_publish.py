@@ -1087,6 +1087,22 @@ class AnExport(unittest.TestCase):
         self.assertNotIn('quac:display_expression', collection(publication, 'owners_5')[1])
         self.assertEqual(collection(publication, 'sales_7')[1]['quac:display_expression'], '"id" || \' \' || "owner"')
 
+    def test_leaves_a_map_tip_that_uses_an_excluded_field_out_of_a_copy_and_says_so(self) -> None:
+        def with_map_tip(layer_xml: str, template: str) -> str:
+            return layer_xml.replace('</previewExpression>', f'</previewExpression><mapTip enabled="1">{escape(template)}</mapTip>')
+
+        owners = with_map_tip(database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'HideFromWfs'}), 'Owned by [% "owner" %]')
+        sales = with_map_tip(database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'}), 'Sold to [% "owner" %]')
+        parcels = with_map_tip(database_layer('parcels_9', 'Parcels', {'id': 'NoFlag', 'owner': 'HideFromWms'}), 'owner withheld, parcel [% "id" %]')
+        project = project_xml({}, [owners, sales, parcels], top=(('owners_5', 'Owners'), ('sales_7', 'Sales'), ('parcels_9', 'Parcels')))
+        publication = copy_plan(project, copies=every_copy('owners_5', 'sales_7', 'parcels_9'))
+        self.assertNotIn('quac:map_tip', collection(publication, 'owners_5')[1])
+        self.assertEqual(collection(publication, 'sales_7')[1]['quac:map_tip'], 'Sold to [% "owner" %]')
+        self.assertEqual(collection(publication, 'parcels_9')[1]['quac:map_tip'], 'owner withheld, parcel [% "id" %]')
+        self.assertEqual(publication.dropped_for_hidden_fields, [publish.DroppedForHiddenField('Owners', 'the map tip')])
+        self.assertIn('The map tip of Owners was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
+        self.assertIn('Relations, choices and map tips that use a field QGIS Server excludes, which a copy leaves out, were left out too: Owners (the map tip).', publish.message(publication)[1])
+
     def test_records_how_each_copy_was_made(self) -> None:
         made = {'processing:software': {'QUAC plugin for QGIS': '0.6.0', 'QGIS': '3.44.3', 'GDAL': '3.13.3'}, 'processing:version': '1', 'processing:lineage': 'Copied.'}
         copies = {layer_id: [copied_as(layer_id, 'parquet', 4096, '1220' + 'ab' * 32, '2026-11-20T01:02:03Z', made)] for layer_id in PARKS_LAYERS}

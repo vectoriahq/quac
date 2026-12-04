@@ -9,8 +9,8 @@ the project keeps off the web:
 - a layer the project leaves out of WMS, or a group it leaves out, by id or name;
 - a WFS address for a layer the project does not publish for WFS;
 - a field the project hides from WMS or WFS, as a column, the display field,
-  in a lock's expression, or in a Value Relation, whose lookup must also be a
-  served layer;
+  in the display expression, a map tip's expression or a lock's expression,
+  or in a Value Relation, whose lookup must also be a served layer;
 - a connection detail or password from a layer's data source;
 - a file-system path, or the name of a layer's data file.
 
@@ -31,6 +31,8 @@ _INTERNAL_LINKS = {'self', 'root', 'parent', 'child'}
 _CONNECTION_DETAIL = re.compile(r'\b(password|passwd|pwd|dbname|host|user|authcfg)\s*=|postgres(ql)?://|\boracle:|\bmssql:', re.IGNORECASE)
 _PASSWORD_IN_SOURCE = re.compile(r'''password\s*=\s*(?:'([^']*)'|"([^"]*)"|(\S+))''', re.IGNORECASE)
 _PATH = re.compile(r'^(/|\./|\.\./|~/|[A-Za-z]:[\\/])|file:|\\\\')
+# An expression in a map tip, between `[%` and `%]`.
+_TEMPLATE_EXPRESSION = re.compile(r'\[%(.*?)%\]', re.DOTALL)
 _DATA_FILE = re.compile(r'[^|/\\?]+\.(geojson|json|gpkg|shp|csv|sqlite|tif|tiff|kml|gml|qgs|qgz)\b', re.IGNORECASE)
 
 
@@ -110,6 +112,8 @@ def leak_failures(catalogue: dict[str, Any], project_text: str, server_address: 
         if collection.get('quac:display_field') in hidden:
             failures.append(f'the hidden field {collection["quac:display_field"]!r} is the display field of {name!r}')
         failures += [f'the display expression of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(collection.get('quac:display_expression') or '', field)]
+        tip_expressions = _TEMPLATE_EXPRESSION.findall(collection.get('quac:map_tip') or '')
+        failures += [f'the map tip of {name!r} names the hidden field {field!r}' for field in hidden if any(_mentions(expression, field) for expression in tip_expressions)]
         failures += [f'the hidden field {field!r} is in the primary key of {name!r}' for field in collection.get('quac:primary_key') or [] if field in hidden]
         for text in _strings(collection.get('quac:locks', {})):
             failures += [f'a lock of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(text, field)]

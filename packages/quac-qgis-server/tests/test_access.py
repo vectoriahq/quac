@@ -82,6 +82,17 @@ class APersonsCatalogue(unittest.TestCase):
         self.assertNotIn('quac:display_field', parcels)
         self.assertEqual(parcels['quac:locks']['delete'], True)
 
+    def test_drops_a_map_tip_whose_expressions_name_a_hidden_field(self) -> None:
+        catalogue = by_id(self.catalogue)
+        fields = frozenset({column['name'] for column in catalogue['Parcels']['table:columns']} - {'zone_code'})
+        for template, kept in (('Zone [% "zone_code" %]', False), ('<b>[%\n coalesce(zone_code, \'none\')\n%]</b>', False), ('zone_code: withheld', True)):
+            with self.subTest(template=template):
+                catalogue['Parcels']['quac:map_tip'] = template
+                parcels = by_id(apply_access(self.catalogue, allow_all(self.catalogue, Parcels=LayerAnswer(fields=fields))))['Parcels']
+                self.assertEqual(parcels.get('quac:map_tip'), template if kept else None)
+                everyone = by_id(apply_access(self.catalogue, allow_all(self.catalogue)))['Parcels']
+                self.assertEqual(everyone['quac:map_tip'], template)
+
     def test_drops_the_primary_key_where_a_field_of_it_is_hidden(self) -> None:
         catalogue = by_id(self.catalogue)
         catalogue['Parcels']['quac:primary_key'] = [column['name'] for column in catalogue['Parcels']['table:columns']][:1] + ['zone_code']

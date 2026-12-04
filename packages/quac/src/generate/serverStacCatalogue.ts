@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -222,6 +222,21 @@ function mentionsAny(expression: unknown, fields: ReadonlySet<string>): boolean 
   return false
 }
 
+/**
+ * Whether a template, such as a map tip, names one of the fields in an
+ * expression between `[%` and `%]`, which QGIS finds as
+ * `QgsExpression::replaceExpressionText` does (`src/core/expression/qgsexpression.cpp`).
+ * A name in the text around the expressions, such as a label beside one, does
+ * not count.
+ */
+function templateMentionsAny(template: unknown, fields: ReadonlySet<string>): boolean {
+  if (typeof template !== 'string') return false
+  for (const match of template.matchAll(/\[%([\s\S]*?)%\]/g)) {
+    if (mentionsAny(match[1], fields)) return true
+  }
+  return false
+}
+
 /** Fields that name where a layer's own data comes from, which a server's catalogue never carries. */
 const SOURCE_FIELDS = ['quac:wfs_endpoint', 'quac:wfs_type_name', 'quac:wfs_srs_name', 'quac:arcgis_layer_url', 'quac:arcgis_where', 'quac:max_zoom']
 
@@ -280,7 +295,7 @@ export interface HiddenFieldContext {
  * A layer's Collection with every mention of the fields it hides from WMS or
  * WFS dropped, as QGIS Server leaves them out of what it serves: its columns,
  * its form order, its preset filters, its display field and display
- * expression, a style's categorised
+ * expression, a map tip whose expressions use one, a style's categorised
  * field, a relation joined on a hidden field, and any expression that uses one.
  * A lock whose expression uses one becomes `true`, and a field editable only
  * while such an expression holds becomes read-only, so that hiding a field
@@ -303,6 +318,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   const hidden = new Set(context.hiddenOf(layerId))
   if (hidden.has(String(collection['quac:display_field']))) delete collection['quac:display_field']
   if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
+  if (templateMentionsAny(collection[QUAC_MAP_TIP_FIELD], hidden)) delete collection[QUAC_MAP_TIP_FIELD]
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
   serveActions(collection, hidden)

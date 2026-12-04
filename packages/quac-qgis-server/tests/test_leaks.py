@@ -56,6 +56,8 @@ class TheChecksBite(unittest.TestCase):
         self.assertTrue(self.fails(lambda cat, parcels, notes: parcels['table:columns'].append({'name': 'owner_phone'})))
         self.assertTrue(self.fails(lambda cat, parcels, notes: parcels.update({'quac:display_field': 'valuation'})))
         self.assertTrue(self.fails(lambda cat, parcels, notes: parcels.update({'quac:locks': {'delete': {'expression': '"valuation" > 0'}}})))
+        self.assertTrue(self.fails(lambda cat, parcels, notes: parcels.update({'quac:map_tip': 'Valued at [% "valuation" %]'})))
+        self.assertFalse(self.fails(lambda cat, parcels, notes: parcels.update({'quac:map_tip': 'valuation withheld'})))
 
     def test_a_connection_detail_or_password(self) -> None:
         self.assertTrue(self.fails(lambda cat, parcels, notes: parcels.update({'description': 'Pa55-in-the-project'})))

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
 from quac_server import generate_server_stac_catalogue, parse_qgs_xml
-from quac_server.generate.server_stac_catalogue import server_wms_endpoint
+from quac_server.generate.server_stac_catalogue import DECLARED_FIELDS, server_wms_endpoint
 from quac_server.generate.stac_catalogue import generate_stac_catalogue, wms_excluded_layer_ids
 from quac_server.parse.parse_data_source import parse_data_source
 
@@ -49,6 +50,30 @@ def _collections(catalog: dict) -> dict:
     for child in catalog.get('catalogs', []):
         found.update(_collections(child))
     return found
+
+
+class MapTip(unittest.TestCase):
+    """A map tip, which the plugin's first release does not serve, is dropped where one of its expressions uses a hidden field, as the JavaScript drops it."""
+
+    def setUp(self) -> None:
+        self.xml = (FIXTURES / 'related-datasets' / 'street-trees.qgs').read_text(encoding='utf-8')
+
+    def _trees(self, template: str, hidden: str = '') -> dict:
+        xml = _published(self.xml).replace('<previewExpression>"species"</previewExpression>', f'<previewExpression>"species"</previewExpression><mapTip enabled="1">{template}</mapTip>')
+        if hidden:
+            xml = xml.replace(f'<field configurationFlags="NoFlag" name="{hidden}"/>', f'<field configurationFlags="HideFromWfs" name="{hidden}"/>')
+        return _collections(generate_server_stac_catalogue(parse_qgs_xml(xml), SERVER))['Street trees']
+
+    def test_serves_no_map_tip(self) -> None:
+        self.assertNotIn('quac:map_tip', self._trees('Tree [% &quot;species&quot; %]'))
+
+    def test_drops_a_map_tip_whose_expressions_use_a_hidden_field(self) -> None:
+        with mock.patch.dict(DECLARED_FIELDS, {'collection': [*DECLARED_FIELDS['collection'], 'quac:map_tip']}):
+            self.assertEqual(self._trees('Tree [% &quot;species&quot; %]')['quac:map_tip'], 'Tree [% "species" %]')
+            hidden = self._trees('Tree [% &quot;species&quot; %]', hidden='species')
+            self.assertNotIn('species', [column['name'] for column in hidden['table:columns']])
+            self.assertNotIn('quac:map_tip', hidden)
+            self.assertEqual(self._trees('species: unknown, planted [% &quot;planted&quot; %]', hidden='species')['quac:map_tip'], 'species: unknown, planted [% "planted" %]')
 
 
 class InputsFromQgisServer(unittest.TestCase):
