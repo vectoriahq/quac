@@ -13,7 +13,8 @@ applies them to a finished catalogue:
   layer they may read, where it held one, is left out too. The top-level extent
   is worked out again from the layers left.
 - A field they may not see is left out of the columns and is no longer the
-  display field, and a lock whose expression names it becomes `True`.
+  display field; a display expression or a map tip whose expressions name it
+  is left out, and a lock whose expression names it becomes `True`.
 - An edit they may not make is locked in `quac:locks`: adding, changing (both
   attributes and geometry, as QGIS answers one permission for both) and
   deleting. Where all three are refused, `quac:editable` is `false`.
@@ -147,6 +148,8 @@ def _apply_to_collection(collection: dict[str, Any], answer: LayerAnswer) -> dic
                 del collection['quac:display_field']
             if _mentions_any(collection.get('quac:display_expression'), hidden):
                 del collection['quac:display_expression']
+            if _template_mentions_any(collection.get('quac:map_tip'), hidden):
+                del collection['quac:map_tip']
             # Part of a key identifies nothing, so a key with a field they may not see is left out whole.
             if any(name in hidden for name in collection.get('quac:primary_key') or []):
                 del collection['quac:primary_key']
@@ -171,6 +174,27 @@ def _mentions_any(expression: Any, fields: set[str]) -> bool:
     if not isinstance(expression, str):
         return False
     return any(re.search(rf'(^|[^A-Za-z0-9_]){re.escape(field)}(\Z|[^A-Za-z0-9_])', expression) for field in fields)
+
+
+# The expressions in a template, found as the server route's `_template_expressions` finds them.
+def _template_expressions(template: str) -> list[str]:
+    """The expressions between `[%` and `%]` in a template: from each `[%` to the first `%]` after it, then on from there, so the scan reads the template once."""
+    expressions = []
+    start = template.find('[%')
+    while start != -1:
+        end = template.find('%]', start + 2)
+        if end == -1:
+            break
+        expressions.append(template[start + 2:end])
+        start = template.find('[%', end + 2)
+    return expressions
+
+
+def _template_mentions_any(template: Any, fields: set[str]) -> bool:
+    """Whether one of a template's expressions between `[%` and `%]` names one of the fields, as the server route's own check reads a map tip."""
+    if not isinstance(template, str):
+        return False
+    return any(_mentions_any(expression, fields) for expression in _template_expressions(template))
 
 
 def _collections(catalog: dict[str, Any]):

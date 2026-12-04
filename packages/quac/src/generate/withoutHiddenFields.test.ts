@@ -49,6 +49,24 @@ describe('withoutHiddenFields', () => {
     expect(parentHides['quac:related_to']).toBeUndefined()
   })
 
+  it('drops a map tip whose expressions use a hidden field, and keeps one that only labels it', () => {
+    const context = { hiddenOf: (id: string) => new Set(id === 'submissions' ? ['email'] : []), servedId: (id: string) => id }
+    const tipped = (template: string) => ({ ...collection, 'quac:map_tip': template }) as unknown as StacCollection
+    expect(withoutHiddenFields(tipped('<b>[% "comment" %]</b><br>[%\n  coalesce("email", \'none\')\n%]'), 'submissions', context)['quac:map_tip']).toBeUndefined()
+    expect(withoutHiddenFields(tipped('email: on file. [% "comment" %]'), 'submissions', context)['quac:map_tip']).toBe('email: on file. [% "comment" %]')
+    expect(withoutHiddenFields(tipped('email [% "comment" %] [% email'), 'submissions', context)['quac:map_tip']).toBe('email [% "comment" %] [% email')
+  })
+
+  // Read in one pass: a lazy pattern tried from every `[%` takes time that grows with the square of an unclosed tip's length.
+  it('reads a long map tip whose last [% is never closed in one pass', () => {
+    const context = { hiddenOf: (id: string) => new Set(id === 'submissions' ? ['email'] : []), servedId: (id: string) => id }
+    const template = `[% "email" %]${'[%a'.repeat(200_000)}`
+    const started = performance.now()
+    const kept = withoutHiddenFields({ ...collection, 'quac:map_tip': template } as unknown as StacCollection, 'submissions', context)
+    expect(kept['quac:map_tip']).toBeUndefined()
+    expect(performance.now() - started).toBeLessThan(1000)
+  })
+
   it('does not change the Collection it was given', () => {
     const copy = structuredClone(collection)
     withoutHiddenFields(collection, 'submissions', { hiddenOf: () => new Set(['email']), servedId: (id) => id })

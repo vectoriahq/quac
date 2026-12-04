@@ -118,7 +118,7 @@ from .file_fields import FILE_CHECKSUM_FIELD, declare_file_extension, file_field
 from .portolan import PORTOLAN_SCHEMA_URL, declares_portolan, is_mirror, source_page, source_page_link, with_one_host_last
 from .quac_server.generate.normalized_project import TABLE_EXTENSION, _geojson_geometry_types, build_stac_extent
 from .quac_server.js_compat import url_search_params
-from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, primary_key_of, server_wms_endpoint, with_field_type
+from .quac_server.generate.server_stac_catalogue import _SOURCE_FIELDS, _hidden_fields_of, _mentions_any, _template_mentions_any, primary_key_of, server_wms_endpoint, with_field_type
 from .quac_server.generate.split_catalogue import PORTOLAN, PORTOLAN_ASSETS_FOLDER, FolderNames, _is_path_href, _resolve_path, _safe_name, split_catalogue
 from .quac_server.generate.stac_catalogue import _layer_crs_field, LOGO_DARK_VARIABLE, LOGO_VARIABLE, QUAC_CATEGORISED_FIELD, QUAC_GEOMETRY_FILTER, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_THEME_FIELD, generate_stac_catalogue, is_project_relative_folder, wms_excluded_layer_ids
 from .quac_server.model.qgs_project import BoundingBox, LayerEntry, MapExtent
@@ -257,7 +257,7 @@ class DroppedSetting:
 
 @dataclass(frozen=True)
 class DroppedForHiddenField:
-    """A relation or a field's choices not written because it uses a field QGIS Server excludes, which a copy leaves out: the layer holding it and what it is, such as `the relation Inspections`."""
+    """A relation, a field's choices or a map tip not written because it uses a field QGIS Server excludes, which a copy leaves out: the layer holding it and what it is, such as `the relation Inspections`."""
 
     layer: str
     what: str
@@ -631,6 +631,9 @@ def plan_publication(
                 collection.pop('quac:display_field', None)
             if _mentions_any(collection.get('quac:display_expression'), hidden):
                 collection.pop('quac:display_expression', None)
+            if _template_mentions_any(collection.get('quac:map_tip'), hidden):
+                del collection['quac:map_tip']
+                publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, 'the map tip'))
             primary_key = primary_key_of(kept, types)
             if primary_key:
                 collection['quac:primary_key'] = primary_key
@@ -785,7 +788,7 @@ def message(publication: Publication) -> tuple[str, str]:
         )
     if publication.dropped_for_hidden_fields:
         listed = ', '.join(f'{dropped.layer} ({dropped.what})' for dropped in publication.dropped_for_hidden_fields)
-        sentences.append(f'Relations and choices that use a field QGIS Server excludes, which a copy leaves out, were left out too: {listed}.')
+        sentences.append(f'Relations, choices and map tips that use a field QGIS Server excludes, which a copy leaves out, were left out too: {listed}.')
     if publication.skipped_styles:
         sentences.append(f"The style of {', '.join(publication.skipped_styles)} was not written, because it names a folder on this computer.")
     sentences += [_NEXT_STEPS[reason] for reason in (NOT_OPENED, COPY_FAILED, OUTSIDE_FOLDER, NOT_A_FILE, HOLDS_CREDENTIALS) if any(layer.reason == reason for layer in publication.left_out)]

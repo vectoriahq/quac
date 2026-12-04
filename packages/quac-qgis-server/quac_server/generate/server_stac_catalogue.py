@@ -19,7 +19,8 @@ QGIS Server settings, as GetProjectSettings does:
   GetCapabilities describes them, not from the Metadata tabs
   (`_described_as_served`).
 - A field the project hides from WMS or from WFS is left out of
-  `table:columns`, and dropped as the display field; a lock whose expression
+  `table:columns`, and dropped as the display field, with a display
+  expression or a map tip whose expressions use one; a lock whose expression
   uses one becomes `True`, so that hiding a field never unlocks an edit.
 - A Value Relation names its lookup by the lookup's WMS name, and is dropped
   where the lookup is not served or the relation uses a hidden field.
@@ -242,6 +243,31 @@ def _mentions_any(expression: Any, fields: set[str]) -> bool:
     return any(re.search(rf'(^|[^A-Za-z0-9_]){re.escape(field)}(\Z|[^A-Za-z0-9_])', expression) for field in fields)
 
 
+# An expression in a template, as `QgsExpression::replaceExpressionText` finds one (`src/core/expression/qgsexpression.cpp`).
+def _template_expressions(template: str) -> list[str]:
+    """The expressions between `[%` and `%]` in a template: from each `[%` to the first `%]` after it, then on from there, so the scan reads the template once."""
+    expressions = []
+    start = template.find('[%')
+    while start != -1:
+        end = template.find('%]', start + 2)
+        if end == -1:
+            break
+        expressions.append(template[start + 2:end])
+        start = template.find('[%', end + 2)
+    return expressions
+
+
+def _template_mentions_any(template: Any, fields: set[str]) -> bool:
+    """
+    Whether a template, such as a map tip, names one of the fields in an
+    expression between `[%` and `%]`. A name in the text around the
+    expressions, such as a label beside one, does not count.
+    """
+    if not isinstance(template, str):
+        return False
+    return any(_mentions_any(expression, fields) for expression in _template_expressions(template))
+
+
 # Fields that name where a layer's own data comes from, which a server's catalogue never carries.
 _SOURCE_FIELDS = ('quac:wfs_endpoint', 'quac:wfs_type_name', 'quac:wfs_srs_name', 'quac:arcgis_layer_url', 'quac:arcgis_where', 'quac:max_zoom')
 
@@ -282,6 +308,8 @@ def _serve_collection(source: dict[str, Any], context: _ServeContext) -> dict[st
         collection.pop('quac:display_field', None)
     if _mentions_any(collection.get('quac:display_expression'), hidden):
         collection.pop('quac:display_expression', None)
+    if _template_mentions_any(collection.get('quac:map_tip'), hidden):
+        collection.pop('quac:map_tip', None)
     _serve_locks(collection, hidden)
     _serve_columns(collection, hidden, context, layer_id)
     return collection
