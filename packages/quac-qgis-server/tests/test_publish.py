@@ -1120,8 +1120,8 @@ def utc(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=timezone.utc)
 
 
-class TableTimeSpans(unittest.TestCase):
-    """A copied table's `extent.temporal`, the time span of its data, which Portolan asks of a table with a time dimension (PORTO-FMT-037)."""
+class TimeSpans(unittest.TestCase):
+    """A copied vector layer's `extent.temporal`, the time span of its data, which Portolan asks of a table with a time dimension (PORTO-FMT-037)."""
 
     def plan(self, inspections: str = INSPECTIONS, **options: Any):
         project = project_xml({}, [PARKS, inspections], top=(('parks_1', 'Parks'), ('inspections_8', 'Inspections')))
@@ -1134,7 +1134,7 @@ class TableTimeSpans(unittest.TestCase):
         self.assertEqual(publish.time_span_columns(['visited'], ['visited', 'booked'], frozenset()), ['visited'])
         self.assertEqual(publish.time_span_columns(['opened', 'closed'], ['opened', 'closed', 'booked'], frozenset()), ['opened', 'closed'])
 
-    def test_otherwise_reads_the_tables_one_date_column(self) -> None:
+    def test_otherwise_reads_the_layers_one_date_column(self) -> None:
         self.assertEqual(publish.time_span_columns(None, ['visited'], frozenset()), ['visited'])
         self.assertEqual(publish.time_span_columns(None, ['visited', 'booked'], frozenset({'booked'})), ['visited'])
 
@@ -1156,6 +1156,10 @@ class TableTimeSpans(unittest.TestCase):
         publication = self.plan(time_spans={'inspections_8': ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']})
         self.assertEqual(self.interval(publication, 'inspections_8'), [['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']])
         self.assertEqual(self.interval(publication, 'parks_1'), [[None, None]])
+
+    def test_gives_a_copied_layer_with_geometry_its_time_span(self) -> None:
+        publication = self.plan(time_spans={'parks_1': ['2019-08-14T00:00:00Z', '2021-05-03T00:00:00Z']})
+        self.assertEqual(self.interval(publication, 'parks_1'), [['2019-08-14T00:00:00Z', '2021-05-03T00:00:00Z']])
 
     def test_keeps_the_temporal_extent_the_layers_metadata_gives(self) -> None:
         period = '<resourceMetadata><extent><temporal><period><start>2020-01-01T00:00:00Z</start><end>2020-12-31T00:00:00Z</end></period></temporal></extent></resourceMetadata>'

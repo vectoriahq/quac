@@ -100,10 +100,10 @@ The folder rules:
   relation written (`_place_table_areas`), following a parent that is a table
   in turn, or the catalogue's area where none has one, in place of the whole
   world: the bounds of the area a table is about, as Portolan asks of a table.
-- In an export, a copied table with no geometry whose layer metadata gives
-  no temporal extent takes the time span of its data as `extent.temporal`
-  (`time_span_columns`, `_place_time_span`), as Portolan asks of a table
-  with a time dimension (PORTO-FMT-037).
+- In an export, a copied vector layer, with or without geometry, whose
+  layer metadata gives no temporal extent takes the time span of its data as
+  `extent.temporal` (`time_span_columns`, `_place_time_span`), as Portolan
+  asks of a table with a time dimension (PORTO-FMT-037).
 """
 
 from __future__ import annotations
@@ -1140,11 +1140,11 @@ def _place_time_span(collection: dict[str, Any], span: list[str]) -> None:
 
 def time_span_columns(settings_columns: Optional[list[str]], date_columns: list[str], excluded: frozenset[str]) -> list[str]:
     """
-    The columns a copied table's time span is read from: where the layer has
+    The columns a copied vector layer's time span is read from: where it has
     QGIS temporal settings that read fields (`settings_columns`, None where
     it has none), the fields they name, each of them a date or date-time
-    column; otherwise the table's one date or date-time column, where it has
-    exactly one. A column the copy leaves out (`excluded`) does not count.
+    column; otherwise its one date or date-time column, where it has exactly
+    one. A column the copy leaves out (`excluded`) does not count.
     Empty where the span stays open.
     """
     columns = [name for name in date_columns if name not in excluded]

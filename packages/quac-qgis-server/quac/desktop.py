@@ -96,7 +96,7 @@ from .publish import (
     unchanged_copies,
 )
 from .portolan import LayerMetadata, declares_portolan, portolan_gaps
-from .qgis_inputs import field_types, layer_extents, stored_project, table_time_span, wgs84_box
+from .qgis_inputs import field_types, layer_extents, stored_project, layer_time_span, wgs84_box
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
 from .thumbnails import render_thumbnail
@@ -207,7 +207,7 @@ def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional
     and makes this an export; None links each layer's data where it is.
     `unchanged` holds the layers whose earlier copies the export kept,
     `row_counts` each copied vector layer's feature count, and `time_spans`
-    each copied table's time span (`qgis_inputs.table_time_span`).
+    each copied vector layer's time span (`qgis_inputs.layer_time_span`).
     """
     folder, publication = plan_catalogue(project, folder, copies, copy_failures, unchanged, row_counts, time_spans)
     if publication.refusal is None:
@@ -264,8 +264,8 @@ class ExportJob:
     project's datum transformations, the earlier copies kept, by layer id,
     of each layer whose data has not changed (`unchanged_copies`), the
     raster layers among them all, each vector layer's feature count, its
-    filter applied, where QGIS gives one, and each table's time span, where
-    it has one (`qgis_inputs.table_time_span`).
+    filter applied, where QGIS gives one, and its time span, where it has
+    one (`qgis_inputs.layer_time_span`).
     """
 
     folder: str
@@ -305,7 +305,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             count = layer.featureCount()
             if count >= 0:
                 job.row_counts[request.layer_id] = count
-            span = table_time_span(layer, request.hidden_fields) if not layer.isSpatial() else None
+            span = layer_time_span(layer, request.hidden_fields)
             if span is not None:
                 job.time_spans[request.layer_id] = span
         last_edit = source_last_edit(layer)

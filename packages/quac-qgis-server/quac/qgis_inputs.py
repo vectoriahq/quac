@@ -1,4 +1,4 @@
-"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, the map canvas extent in WGS84, and a table's time span."""
+"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, the map canvas extent in WGS84, and a vector layer's time span."""
 
 from __future__ import annotations
 
@@ -114,13 +114,14 @@ _DATE_TYPES = {_type_number(QMetaType.Type.QDate), _type_number(QMetaType.Type.Q
 NO_GEOMETRY = (getattr(Qgis, 'FeatureRequestFlag', None) or QgsFeatureRequest.Flag).NoGeometry
 
 
-def table_time_span(layer: QgsVectorLayer, excluded: frozenset[str]) -> Optional[list[str]]:
+def layer_time_span(layer: QgsVectorLayer, excluded: frozenset[str]) -> Optional[list[str]]:
     """
-    The time span of a table's data, as its copy holds it, the layer's filter
-    applied and the fields in `excluded` left out: the earliest and latest
-    values of the columns `publish.time_span_columns` names, as RFC 3339 in
-    UTC. A date is read as midnight UTC, and a date-time with no time zone as
-    UTC. None where no column is named or none holds a value.
+    The time span of a vector layer's data, with or without geometry, as its
+    copy holds it, the layer's filter applied and the fields in `excluded`
+    left out: the earliest and latest values of the columns
+    `publish.time_span_columns` names, as RFC 3339 in UTC. A date is read as
+    midnight UTC, and a date-time with no time zone as UTC. None where no
+    column is named or none holds a value.
     """
     fields = layer.fields()
     dates = [field.name() for field in fields if _type_number(field.type()) in _DATE_TYPES]

@@ -27,9 +27,10 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    checking the project on screen is untouched;
 7. a project of its own holding a GeoPackage layer, and checks its primary
    key, its feature id filled by the data, and a text field's length; and
-   the time span QGIS gives a made-up table's export
-   (`qgis_inputs.table_time_span`), by its temporal settings, its one date
-   column, its filter and the fields its copy leaves out, in UTC;
+   the time span QGIS gives a made-up layer's export
+   (`qgis_inputs.layer_time_span`), by its temporal settings, its one date
+   column, its filter and the fields its copy leaves out, in UTC, with or
+   without geometry;
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
    through Project ▸ Write STAC, in QGIS's task manager, and
@@ -433,17 +434,18 @@ def check_field_facts(home: Path) -> None:
 
 def check_time_spans(home: Path) -> None:
     """
-    Checks the time span QGIS gives a made-up table's export
-    (`qgis_inputs.table_time_span`): Bookings, a GeoJSON table of three
+    Checks the time span QGIS gives a made-up layer's export
+    (`qgis_inputs.layer_time_span`): Bookings, a GeoJSON table of three
     records with two date columns and a date-time column whose values carry
-    a time zone, and Visits, one with a single date column. Visits gives its
-    date column's span, its filter applied, and none where its copy leaves
-    that column out; Bookings gives none, until its temporal settings are on
-    and name its fields: an instant, its start and end fields, and its
-    date-time field, in UTC. Settings that are off, or a fixed range, count
-    as none.
+    a time zone, Visits, one with a single date column, and Trees, points
+    with a single date column. Visits gives its date column's span, its
+    filter applied, and none where its copy leaves that column out; Trees,
+    with geometry, gives its date column's span as a table does; Bookings
+    gives none, until its temporal settings are on and name its fields: an
+    instant, its start and end fields, and its date-time field, in UTC.
+    Settings that are off, or a fixed range, count as none.
     """
-    from quac.qgis_inputs import table_time_span
+    from quac.qgis_inputs import layer_time_span
 
     home.mkdir(parents=True)
     bookings_file = write(home / 'bookings.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
@@ -456,43 +458,51 @@ def check_time_spans(home: Path) -> None:
         {'type': 'Feature', 'geometry': None, 'properties': {'site': 'B', 'visited': '2025-07-19'}},
         {'type': 'Feature', 'geometry': None, 'properties': {'site': 'A', 'visited': '2024-05-23'}},
     ]}))
+    trees_file = write(home / 'trees.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [115.86, -31.95]}, 'properties': {'species': 'Jarrah', 'planted': '2019-08-14'}},
+        {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [115.87, -31.96]}, 'properties': {'species': 'Marri', 'planted': '2021-05-03'}},
+    ]}))
     bookings = QgsVectorLayer(str(bookings_file), 'Bookings', 'ogr')
     visits = QgsVectorLayer(str(visits_file), 'Visits', 'ogr')
+    trees = QgsVectorLayer(str(trees_file), 'Trees', 'ogr')
     kinds = {field_.name(): field_.typeName() for field_ in bookings.fields()}
     check(bookings.isValid() and visits.isValid() and not bookings.isSpatial() and kinds.get('booked') == 'Date' and kinds.get('paid') == 'DateTime', f'QGIS opens the made-up tables, reading their dates as dates: {kinds}')
 
-    span = table_time_span(visits, frozenset())
+    span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2025-07-19T00:00:00Z'], f'Visits gives the span of its one date column: {span}')
-    span = table_time_span(visits, frozenset({'visited'}))
+    span = layer_time_span(visits, frozenset({'visited'}))
     check(span is None, f'and none where its copy leaves that column out: {span}')
     visits.setSubsetString('"site" = \'A\'')
-    span = table_time_span(visits, frozenset())
+    span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2024-11-02T00:00:00Z'], f'and the span of the records its filter keeps: {span}')
 
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(trees, frozenset())
+    check(trees.isValid() and trees.isSpatial() and span == ['2019-08-14T00:00:00Z', '2021-05-03T00:00:00Z'], f'Trees, points with one date column, gives the span of that column: {span}')
+
+    span = layer_time_span(bookings, frozenset())
     check(span is None, f'Bookings, with several date columns and no temporal settings, gives none: {span}')
     settings = bookings.temporalProperties()
     modes = Qgis.VectorTemporalMode
     settings.setMode(modes.FeatureDateTimeInstantFromField)
     settings.setStartField('arrived')
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(bookings, frozenset())
     check(span is None, f'nor with temporal settings that are off: {span}')
     settings.setIsActive(True)
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(bookings, frozenset())
     check(span == ['2025-03-10T00:00:00Z', '2025-06-30T00:00:00Z'], f'with its temporal settings on, an instant from arrived, it gives the span of arrived: {span}')
-    span = table_time_span(bookings, frozenset({'arrived'}))
+    span = layer_time_span(bookings, frozenset({'arrived'}))
     check(span is None, f'and none where its copy leaves arrived out: {span}')
     settings.setMode(modes.FeatureDateTimeStartAndEndFromFields)
     settings.setStartField('booked')
     settings.setEndField('arrived')
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(bookings, frozenset())
     check(span == ['2025-01-15T00:00:00Z', '2025-06-30T00:00:00Z'], f'from booked to arrived, the earliest and latest of both: {span}')
     settings.setMode(modes.FeatureDateTimeInstantFromField)
     settings.setStartField('paid')
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(bookings, frozenset())
     check(span == ['2025-01-15T23:30:00Z', '2025-03-01T01:00:00Z'], f'an instant from paid, a date-time, in UTC: {span}')
     settings.setMode(modes.FixedTemporalRange)
-    span = table_time_span(bookings, frozenset())
+    span = layer_time_span(bookings, frozenset())
     check(span is None, f'a fixed range counts as no settings, so with several date columns it gives none: {span}')
 
 
