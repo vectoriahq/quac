@@ -716,11 +716,12 @@ def _derive_table_columns(
     Attributes Form settings as `quac:editable`, `quac:default`,
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
-    `quac:range`, `quac:date_format`, `quac:color` and `quac:label_on_top`,
+    `quac:range`, `quac:date_format`, `quac:color`, `quac:label_on_top` and
+    `quac:multiline`,
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
-    `quac:in_form`, `quac:visible_when`, `quac:form_section` and
-    `quac:editable_when`, then the
+    `quac:in_form`, `quac:visible_when`, `quac:form_section`,
+    `quac:form_section_collapsed` and `quac:editable_when`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
     rules the Collection leaves out as `quac:rules_left_out`.
     """
@@ -761,6 +762,8 @@ def _derive_table_columns(
             column['quac:no_data'] = no_data
         if rule is not None and rule.label_on_top:
             column['quac:label_on_top'] = True
+        if rule is not None and rule.multiline:
+            column['quac:multiline'] = True
         if form_layout is not None:
             placed = placed_fields.get(name)
             if placed is None:
@@ -769,6 +772,8 @@ def _derive_table_columns(
                 column['quac:visible_when'] = list(placed.visible_when)
             if placed is not None and placed.section:
                 column['quac:form_section'] = list(placed.section)
+            if placed is not None and placed.section and True in placed.section_collapsed:
+                column['quac:form_section_collapsed'] = list(placed.section_collapsed)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
         hidden_from = [service for service, names in (('wms', server_hidden_fields.wms), ('wfs', server_hidden_fields.wfs)) if name in names] if server_hidden_fields is not None else []

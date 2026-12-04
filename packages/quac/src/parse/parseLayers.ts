@@ -198,8 +198,8 @@ type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string |
 
 /**
  * The edit widgets whose settings a Collection carries, by the type QGIS saves
- * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, which needs
- * nothing carried. An empty type is a field with no widget set.
+ * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, of which only
+ * Multiline is carried. An empty type is a field with no widget set.
  */
 const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
 
@@ -712,6 +712,10 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink): Record<string, 
     // `src/gui/editorwidgets/qgscolorwidgetfactory.cpp`, `qgis/QGIS@master`,
     // read 2026-10-25).
     if (widgetType === 'Color') ruleFor(name).colour = true
+    // A Text Edit widget is a box of several lines where `IsMultiline` is on
+    // (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`,
+    // `qgis/QGIS@master`, read 2026-12-04).
+    if (widgetType === 'TextEdit' && readFlag(readOptionMap(directChild(field, 'editWidget')), 'IsMultiline')) ruleFor(name).multiline = true
     if (widgetType === 'CheckBox' || widgetType === 'Range' || widgetType === 'DateTime') {
       readWidgetOptions(field, name, widgetType, ruleFor, allowNullOff)
     }

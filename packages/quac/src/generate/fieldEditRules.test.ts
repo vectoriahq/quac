@@ -717,6 +717,24 @@ describe('quac:map_tip', () => {
   })
 })
 
+describe('quac:multiline', () => {
+  it('writes true for a Text Edit widget with Multiline on, and nothing for one with it off', () => {
+    const textEdit = (name: string, multiline: string): string =>
+      `<field name="${name}"><editWidget type="TextEdit"><config><Option type="Map"><Option type="bool" value="${multiline}" name="IsMultiline"/><Option type="bool" value="false" name="UseHtml"/></Option></config></editWidget></field>`
+    const collection = collectionFor('', `<fieldConfiguration>${textEdit('notes', 'true')}${textEdit('last_edited', 'false')}</fieldConfiguration>`)
+
+    expect(column(collection, 'notes')?.['quac:multiline']).toBe(true)
+    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:multiline')
+    expect(readCollectionFieldEditRules(collection)).toEqual({ notes: { ...NO_RULE, multiline: true } })
+  })
+
+  it('reads only true from a catalogue', () => {
+    const collection = { ...collectionFor(''), 'table:columns': [{ name: 'notes', 'quac:multiline': 'true' }, { name: 'last_edited', 'quac:multiline': 1 }] } as unknown as StacCollection
+
+    expect(readCollectionFieldEditRules(collection)).toEqual({})
+  })
+})
+
 describe('quac:label_on_top', () => {
   it('writes Label on top for a non-zero flag and reads it back', () => {
     const collection = collectionFor('<labelOnTop>'

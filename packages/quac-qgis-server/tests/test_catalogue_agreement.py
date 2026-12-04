@@ -53,6 +53,7 @@ FORM_FIELDS = (
     'quac:icon',
     'quac:in_form',
     'quac:label_on_top',
+    'quac:multiline',
     'quac:no_data',
     'quac:range',
     'quac:reuse_last_value',

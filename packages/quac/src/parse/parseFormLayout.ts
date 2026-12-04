@@ -30,6 +30,13 @@ import type { LayerFormLayout } from '../model/QgsProject.ts'
  * either, a tab at the top level and a group box inside another container
  * (`QgsAttributeEditorContainer::loadConfiguration`). A blank name shows no title.
  *
+ * A field's `sectionCollapsed` says which of those containers start closed,
+ * one entry per title: a group box whose `collapsed` reads as a number other
+ * than zero (`QgsAttributeEditorContainer::loadConfiguration`). QGIS closes
+ * only a group box (`createWidgetFromDef`, read 2026-12-04), so a tab's entry
+ * is false. It is left out where no entry is true. A group box that shows no
+ * title has no entry, collapsed or not.
+ *
  * Relation, action, text, HTML, QML and spacer elements are skipped, as are
  * collapsed expressions, columns and label styles. A field placed twice keeps
  * its first place.
@@ -47,7 +54,7 @@ export function parseFormLayout(maplayer: Element): LayerFormLayout | null {
 
   const fields: LayerFormLayout['fields'] = []
   const placed = new Set<string>()
-  collectFields(form, [], [], fields, placed)
+  collectFields(form, [], [], [], fields, placed)
   const editable = parseDataDefinedEditable(maplayer)
   return {
     fields: fields.map((field) => {
@@ -57,19 +64,21 @@ export function parseFormLayout(maplayer: Element): LayerFormLayout | null {
   }
 }
 
-function collectFields(parent: Element, visibleWhen: string[], section: string[], fields: LayerFormLayout['fields'], placed: Set<string>): void {
+function collectFields(parent: Element, visibleWhen: string[], section: string[], sectionCollapsed: boolean[], fields: LayerFormLayout['fields'], placed: Set<string>): void {
   for (const child of Array.from(parent.children)) {
     if (child.tagName === 'attributeEditorField') {
       const name = child.getAttribute('name')?.trim()
       if (!name || placed.has(name)) continue
       placed.add(name)
-      fields.push(section.length > 0 ? { name, visibleWhen, section } : { name, visibleWhen })
+      fields.push({ name, visibleWhen, ...(section.length > 0 ? { section } : {}), ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}) })
     } else if (child.tagName === 'attributeEditorContainer') {
       const expression = child.getAttribute('visibilityExpression')?.trim()
       const enabled = Number.parseInt(child.getAttribute('visibilityExpressionEnabled') ?? '', 10)
       const inside = expression && Number.isFinite(enabled) && enabled !== 0 ? [...visibleWhen, expression] : visibleWhen
-      const title = shownTitle(child, parent.tagName === 'attributeEditorForm')
-      collectFields(child, inside, title ? [...section, title] : section, fields, placed)
+      const topLevel = parent.tagName === 'attributeEditorForm'
+      const title = shownTitle(child, topLevel)
+      if (title) collectFields(child, inside, [...section, title], [...sectionCollapsed, startsCollapsed(child, topLevel)], fields, placed)
+      else collectFields(child, inside, section, sectionCollapsed, fields, placed)
     }
   }
 }
@@ -85,6 +94,13 @@ function shownTitle(container: Element, topLevel: boolean): string | null {
   if (showLabel === null) return title
   const shown = Number.parseInt(showLabel, 10)
   return Number.isFinite(shown) && shown !== 0 ? title : null
+}
+
+/** Whether QGIS opens the form with the container closed: a group box whose `collapsed` is a number other than zero. */
+function startsCollapsed(container: Element, topLevel: boolean): boolean {
+  if (containerKind(container, topLevel) !== 'GroupBox') return false
+  const collapsed = Number.parseInt(container.getAttribute('collapsed') ?? '', 10)
+  return Number.isFinite(collapsed) && collapsed !== 0
 }
 
 function containerKind(container: Element, topLevel: boolean): 'Tab' | 'GroupBox' | 'Row' {

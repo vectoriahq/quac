@@ -136,6 +136,8 @@
           "name": "removal_reason",
           "quac:visible_when": ["\"status\" <> 'Healthy'", "\"heritage\" IS NULL"],
           "quac:form_section": ["Tree", "Removal"],
+          "quac:form_section_collapsed": [false, true],
+          "quac:multiline": true,
           "quac:editable_when": "\"last_inspected\" IS NULL"
         },
         {

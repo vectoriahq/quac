@@ -663,6 +663,14 @@ The titles the source's form shows for the tabs and group boxes around the field
 
 Written by: QGIS project. Stable. Example: `["Site", "Access"]`.
 
+### `quac:form_section_collapsed`
+
+Which of the group boxes in the field's `quac:form_section` start closed when the form opens: a list of `true` and `false`, one entry per title, in the titles' order. Written only where at least one entry is `true`, so a field without it has every container around it open. A reader that lets a person open and close a section starts each one as its entry says.
+
+From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read.
+
+Written by: QGIS project. Experimental. Example: `[false, true]`.
+
 ### `quac:in_form`
 
 Written only as `false`: the source's form layout does not place the field. Present on every column a Drag and Drop Designer layout leaves out, beside the Collection's `quac:form_order`.
@@ -714,6 +722,12 @@ Written by: the QUAC plugin for QGIS. Experimental. Example: `true`.
 Written only as `true`: the form puts the field's name above its value, so the value takes the form's whole width. From **Label on top** in the field's **General** group on the Attributes Form tab (`<labelOnTop><field name labelOnTop="1">`), any non-zero number setting it, as `QgsEditFormConfig::readXml` reads it (`src/core/editform/qgseditformconfig.cpp`, read 2026-11-19). QGIS saves an entry for every field, so `0` is the common case and writes nothing.
 
 Written by: QGIS project. Stable. Example: `true`.
+
+### `quac:multiline`
+
+Written only as `true`: the form gives the field a text box of several lines, so a reader shows it taller than one line even while it is empty. From **Multiline** on a **Text Edit** widget (`<editWidget type="TextEdit">` with `IsMultiline`), `true` or `1` setting it (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-04). The widget's **HTML** option (`UseHtml`) is not read.
+
+Written by: QGIS project. Experimental. Example: `true`.
 
 ### `quac:values`
 

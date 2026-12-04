@@ -265,6 +265,7 @@
           "name": "notes",
           "quac:searchable": false,
           "quac:label_on_top": true,
+          "quac:multiline": true,
           "quac:visible_when": [
             "\"visits\" > 0",
             "\"healthy\" = 'no'"
@@ -273,6 +274,11 @@
             "Health",
             "When unhealthy",
             "Notes"
+          ],
+          "quac:form_section_collapsed": [
+            false,
+            false,
+            true
           ]
         },
         {

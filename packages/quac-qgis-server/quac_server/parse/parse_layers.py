@@ -637,6 +637,9 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).not_searchable = True
         if widget_type == 'Color':
             rule_for(name).colour = True
+        # A Text Edit widget is a box of several lines where `IsMultiline` is on.
+        if widget_type == 'TextEdit' and edit_widget is not None and _read_flag(_read_option_map(edit_widget), 'IsMultiline'):
+            rule_for(name).multiline = True
         if widget_type in ('CheckBox', 'Range', 'DateTime'):
             _read_widget_options(edit_widget, name, widget_type, rule_for, allow_null_off)
         if widget_type == 'UuidGenerator':

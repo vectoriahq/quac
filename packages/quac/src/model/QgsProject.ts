@@ -593,6 +593,11 @@ export interface FormLayoutField {
    */
   section?: string[]
   /**
+   * Which of `section`'s containers start closed, one entry per title, in its
+   * order. Absent where none does.
+   */
+  sectionCollapsed?: boolean[]
+  /**
    * The QGIS expression behind the field's data-defined Editable property:
    * the field is locked while it comes out false. A field-type property is the
    * field in double quotes, a static one `true` or `false`. Absent where the
@@ -668,6 +673,8 @@ export interface FieldEditRule {
   noData?: string | null
   /** True where the source's form puts the field's name above its value: QGIS's Label on top. */
   labelOnTop?: boolean
+  /** True where the source's form gives the field a box of several lines: a QGIS Text Edit widget's Multiline. */
+  multiline?: boolean
 }
 
 /** How the edit form draws a field's list of choices: a row of `buttons`, or a `dropdown`. */

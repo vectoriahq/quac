@@ -224,6 +224,54 @@ describe('quac:form_section', () => {
   })
 })
 
+describe('quac:form_section_collapsed', () => {
+  function boxXml(name: string, attributes: string, children: string): string {
+    return `<attributeEditorContainer columnCount="1" name="${name}" ${attributes} visibilityExpression="" visibilityExpressionEnabled="0">${children}</attributeEditorContainer>`
+  }
+
+  it('says which group boxes around a field start closed, one entry per title', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Site', 'groupBox="0" type="Tab" collapsed="0"', fieldXml('asset_id') + boxXml('Access', 'groupBox="1" type="GroupBox" collapsed="1"', fieldXml('notes')))
+      + boxXml('Repairs', 'groupBox="1" type="GroupBox" collapsed="0"', fieldXml('repair_notes')))
+
+    expect(column(collection, 'notes')['quac:form_section_collapsed']).toEqual([false, true])
+    expect(column(collection, 'asset_id')['quac:form_section_collapsed']).toBeUndefined()
+    expect(column(collection, 'repair_notes')['quac:form_section_collapsed']).toBeUndefined()
+    const fields = readCollectionFormLayout(collection)?.fields
+    expect(fields?.find((field) => field.name === 'notes')?.sectionCollapsed).toEqual([false, true])
+    expect(fields?.find((field) => field.name === 'asset_id')?.sectionCollapsed).toBeUndefined()
+  })
+
+  it('reads any number but zero as collapsed, and never a tab or a group box with no title', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Tab', 'groupBox="0" type="Tab" collapsed="1"', fieldXml('asset_id'))
+      + boxXml('Two', 'groupBox="1" type="GroupBox" collapsed="2"', fieldXml('condition'))
+      + boxXml('Word', 'groupBox="1" type="GroupBox" collapsed="true"', fieldXml('notes'))
+      + boxXml('Untitled', 'groupBox="1" type="GroupBox" showLabel="0" collapsed="1"', fieldXml('repair_notes')))
+
+    expect(column(collection, 'asset_id')['quac:form_section_collapsed']).toBeUndefined()
+    expect(column(collection, 'condition')['quac:form_section_collapsed']).toEqual([true])
+    expect(column(collection, 'notes')['quac:form_section_collapsed']).toBeUndefined()
+    expect(column(collection, 'repair_notes')['quac:form_section_collapsed']).toBeUndefined()
+  })
+
+  it('keeps each entry beside its title when a catalogue holds a blank title or a value that is not true', () => {
+    const collection = {
+      'quac:form_order': ['a', 'b', 'c'],
+      'table:columns': [
+        { name: 'a', 'quac:form_section': ['', 'Site', 'Access'], 'quac:form_section_collapsed': [true, false, true] },
+        { name: 'b', 'quac:form_section': ['Site'], 'quac:form_section_collapsed': ['true'] },
+        { name: 'c', 'quac:form_section': ['Site'], 'quac:form_section_collapsed': true }
+      ]
+    } as unknown as StacCollection
+
+    const fields = readCollectionFormLayout(collection)?.fields
+    expect(fields?.[0]).toEqual({ name: 'a', visibleWhen: [], section: ['Site', 'Access'], sectionCollapsed: [false, true] })
+    expect(fields?.[1]).toEqual({ name: 'b', visibleWhen: [], section: ['Site'] })
+    expect(fields?.[2]).toEqual({ name: 'c', visibleWhen: [], section: ['Site'] })
+  })
+})
+
 describe('readCollectionFormLayout', () => {
   it('round trips the order, the chains and the unplaced columns', () => {
     const collection = collectionFor('tablayout', fieldXml('notes') + REPAIR_BOX + fieldXml('asset_id'))
