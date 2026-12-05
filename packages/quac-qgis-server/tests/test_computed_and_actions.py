@@ -12,7 +12,7 @@ from typing import Any
 
 from quac_server import parse_qgs_xml
 from quac_server.generate.stac_catalogue import generate_stac_catalogue
-from quac_server.model.qgs_project import LayerAction, VirtualField
+from quac_server.model.qgs_project import FieldRuleLeftOut, LayerAction, VirtualField
 
 from .declared import QUAC_PACKAGE
 
@@ -24,6 +24,15 @@ OPEN_ICON = ':/images/themes/default/mActionOpen.svg'
 FAULT_ICON = 'https://icons.example.test/fault.svg'
 KEY_CONSTRAINT = '"us_level" >= attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
 KEY_DEFAULT = 'attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
+# Virtual field expressions `read_qgis_expression(expression, geometry=True)` cannot read, each as `computedAndActions.test.ts` lists them too.
+UNREADABLE_COMPUTED = [
+    'sum("us_level")',
+    'aggregate(\'Pits\', \'max\', "floor_level")',
+    '"us_level" - @pit_floor',
+    KEY_DEFAULT,
+    'current_value(\'us_level\')',
+    '"us_level" -',
+]
 
 
 def xml_of(example: str) -> str:
@@ -36,6 +45,12 @@ def collections_of(xml: str, **options: Any) -> list[dict[str, Any]]:
 
 def column_of(collection: dict[str, Any], name: str) -> dict[str, Any]:
     return next(column for column in collection['table:columns'] if column['name'] == name)
+
+
+def with_grade(expression: str) -> str:
+    """The computed example with its expression replaced, the replacement escaped as QGIS writes an attribute."""
+    escaped = expression.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
+    return xml_of('computed').replace('expression="(&quot;us_level&quot; - &quot;ds_level&quot;) / $length"', f'expression="{escaped}"')
 
 
 class VirtualFields(unittest.TestCase):
@@ -115,6 +130,22 @@ class VirtualFields(unittest.TestCase):
         self.assertEqual(typed('16', 'datetime'), 'timestamp')
         self.assertEqual(typed('12', 'Binary'), 'binary')
         self.assertIsNone(typed('', ''))
+
+
+class ComputedRulesLeftOut(unittest.TestCase):
+    def test_list_an_expression_a_reader_cannot_read_and_still_write_it(self) -> None:
+        for expression in UNREADABLE_COMPUTED:
+            self.assertEqual(parse_qgs_xml(with_grade(expression)).layers[0].field_rules_left_out, {'grade': [FieldRuleLeftOut(rule='computed', text=expression)]}, expression)
+            grade = column_of(collections_of(with_grade(expression))[0], 'grade')
+            self.assertEqual(grade['quac:computed'], {'expression': expression}, expression)
+            self.assertEqual(grade['quac:rules_left_out'], [{'rule': 'computed', 'text': expression}], expression)
+        # Keeping key lookups for defaults and constraints does not make a computed column's readable.
+        self.assertEqual(column_of(collections_of(with_grade(KEY_DEFAULT), key_lookups=True)[0], 'grade')['quac:rules_left_out'], [{'rule': 'computed', 'text': KEY_DEFAULT}])
+
+    def test_list_none_for_an_expression_a_reader_can_read(self) -> None:
+        self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].field_rules_left_out, {})
+        self.assertEqual(parse_qgs_xml(with_grade('"us_level" - "ds_level"')).layers[0].field_rules_left_out, {})
+        self.assertNotIn('quac:rules_left_out', column_of(collections_of(xml_of('computed'))[0], 'grade'))
 
 
 class OpenUrlActions(unittest.TestCase):

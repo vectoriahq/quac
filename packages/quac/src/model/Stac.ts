@@ -274,13 +274,14 @@ export type TableColumnServerService = 'wms' | 'wfs'
 
 /**
  * A rule of a column the catalogue leaves out: an edit `widget` it does not
- * read, a `default` or `constraint` expression it cannot read, or a
- * `value_relation` whose lookup is not in the catalogue. `text` is the
- * widget's type, the expression or the lookup layer's name, and `strength` a
- * constraint's.
+ * read, a `default` or `constraint` expression it cannot read, a
+ * `value_relation` whose lookup is not in the catalogue, or a `computed`
+ * column whose expression a reader cannot work out (`quac:computed` still
+ * carries it). `text` is the widget's type, the expression or the lookup
+ * layer's name, and `strength` a constraint's.
  */
 export interface TableColumnRuleLeftOut {
-  rule: 'widget' | 'default' | 'constraint' | 'value_relation'
+  rule: 'widget' | 'default' | 'constraint' | 'value_relation' | 'computed'
   text?: string
   strength?: 'enforced' | 'warn'
 }

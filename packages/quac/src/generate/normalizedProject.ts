@@ -874,7 +874,7 @@ export function readCollectionServerHiddenFields(collection: StacCollection): { 
   return hidden
 }
 
-const RULE_LEFT_OUT_KINDS: ReadonlySet<string> = new Set<TableColumnRuleLeftOut['rule']>(['widget', 'default', 'constraint', 'value_relation'])
+const RULE_LEFT_OUT_KINDS: ReadonlySet<string> = new Set<TableColumnRuleLeftOut['rule']>(['widget', 'default', 'constraint', 'value_relation', 'computed'])
 
 /**
  * Each field's rules the catalogue leaves out (`quac:rules_left_out`), keyed

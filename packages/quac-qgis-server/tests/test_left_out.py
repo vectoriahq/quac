@@ -50,6 +50,8 @@ class FieldRulesLeftOut(unittest.TestCase):
         self.assertEqual(columns['planted']['quac:rules_left_out'], [{'rule': 'default', 'text': 'make_date(2020, 1, 1)'}])
         self.assertEqual(columns['zone']['quac:rules_left_out'], [{'rule': 'value_relation'}])
         self.assertNotIn('quac:value_relation', columns['zone'])
+        self.assertEqual(columns['zone_trees']['quac:rules_left_out'], [{'rule': 'computed', 'text': 'count("species", group_by:="zone")'}])
+        self.assertEqual(columns['zone_trees']['quac:computed'], {'expression': 'count("species", group_by:="zone")'})
 
 
 class QgisServerHidden(unittest.TestCase):

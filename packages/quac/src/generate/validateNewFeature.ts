@@ -65,8 +65,9 @@ type Properties = Readonly<Record<string, unknown>>
  * It checks only what the Collection carries. A rule the catalogue leaves
  * out, such as a constraint expression `readQgisExpression` cannot read, is
  * listed in the column's `quac:rules_left_out`, and so in `unchecked`, apart
- * from a default value, which this does not fill: a caller that fills
- * defaults reads `quac:rules_left_out` itself.
+ * from a default value, which this does not fill, and a computed column's
+ * expression, which no new feature gives: a caller that fills defaults reads
+ * `quac:rules_left_out` itself.
  *
  * A Collection that declares no fields refuses every value. A warning
  * (`warn`) constraint refuses nothing, as QGIS saves past it. Values are
@@ -169,7 +170,7 @@ function uncheckedRules(column: Record<string, unknown>, type: string | undefine
   return Array.from(found)
 }
 
-/** The unchecked rules a column's `quac:rules_left_out` gives: every entry but a default and a constraint that only warns. */
+/** The unchecked rules a column's `quac:rules_left_out` gives: every entry but a default, a computed column's expression and a constraint that only warns. */
 function leftOutRules(column: Record<string, unknown>): UncheckedFieldRule[] {
   const value = column['quac:rules_left_out']
   if (!Array.isArray(value)) return []
@@ -177,6 +178,7 @@ function leftOutRules(column: Record<string, unknown>): UncheckedFieldRule[] {
     const { rule, strength } = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {}
     switch (rule) {
       case 'default': return []
+      case 'computed': return []
       case 'constraint': return strength === 'warn' ? [] : ['constraint-expression']
       case 'value_relation': return ['value-relation']
       case 'widget': return ['widget']

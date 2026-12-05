@@ -148,6 +148,12 @@
           "quac:computed": { "expression": "year(now()) - year(\"planted\")" }
         },
         {
+          "name": "zone_trees",
+          "quac:editable": false,
+          "quac:computed": { "expression": "count(\"species\", group_by:=\"zone\")" },
+          "quac:rules_left_out": [{ "rule": "computed", "text": "count(\"species\", group_by:=\"zone\")" }]
+        },
+        {
           "name": "photo",
           "quac:attachment": { "viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension }'", "max_long_side": 2000, "max_short_side": 1500 }
         }

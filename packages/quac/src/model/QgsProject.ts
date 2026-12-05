@@ -309,8 +309,10 @@ export interface LayerEntry {
    * The rules each field has that the layer's Collection does not carry,
    * keyed by field name, in the order they are read: an edit widget that is
    * not read, a default value expression or a constraint expression
-   * `readQgisExpression` cannot read. Each is also a `ProjectNote`. Absent
-   * where the layer leaves none out.
+   * `readQgisExpression` cannot read, each also a `ProjectNote`, then a
+   * virtual field's expression `readQgisExpression(expression, { geometry: true })`
+   * cannot read, which the Collection still carries in `quac:computed`.
+   * Absent where the layer leaves none out.
    */
   fieldRulesLeftOut?: Record<string, FieldRuleLeftOut[]>
   /**
@@ -978,7 +980,8 @@ export interface LayerTreeLeaf {
  * A rule of a field that its Collection does not carry, as
  * `quac:rules_left_out` writes it: `rule` says which, `text` is the widget's
  * type, the expression, or the lookup layer's name, and `strength` is a
- * constraint expression's.
+ * constraint expression's. A `computed` rule's text is a virtual field's
+ * expression, which the Collection still carries in `quac:computed`.
  */
 export interface FieldRuleLeftOut {
   rule: FieldRuleLeftOutKind
@@ -987,7 +990,7 @@ export interface FieldRuleLeftOut {
 }
 
 /** The kinds of field rule a Collection leaves out (`quac:rules_left_out`). */
-export type FieldRuleLeftOutKind = 'widget' | 'default' | 'constraint' | 'value_relation'
+export type FieldRuleLeftOutKind = 'widget' | 'default' | 'constraint' | 'value_relation' | 'computed'
 
 export interface ServerHiddenFields {
   wms: string[]

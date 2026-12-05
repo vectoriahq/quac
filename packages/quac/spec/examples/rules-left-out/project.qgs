@@ -36,6 +36,7 @@
             </config>
           </editWidget>
         </field>
+        <field configurationFlags="NoFlag" name="zone_trees"/>
       </fieldConfiguration>
       <defaults>
         <default field="planted" expression="make_date(2020, 1, 1)" applyOnUpdate="0"/>
@@ -46,6 +47,9 @@
       <constraintExpressions>
         <constraint field="species" exp="array_length(string_to_array(&quot;species&quot;, ',')) &lt; 3" desc="At most two species"/>
       </constraintExpressions>
+      <expressionfields>
+        <field expression="count(&quot;species&quot;, group_by:=&quot;zone&quot;)" subType="0" length="0" precision="0" comment="" typeName="integer64" name="zone_trees" type="4"/>
+      </expressionfields>
     </maplayer>
   </projectlayers>
 </qgis>

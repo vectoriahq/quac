@@ -21,9 +21,10 @@ class ProjectMeasurement:
 class FieldRuleLeftOut:
     """
     A rule of a field its Collection does not carry, as `quac:rules_left_out`
-    writes it: `rule` is `widget`, `default`, `constraint` or `value_relation`,
-    `text` the widget's type or the expression, and `strength` a constraint
-    expression's.
+    writes it: `rule` is `widget`, `default`, `constraint`, `value_relation` or
+    `computed`, `text` the widget's type or the expression, and `strength` a
+    constraint expression's. A `computed` rule's text is a virtual field's
+    expression, which the Collection still carries in `quac:computed`.
     """
 
     rule: str
