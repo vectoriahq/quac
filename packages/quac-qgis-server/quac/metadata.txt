@@ -7,14 +7,14 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
 changelog=0.14.0 (5 Dec 2026)
-    - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked.
+    - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked. With the box ticked, the project's author is also written on the top-level catalogue.
+    - Help others reuse this data says when no contact names who made the data, with both ways to name one: a contact on the Metadata tab, or the tick box. An export where a layer has no producer is not marked a Portolan catalogue.
     - The QUAC page has a tick box, Keep rules that read another layer by a key, off by default. Ticked, an export and an upload keep the default values and constraints that look up a feature of another layer, for apps that can read them. The plugin's web page explains these rules.
     - A virtual field is written to the catalogue as a computed field, with its expression, length and precision. An export lists one whose expression an app cannot work out among the rules it left out.
     - An Open URL action is written to the catalogue, with its short name, its icon, where QGIS offers it and whether it is offered only while editing. An icon kept as a path on a computer is left out.
     - Project variables whose names start with quac_ are written to the catalogue, apart from the logo variables.
     - An export gives each copied vector layer the time span of its date column: the field its Temporal settings name, or else its one date column.
-    - With the author box ticked, the project's author is also written on the top-level catalogue.
-    - The catalogue QGIS Server serves describes each layer from its Abstract and Keyword list under Layer Properties, QGIS Server, and the catalogue from the abstract under Project Properties, QGIS Server, as GetCapabilities does. A served layer no longer takes the project's keywords and gives no licence.
+    - The catalogue QGIS Server serves describes each layer from its Abstract and Keyword list under Layer Properties, QGIS Server, and the catalogue from the abstract under Project Properties, QGIS Server, as GetCapabilities does. A served layer no longer takes the project's keywords and gives no licence. A server that filled in only the Metadata tabs serves stock descriptions until the QGIS Server tabs are filled in. An export still reads the Metadata tabs.
     - The catalogue QGIS Server serves carries each field's Label on top setting.
     - A map tip is left out of a catalogue where one of its expressions uses a field the catalogue hides.
     0.13.0 (4 Dec 2026)
