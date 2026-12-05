@@ -784,14 +784,14 @@
           "items": { "enum": ["wms", "wfs"] }
         },
         "quac:rules_left_out": {
-          "description": "The field's rules the catalogue leaves out, in the order the source was read: an edit widget it does not read, a default or constraint expression it cannot read, or a Value Relation whose lookup layer is not in the catalogue.",
+          "description": "The field's rules the catalogue leaves out, in the order the source was read: an edit widget it does not read, a default or constraint expression it cannot read, a Value Relation whose lookup layer is not in the catalogue, or a computed field's expression a reader cannot work out, which quac:computed still carries.",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
             "required": ["rule"],
             "properties": {
-              "rule": { "enum": ["widget", "default", "constraint", "value_relation"] },
+              "rule": { "enum": ["widget", "default", "constraint", "value_relation", "computed"] },
               "text": {
                 "description": "The widget's type, or the expression, as the source wrote it.",
                 "type": "string",
