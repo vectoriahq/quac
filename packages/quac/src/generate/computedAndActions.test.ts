@@ -155,14 +155,14 @@ describe('a layer\'s virtual fields', () => {
     expect(readNewFeatureFields(collection)).toEqual(['c', 'd'])
   })
 
-  it('stay in a QGIS Server catalogue, without an expression that uses a field the server hides, which is listed as left out', () => {
+  it('stay in a QGIS Server catalogue, without an expression that uses a field the server hides, and are not listed as left out', () => {
     const served = columnOf(servedOf(computedXml)[0]!, 'grade')
     expect(served['quac:computed']).toEqual({ expression: GRADE })
     expect(served['quac:rules_left_out']).toBeUndefined()
     const grade = columnOf(servedOf(hide(computedXml, 'ds_level'))[0]!, 'grade')
     expect(grade['quac:computed']).toEqual({})
     expect(grade['quac:editable']).toBe(false)
-    expect(grade['quac:rules_left_out']).toEqual([{ rule: 'computed' }])
+    expect(grade['quac:rules_left_out']).toBeUndefined()
     expect(readCollectionComputedFields(servedOf(hide(computedXml, 'ds_level'))[0])).toEqual({ grade: { expression: null } })
   })
 
@@ -184,7 +184,7 @@ describe('a layer\'s virtual fields', () => {
     expect(columnOf(collectionsOf(computedXml)[0]!, 'grade')['quac:rules_left_out']).toBeUndefined()
   })
 
-  it('are listed once in a QGIS Server catalogue, without the text, where an expression it cannot read uses a hidden field', () => {
+  it('keep a computed rule in a QGIS Server catalogue, without the text where the expression uses a hidden field', () => {
     const grade = columnOf(servedOf(hide(withGrade('sum("ds_level")'), 'ds_level'))[0]!, 'grade')
     expect(grade['quac:computed']).toEqual({})
     expect(grade['quac:rules_left_out']).toEqual([{ rule: 'computed' }])

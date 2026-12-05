@@ -348,11 +348,11 @@ export interface HiddenFieldContext {
  * by a key goes where that layer is not found or not served, or hides the key
  * field or the field read. A computed column loses an expression that uses a
  * hidden field and stays, and an Open URL action whose address uses one is
- * dropped. A column's default, constraint expression, computed expression,
- * Value Relation or Relation Reference dropped so is added to its
- * `quac:rules_left_out`, a computed expression only where it is not listed
- * there already, and a rule already there loses an expression that names a
- * hidden field. For
+ * dropped. A column's default, constraint expression, Value Relation or
+ * Relation Reference dropped so is added to its `quac:rules_left_out`, and a
+ * rule already there, a `computed` one among them, loses an expression that
+ * names a hidden field. A computed expression dropped so is not added: the
+ * server still gives the field's values. For
  * an application that serves a project's layers itself, as
  * `generateServerStacCatalogue` does for QGIS Server.
  */
@@ -561,12 +561,9 @@ function serveColumn(
     })
     : []
 
-  // The server still gives a virtual field's values, so the column stays without the expression, which is listed as left out.
+  // The server still gives a virtual field's values, so the column stays without the expression, and is not listed as left out.
   const computed = column[QUAC_COMPUTED_FIELD] as { expression?: unknown } | undefined
-  if (computed && mentionsAny(computed.expression, hidden)) {
-    column[QUAC_COMPUTED_FIELD] = {}
-    if (!leftOut.some((rule) => rule.rule === 'computed')) leftOut.push({ rule: 'computed' })
-  }
+  if (computed && mentionsAny(computed.expression, hidden)) column[QUAC_COMPUTED_FIELD] = {}
 
   const fieldDefault = column['quac:default'] as { kind?: unknown; expression?: unknown } | undefined
   if (fieldDefault?.kind === 'expression' && (mentionsAny(fieldDefault.expression, hidden) || readsUnservedKey(fieldDefault.expression, context))) {

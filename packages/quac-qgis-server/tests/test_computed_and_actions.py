@@ -11,6 +11,7 @@ import unittest
 from typing import Any
 
 from quac_server import parse_qgs_xml
+from quac_server.generate.server_stac_catalogue import generate_server_stac_catalogue
 from quac_server.generate.stac_catalogue import generate_stac_catalogue
 from quac_server.model.qgs_project import FieldRuleLeftOut, LayerAction, VirtualField
 
@@ -146,6 +147,15 @@ class ComputedRulesLeftOut(unittest.TestCase):
         self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].field_rules_left_out, {})
         self.assertEqual(parse_qgs_xml(with_grade('"us_level" - "ds_level"')).layers[0].field_rules_left_out, {})
         self.assertNotIn('quac:rules_left_out', column_of(collections_of(xml_of('computed'))[0], 'grade'))
+
+    def test_list_none_in_a_served_catalogue_where_a_readable_expression_uses_a_hidden_field(self) -> None:
+        # The server still gives the field's values, so a reader is not told it cannot work them out.
+        shown = '<field configurationFlags="NoFlag" name="ds_level"/>'
+        self.assertIn(shown, xml_of('computed'))
+        hidden = xml_of('computed').replace(shown, '<field configurationFlags="HideFromWms|HideFromWfs" name="ds_level"/>')
+        served = generate_server_stac_catalogue(parse_qgs_xml(hidden), 'https://qgis.example.test/ows')['collections'][0]
+        self.assertEqual([column['name'] for column in served['table:columns']], ['us_level', 'grade'])
+        self.assertNotIn('quac:rules_left_out', column_of(served, 'grade'))
 
 
 class OpenUrlActions(unittest.TestCase):
