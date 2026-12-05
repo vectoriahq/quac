@@ -148,8 +148,14 @@ class ComputedRulesLeftOut(unittest.TestCase):
         self.assertEqual(parse_qgs_xml(with_grade('"us_level" - "ds_level"')).layers[0].field_rules_left_out, {})
         self.assertNotIn('quac:rules_left_out', column_of(collections_of(xml_of('computed'))[0], 'grade'))
 
+    def test_are_listed_in_the_project_files_catalogue_and_not_in_a_served_catalogue(self) -> None:
+        # A served catalogue lists no `computed` rule, because the server gives every virtual field's values.
+        for expression in UNREADABLE_COMPUTED:
+            self.assertEqual(column_of(collections_of(with_grade(expression))[0], 'grade')['quac:rules_left_out'], [{'rule': 'computed', 'text': expression}], expression)
+            served = generate_server_stac_catalogue(parse_qgs_xml(with_grade(expression)), 'https://qgis.example.test/ows')['collections'][0]
+            self.assertNotIn('quac:rules_left_out', column_of(served, 'grade'), expression)
+
     def test_list_none_in_a_served_catalogue_where_a_readable_expression_uses_a_hidden_field(self) -> None:
-        # The server still gives the field's values, so a reader is not told it cannot work them out.
         shown = '<field configurationFlags="NoFlag" name="ds_level"/>'
         self.assertIn(shown, xml_of('computed'))
         hidden = xml_of('computed').replace(shown, '<field configurationFlags="HideFromWms|HideFromWfs" name="ds_level"/>')

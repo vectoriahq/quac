@@ -184,12 +184,20 @@ describe('a layer\'s virtual fields', () => {
     expect(columnOf(collectionsOf(computedXml)[0]!, 'grade')['quac:rules_left_out']).toBeUndefined()
   })
 
-  it('keep a computed rule in a QGIS Server catalogue, without the text where the expression uses a hidden field', () => {
-    const grade = columnOf(servedOf(hide(withGrade('sum("ds_level")'), 'ds_level'))[0]!, 'grade')
-    expect(grade['quac:computed']).toEqual({})
-    expect(grade['quac:rules_left_out']).toEqual([{ rule: 'computed' }])
-    const kept = columnOf(servedOf(withGrade('sum("ds_level")'))[0]!, 'grade')
-    expect(kept['quac:rules_left_out']).toEqual([{ rule: 'computed', text: 'sum("ds_level")' }])
+  it('are listed in the project file\'s catalogue and not in a QGIS Server catalogue, which gives the values', () => {
+    for (const expression of UNREADABLE_COMPUTED) {
+      expect(columnOf(collectionsOf(withGrade(expression))[0]!, 'grade')['quac:rules_left_out'], expression).toEqual([{ rule: 'computed', text: expression }])
+      const served = columnOf(servedOf(withGrade(expression))[0]!, 'grade')
+      expect(served['quac:computed'], expression).toEqual({ expression })
+      expect(served['quac:rules_left_out'], expression).toBeUndefined()
+    }
+    const hidden = columnOf(servedOf(hide(withGrade('sum("ds_level")'), 'ds_level'))[0]!, 'grade')
+    expect(hidden['quac:computed']).toEqual({})
+    expect(hidden['quac:rules_left_out']).toBeUndefined()
+    // A rule of another kind on the same column stays.
+    const collection = { type: 'Collection', id: 'pipes', links: [], 'table:columns': [{ name: 'grade', 'quac:computed': { expression: 'sum("a")' }, 'quac:rules_left_out': [{ rule: 'computed', text: 'sum("a")' }, { rule: 'widget', text: 'Enumeration' }] }] } as unknown as StacCollection
+    const served = withoutHiddenFields(collection, 'pipes', { hiddenOf: () => new Set(), servedId: () => null })
+    expect(columnsOf(served)[0]!['quac:rules_left_out']).toEqual([{ rule: 'widget', text: 'Enumeration' }])
   })
 
   it('add no unchecked rule to a new feature for one left out', () => {

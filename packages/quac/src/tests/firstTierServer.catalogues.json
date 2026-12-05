@@ -2123,12 +2123,6 @@
           {
             "name": "zone_trees",
             "quac:editable": false,
-            "quac:rules_left_out": [
-              {
-                "rule": "computed",
-                "text": "count(\"species\", group_by:=\"zone\")"
-              }
-            ],
             "quac:computed": {
               "expression": "count(\"species\", group_by:=\"zone\")"
             }
