@@ -201,9 +201,13 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     locks: parseQfieldSyncLocks(maplayer),
     rawXml: new XMLSerializer().serializeToString(maplayer)
   }
-  if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
   const virtualFields = parseVirtualFields(maplayer)
   if (virtualFields.length > 0) layer.virtualFields = virtualFields
+  // A reader works a computed column out with `readQgisExpression`'s geometry alone, so one it cannot read is listed as left out, and still written.
+  for (const field of virtualFields) {
+    if (!readQgisExpression(field.expression, { geometry: true })) (fieldRulesLeftOut[field.name] ??= []).push({ rule: 'computed', text: field.expression })
+  }
+  if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
   const actions = parseActions(maplayer)
   if (actions.length > 0) layer.actions = actions
   // Added once the layer is read whole, so a layer that fails part way leaves one `layer` note.

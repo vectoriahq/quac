@@ -349,9 +349,10 @@ export interface HiddenFieldContext {
  * field or the field read. A computed column loses an expression that uses a
  * hidden field and stays, and an Open URL action whose address uses one is
  * dropped. A column's default, constraint expression, Value Relation or
- * Relation Reference dropped so is
- * added to its `quac:rules_left_out`, and a rule already there loses an
- * expression that names a hidden field. For
+ * Relation Reference dropped so is added to its `quac:rules_left_out`, and a
+ * rule already there loses an expression that names a hidden field. A served
+ * catalogue lists no `computed` rule, because the server gives every virtual
+ * field's values. For
  * an application that serves a project's layers itself, as
  * `generateServerStacCatalogue` does for QGIS Server.
  */
@@ -542,10 +543,6 @@ function serveColumn(
     column['quac:editable'] = false
   }
 
-  // The server still gives a virtual field's values, so the column stays without the expression.
-  const computed = column[QUAC_COMPUTED_FIELD] as { expression?: unknown } | undefined
-  if (computed && mentionsAny(computed.expression, hidden)) column[QUAC_COMPUTED_FIELD] = {}
-
   // The folder an Attachment widget saves is a path on the author's machine.
   const attachment = column['quac:attachment'] as Record<string, unknown> | undefined
   if (attachment && 'default_root' in attachment) {
@@ -554,15 +551,20 @@ function serveColumn(
     column['quac:attachment'] = served
   }
 
-  // A rule left out already keeps its kind, but not an expression that names a hidden field.
+  // A rule left out already keeps its kind, but not an expression that names a hidden field. A served
+  // catalogue lists no `computed` rule, because the server gives every virtual field's values.
   const leftOut: TableColumnRuleLeftOut[] = Array.isArray(column['quac:rules_left_out'])
-    ? (column['quac:rules_left_out'] as TableColumnRuleLeftOut[]).map((rule) => {
+    ? (column['quac:rules_left_out'] as TableColumnRuleLeftOut[]).filter((rule) => rule.rule !== 'computed').map((rule) => {
       if (rule.rule === 'widget' || !mentionsAny(rule.text, hidden)) return rule
       const kept = { ...rule }
       delete kept.text
       return kept
     })
     : []
+
+  // The server still gives a virtual field's values, so the column stays without the expression.
+  const computed = column[QUAC_COMPUTED_FIELD] as { expression?: unknown } | undefined
+  if (computed && mentionsAny(computed.expression, hidden)) column[QUAC_COMPUTED_FIELD] = {}
 
   const fieldDefault = column['quac:default'] as { kind?: unknown; expression?: unknown } | undefined
   if (fieldDefault?.kind === 'expression' && (mentionsAny(fieldDefault.expression, hidden) || readsUnservedKey(fieldDefault.expression, context))) {
@@ -604,5 +606,6 @@ function serveColumn(
   }
 
   if (leftOut.length > 0) column['quac:rules_left_out'] = leftOut
+  else delete column['quac:rules_left_out']
   return column as unknown as TableColumn
 }

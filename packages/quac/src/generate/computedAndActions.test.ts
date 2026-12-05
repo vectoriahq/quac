@@ -21,6 +21,19 @@ const FAULT_ADDRESS = 'https://faults.example.test/new?pipe=[% "drawing_ref" %]'
 const OPEN_DRAWING_ACTION = { name: 'Open drawing', address: DRAWING_ADDRESS, shortName: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] }
 const REPORT_FAULT_ACTION = { name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editableOnly: true }
 const KEY_CONSTRAINT = '"us_level" >= attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
+const GRADE = '("us_level" - "ds_level") / $length'
+/** Virtual field expressions `readQgisExpression(expression, { geometry: true })` cannot read, each as `test_computed_and_actions.py` lists them too. */
+const UNREADABLE_COMPUTED = [
+  'sum("us_level")',
+  'aggregate(\'Pits\', \'max\', "floor_level")',
+  '"us_level" - @pit_floor',
+  'attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')',
+  'current_value(\'us_level\')',
+  '"us_level" -'
+]
+/** The computed example with its expression replaced, the replacement escaped as QGIS writes an attribute. */
+const withGrade = (expression: string): string =>
+  computedXml.replace('expression="(&quot;us_level&quot; - &quot;ds_level&quot;) / $length"', `expression="${expression.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')}"`)
 
 const columnsOf = (collection: StacCollection): TableColumn[] => (collection['table:columns'] ?? []) as TableColumn[]
 const columnOf = (collection: StacCollection, name: string): TableColumn => columnsOf(collection).find((column) => column.name === name)!
@@ -142,12 +155,57 @@ describe('a layer\'s virtual fields', () => {
     expect(readNewFeatureFields(collection)).toEqual(['c', 'd'])
   })
 
-  it('stay in a QGIS Server catalogue, without an expression that uses a field the server hides', () => {
-    expect(columnOf(servedOf(computedXml)[0]!, 'grade')['quac:computed']).toEqual({ expression: '("us_level" - "ds_level") / $length' })
+  it('stay in a QGIS Server catalogue, without an expression that uses a field the server hides, and are not listed as left out', () => {
+    const served = columnOf(servedOf(computedXml)[0]!, 'grade')
+    expect(served['quac:computed']).toEqual({ expression: GRADE })
+    expect(served['quac:rules_left_out']).toBeUndefined()
     const grade = columnOf(servedOf(hide(computedXml, 'ds_level'))[0]!, 'grade')
     expect(grade['quac:computed']).toEqual({})
     expect(grade['quac:editable']).toBe(false)
+    expect(grade['quac:rules_left_out']).toBeUndefined()
     expect(readCollectionComputedFields(servedOf(hide(computedXml, 'ds_level'))[0])).toEqual({ grade: { expression: null } })
+  })
+
+  it('list an expression a reader cannot read as a computed rule left out, and still write it', () => {
+    for (const expression of UNREADABLE_COMPUTED) {
+      expect(parseQgsXml(withGrade(expression)).layers[0]!.fieldRulesLeftOut, expression).toEqual({ grade: [{ rule: 'computed', text: expression }] })
+      const grade = columnOf(collectionsOf(withGrade(expression))[0]!, 'grade')
+      expect(grade['quac:computed'], expression).toEqual({ expression })
+      expect(grade['quac:rules_left_out'], expression).toEqual([{ rule: 'computed', text: expression }])
+    }
+    // Keeping key lookups for defaults and constraints does not make a computed column's readable.
+    const key = UNREADABLE_COMPUTED[3]!
+    expect(readCollectionFieldRulesLeftOut(collectionsOf(withGrade(key), { keyLookups: true })[0]!)).toEqual({ grade: [{ rule: 'computed', text: key }] })
+  })
+
+  it('list none for an expression a reader can read, with or without the geometry', () => {
+    expect(parseQgsXml(computedXml).layers[0]!).not.toHaveProperty('fieldRulesLeftOut')
+    expect(parseQgsXml(withGrade('"us_level" - "ds_level"')).layers[0]!).not.toHaveProperty('fieldRulesLeftOut')
+    expect(columnOf(collectionsOf(computedXml)[0]!, 'grade')['quac:rules_left_out']).toBeUndefined()
+  })
+
+  it('are listed in the project file\'s catalogue and not in a QGIS Server catalogue, which gives the values', () => {
+    for (const expression of UNREADABLE_COMPUTED) {
+      expect(columnOf(collectionsOf(withGrade(expression))[0]!, 'grade')['quac:rules_left_out'], expression).toEqual([{ rule: 'computed', text: expression }])
+      const served = columnOf(servedOf(withGrade(expression))[0]!, 'grade')
+      expect(served['quac:computed'], expression).toEqual({ expression })
+      expect(served['quac:rules_left_out'], expression).toBeUndefined()
+    }
+    const hidden = columnOf(servedOf(hide(withGrade('sum("ds_level")'), 'ds_level'))[0]!, 'grade')
+    expect(hidden['quac:computed']).toEqual({})
+    expect(hidden['quac:rules_left_out']).toBeUndefined()
+    // A rule of another kind on the same column stays.
+    const collection = { type: 'Collection', id: 'pipes', links: [], 'table:columns': [{ name: 'grade', 'quac:computed': { expression: 'sum("a")' }, 'quac:rules_left_out': [{ rule: 'computed', text: 'sum("a")' }, { rule: 'widget', text: 'Enumeration' }] }] } as unknown as StacCollection
+    const served = withoutHiddenFields(collection, 'pipes', { hiddenOf: () => new Set(), servedId: () => null })
+    expect(columnsOf(served)[0]!['quac:rules_left_out']).toEqual([{ rule: 'widget', text: 'Enumeration' }])
+  })
+
+  it('add no unchecked rule to a new feature for one left out', () => {
+    const [pipes] = collectionsOf(withGrade(UNREADABLE_COMPUTED[0]!))
+    expect(validateNewFeature(pipes!, { us_level: 3 }).unchecked).toEqual([])
+    const handWritten = { 'table:columns': [{ name: 'a', 'quac:rules_left_out': [{ rule: 'computed', text: 'sum("b")' }] }] } as unknown as StacCollection
+    expect(validateNewFeature(handWritten, { a: 1 }).unchecked).toEqual([])
+    expect(readCollectionFieldRulesLeftOut(handWritten)).toEqual({ a: [{ rule: 'computed', text: 'sum("b")' }] })
   })
 })
 

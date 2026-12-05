@@ -2119,6 +2119,13 @@
                 "rule": "value_relation"
               }
             ]
+          },
+          {
+            "name": "zone_trees",
+            "quac:editable": false,
+            "quac:computed": {
+              "expression": "count(\"species\", group_by:=\"zone\")"
+            }
           }
         ]
       }

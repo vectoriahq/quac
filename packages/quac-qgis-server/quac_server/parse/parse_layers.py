@@ -103,6 +103,11 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
     left_out: dict[str, list[FieldRuleLeftOut]] = {}
     _note_unread_widgets(maplayer, field_value_relations, field_attachments, left_out)
     field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups)
+    virtual_fields = _parse_virtual_fields(maplayer)
+    # A reader works a computed column out with `read_qgis_expression`'s geometry alone, so one it cannot read is listed as left out, and still written.
+    for virtual_field in virtual_fields:
+        if read_qgis_expression(virtual_field.expression, geometry=True) is None:
+            left_out.setdefault(virtual_field.name, []).append(FieldRuleLeftOut(rule='computed', text=virtual_field.expression))
     return LayerEntry(
         id=layer_id,
         name=name,
@@ -139,7 +144,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
         map_tip=_parse_map_tip(maplayer),
-        virtual_fields=_parse_virtual_fields(maplayer),
+        virtual_fields=virtual_fields,
         actions=_parse_actions(maplayer),
         field_icons=_parse_field_icons(maplayer),
         field_controls=_parse_field_controls(maplayer),

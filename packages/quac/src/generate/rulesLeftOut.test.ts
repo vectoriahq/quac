@@ -21,7 +21,8 @@ describe('the rules a layer\'s fields leave out', () => {
     expect(project.layers[0]!.fieldRulesLeftOut).toEqual({
       condition: [{ rule: 'widget', text: 'Enumeration' }],
       species: [{ rule: 'constraint', text: 'array_length(string_to_array("species", \',\')) < 3', strength: 'enforced' }],
-      planted: [{ rule: 'default', text: 'make_date(2020, 1, 1)' }]
+      planted: [{ rule: 'default', text: 'make_date(2020, 1, 1)' }],
+      zone_trees: [{ rule: 'computed', text: 'count("species", group_by:="zone")' }]
     })
     expect(project.notes?.map((note) => [note.field, note.reason])).toEqual([
       ['condition', 'widget'],
@@ -37,8 +38,10 @@ describe('the rules a layer\'s fields leave out', () => {
       condition: [{ rule: 'widget', text: 'Enumeration' }],
       species: [{ rule: 'constraint', text: 'array_length(string_to_array("species", \',\')) < 3', strength: 'enforced' }],
       planted: [{ rule: 'default', text: 'make_date(2020, 1, 1)' }],
-      zone: [{ rule: 'value_relation' }]
+      zone: [{ rule: 'value_relation' }],
+      zone_trees: [{ rule: 'computed', text: 'count("species", group_by:="zone")' }]
     })
+    expect(columnsOf(collection).find((column) => column.name === 'zone_trees')!['quac:computed']).toEqual({ expression: 'count("species", group_by:="zone")' })
     const zone = columnsOf(collection).find((column) => column.name === 'zone')!
     expect(zone['quac:value_relation']).toBeUndefined()
     expect(JSON.stringify(zone)).not.toContain('Zones')
