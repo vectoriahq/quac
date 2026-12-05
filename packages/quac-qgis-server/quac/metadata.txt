@@ -6,7 +6,18 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.13.0 (4 Dec 2026)
+changelog=0.14.0 (5 Dec 2026)
+    - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked.
+    - The QUAC page has a tick box, Keep rules that read another layer by a key, off by default. Ticked, an export and an upload keep the default values and constraints that look up a feature of another layer, for apps that can read them. The plugin's web page explains these rules.
+    - A virtual field is written to the catalogue as a computed field, with its expression, length and precision. An export lists one whose expression an app cannot work out among the rules it left out.
+    - An Open URL action is written to the catalogue, with its short name, its icon, where QGIS offers it and whether it is offered only while editing. An icon kept as a path on a computer is left out.
+    - Project variables whose names start with quac_ are written to the catalogue, apart from the logo variables.
+    - An export gives each copied vector layer the time span of its date column: the field its Temporal settings name, or else its one date column.
+    - With the author box ticked, the project's author is also written on the top-level catalogue.
+    - The catalogue QGIS Server serves describes each layer from its Abstract and Keyword list under Layer Properties, QGIS Server, and the catalogue from the abstract under Project Properties, QGIS Server, as GetCapabilities does. A served layer no longer takes the project's keywords and gives no licence.
+    - The catalogue QGIS Server serves carries each field's Label on top setting.
+    - A map tip is left out of a catalogue where one of its expressions uses a field the catalogue hides.
+    0.13.0 (4 Dec 2026)
     - An export is laid out as a Portolan catalogue. For street-trees.qgz, the folder street-trees.stac holds catalog.json and a folder for each layer with its copies, its style and a thumbnail of the layer. A QGIS group is a catalogue in a folder of its own.
     - After this update, the first export moves to that layout. It copies every layer again and removes the earlier export's files from the folder. The catalogue's address changes from street-trees.stac.json to street-trees.stac/catalog.json, so change any link to it. Its first upload removes the earlier export's files from the bucket, where the earlier export was uploaded to the same bucket and folder.
     - Beside each catalogue and layer, an export writes a README.md for people and an AGENTS.md for AI agents. They say what the data holds, its fields, its licence and where it came from, and how a table of related records joins its parent.
@@ -69,7 +80,7 @@ changelog=0.13.0 (4 Dec 2026)
     - Nothing written names a layer the catalogue leaves out, and the warning says what was dropped.
     0.4.0 (25 Nov 2026)
     - The plugin is published as QUAC in place of QUAC Catalogue, which is deprecated. Remove QUAC Catalogue if you have it. Projects' settings are unchanged.
-version=0.13.0
+version=0.14.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria
