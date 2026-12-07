@@ -520,6 +520,19 @@ class QuacDesktop:
         self._write_now.setObjectName('quacWriteCatalogueNow')
         self._write_now.triggered.connect(self.write_now)
         self._menu = self._add_to_project_menu(self._write_now)
+        project = QgsProject.instance()
+        for signal in (project.fileNameChanged, project.cleared, project.readProject, project.projectSaved):
+            signal.connect(self.refresh_write_now)
+        self.refresh_write_now()
+
+    def refresh_write_now(self, *_args: Any) -> None:
+        """Turns Project ▸ Write STAC off for a project not saved as a file, where there is no catalogue to write, and says why."""
+        if self._write_now is None:
+            return
+        saved = saved_as_file(QgsProject.instance())
+        self._write_now.setEnabled(saved)
+        self._write_now.setToolTip('' if saved else NOT_SAVED_MESSAGE)
+        self._write_now.setStatusTip(self._write_now.toolTip())
 
     def unload(self) -> None:
         self._saved_file = None
@@ -528,7 +541,8 @@ class QuacDesktop:
             self._write_timer.stop()
             self._write_timer.timeout.disconnect(self.write_saved)
             self._write_timer = None
-        for signal, slot in ((QgsProject.instance().projectSaved, self.project_saved), (QgsProject.instance().aboutToBeCleared, self.write_saved)):
+        project = QgsProject.instance()
+        for signal, slot in ((project.projectSaved, self.project_saved), (project.aboutToBeCleared, self.write_saved), (project.fileNameChanged, self.refresh_write_now), (project.cleared, self.refresh_write_now), (project.readProject, self.refresh_write_now), (project.projectSaved, self.refresh_write_now)):
             try:
                 signal.disconnect(slot)
             except (TypeError, RuntimeError):
@@ -813,6 +827,7 @@ WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
 # QGIS puts a plugin's page in a scroll area without a frame or a margin, so the
 # page keeps its own distance from the list of pages and the dialog's edges.
 PAGE_MARGIN = 12
+PAGE_LEFT_MARGIN = 24
 BOX_MARGIN = 10
 WEB_ADDRESS_HINT = 'Optional. Only for opening it in a viewer'
 # Rich text, so that Qt wraps the tooltip rather than showing it on one long line.
@@ -1254,7 +1269,7 @@ class SettingsPage(QgsOptionsPageWidget):
         layout.addWidget(rule)
         layout.addLayout(footer)
         page = QHBoxLayout(self)
-        page.setContentsMargins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
+        page.setContentsMargins(PAGE_LEFT_MARGIN, PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
         page.addWidget(body, 1)
         page.addStretch(0)
 

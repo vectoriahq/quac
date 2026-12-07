@@ -1925,12 +1925,14 @@ def main() -> int:
             check(unsaved.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-unsaved.png'))), 'the page for a project not saved as a file is saved beside it')
         unsaved.close()
         iface.bar.messages.clear()
-        write_now.trigger()
-        check([text for _title, text, _level in iface.bar.messages] == ['Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'], 'for a project not saved as a file the menu action says to save it first')
+        check(not write_now.isEnabled() and 'Save the project as a .qgz or .qgs file first' in write_now.toolTip(), 'for a project not saved as a file the menu action is off and says to save it first')
+        plugin.write_now()
+        check([text for _title, text, _level in iface.bar.messages] == ['Save the project as a .qgz or .qgs file first, then write its STAC catalogue.'], 'asked directly, a project not saved as a file is told to save it first')
         check(not unsaved_project.exists(), 'nothing is written for a project not saved as a file')
 
         # 5. Project ▸ Write STAC, with the option off.
         check(project.read(str(project_file)), 'the project reads again')
+        check(write_now.isEnabled() and write_now.toolTip() == 'Write STAC', 'the menu action is on once the project is saved as a file')
         project.writeEntry('quac', 'catalogue/write_on_save', False)
         project.writeEntry('quac', 'catalogue/folder', 'publish')
         check(save(project), 'the project saves with the option off and publish/ chosen')
