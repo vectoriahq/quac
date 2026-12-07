@@ -147,7 +147,7 @@ from qgis.core import (  # noqa: E402
     QgsVectorLayer,
 )
 from qgis.gui import QgsMapCanvas  # noqa: E402
-from qgis.PyQt.QtWidgets import QGroupBox, QLabel, QMainWindow, QMenu  # noqa: E402
+from qgis.PyQt.QtWidgets import QGroupBox, QLabel, QMainWindow, QMenu, QWidget  # noqa: E402
 
 try:
     from qgis.PyQt.QtGui import QAction  # noqa: E402
@@ -199,6 +199,18 @@ def check_suggestions(page: Any, project: Any, screenshot: Any) -> None:
                 page.suggestions_box.setCollapsed(False)
             show_whole(page)
             if opened:
+                # A window taller than the page's least height but shorter than the lines need must not squeeze them.
+                host = QWidget()
+                page.setParent(host)
+                host.resize(860, 1000)
+                page.setGeometry(0, 0, 860, 1000)
+                host.show()
+                page.show()
+                QgsApplication.processEvents()
+                check(page.suggestions.height() >= page.suggestions.heightForWidth(page.suggestions.width()), f'in a window as tall as the page asks, the suggestions keep the height their lines wrap to: {page.suggestions.height()}')
+                page.setParent(None)
+                host.deleteLater()
+                show_whole(page)
                 check(page.suggestions.height() >= page.suggestions.heightForWidth(page.suggestions.width()), 'the suggestions have the height their lines wrap to')
             check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-{suffix}.png'))), f'the page is saved as -{suffix}.png')
             page.suggestions_box.setCollapsed(True)
