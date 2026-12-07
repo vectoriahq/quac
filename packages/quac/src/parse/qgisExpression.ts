@@ -271,9 +271,14 @@ function coordinateFunction(call: CallNode): unknown {
  * so a `$area` found in the result is the one in the expression.
  */
 function withoutCoordinates(node: ExpressionNode): ExpressionNode {
-  if (isCoordinateCall(node)) return { kind: 'null' }
+  return setAside(node, isCoordinateCall)
+}
+
+/** The tree with each node `isSetAside` picks out read as NULL, for the checks that would refuse it. */
+function setAside(node: ExpressionNode, isSetAside: (node: ExpressionNode) => boolean): ExpressionNode {
+  if (isSetAside(node)) return { kind: 'null' }
   const children = childNodes(node)
-  const replaced = children.map(withoutCoordinates)
+  const replaced = children.map((child) => setAside(child, isSetAside))
   if (replaced.every((child, index) => child === children[index])) return node
   const next = (() => {
     let index = 0
@@ -365,6 +370,29 @@ export interface LayerLookup {
  * the answers before it starts.
  */
 export const LAYER_LOOKUP = 'layer_lookup'
+
+/**
+ * The `fnName` of the GeoStyler `custom` function that stands for
+ * `intersects(@current_geometry, $geometry)`, either way round, in a Value
+ * Relation's filter: whether the lookup record's shape meets the shape of the
+ * record the form is editing. It takes no argument; the caller answers it for
+ * each lookup record.
+ */
+export const FORM_SHAPE_INTERSECTS = 'form_shape_intersects'
+
+/**
+ * Whether a node is `intersects(@current_geometry, $geometry)`, either way
+ * round: `@current_geometry` is the shape of the record the form is editing,
+ * and `$geometry` the shape of the lookup record a Value Relation's filter is
+ * tested against (`QgsExpressionContextUtils::formScope`).
+ */
+function isFormShapeIntersects(node: ExpressionNode): boolean {
+  if (node.kind !== 'call' || node.name !== 'intersects' || node.args.length !== 2) return false
+  const isRecordShape = (arg: ExpressionNode | undefined) => arg?.kind === 'call' && arg.name === '$geometry' && arg.args.length === 0
+  const isFormShape = (arg: ExpressionNode | undefined) => arg?.kind === 'call' && arg.name === '@current_geometry'
+  const [first, second] = node.args
+  return (isRecordShape(first) && isFormShape(second)) || (isFormShape(first) && isRecordShape(second))
+}
 
 /** The two calls that together read one feature of another layer by a key: `KeyLookup`. */
 const KEY_LOOKUP_CALLS = ['get_feature', 'attribute']
@@ -543,10 +571,16 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * where the caller says `scales`: the caller then works each one out as
  * `evaluateScale` does (a data-defined size or width). `scale_exp` is read as
  * `scale_polynomial`, as QGIS reads it. Each takes its arguments by position.
+ *
+ * `intersects(@current_geometry, $geometry)`, either way round, is read only
+ * where the caller says `formShape` (a Value Relation's filter): the caller
+ * then answers it for each lookup record, true where the record's shape meets
+ * the shape of the record the form is editing (`FORM_SHAPE_INTERSECTS`). No
+ * other use of `intersects`, `$geometry` or `@current_geometry` is read by it.
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -559,6 +593,10 @@ export function readQgisExpression(
   // The rest is checked with each coordinate set aside: its shape, its
   // coordinate systems and `@layer` are read above.
   const parsed = { node: withoutCoordinates(read.node) }
+  // A Value Relation's filter may test the form's shape against each lookup
+  // record's (`FORM_SHAPE_INTERSECTS`); the caller answers that test, so the
+  // rest is checked without it.
+  if (options.formShape) parsed.node = setAside(parsed.node, isFormShapeIntersects)
   if (findCalls(parsed.node, ...FEATURE_COORDINATES, 'transform', 'layer_property', ...Object.keys(LINE_POINTS)).length > 0) return null
   if (!options.currentValue && findCalls(parsed.node, 'current_value').length > 0) return null
   const representValueCalls = findCalls(parsed.node, 'represent_value')
@@ -1354,6 +1392,7 @@ export function expressionToGeoStylerFunction(node: ExpressionNode): unknown {
       }
     case 'call': {
       if (isCoordinateCall(node)) return coordinateFunction(node as CallNode)
+      if (isFormShapeIntersects(node)) return { name: 'custom', fnName: FORM_SHAPE_INTERSECTS, args: [] }
       const variable = variableName(node)
       if (variable !== null) return { name: 'custom', fnName: EXPRESSION_VARIABLE, args: [variable] }
       const point = variableName(node.args[0])
