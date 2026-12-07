@@ -7,6 +7,7 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
 changelog=0.14.0 (5 Dec 2026)
+    - Project, Write STAC is off for a project not saved as a file, with a tooltip saying to save it first. The QUAC page sits further from the list of pages.
     - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked. With the box ticked, the project's author is also written on the top-level catalogue.
     - Help others reuse this data says when no contact names who made the data, with both ways to name one: a contact on the Metadata tab, or the tick box. An export where a layer has no producer is not marked a Portolan catalogue.
     - The QUAC page has a tick box, Keep rules that read another layer by a key, off by default. Ticked, an export and an upload keep the default values and constraints that look up a feature of another layer, for apps that can read them. The plugin's web page explains these rules.
