@@ -803,6 +803,7 @@ function qgsLayerToNormalized(
       layer.virtualFields
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
+    formItems: layer.formLayout?.items,
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: keywords.length > 0 ? [...keywords] : undefined,
     license: license.license,
@@ -1259,13 +1260,13 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  that the field's choices are the values the layer
  *                  holds, when QGIS's Unique Values edit widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
- *   **quac:form_section** / **quac:form_section_collapsed**
+ *   **quac:form_section** / **quac:form_section_collapsed** / **quac:show_label**
  *                  the expressions that decide whether the form shows the
  *                  field, that the form layout does not place it, the
  *                  expression that locks it while false, the titles of
- *                  the tabs and group boxes around it, and which of those
- *                  group boxes start closed, from QGIS's Drag and Drop
- *                  Designer
+ *                  the tabs and group boxes around it, which of those
+ *                  group boxes start closed, and that the form shows it
+ *                  without its label, from QGIS's Drag and Drop Designer
  * - **quac:icon**   the address of the icon drawn beside the field's name,
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
@@ -1422,6 +1423,7 @@ function deriveTableColumns(
       if (placed?.section?.length) column['quac:form_section'] = [...placed.section]
       if (placed?.section?.length && placed.sectionCollapsed?.includes(true)) column['quac:form_section_collapsed'] = [...placed.sectionCollapsed]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
+      if (placed?.showLabel === false) column['quac:show_label'] = false
     }
     const hiddenFrom: TableColumnServerService[] = []
     if (serverHiddenFields?.wms.includes(name)) hiddenFrom.push('wms')

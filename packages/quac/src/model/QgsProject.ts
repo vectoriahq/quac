@@ -644,10 +644,50 @@ export interface FieldAttachment {
   maxShortSide: number | null
 }
 
-/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order. */
+/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order, and what it places besides them. */
 export interface LayerFormLayout {
   fields: FormLayoutField[]
+  /** The form's items other than fields and containers, in the form's order. Absent where it has none. */
+  items?: FormLayoutItem[]
 }
+
+/** Where the form places an item other than a field, and the label it shows for it. */
+export interface FormLayoutItemPlace {
+  /**
+   * The placed field the item follows: the last field before it in the form's
+   * order. Absent where it comes before every field.
+   */
+  after?: string
+  /** The label QGIS shows for the item. Absent where it shows none. */
+  label?: string
+  /** As a field's `visibleWhen`: the expressions of the containers around the item. */
+  visibleWhen: string[]
+  /** As a field's `section`. */
+  section?: string[]
+  /** As a field's `sectionCollapsed`. */
+  sectionCollapsed?: boolean[]
+}
+
+/** A Text Widget: text with expressions between `[%` and `%]`, as QGIS wrote it. */
+export interface FormLayoutTextItem extends FormLayoutItemPlace {
+  type: 'text'
+  text: string
+}
+
+/** An HTML Widget: HTML with expressions in `expression.evaluate("…")`, as QGIS wrote it. */
+export interface FormLayoutHtmlItem extends FormLayoutItemPlace {
+  type: 'html'
+  html: string
+}
+
+/** A Spacer Widget, with `line` true where it draws a horizontal line. */
+export interface FormLayoutSpacerItem extends FormLayoutItemPlace {
+  type: 'spacer'
+  line?: true
+}
+
+/** An item a form places besides its fields and containers. */
+export type FormLayoutItem = FormLayoutTextItem | FormLayoutHtmlItem | FormLayoutSpacerItem
 
 /** A field the form places. */
 export interface FormLayoutField {
@@ -668,6 +708,8 @@ export interface FormLayoutField {
    * order. Absent where none does.
    */
   sectionCollapsed?: boolean[]
+  /** False where the form shows the field without its label. Absent where it shows it. */
+  showLabel?: false
   /**
    * The QGIS expression behind the field's data-defined Editable property:
    * the field is locked while it comes out false. A field-type property is the

@@ -1,0 +1,73 @@
+{
+  "type": "Catalog",
+  "id": "form-items",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:form_order": [
+        "status",
+        "removal_reason"
+      ],
+      "quac:form_items": [
+        {
+          "type": "text",
+          "label": "Tree",
+          "section": [
+            "Tree"
+          ],
+          "text": "Tree [% \"status\" %]"
+        },
+        {
+          "type": "spacer",
+          "after": "status",
+          "section": [
+            "Tree"
+          ],
+          "line": true
+        },
+        {
+          "type": "html",
+          "after": "status",
+          "label": "Before you remove a tree",
+          "section": [
+            "Tree",
+            "Removal"
+          ],
+          "visible_when": [
+            "\"status\" = 'Removed'"
+          ],
+          "html": "<p>Read the <b>removal policy</b> first.</p>"
+        }
+      ],
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "status",
+          "quac:form_section": [
+            "Tree"
+          ]
+        },
+        {
+          "name": "removal_reason",
+          "quac:visible_when": [
+            "\"status\" = 'Removed'"
+          ],
+          "quac:form_section": [
+            "Tree",
+            "Removal"
+          ]
+        }
+      ]
+    }
+  ]
+}

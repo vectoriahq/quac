@@ -452,9 +452,27 @@ Written by: QGIS project. Stable. Example: `{"area_unit": "ha", "distance_unit":
 
 The names of the fields the source's form layout places, in the layout's order. A column not listed is left out of the form and carries `quac:in_form: false`. Absent, the form places every field.
 
-From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute their visibility expressions, in `quac:visible_when`, and the titles the form shows, in `quac:form_section`. Relation, action, text, HTML, QML and spacer elements, columns and label styles are not read.
+From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute their visibility expressions, in `quac:visible_when`, and the titles the form shows, in `quac:form_section`. Text, HTML and spacer elements are read in the same walk, into `quac:form_items`. Relation, action and QML elements, columns and label styles are not read.
 
 Written by: QGIS project. Stable. Example: `["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"]`.
+
+#### `quac:form_items`
+
+The items the source's form layout places besides fields and containers, in the layout's order, so a reader can show them among the fields as the form does. Each is an object:
+
+- `type`: `text`, `html` or `spacer`.
+- `after`: the field in `quac:form_order` the item follows, the last one placed before it. Absent where it comes before every field. Several items after one field keep their order in the list.
+- `label`: the label the form shows for the item, beside a text and above HTML. Absent where it shows none, and never on a spacer.
+- `section`, `section_collapsed` and `visible_when`: what a column in the item's place would carry as `quac:form_section`, `quac:form_section_collapsed` and `quac:visible_when`, read in the same way. A reader shows the item while every `visible_when` expression is true.
+- For `text`, `text`: the text, with QGIS expressions between `[%` and `%]`, as QGIS wrote it. A reader fills each expression for the feature, as QGIS does (`QgsExpression::replaceExpressionText`), or shows the text without them.
+- For `html`, `html`: the HTML, with QGIS expressions in `expression.evaluate("…")`, as QGIS wrote it. A producer checks none of it, so a reader shows only the markup it can show safely and never runs a script it holds.
+- For `spacer`, `line`: written only as `true`, where the spacer draws a horizontal line.
+
+From QGIS's **Drag and Drop Designer**, the **Text Widget**, **HTML Widget** and **Spacer Widget** under **Other Widgets**: `<attributeEditorTextElement>`, `<attributeEditorHtmlElement>` and `<attributeEditorSpacerElement>` in the `<attributeEditorForm>` tree, read only where `quac:form_order` is. A text's or HTML's content is the element's text (`QgsAttributeEditorTextElement::loadConfiguration` and `QgsAttributeEditorHtmlElement::loadConfiguration`, `src/core/editform/`, `qgis/QGIS@master`, read 2026-12-08), without the white space QGIS writes around the `<labelStyle>` it saves before it, which QGIS does not read back. Its `label` is its `name` where the name is not blank and its **Show label** is on (`showLabel` absent or a number other than zero); QGIS shows a text's label beside it and an HTML's above it, and no label for a spacer (`QgsAttributeForm::createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-08). A spacer's `line` is its **Draw horizontal line**, `drawLine` read as a number other than zero (`QgsAttributeEditorSpacerElement::loadConfiguration`). Label styles and stretch are not read. Written only where the layout places one such item.
+
+A catalogue QGIS Server serves leaves out an item whose text's expressions, whose HTML from its first `expression.evaluate` on, or whose `visible_when` names a field QGIS Server hides (`quac:qgis_server_hidden`), and an item that follows such a field follows the last field before it in `quac:form_order` that is not hidden, or comes before every field.
+
+Written by: QGIS project. Stable. Example: `[{"type": "text", "label": "Tree", "section": ["Tree"], "text": "Tree [% \"tree_id\" %]"}, {"type": "spacer", "after": "photo", "section": ["Tree"], "line": true}]`.
 
 #### `quac:added_message`
 
@@ -736,13 +754,19 @@ Written by: QGIS project. Stable. Example: `["Site", "Access"]`.
 
 Which of the group boxes in the field's `quac:form_section` start closed when the form opens: a list of `true` and `false`, one entry per title, in the titles' order. Written only where at least one entry is `true`, so a field without it has every container around it open. A reader that lets a person open and close a section starts each one as its entry says.
 
-From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read.
+From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read. Vectoria marked this field stable on 2026-12-08, as QGIS acts on a group box's **Collapsed**.
 
-Written by: QGIS project. Experimental. Example: `[false, true]`.
+Written by: QGIS project. Stable. Example: `[false, true]`.
 
 ### `quac:in_form`
 
 Written only as `false`: the source's form layout does not place the field. Present on every column a Drag and Drop Designer layout leaves out, beside the Collection's `quac:form_order`.
+
+Written by: QGIS project. Stable. Example: `false`.
+
+### `quac:show_label`
+
+Written only as `false`: the source's form shows the field without its label, so a reader shows its value with no name beside or above it. From a placed field's **Show label** in the Drag and Drop Designer (`<attributeEditorField showLabel="0">`): QGIS reads `showLabel` as a number, a value that is not one as zero, and shows the label where it is absent (`QgsAttributeEditorElement::create`, `src/core/editform/qgsattributeeditorelement.cpp`, and `createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, `qgis/QGIS@master`, read 2026-12-08). Written only for a field the layout places, beside the Collection's `quac:form_order`.
 
 Written by: QGIS project. Stable. Example: `false`.
 

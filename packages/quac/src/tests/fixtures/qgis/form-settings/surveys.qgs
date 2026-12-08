@@ -252,8 +252,13 @@
       <editorlayout>tablayout</editorlayout>
       <attributeEditorForm>
         <attributeEditorContainer name="Site" columnCount="1" groupBox="0" visibilityExpressionEnabled="0" visibilityExpression="">
+          <attributeEditorTextElement name="Before you start" showLabel="0" horizontalStretch="0" verticalStretch="0">
+            <labelStyle labelColor="0,0,0,255,rgb:0,0,0,1" overrideLabelColor="0" overrideLabelFont="0">
+              <labelFont description="Sans Serif,9,-1,5,50,0,0,0,0,0" italic="0" bold="0" underline="0" strikethrough="0" style=""/>
+            </labelStyle>Record one visit per site.</attributeEditorTextElement>
           <attributeEditorField index="1" name="code" showLabel="1"/>
-          <attributeEditorField index="3" name="surveyor" showLabel="1"/>
+          <attributeEditorTextElement name="Site" showLabel="1" horizontalStretch="0" verticalStretch="0">Site [% "code" %]</attributeEditorTextElement>
+          <attributeEditorField index="3" name="surveyor" showLabel="0"/>
           <attributeEditorField index="4" name="visits" showLabel="1"/>
           <attributeEditorField index="5" name="surveyed_on" showLabel="1"/>
           <attributeEditorField index="9" name="kind" showLabel="1"/>
@@ -262,6 +267,7 @@
           <attributeEditorField index="8" name="healthy" showLabel="1"/>
           <attributeEditorContainer name="When unhealthy" columnCount="1" groupBox="1" visibilityExpressionEnabled="1" visibilityExpression=" &quot;healthy&quot; = 'no' ">
             <attributeEditorField index="15" name="condition" showLabel="1"/>
+            <attributeEditorHtmlElement name="How to judge" showLabel="1" horizontalStretch="0" verticalStretch="0">&lt;p>Judge &lt;script>document.write(expression.evaluate("\"kind\""))&lt;/script> sites by their leaves.&lt;/p></attributeEditorHtmlElement>
             <attributeEditorContainer name="Notes" columnCount="1" groupBox="1" collapsed="1" visibilityExpressionEnabled="0" visibilityExpression="&quot;condition&quot; = 'poor'">
               <attributeEditorField index="10" name="notes" showLabel="1"/>
             </attributeEditorContainer>
@@ -269,6 +275,7 @@
           <attributeEditorField index="1" name="code" showLabel="1"/>
         </attributeEditorContainer>
         <attributeEditorContainer name="Kind" columnCount="1" groupBox="1" collapsed="0" visibilityExpressionEnabled="1" visibilityExpression="aggregate('Site kinds', 'count', &quot;code&quot;) > 0">
+          <attributeEditorSpacerElement name="" showLabel="1" horizontalStretch="0" verticalStretch="0" drawLine="1"/>
           <attributeEditorField index="16" name="remarks" showLabel="1"/>
           <attributeEditorField index="11" name="photo" showLabel="1"/>
           <attributeEditorField index="12" name="sketch" showLabel="1"/>

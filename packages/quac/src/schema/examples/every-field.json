@@ -53,6 +53,11 @@
       "quac:map_tip": "<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>",
       "quac:actions": [{ "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
       "quac:form_order": ["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"],
+      "quac:form_items": [
+        { "type": "text", "label": "Tree", "section": ["Tree"], "text": "Tree [% \"tree_id\" %]" },
+        { "type": "spacer", "after": "photo", "section": ["Tree"], "line": true },
+        { "type": "html", "after": "photo", "label": "Why trees are removed", "section": ["Tree", "Removal"], "section_collapsed": [false, true], "visible_when": ["\"status\" <> 'Healthy'"], "html": "<p>See the removal policy.</p>" }
+      ],
       "quac:primary_key": ["fid"],
       "quac:layer_crs": "EPSG:28355",
       "table:columns": [
@@ -63,6 +68,7 @@
         },
         {
           "name": "tree_id",
+          "quac:show_label": false,
           "quac:editable": false,
           "quac:default": { "kind": "uuid", "format": "with_braces", "on_update": false }
         },

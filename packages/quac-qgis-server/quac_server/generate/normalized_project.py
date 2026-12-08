@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional, Union
 
 from ..js_compat import js_trim
-from ..model.qgs_project import BoundingBox, EditLock, LayerAction, LayerScaleRange
+from ..model.qgs_project import BoundingBox, EditLock, FormLayoutItem, LayerAction, LayerScaleRange
 from ..model.quac_extension import declare_quac_extension
 from ..model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION
 from ..parse.parse_print_layouts import is_computer_path
@@ -53,6 +53,9 @@ QUAC_MEASUREMENT_FIELD = 'quac:measurement'
 
 # The fields a Collection's edit form places, in the layout's order: a QGIS Drag and Drop Designer form.
 QUAC_FORM_ORDER_FIELD = 'quac:form_order'
+
+# The items a Collection's edit form places besides fields and containers, in the layout's order: a QGIS Drag and Drop Designer form's Text, HTML and Spacer Widgets.
+QUAC_FORM_ITEMS_FIELD = 'quac:form_items'
 
 # The WGS84 box the source's author saved the map showing, on the top-level Catalog.
 _INITIAL_VIEW_FIELD = 'quac:initial_view'
@@ -138,6 +141,8 @@ class NormalizedLayer:
     filters: list[CollectionFilter] = field(default_factory=list)
     # The fields the layer's form places, in its order, written as `quac:form_order`; None for a layer with no form layout.
     form_order: Optional[list[str]] = None
+    # The items the layer's form places besides fields and containers, in its order, written as `quac:form_items` where it places one.
+    form_items: list[FormLayoutItem] = field(default_factory=list)
     # Every geometry type, in order, for a Collection made from QGIS's per-shape layers, written as `quac:geometry_type` in place of `geometry_type`.
     geometry_types: Optional[list[str]] = None
     # Fields that name the layer's source, such as `quac:wfs_endpoint`, copied straight onto the Collection.
@@ -342,6 +347,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ACTIONS_FIELD] = [_action_to_json(action) for action in layer.actions]
     if layer.form_order is not None:
         collection[QUAC_FORM_ORDER_FIELD] = layer.form_order
+    if layer.form_items:
+        collection[QUAC_FORM_ITEMS_FIELD] = [_form_item_to_json(item) for item in layer.form_items]
     for key, value in layer.vendor_fields.items():
         collection[key] = value
 
@@ -393,6 +400,28 @@ def with_data_type(column: dict[str, Any]) -> dict[str, Any]:
 
 # The column types a length applies to: text and numbers.
 _SIZED_COLUMN_TYPES = {'string', 'int', 'long', 'double'}
+
+
+def _form_item_to_json(item: FormLayoutItem) -> dict[str, Any]:
+    """A form item as `quac:form_items` stores it, as `formItemToJson` writes it: its place first, `visible_when` only where it holds an expression."""
+    written: dict[str, Any] = {'type': item.type}
+    if item.after is not None:
+        written['after'] = item.after
+    if item.label is not None:
+        written['label'] = item.label
+    if item.section:
+        written['section'] = list(item.section)
+    if item.section and True in item.section_collapsed:
+        written['section_collapsed'] = list(item.section_collapsed)
+    if item.visible_when:
+        written['visible_when'] = list(item.visible_when)
+    if item.type == 'text':
+        written['text'] = item.text
+    elif item.type == 'html':
+        written['html'] = item.text
+    elif item.line:
+        written['line'] = True
+    return written
 
 
 def _action_to_json(action: LayerAction) -> dict[str, Any]:

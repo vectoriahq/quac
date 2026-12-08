@@ -96,6 +96,49 @@
         "height",
         "closed"
       ],
+      "quac:form_items": [
+        {
+          "type": "text",
+          "section": [
+            "Site"
+          ],
+          "text": "Record one visit per site."
+        },
+        {
+          "type": "text",
+          "after": "code",
+          "label": "Site",
+          "section": [
+            "Site"
+          ],
+          "text": "Site [% \"code\" %]"
+        },
+        {
+          "type": "html",
+          "after": "condition",
+          "label": "How to judge",
+          "section": [
+            "Health",
+            "When unhealthy"
+          ],
+          "visible_when": [
+            "\"visits\" > 0",
+            "\"healthy\" = 'no'"
+          ],
+          "html": "<p>Judge <script>document.write(expression.evaluate(\"\\\"kind\\\"\"))</script> sites by their leaves.</p>"
+        },
+        {
+          "type": "spacer",
+          "after": "notes",
+          "section": [
+            "Kind"
+          ],
+          "visible_when": [
+            "aggregate('Site kinds', 'count', \"code\") > 0"
+          ],
+          "line": true
+        }
+      ],
       "quac:measurement": {
         "area_unit": "ha",
         "distance_unit": "km"
@@ -159,7 +202,8 @@
           "quac:reuse_last_value": true,
           "quac:form_section": [
             "Site"
-          ]
+          ],
+          "quac:show_label": false
         },
         {
           "name": "visits",

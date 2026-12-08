@@ -1,0 +1,30 @@
+{
+  "type": "Catalog",
+  "id": "show-label",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:form_order": [
+        "species",
+        "notes"
+      ],
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "notes",
+          "quac:show_label": false
+        }
+      ]
+    }
+  ]
+}
