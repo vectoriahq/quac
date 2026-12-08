@@ -112,7 +112,12 @@ def _hidden_fields(collection: dict[str, Any], answer: Optional[LayerAnswer]) ->
 
 
 def _serve_value_relations(catalog: dict[str, Any], answers: dict[str, LayerAnswer], hidden_by_id: dict[str, set[str]]) -> None:
-    """Drops each Value Relation whose lookup the person may not read, or that uses a field of either layer they may not see."""
+    """
+    Drops each Value Relation whose lookup the person may not read, or that
+    uses a field of either layer they may not see. A kept one loses a `group`
+    naming a lookup field they may not see, or a `description` mentioning one,
+    as the list still works without it.
+    """
     kept = {collection['id'] for collection in _collections(catalog)}
     for collection in _collections(catalog):
         own_hidden = hidden_by_id.get(collection['id'], set())
@@ -132,6 +137,13 @@ def _serve_value_relations(catalog: dict[str, Any], answers: dict[str, LayerAnsw
                 or _mentions_any(relation.get('filter'), own_hidden)
             ):
                 del column['quac:value_relation']
+                continue
+            group = relation.get('group')
+            if group is not None and (group in lookup_hidden or (lookup_answer is not None and lookup_answer.fields is not None and group not in lookup_answer.fields)):
+                relation.pop('group', None)
+                relation.pop('display_group_name', None)
+            if _mentions_any(relation.get('description'), lookup_hidden):
+                relation.pop('description', None)
 
 
 def _apply_to_collection(collection: dict[str, Any], answer: LayerAnswer) -> dict[str, Any]:

@@ -114,6 +114,45 @@ class OnTheProjectsCatalogue(unittest.TestCase):
             'descending': True,
         })
 
+    def test_writes_the_group_its_name_the_description_the_columns_and_the_completer_where_set(self) -> None:
+        relation = project_relation(with_widget(
+            Group=('QString', 'inspector'),
+            DisplayGroupName=('bool', 'true'),
+            Description=('QString', '&quot;inspected&quot;'),
+            AllowMulti=('bool', 'true'),
+            NofColumns=('int', '2'),
+            UseCompleter=('bool', 'true'),
+            CompleterMatchFlags=('int', '1'),
+        ))
+        self.assertEqual(relation, {
+            'collection': INSPECTIONS_ID,
+            'key': 'inspection_id',
+            'value': 'condition',
+            'allow_multi': True,
+            'group': 'inspector',
+            'display_group_name': True,
+            'description': '"inspected"',
+            'columns': 2,
+            'completer': 'contains',
+        })
+
+    def test_writes_display_group_name_only_with_a_group(self) -> None:
+        self.assertNotIn('display_group_name', project_relation(with_widget(DisplayGroupName=('bool', 'true'))))
+
+    def test_reads_the_completers_match_as_qgiss_widget_does(self) -> None:
+        def completer(xml: str) -> Optional[str]:
+            return project_relation(xml).get('completer')
+        self.assertEqual(completer(with_widget(UseCompleter=('bool', 'true'), CompleterMatchFlags=('int', '1'))), 'contains')
+        self.assertEqual(completer(with_widget(UseCompleter=('bool', 'true'), CompleterMatchFlags=('int', '2'))), 'starts_with')
+        self.assertIsNone(completer(with_widget(UseCompleter=('bool', 'false'), CompleterMatchFlags=('int', '2'))))
+        without_flags = with_widget(UseCompleter=('bool', 'true')).replace('<Option type="int" value="1" name="CompleterMatchFlags"/>', '')
+        self.assertEqual(completer(without_flags), 'starts_with')
+
+    def test_writes_no_columns_for_a_count_of_one_or_less(self) -> None:
+        for value in ('1', '0', '-2', ''):
+            with self.subTest(value=value):
+                self.assertNotIn('columns', project_relation(with_widget(NofColumns=('int', value))))
+
     def test_orders_by_value_ahead_of_another_field_and_by_key_where_no_field_is_named(self) -> None:
         by_value = project_relation(with_widget(OrderByKey=('bool', 'false'), OrderByValue=('bool', 'true'), OrderByField=('bool', 'true'), OrderByFieldName=('QString', 'inspected')))
         self.assertEqual(by_value.get('order_by'), 'value')
@@ -154,6 +193,29 @@ class OnTheServedCatalogue(unittest.TestCase):
         xml = hide_from_wfs(published(with_widget(FilterExpression=('QString', '&quot;inspected&quot; IS NOT NULL'))), 'inspected')
         self.assertIsNone(species_relation(self.serve(xml), 'Street trees'))
 
+    def test_drops_a_group_or_description_using_a_hidden_lookup_field_and_keeps_the_list(self) -> None:
+        widget = with_widget(
+            Group=('QString', 'inspected'),
+            DisplayGroupName=('bool', 'true'),
+            Description=('QString', '&quot;inspected&quot;'),
+            NofColumns=('int', '2'),
+            UseCompleter=('bool', 'true'),
+            CompleterMatchFlags=('int', '1'),
+        )
+        relation = species_relation(self.serve(published(widget)), 'Street trees')
+        self.assertEqual(relation, {
+            'collection': 'Inspections',
+            'key': 'inspection_id',
+            'value': 'condition',
+            'group': 'inspected',
+            'display_group_name': True,
+            'description': '"inspected"',
+            'columns': 2,
+            'completer': 'contains',
+        })
+        hidden = species_relation(self.serve(hide_from_wfs(published(widget), 'inspected')), 'Street trees')
+        self.assertEqual(hidden, {'collection': 'Inspections', 'key': 'inspection_id', 'value': 'condition', 'columns': 2, 'completer': 'contains'})
+
 
 class InAPersonsCatalogue(unittest.TestCase):
     def setUp(self) -> None:
@@ -177,6 +239,30 @@ class InAPersonsCatalogue(unittest.TestCase):
         for fields in ({'inspection_id'}, {'condition'}):
             with self.subTest(fields=fields):
                 self.assertIsNone(species_relation(self.person(fields=frozenset(fields)), 'Street trees'))
+
+
+    def test_drops_a_group_or_description_using_a_lookup_field_the_person_may_not_see_and_keeps_the_list(self) -> None:
+        self.xml = published(with_widget(
+            Group=('QString', 'inspected'),
+            DisplayGroupName=('bool', 'true'),
+            Description=('QString', '&quot;inspected&quot;'),
+            UseCompleter=('bool', 'true'),
+            CompleterMatchFlags=('int', '2'),
+        ))
+        self.catalogue = generate_server_stac_catalogue(parse_qgs_xml(self.xml), SERVER)
+        self.assertEqual(species_relation(self.person(), 'Street trees'), {
+            'collection': 'Inspections',
+            'key': 'inspection_id',
+            'value': 'condition',
+            'group': 'inspected',
+            'display_group_name': True,
+            'description': '"inspected"',
+            'completer': 'starts_with',
+        })
+        self.assertEqual(
+            species_relation(self.person(fields=frozenset({'inspection_id', 'condition'})), 'Street trees'),
+            {'collection': 'Inspections', 'key': 'inspection_id', 'value': 'condition', 'completer': 'starts_with'},
+        )
 
 
 if __name__ == '__main__':
