@@ -94,6 +94,13 @@ describe('generateServerStacCatalogue', () => {
     ])
   })
 
+  it('keeps a Composition\'s strength on a relation it serves', () => {
+    const composition = project({ edit: (xml) => xml.replace('strength="Association"', 'strength="Composition"') })
+    expect(byId(serve(composition)).get('Inspections')!['quac:related_to']).toEqual([
+      { id: 'tree_inspections_rel', name: 'Inspections', parent_collection_id: 'Street trees', fields: [{ parent: 'tree_id', child: 'tree_id' }], strength: 'composition' }
+    ])
+  })
+
   it('leaves out a field hidden from WMS, from WFS or from both, read from configurationFlags', () => {
     const served = byId(serve(project({ edit: (xml) => flag('species', 'HideFromWms')(flag('planted', 'HideFromWfs')(xml)) })))
     expect(columnNames(served.get('Street trees'))).toEqual(['tree_id'])

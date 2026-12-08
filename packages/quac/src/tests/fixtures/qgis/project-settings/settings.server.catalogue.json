@@ -239,7 +239,8 @@
               "parent": "species",
               "child": "species"
             }
-          ]
+          ],
+          "strength": "composition"
         },
         {
           "id": "parcel_inspections",

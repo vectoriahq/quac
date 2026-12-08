@@ -27,6 +27,7 @@ from ..model.qgs_project import (
     BoundingBox,
     FieldAttachment,
     FieldCheckbox,
+    FieldUniqueValues,
     FieldConstraintExpression,
     FieldDefaultExpression,
     FieldDefaultValue,
@@ -54,7 +55,7 @@ from .parse_data_source import parse_data_source
 from .parse_form_layout import parse_form_layout
 from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
 from .parse_qfield_sync import parse_qfield_sync_attachment_naming, parse_qfield_sync_locks, parse_qfield_sync_max_image_size
-from .parse_style import parse_layer_styles
+from .parse_style import parse_layer_styles, read_active_style_categories
 from .qgis_expression import read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
 
@@ -103,8 +104,9 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
     styles, active_style_index = parse_layer_styles(maplayer)
     field_value_relations = _parse_field_value_relations(maplayer)
     field_attachments = _parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings)
+    field_value_maps = _parse_field_value_maps(maplayer)
     left_out: dict[str, list[FieldRuleLeftOut]] = {}
-    _note_unread_widgets(maplayer, field_value_relations, field_attachments, left_out)
+    _note_unread_widgets(maplayer, field_value_relations, field_attachments, field_value_maps, left_out)
     field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups)
     virtual_fields = _parse_virtual_fields(maplayer)
     # A reader works a computed column out with `read_qgis_expression`'s geometry alone, so one it cannot read is listed as left out, and still written.
@@ -131,7 +133,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         editable=maplayer.get('readOnly') != '1',
         field_names=_parse_field_names(maplayer),
         field_aliases=_parse_field_aliases(maplayer),
-        field_value_maps=_parse_field_value_maps(maplayer),
+        field_value_maps=field_value_maps,
         styles=styles,
         active_style_index=active_style_index,
         resource_metadata=_parse_layer_resource_metadata(maplayer),
@@ -160,19 +162,21 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
 
 
 # The edit widgets whose settings a Collection carries, by the type QGIS saves in `<editWidget type>`; an empty type is a field with no widget set.
-_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'})
+_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator', 'UniqueValues', 'Classification'})
 
 
 def _note_unread_widgets(
     maplayer: Element,
     field_value_relations: dict[str, FieldValueRelation],
     field_attachments: dict[str, FieldAttachment],
+    field_value_maps: dict[str, list[FieldValueMapEntry]],
     left_out: dict[str, list[FieldRuleLeftOut]],
 ) -> None:
     """
     Adds to `left_out` each field's widget the Collection does not carry: one
-    of a type not in `_READ_WIDGET_TYPES`, and a Value Relation or Attachment
-    widget its reader passed over, as the JavaScript's `noteUnreadWidgets` notes them.
+    of a type not in `_READ_WIDGET_TYPES`, and a Value Relation, Attachment or
+    Classification widget its reader passed over, as the JavaScript's
+    `noteUnreadWidgets` notes them.
     """
     seen: set[str] = set()
     for name, field in _layer_fields(maplayer):
@@ -181,7 +185,11 @@ def _note_unread_widgets(
             continue
         seen.add(name)
         widget_type = edit_widget.get('type') or ''
-        passed_over = (widget_type == 'ValueRelation' and name not in field_value_relations) or (widget_type == 'ExternalResource' and name not in field_attachments)
+        passed_over = (
+            (widget_type == 'ValueRelation' and name not in field_value_relations)
+            or (widget_type == 'ExternalResource' and name not in field_attachments)
+            or (widget_type == 'Classification' and name not in field_value_maps)
+        )
         if widget_type not in _READ_WIDGET_TYPES or passed_over:
             left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='widget', text=widget_type))
 
@@ -384,10 +392,12 @@ def _parse_field_value_maps(maplayer: Element) -> dict[str, list[FieldValueMapEn
     one-entry `Map`s, and in older projects one flat `Map`. Each entry's `name`
     is the label and its `value` the stored value, QGIS's blank code read as
     `''`. An entry with no label is left out, and so is a field whose widget
-    leaves no entry. Where `<field>`s share a name, the first that gives a
-    list decides it.
+    leaves no entry. A Classification widget's list is the active style's
+    categories (`read_active_style_categories`). Where `<field>`s share a name,
+    the first that gives a list decides it.
     """
     result: dict[str, list[FieldValueMapEntry]] = {}
+    categories: Optional[list[FieldValueMapEntry]] = None
     field_config = direct_child(maplayer, 'fieldConfiguration')
     if field_config is None:
         return result
@@ -396,6 +406,13 @@ def _parse_field_value_maps(maplayer: Element) -> dict[str, list[FieldValueMapEn
         if not name or name in result:
             continue
         edit_widget = direct_child(node, 'editWidget')
+        if edit_widget is not None and edit_widget.get('type') == 'Classification':
+            # A Classification widget's choices are the active style's categories.
+            if categories is None:
+                categories = read_active_style_categories(maplayer) or []
+            if categories:
+                result[name] = [FieldValueMapEntry(value=entry.value, label=entry.label) for entry in categories]
+            continue
         if edit_widget is None or edit_widget.get('type') != 'ValueMap':
             continue
         entries = [
@@ -689,6 +706,9 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).not_searchable = True
         if widget_type == 'Color':
             rule_for(name).colour = True
+        # A Unique Values widget lists the values the layer holds; with `Editable` it is a text box suggesting them.
+        if widget_type == 'UniqueValues' and edit_widget is not None:
+            rule_for(name).unique_values = FieldUniqueValues(editable=_read_flag(_read_option_map(edit_widget), 'Editable'))
         # A Text Edit widget is a box of several lines where `IsMultiline` is on, and a rich text box, which shows and stores HTML, where `UseHtml` is on as well.
         if widget_type == 'TextEdit' and edit_widget is not None:
             text_options = _read_option_map(edit_widget)
