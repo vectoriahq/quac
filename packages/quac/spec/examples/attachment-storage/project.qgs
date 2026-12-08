@@ -1,0 +1,30 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Attachment widget" version="3.44.8-Solothurn">
+  <title>Attachment widget</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="trees_1" name="Trees" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>trees_1</id>
+      <datasource>./trees_1.geojson</datasource>
+      <layername>Trees</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="tree_id"/>
+        <field configurationFlags="NoFlag" name="species"/>
+        <field configurationFlags="NoFlag" name="photo"><editWidget type="ExternalResource"><config><Option type="Map"><Option type="int" value="1" name="DocumentViewer"/><Option type="int" value="300" name="DocumentViewerHeight"/><Option type="int" value="0" name="DocumentViewerWidth"/><Option type="bool" value="true" name="FileWidget"/><Option type="bool" value="false" name="FileWidgetButton"/><Option type="QString" value="" name="FileWidgetFilter"/><Option type="Map" name="PropertyCollection"><Option type="QString" value="" name="name"/><Option type="Map" name="properties"><Option type="Map" name="documentViewerContent"><Option type="bool" value="true" name="active"/><Option type="QString" value="CASE WHEN &quot;species&quot; IS NULL THEN 'web' ELSE 'image' END" name="expression"/><Option type="int" value="3" name="type"/></Option></Option><Option type="QString" value="collection" name="type"/></Option><Option type="int" value="0" name="RelativeStorage"/><Option type="QString" value="a1b2c3d" name="StorageAuthConfigId"/><Option type="int" value="0" name="StorageMode"/><Option type="QString" value="WebDAV" name="StorageType"/><Option type="QString" value="https://files.example.test/trees/" name="StorageUrl"/><Option type="bool" value="true" name="UseLink"/></Option></config></editWidget></field>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

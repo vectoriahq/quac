@@ -3,6 +3,7 @@ import '../tests/xmlParser.ts'
 import { describe, expect, it } from 'vitest'
 
 import { readCollectionFieldAttachments } from './normalizedProject.ts'
+import { generateServerStacCatalogue } from './serverStacCatalogue.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 
@@ -160,6 +161,18 @@ describe('quac:attachment on a table:columns entry', () => {
   })
 })
 
+/** What `readCollectionFieldAttachments` reads for a column that sets none of the storage and display settings. */
+const READ_DEFAULTS = {
+  storage: null,
+  defaultRootExpression: null,
+  viewerExpression: null,
+  link: null,
+  showPath: true,
+  showButton: true,
+  viewerWidth: null,
+  viewerHeight: null
+}
+
 describe('readCollectionFieldAttachments', () => {
   it('reads back what the generator wrote', () => {
     const collection = generateStacCatalogue(projectWithFieldConfig(PHOTO_FIELD + PLAIN_FIELD)).collections![0]!
@@ -171,7 +184,8 @@ describe('readCollectionFieldAttachments', () => {
         relativeStorage: 'project',
         naming: null,
         maxLongSide: null,
-        maxShortSide: null
+        maxShortSide: null,
+        ...READ_DEFAULTS
       }
     })
   })
@@ -194,7 +208,7 @@ describe('readCollectionFieldAttachments', () => {
       ]
     } as never
     expect(readCollectionFieldAttachments(collection)).toEqual({
-      photo: { viewer: null, filter: null, defaultRoot: null, relativeStorage: 'absolute', naming: null, maxLongSide: null, maxShortSide: null }
+      photo: { viewer: null, filter: null, defaultRoot: null, relativeStorage: 'absolute', naming: null, maxLongSide: null, maxShortSide: null, ...READ_DEFAULTS }
     })
   })
 
@@ -205,5 +219,166 @@ describe('readCollectionFieldAttachments', () => {
       ]
     } as never
     expect(readCollectionFieldAttachments(collection).photo).toMatchObject({ naming: "'DCIM/a.{extension}'", maxLongSide: 2000, maxShortSide: null })
+  })
+})
+
+/** A data-defined property of the widget, as `QgsPropertyCollection::toVariant` writes it. */
+function property(name: string, expression: string, options: { active?: string, type?: string, field?: string } = {}): string {
+  return `<Option type="Map" name="${name}">`
+    + `<Option type="bool" value="${options.active ?? 'true'}" name="active"/>`
+    + `<Option type="QString" value="${expression}" name="expression"/>`
+    + (options.field !== undefined ? `<Option type="QString" value="${options.field}" name="field"/>` : '')
+    + `<Option type="int" value="${options.type ?? '3'}" name="type"/>`
+    + '</Option>'
+}
+
+function propertyCollection(...properties: string[]): string {
+  return '<Option type="Map" name="PropertyCollection"><Option type="QString" value="" name="name"/>'
+    + `<Option type="Map" name="properties">${properties.join('')}</Option>`
+    + '<Option type="QString" value="collection" name="type"/></Option>'
+}
+
+function reportField(options: string): string {
+  return `<field name="report" configurationFlags="NoFlag">${attachmentWidget(options)}</field>`
+}
+
+describe('quac:attachment storage and display settings', () => {
+  it('writes the external storage, the link, the hidden path and button, the viewer size and the data-defined expressions, and reads them back', () => {
+    const xml = reportField(
+      '<Option type="int" value="2" name="DocumentViewer"/>'
+      + '<Option type="int" value="480" name="DocumentViewerHeight"/>'
+      + '<Option type="int" value="640" name="DocumentViewerWidth"/>'
+      + '<Option type="bool" value="false" name="FileWidget"/>'
+      + '<Option type="bool" value="false" name="FileWidgetButton"/>'
+      + '<Option type="bool" value="true" name="FullUrl"/>'
+      + propertyCollection(
+        property('propertyRootPath', '\'reports/\' || &quot;zone&quot;'),
+        property('documentViewerContent', '', { type: '2', field: 'kind' })
+      )
+      + '<Option type="int" value="0" name="RelativeStorage"/>'
+      + '<Option type="QString" value="a1b2c3d" name="StorageAuthConfigId"/>'
+      + '<Option type="QString" value="AWSS3" name="StorageType"/>'
+      + '<Option type="QString" value="https://bucket.example.test/reports/" name="StorageUrl"/>'
+      + '<Option type="bool" value="true" name="UseLink"/>'
+    )
+    const attachment = attachmentFor(xml, 'report')
+    expect(attachment).toEqual({
+      viewer: 'web',
+      relative_storage: 'absolute',
+      storage: { type: 'AWSS3', url: 'https://bucket.example.test/reports/' },
+      default_root_expression: '\'reports/\' || "zone"',
+      viewer_expression: '"kind"',
+      link: 'full_path',
+      show_path: false,
+      show_button: false,
+      viewer_width: 640,
+      viewer_height: 480
+    })
+    const collection = generateStacCatalogue(projectWithFieldConfig(xml)).collections![0]!
+    expect(readCollectionFieldAttachments(collection).report).toMatchObject({
+      storage: { type: 'AWSS3', url: 'https://bucket.example.test/reports/', urlExpression: null },
+      defaultRootExpression: '\'reports/\' || "zone"',
+      viewerExpression: '"kind"',
+      link: 'full_path',
+      showPath: false,
+      showButton: false,
+      viewerWidth: 640,
+      viewerHeight: 480
+    })
+  })
+
+  it('writes none of them for the settings QGIS starts a widget with', () => {
+    const attachment = attachmentFor(reportField(
+      '<Option type="int" value="0" name="DocumentViewer"/><Option type="int" value="0" name="DocumentViewerHeight"/><Option type="int" value="0" name="DocumentViewerWidth"/>'
+      + '<Option type="bool" value="true" name="FileWidget"/><Option type="bool" value="true" name="FileWidgetButton"/>'
+      + propertyCollection() + '<Option type="QString" value="" name="StorageAuthConfigId"/><Option type="QString" value="" name="StorageType"/>'
+    ), 'report')
+    expect(attachment).toEqual({ relative_storage: 'absolute' })
+  })
+
+  it('writes the storage address expression in place of the address, as QGIS uses it where it is active', () => {
+    const attachment = attachmentFor(reportField(
+      propertyCollection(property('storageUrl', '\'https://files.example.test/\' || &quot;zone&quot;'))
+      + '<Option type="QString" value="WebDAV" name="StorageType"/><Option type="QString" value="https://files.example.test/" name="StorageUrl"/>'
+    ), 'report')
+    expect(attachment?.storage).toEqual({ type: 'WebDAV', url_expression: '\'https://files.example.test/\' || "zone"' })
+  })
+
+  it('never writes an authentication, nor an address carrying a user name or password, in the address or its expression', () => {
+    for (const storage of [
+      '<Option type="QString" value="https://surveyor:s3cret@files.example.test/" name="StorageUrl"/>',
+      propertyCollection(property('storageUrl', '\'https://surveyor:s3cret@files.example.test/\' || &quot;zone&quot;'))
+    ]) {
+      const xml = reportField(`<Option type="QString" value="a1b2c3d" name="StorageAuthConfigId"/><Option type="QString" value="WebDAV" name="StorageType"/>${storage}`)
+      const text = JSON.stringify(generateStacCatalogue(projectWithFieldConfig(xml)))
+      expect(attachmentFor(xml, 'report')?.storage).toEqual({ type: 'WebDAV' })
+      expect(text).not.toContain('s3cret')
+      expect(text).not.toContain('a1b2c3d')
+    }
+  })
+
+  it('reads a data-defined property only while it is active, and an expression or a field', () => {
+    for (const inactive of [property('documentViewerContent', '\'image\'', { active: 'false' }), property('documentViewerContent', '\'image\'', { type: '1' }), property('documentViewerContent', ' ')]) {
+      expect(attachmentFor(reportField(propertyCollection(inactive)), 'report')).toEqual({ relative_storage: 'absolute' })
+    }
+  })
+
+  it('reads a viewer size only as a whole number above 0', () => {
+    for (const size of ['-5', '12.5', 'wide', '']) {
+      expect(attachmentFor(reportField(`<Option type="int" value="${size}" name="DocumentViewerHeight"/>`), 'report')).toEqual({ relative_storage: 'absolute' })
+    }
+  })
+
+  it('reads a link by its file name where Display the full path is not ticked, and none where the hyperlink is not', () => {
+    expect(attachmentFor(reportField('<Option type="bool" value="true" name="UseLink"/>'), 'report')?.link).toBe('file_name')
+    expect(attachmentFor(reportField('<Option type="bool" value="false" name="UseLink"/><Option type="bool" value="true" name="FullUrl"/>'), 'report')).toEqual({ relative_storage: 'absolute' })
+  })
+
+  it('reads nothing of the wrong kind from a hand-written column', () => {
+    const collection = {
+      'table:columns': [{ name: 'report', 'quac:attachment': { relative_storage: 'absolute', storage: { url: 'https://files.example.test/' }, link: 'icon', show_path: 'no', viewer_width: 0 } }]
+    } as never
+    expect(readCollectionFieldAttachments(collection).report).toMatchObject({ storage: null, link: null, showPath: true, viewerWidth: null })
+  })
+})
+
+describe('quac:attachment in a catalogue QGIS Server serves', () => {
+  const SERVER = 'https://qgis.example.test/ows?MAP=/projects/attachments.qgs'
+  const KIND = '<field name="kind" configurationFlags="HideFromWms"/>'
+  const served = (xml: string) => {
+    const catalog = generateServerStacCatalogue(projectWithFieldConfig(xml), { serverAddress: SERVER })
+    return { text: JSON.stringify(catalog), column: (catalog.collections![0]!['table:columns'] as TableColumn[]).find((column) => column.name === 'report') }
+  }
+
+  it('drops an expression naming a hidden field and lists the widget as left out, and drops the default folder expression', () => {
+    const { column } = served(KIND + reportField(
+      propertyCollection(
+        property('documentViewerContent', '&quot;kind&quot;'),
+        property('storageUrl', '\'https://files.example.test/\' || &quot;kind&quot;'),
+        property('propertyRootPath', '\'reports/\'')
+      )
+      + '<Option type="QString" value="WebDAV" name="StorageType"/><Option type="bool" value="true" name="UseLink"/>'
+    ))
+    expect(column?.['quac:attachment']).toEqual({ relative_storage: 'absolute', storage: { type: 'WebDAV' }, link: 'file_name' })
+    expect(column?.['quac:rules_left_out']).toEqual([{ rule: 'widget', text: 'ExternalResource' }])
+  })
+
+  it('keeps an expression naming no hidden field, and the storage address', () => {
+    const { column } = served(KIND + reportField(
+      propertyCollection(property('documentViewerContent', '\'image\''))
+      + '<Option type="QString" value="WebDAV" name="StorageType"/><Option type="QString" value="https://files.example.test/" name="StorageUrl"/>'
+    ))
+    expect(column?.['quac:attachment']).toEqual({ relative_storage: 'absolute', storage: { type: 'WebDAV', url: 'https://files.example.test/' }, viewer_expression: "'image'" })
+    expect(column).not.toHaveProperty('quac:rules_left_out')
+  })
+
+  it('serves no authentication, nor an address carrying a user name or password', () => {
+    const { text } = served(reportField(
+      '<Option type="QString" value="a1b2c3d" name="StorageAuthConfigId"/><Option type="QString" value="WebDAV" name="StorageType"/>'
+      + '<Option type="QString" value="https://surveyor:s3cret@files.example.test/" name="StorageUrl"/>'
+    ))
+    expect(text).toContain('WebDAV')
+    expect(text).not.toContain('s3cret')
+    expect(text).not.toContain('a1b2c3d')
   })
 })

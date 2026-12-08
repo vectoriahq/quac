@@ -133,6 +133,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Checkbox widget | `quac:checkbox` | [checkbox](packages/quac/spec/examples/checkbox/) |
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |
+| Attachment widget: Storage type and Store URL, the hyperlink, the path and button shown, and the document viewer's size and data-defined Type | `quac:attachment` | [attachment-storage](packages/quac/spec/examples/attachment-storage/) |
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
 | Hidden widget | `quac:hidden` | [hidden](packages/quac/spec/examples/hidden/) |
 | QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |

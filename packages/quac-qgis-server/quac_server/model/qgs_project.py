@@ -198,6 +198,15 @@ class FieldCheckbox:
 
 
 @dataclass
+class AttachmentStorage:
+    """An Attachment widget's external storage: QGIS's id for it, such as `WebDAV`, the address as written and its data-defined expression."""
+
+    type: str
+    url: Optional[str] = None
+    url_expression: Optional[str] = None
+
+
+@dataclass
 class FieldAttachment:
     """
     A field's Attachment widget, which QGIS calls `ExternalResource`: what its
@@ -215,6 +224,19 @@ class FieldAttachment:
     naming: Optional[str] = None
     max_long_side: Optional[int] = None
     max_short_side: Optional[int] = None
+    # The external storage a picked file is sent to (Storage type, Store URL and its expression); never its authentication.
+    storage: Optional[AttachmentStorage] = None
+    # The data-defined expressions beside Default path and the document viewer's Type, as written.
+    default_root_expression: Optional[str] = None
+    viewer_expression: Optional[str] = None
+    # 'file_name' or 'full_path' where the path is a read-only link.
+    link: Optional[str] = None
+    # Display Resource Path and Display button to open file dialog.
+    show_path: bool = True
+    show_button: bool = True
+    # The document viewer's size, in pixels; None for Auto.
+    viewer_width: Optional[int] = None
+    viewer_height: Optional[int] = None
 
 
 @dataclass

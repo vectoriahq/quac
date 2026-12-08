@@ -661,6 +661,10 @@ function parseFieldAttachments(
     if (storageMode !== undefined && !SINGLE_FILE_STORAGE_MODES.has(Number(storageMode))) continue
 
     const viewer = DOCUMENT_VIEWERS[Number(options.get('DocumentViewer'))] ?? null
+    const storageUrlExpression = readWidgetProperty(editWidget, 'storageUrl')
+    const storageType = readTrimmedOption(options, 'StorageType')
+    const storageUrl = readTrimmedOption(options, 'StorageUrl')
+    const useLink = readFlag(options, 'UseLink')
     result[name] = {
       viewer,
       filter: readTrimmedOption(options, 'FileWidgetFilter'),
@@ -670,10 +674,86 @@ function parseFieldAttachments(
       naming: qfieldNaming[name] ?? merginNaming[name] ?? null,
       // Both apps shrink only a photo.
       maxLongSide: viewer === 'image' ? sizes.maxLongSide : null,
-      maxShortSide: viewer === 'image' ? sizes.maxShortSide : null
+      maxShortSide: viewer === 'image' ? sizes.maxShortSide : null,
+      storage: storageType
+        ? {
+            type: storageType,
+            url: storageUrl && !carriesUserInfo(storageUrl) ? storageUrl : null,
+            urlExpression: storageUrlExpression && !carriesUserInfo(storageUrlExpression) ? storageUrlExpression : null
+          }
+        : null,
+      defaultRootExpression: readWidgetProperty(editWidget, 'propertyRootPath'),
+      viewerExpression: readWidgetProperty(editWidget, 'documentViewerContent'),
+      link: useLink ? (readFlag(options, 'FullUrl') ? 'full_path' : 'file_name') : null,
+      showPath: readFlag(options, 'FileWidget', true),
+      showButton: readFlag(options, 'FileWidgetButton', true),
+      viewerWidth: readViewerSize(options.get('DocumentViewerWidth')),
+      viewerHeight: readViewerSize(options.get('DocumentViewerHeight'))
     }
   }
   return result
+}
+
+/**
+ * Reads one of an edit widget's data-defined properties, from the property
+ * collection QGIS saves in its config as `PropertyCollection`
+ * (`QgsExternalResourceConfigDlg::config`,
+ * `src/gui/editorwidgets/qgsexternalresourceconfigdlg.cpp`, `qgis/QGIS@master`,
+ * read 2026-12-08), in the form `QgsPropertyCollection::toVariant` writes,
+ * as `parseDataDefinedEditable` reads a field's:
+ *
+ *   <Option type="Map" name="PropertyCollection">
+ *     <Option type="QString" value="" name="name"/>
+ *     <Option type="Map" name="properties">
+ *       <Option type="Map" name="storageUrl">
+ *         <Option type="bool" value="true" name="active"/>
+ *         <Option type="QString" value="'https://files.example.test/' || &quot;site&quot;" name="expression"/>
+ *         <Option type="int" value="3" name="type"/>
+ *       </Option>
+ *     </Option>
+ *     <Option type="QString" value="collection" name="type"/>
+ *   </Option>
+ *
+ * The property's names are `QgsWidgetWrapper::propertyDefinitions`'s
+ * (`src/gui/editorwidgets/core/qgswidgetwrapper.cpp`): `propertyRootPath`,
+ * `documentViewerContent` and `storageUrl`. An expression (type 3) is read as
+ * written, and a field (type 2) as the field's name in double quotes. Null
+ * where the property is absent, not active, of another type, or blank.
+ */
+function readWidgetProperty(editWidget: Element, key: string): string | null {
+  const property = editWidget.querySelector(`:scope > config > Option[type="Map"] > Option[name="PropertyCollection"] > Option[name="properties"] > Option[name="${key}"]`)
+  if (!property) return null
+  const values = new Map<string, string>()
+  for (const option of Array.from(property.children)) {
+    const name = option.getAttribute('name')
+    if (name && option.tagName === 'Option') values.set(name, option.getAttribute('value') ?? '')
+  }
+  const active = values.get('active')?.trim().toLowerCase()
+  if (active !== 'true' && active !== '1') return null
+  switch (Number.parseInt(values.get('type') ?? '', 10)) {
+    case 2: {
+      const field = values.get('field')?.trim()
+      return field ? `"${field.replaceAll('"', '""')}"` : null
+    }
+    case 3:
+      return values.get('expression')?.trim() || null
+    default:
+      return null
+  }
+}
+
+/**
+ * Whether text holds an address carrying a user name or password, such as
+ * `https://user:secret@files.example.test/`, which a catalogue never writes.
+ */
+function carriesUserInfo(text: string): boolean {
+  return /[a-z][a-z0-9+.-]*:\/\/[^/\s'"@]*@/i.test(text)
+}
+
+/** The document viewer's width or height, in pixels: a whole number above 0, or null for Auto. */
+function readViewerSize(value: string | undefined): number | null {
+  const size = Number((value ?? '').trim())
+  return /^\s*\+?\d+\s*$/.test(value ?? '') && Number.isSafeInteger(size) && size > 0 ? size : null
 }
 
 /**

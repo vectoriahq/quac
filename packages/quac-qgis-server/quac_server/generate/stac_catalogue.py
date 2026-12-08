@@ -1018,4 +1018,26 @@ def _attachment_to_json(attachment: FieldAttachment) -> dict[str, Any]:
         out['max_long_side'] = attachment.max_long_side
     if attachment.max_short_side:
         out['max_short_side'] = attachment.max_short_side
+    if attachment.storage is not None:
+        # The address only where no expression gives it, as QGIS uses the expression where it has one.
+        storage: dict[str, Any] = {'type': attachment.storage.type}
+        if attachment.storage.url_expression:
+            storage['url_expression'] = attachment.storage.url_expression
+        elif attachment.storage.url:
+            storage['url'] = attachment.storage.url
+        out['storage'] = storage
+    if attachment.default_root_expression:
+        out['default_root_expression'] = attachment.default_root_expression
+    if attachment.viewer_expression:
+        out['viewer_expression'] = attachment.viewer_expression
+    if attachment.link:
+        out['link'] = attachment.link
+    if not attachment.show_path:
+        out['show_path'] = False
+    if not attachment.show_button:
+        out['show_button'] = False
+    if attachment.viewer_width:
+        out['viewer_width'] = attachment.viewer_width
+    if attachment.viewer_height:
+        out['viewer_height'] = attachment.viewer_height
     return out

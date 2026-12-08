@@ -156,6 +156,10 @@
         {
           "name": "photo",
           "quac:attachment": { "viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension }'", "max_long_side": 2000, "max_short_side": 1500 }
+        },
+        {
+          "name": "report",
+          "quac:attachment": { "viewer": "web", "relative_storage": "absolute", "storage": { "type": "WebDAV", "url_expression": "'https://files.example.test/reports/' || \"tree_id\"" }, "default_root_expression": "'reports/' || \"zone\"", "viewer_expression": "CASE WHEN \"status\" = 'surveyed' THEN 'web' ELSE 'nocontent' END", "link": "full_path", "show_path": false, "show_button": false, "viewer_width": 640, "viewer_height": 480 }
         }
       ]
     },

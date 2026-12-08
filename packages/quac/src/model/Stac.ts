@@ -425,4 +425,19 @@ export interface TableColumnAttachment {
   default_root?: string
   /** What a stored path is relative to. */
   relative_storage: 'absolute' | 'project' | 'default-root'
+  /** The external storage a picked file is sent to, and the address it is sent to or the expression giving it. */
+  storage?: { type: string, url?: string, url_expression?: string }
+  /** The QGIS expression giving the folder the files live in, which wins over `default_root`. */
+  default_root_expression?: string
+  /** The QGIS expression giving how the file is shown, which wins over `viewer`. */
+  viewer_expression?: string
+  /** The path is shown as a read-only link, by the file's name or by its full path. */
+  link?: 'file_name' | 'full_path'
+  /** Written only as false: the path is not shown. */
+  show_path?: false
+  /** Written only as false: no button opens a file picker. */
+  show_button?: false
+  /** The size of the document viewer, in pixels. */
+  viewer_width?: number
+  viewer_height?: number
 }

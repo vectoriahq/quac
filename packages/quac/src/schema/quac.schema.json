@@ -1223,6 +1223,49 @@
           "type": "integer",
           "minimum": 1,
           "description": "For an image: the shortest side, in pixels, a new photo is shrunk to."
+        },
+        "storage": {
+          "type": "object",
+          "description": "The external storage a picked file is sent to, by QGIS's id for it, such as WebDAV or AWSS3, with the address it is sent to or the QGIS expression giving that address. Never an authentication.",
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string", "minLength": 1 },
+            "url": { "type": "string", "minLength": 1 },
+            "url_expression": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "default_root_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The QGIS expression giving the folder the files live in, evaluated for the record. Where present it wins over default_root."
+        },
+        "viewer_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The QGIS expression giving how the file is shown, evaluated for the record: image, web, audio, video or nocontent, in any case. Where present it wins over viewer."
+        },
+        "link": {
+          "enum": ["file_name", "full_path"],
+          "description": "The path is shown as a read-only link, by the file's name or by its full path."
+        },
+        "show_path": {
+          "const": false,
+          "description": "The path is not shown."
+        },
+        "show_button": {
+          "const": false,
+          "description": "No button opens a file picker."
+        },
+        "viewer_width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The width of the document viewer, in pixels. Absent, the reader sizes it."
+        },
+        "viewer_height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The height of the document viewer, in pixels. Absent, the reader sizes it."
         }
       },
       "additionalProperties": false
