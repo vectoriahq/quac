@@ -200,6 +200,7 @@ export {
   readCollectionOpacity,
   readCollectionIcon,
   readCollectionAddedMessage,
+  readCollectionVariables,
   readCollectionFormOnAdd,
   readCollectionMapTip,
   readCollectionActions,

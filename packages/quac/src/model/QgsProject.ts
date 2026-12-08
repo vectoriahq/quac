@@ -380,6 +380,13 @@ export interface LayerEntry {
    */
   addedMessage?: string | null
   /**
+   * The layer's variables whose names start with `quac_`, by name in the
+   * layer's order, other than the ones QUAC reads for a setting of its own:
+   * `quac_icon`, `quac_added_message`, and those starting `quac_icon_`,
+   * `quac_control_` or `quac_no_data_`. Absent or empty where it sets none.
+   */
+  variables?: Record<string, string>
+  /**
    * Whether QGIS opens the layer's form once a feature is added, from
    * `<featformsuppress>`: `hide` for 1 (**Hide Form on Add Feature**), `show`
    * for 2 (**Show Form on Add Feature**). Null or absent for 0, where each

@@ -271,6 +271,26 @@ describe('generateServerStacCatalogue', () => {
     expect(description('planted')).toBeUndefined()
   })
 
+  it("serves the project's and each layer's quac_ variables, leaving out the same ones as the project file's catalogue", () => {
+    const projectVariables = '<Variables><variableNames type="QStringList"><value>quac_site_name</value><value>site_code</value><value>quac_logo</value></variableNames>'
+      + '<variableValues type="QStringList"><value>Riverside Park</value><value>RP-04</value><value>images/logo.svg</value></variableValues></Variables>'
+    const layerVariables = '<customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_survey_team"/><Option type="QString" value="crew_code"/><Option type="QString" value="quac_icon"/></Option>'
+      + '<Option name="variableValues" type="StringList"><Option type="QString" value="North crew"/><Option type="QString" value="NC-1"/><Option type="QString" value="tabler:tree"/></Option></Option></customproperties>'
+    const xml = project({ edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${layerVariables}`).replace('<properties>', `<properties>${projectVariables}`) })
+    const served = serve(xml)
+    expect(served['quac:variables']).toEqual({ quac_site_name: 'Riverside Park' })
+    expect(byId(served).get('Street trees')!['quac:variables']).toEqual({ quac_survey_team: 'North crew' })
+    expect(JSON.stringify(served)).not.toMatch(/RP-04|NC-1/)
+  })
+
+  it("serves no variable of a layer it does not serve", () => {
+    const layerVariables = '<customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_survey_team"/></Option>'
+      + '<Option name="variableValues" type="StringList"><Option type="QString" value="North crew"/></Option></Option></customproperties>'
+    const xml = project({ restricted: ['Street trees'], edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${layerVariables}`) })
+    expect(byId(serve(xml)).has('Street trees')).toBe(false)
+    expect(JSON.stringify(serve(xml))).not.toContain('North crew')
+  })
+
   it('serves Hide Form on Add Feature as quac:form_on_add', () => {
     const xml = project({ edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id><featformsuppress>1</featformsuppress>`) })
     expect(byId(serve(xml)).get('Street trees')!['quac:form_on_add']).toBe('hide')

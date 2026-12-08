@@ -60,6 +60,7 @@ from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_typ
 from .arcgis_stac_catalogue import arcgis_query_asset
 from .normalized_project import (
     QUAC_MEASUREMENT_FIELD,
+    QUAC_VARIABLES_FIELD,
     CollectionFilter,
     CollectionRelation,
     CollectionRelationField,
@@ -91,8 +92,6 @@ LOGO_VARIABLE = 'quac_logo'
 LOGO_DARK_VARIABLE = 'quac_logo_dark'
 # The top-level Catalog's field listing the logo variables that write no `icon` link, and why.
 QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
-# The top-level Catalog's field holding the project's variables whose names start with `quac_`, other than the logo's, by name.
-QUAC_VARIABLES_FIELD = 'quac:variables'
 # The start of the name of every variable `quac:variables` holds.
 QUAC_VARIABLE_PREFIX = 'quac_'
 # The logo files a catalogue links, by extension, with the media type of each.
@@ -459,6 +458,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         legend_image=layer.legend_image,
         icon=layer.icon,
         added_message=layer.added_message,
+        variables=layer.variables,
         form_on_add=layer.form_on_add,
         map_tip=layer.map_tip,
         actions=layer.actions,

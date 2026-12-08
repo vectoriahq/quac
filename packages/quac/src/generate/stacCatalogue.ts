@@ -825,6 +825,7 @@ function qgsLayerToNormalized(
     legendImage: layer.legendImage,
     icon: layer.icon,
     addedMessage: layer.addedMessage,
+    variables: layer.variables,
     formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,
