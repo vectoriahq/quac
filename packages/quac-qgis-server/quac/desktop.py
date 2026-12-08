@@ -954,6 +954,20 @@ def _mix(base: QColor, other: QColor, amount: float) -> QColor:
     return QColor(*(round(getattr(base, part)() * (1 - amount) + getattr(other, part)() * amount) for part in ('red', 'green', 'blue')))
 
 
+class WrappedLabel(QLabel):
+    """
+    A label that wraps its text and keeps the height its lines need at its
+    width as its minimum, so a page that is no taller than its window does not
+    squeeze the text, and the page's own minimum height holds all of it.
+    """
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - the name Qt calls
+        super().resizeEvent(event)
+        wanted = self.heightForWidth(self.width())
+        if wanted != self.minimumHeight():
+            self.setMinimumHeight(wanted)
+
+
 class SettingsPage(QgsOptionsPageWidget):
     """
     The QUAC page of Project Properties, from the top:
@@ -1181,7 +1195,7 @@ class SettingsPage(QgsOptionsPageWidget):
         # What the project's metadata lacks for people reusing the data (`portolan_gaps`), closed until opened.
         self.suggestions_box = self._collapsible(suggestions_title(0))
         self.suggestions_box.setCollapsed(True)
-        self.suggestions = QLabel()
+        self.suggestions = WrappedLabel()
         self.suggestions.setTextFormat(Qt.TextFormat.RichText)
         self.suggestions.setWordWrap(True)
         self.suggestions.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
