@@ -133,4 +133,23 @@ describe('withoutHiddenFields, for relation editors and action buttons', () => {
     expect(served({ 'quac:form_items': items }, (id) => id === 'kept')['quac:form_items']).toEqual([items[0]])
     expect(served({ 'quac:form_items': items })['quac:form_items']).toEqual(items)
   })
+
+  it('leaves out a link filter naming a field the listed layer hides: the child, or the far layer of a many-to-many link', () => {
+    const shown = withoutHiddenFields({ ...collection, 'quac:form_items': [
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"secret" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"open" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r2', link_filter: '"secret" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r3', link_filter: '"secret" = 1' }
+    ] } as unknown as StacCollection, 'submissions', {
+      hiddenOf: (id: string) => new Set(id === 'children' || id === 'far' ? ['secret'] : []),
+      servedId: (id: string) => id,
+      linkedLayerOf: (relation, manyToMany) => (manyToMany === 'r2' ? 'far' : manyToMany === 'r3' ? 'open_far' : relation === 'r1' ? 'children' : null)
+    })
+    expect(shown['quac:form_items']).toEqual([
+      { type: 'relation', relation: 'r1', buttons: [], rules_left_out: [{ rule: 'link_filter' }] },
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"open" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r2', rules_left_out: [{ rule: 'link_filter' }] },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r3', link_filter: '"secret" = 1' }
+    ])
+  })
 })

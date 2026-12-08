@@ -57,6 +57,7 @@
       <fieldConfiguration>
         <field configurationFlags="NoFlag" name="inspection_id"/>
         <field configurationFlags="NoFlag" name="tree_id"/>
+        <field configurationFlags="NoFlag" name="inspected_on"/>
       </fieldConfiguration>
     </maplayer>
   </projectlayers>

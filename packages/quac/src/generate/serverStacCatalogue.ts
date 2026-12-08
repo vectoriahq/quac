@@ -85,8 +85,14 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
 
   // A relation is served where its child and parent are, and joins on no field either hides, as `serveRelations` keeps it.
   const servedRelationIds = new Set<string>()
+  // Each relation's child and parent, by its id, for the layer a relation editor's Link button lists.
+  const relationLayers = new Map<string, { child: string; parent: string }>()
   for (const collection of collectCatalogueCollections(catalogue)) {
-    if (!servedIds.has(collection.id) || !Array.isArray(collection['quac:related_to'])) continue
+    if (!Array.isArray(collection['quac:related_to'])) continue
+    for (const relation of collection['quac:related_to'] as Array<{ id: string; parent_collection_id: string }>) {
+      relationLayers.set(relation.id, { child: collection.id, parent: relation.parent_collection_id })
+    }
+    if (!servedIds.has(collection.id)) continue
     const childHidden = hiddenFieldsOf(layersById.get(collection.id))
     for (const relation of collection['quac:related_to'] as Array<{ id: string; parent_collection_id: string; fields: Array<{ parent: string; child: string }> }>) {
       const parentHidden = hiddenFieldsOf(layersById.get(relation.parent_collection_id))
@@ -98,6 +104,7 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
     layersById,
     servedIds,
     servedRelationIds,
+    relationLayers,
     wfsPublished,
     serverAddress: options.serverAddress,
     wmsHref,
@@ -213,6 +220,8 @@ interface ServeContext {
   servedIds: Map<string, string>
   /** The ids of the relations the served catalogue keeps. */
   servedRelationIds: Set<string>
+  /** Each relation's child and parent layer, by the relation's id. */
+  relationLayers: Map<string, { child: string; parent: string }>
   wfsPublished: Set<string>
   serverAddress: string
   wmsHref: string
@@ -326,6 +335,7 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
     hiddenOf: (id) => hiddenFieldsOf(context.layersById.get(id)),
     servedId: (id) => context.servedIds.get(id) ?? null,
     relationServed: (id) => context.servedRelationIds.has(id),
+    linkedLayerOf: (relation, manyToMany) => (manyToMany ? context.relationLayers.get(manyToMany)?.parent : context.relationLayers.get(relation)?.child) ?? null,
     layerIdOf: (layer) => (context.layersById.has(layer) ? layer : [...context.layersById.values()].find((entry) => entry.name === layer)?.id ?? null)
   })
   serveFieldTypes(shown, context.fieldTypes[layerId] ?? {}, context.layersById.get(layerId)?.fieldComments ?? {})
@@ -352,6 +362,12 @@ export interface HiddenFieldContext {
    * it every relation editor is kept.
    */
   relationServed?: (relationId: string) => boolean
+  /**
+   * The project layer id of the layer a relation editor's Link button lists:
+   * the relation's child, or for a many-to-many link the parent of its second
+   * relation. Null where it is not known. Without it every `link_filter` is kept.
+   */
+  linkedLayerOf?: (relationId: string, manyToMany: string | null) => string | null
 }
 
 /**
@@ -417,9 +433,10 @@ function serveFormItems(collection: StacCollection, hidden: Set<string>, context
     if (source.type === 'relation' && context.relationServed && !context.relationServed(String(source.relation))) return []
     if (templateMentionsAny(source.text, hidden) || htmlMentionsAny(source.html, hidden)) return []
     if (Array.isArray(source.visible_when) && source.visible_when.some((expression) => mentionsAny(expression, hidden))) return []
-    if (typeof source.after !== 'string' || !hidden.has(source.after)) return [source]
-    const item = { ...source }
-    const at = order.indexOf(source.after)
+    const served = source.type === 'relation' ? withoutHiddenLinkFilter(source, context) : source
+    if (typeof served.after !== 'string' || !hidden.has(served.after)) return [served]
+    const item = { ...served }
+    const at = order.indexOf(served.after)
     const before = order.slice(0, at === -1 ? 0 : at).filter((name) => !hidden.has(name)).at(-1)
     if (before === undefined) delete item.after
     else item.after = before
@@ -427,6 +444,21 @@ function serveFormItems(collection: StacCollection, hidden: Set<string>, context
   })
   if (kept.length > 0) collection[QUAC_FORM_ITEMS_FIELD] = kept
   else delete collection[QUAC_FORM_ITEMS_FIELD]
+}
+
+/**
+ * A relation editor without its `link_filter` where the filter names a field
+ * the layer its Link button lists hides, the filter then listed in the item's
+ * `rules_left_out` as `{ rule: "link_filter" }`, its text left off as a
+ * column's is where it names a hidden field.
+ */
+function withoutHiddenLinkFilter(source: Record<string, unknown>, context: HiddenFieldContext): Record<string, unknown> {
+  if (typeof source.link_filter !== 'string' || !context.linkedLayerOf) return source
+  const layerId = context.linkedLayerOf(String(source.relation), typeof source.many_to_many === 'string' ? source.many_to_many : null)
+  if (layerId === null || !mentionsAny(source.link_filter, new Set(context.hiddenOf(layerId)))) return source
+  const { link_filter: _dropped, ...item } = source
+  const leftOut = Array.isArray(source.rules_left_out) ? source.rules_left_out : []
+  return { ...item, rules_left_out: [...leftOut, { rule: 'link_filter' }] }
 }
 
 /** Whether an HTML item's expressions name one of the fields: its text from the first `expression.evaluate` on. */

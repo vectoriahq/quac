@@ -378,4 +378,15 @@ describe('a served form\'s relation editor', () => {
     const restricted = relationEditorXml.replace('</qgis>', '<properties><WMSRestrictedLayers type="QStringList"><value>Inspections</value></WMSRestrictedLayers></properties></qgis>')
     expect(itemTypes(restricted)).toEqual(['action'])
   })
+
+  it('leaves out a link filter that names a field the child hides, listing it in the item\'s rules_left_out', () => {
+    const relationItem = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<Record<string, unknown>>).find((item) => item.type === 'relation')
+    expect(relationItem(relationEditorXml)).toMatchObject({ link_filter: '"inspected_on" IS NULL' })
+    expect(relationItem(relationEditorXml)).not.toHaveProperty('rules_left_out')
+    const hidden = relationEditorXml.replace('<field configurationFlags="NoFlag" name="inspected_on"/>', '<field configurationFlags="HideFromWms" name="inspected_on"/>')
+    const served = relationItem(hidden)!
+    expect(served).not.toHaveProperty('link_filter')
+    expect(served.rules_left_out).toEqual([{ rule: 'link_filter' }])
+    expect(served).toMatchObject({ relation: 'tree_inspections', form_on_add: 'hide', buttons: ['AddChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature'] })
+  })
 })

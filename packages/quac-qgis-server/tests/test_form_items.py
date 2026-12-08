@@ -119,3 +119,25 @@ class RelationEditors(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ServedFormItems(unittest.TestCase):
+    """
+    The plugin serves only the declared fields, which `quac:form_items` is not
+    among, so the served catalogue carries no form item, and no `link_filter`
+    naming a field QGIS Server hides, which `withoutHiddenFields` leaves out in
+    the JavaScript's served catalogue.
+    """
+
+    def test_the_served_catalogue_carries_no_form_items(self) -> None:
+        from pathlib import Path
+
+        from quac_server import generate_server_stac_catalogue, parse_qgs_xml
+
+        xml = (Path(__file__).resolve().parents[2] / 'quac' / 'spec' / 'examples' / 'form-relation-editor' / 'project.qgs').read_text(encoding='utf-8')
+        hidden = xml.replace('<field configurationFlags="NoFlag" name="inspected_on"/>', '<field configurationFlags="HideFromWms" name="inspected_on"/>')
+        for text in (xml, hidden):
+            catalogue = generate_server_stac_catalogue(parse_qgs_xml(text), 'https://qgis.example.com/ows')
+            collections = [*catalogue.get('collections', []), *(c for child in catalogue.get('catalogs', []) for c in child.get('collections', []))]
+            self.assertTrue(collections)
+            self.assertFalse(any('quac:form_items' in collection for collection in collections))

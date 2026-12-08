@@ -321,6 +321,8 @@ export interface CollectionFormRelationItem {
   widget?: string
   form_on_add?: 'hide'
   link_filter?: string
+  /** Written by a QGIS Server catalogue that leaves out a `link_filter` naming a field the listed layer hides. */
+  rules_left_out?: Array<{ rule: 'link_filter'; text?: string }>
 }
 
 /** Where a `quac:form_items` entry is placed, and its label. */

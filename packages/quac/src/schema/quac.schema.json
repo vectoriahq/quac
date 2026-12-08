@@ -1368,6 +1368,20 @@
           "type": "string",
           "minLength": 1
         },
+        "rules_left_out": {
+          "description": "A relation editor's rules the catalogue leaves out, as a column's quac:rules_left_out: link_filter where a QGIS Server catalogue leaves out a filter expression naming a field the listed layer hides, its text left off.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["rule"],
+            "properties": {
+              "rule": { "const": "link_filter" },
+              "text": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
         "action": {
           "description": "An action button's action: the id of an entry in the Collection's quac:actions.",
           "type": "string",
