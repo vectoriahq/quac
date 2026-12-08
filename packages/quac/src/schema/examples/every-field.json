@@ -49,6 +49,7 @@
       "quac:filters": [{ "field": "status", "name": "Condition" }, { "field": "species" }],
       "quac:locks": { "add": { "expression": "\"status\" = 'surveyed'" }, "delete": true },
       "quac:added_message": "<h2>Thank you</h2><p>Your tree is on the map.</p>",
+      "quac:variables": { "quac_survey_team": "North crew" },
       "quac:map_tip": "<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>",
       "quac:actions": [{ "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
       "quac:form_order": ["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"],

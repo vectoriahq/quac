@@ -38,6 +38,8 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The field holding the source's variables whose names start with `quac_`, by name: the project's on the top-level Catalog, the layer's on a Collection.
+QUAC_VARIABLES_FIELD = 'quac:variables'
 # The layer's Open URL actions, a list of `{name, address}`, and the mark of a column the source works out and never stores.
 QUAC_ACTIONS_FIELD = 'quac:actions'
 QUAC_COMPUTED_FIELD = 'quac:computed'
@@ -122,6 +124,8 @@ class NormalizedLayer:
     legend_image: Optional[str] = None
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The layer's own `quac_` variables, by name, written as `quac:variables` where it holds one.
+    variables: dict[str, str] = field(default_factory=dict)
     # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
     map_tip: Optional[str] = None
     # The layer's Open URL actions, written as `quac:actions` where it has one.
@@ -327,6 +331,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ICON_FIELD] = layer.icon
     if layer.added_message:
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
+    if layer.variables:
+        collection[QUAC_VARIABLES_FIELD] = dict(layer.variables)
     if layer.map_tip:
         collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
     if layer.actions:

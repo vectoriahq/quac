@@ -354,6 +354,13 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:variables": {
+          "description": "The layer's variables whose names start with quac_, other than those QUAC reads for a setting of its own (quac_icon, quac_added_message, and those starting quac_icon_, quac_control_ or quac_no_data_), each value as text by the variable's name. Written from a QGIS layer's variables (Layer Properties, Variables).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^quac_", "not": { "anyOf": [{ "enum": ["quac_icon", "quac_added_message"] }, { "pattern": "^quac_(icon|control|no_data)_" }] } },
+          "additionalProperties": { "type": "string" }
+        },
         "quac:map_tip": {
           "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
           "type": "string",

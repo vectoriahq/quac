@@ -190,6 +190,7 @@ export {
   readCollectionOpacity,
   readCollectionIcon,
   readCollectionAddedMessage,
+  readCollectionVariables,
   readCollectionMapTip,
   readCollectionActions,
   readCollectionComputedFields,

@@ -380,6 +380,13 @@ export interface LayerEntry {
    */
   addedMessage?: string | null
   /**
+   * The layer's variables whose names start with `quac_`, by name in the
+   * layer's order, other than the ones QUAC reads for a setting of its own:
+   * `quac_icon`, `quac_added_message`, and those starting `quac_icon_`,
+   * `quac_control_` or `quac_no_data_`. Absent or empty where it sets none.
+   */
+  variables?: Record<string, string>
+  /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
    */

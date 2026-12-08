@@ -1,0 +1,25 @@
+{
+  "type": "Catalog",
+  "id": "layer-variables",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:icon": "https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/tree.svg",
+      "quac:variables": {
+        "quac_survey_team": "North crew",
+        "quac_review_due": "2027-03-01"
+      },
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    }
+  ]
+}

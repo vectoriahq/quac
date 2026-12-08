@@ -217,7 +217,7 @@ Written by: QGIS project, the QUAC plugin for QGIS. Experimental: the variables 
 
 The source's variables whose names start with `quac_`, as an object holding each variable's value as text under its name, in the source's order. A reader can then fill an expression that reads one, such as `[% @quac_site_name %]` in a map tip, from the catalogue alone.
 
-From a QGIS project's variables (**Project Properties → Variables**), which QGIS saves as the parallel lists `<properties><Variables><variableNames>` and `<variableValues>`. Only a variable whose name starts with `quac_`, in lower case, is written: an author publishes a variable by giving it such a name, and every other variable is left out, whatever it holds. `quac_logo` and `quac_logo_dark` are left out too, as they write the logo's `icon` links (§ The logo, as `icon` links, and `quac:theme`) and their values can be a path on the author's computer. A value is written as the project holds it, a blank one included. Global variables, which QGIS does not save in the project, are not written. Absent where the project sets no such variable. The QUAC plugin for QGIS Server does not serve it, as its first release does not declare it.
+From a QGIS project's variables (**Project Properties → Variables**), which QGIS saves as the parallel lists `<properties><Variables><variableNames>` and `<variableValues>`. Only a variable whose name starts with `quac_`, in lower case, is written: an author publishes a variable by giving it such a name, and every other variable is left out, whatever it holds. `quac_logo` and `quac_logo_dark` are left out too, as they write the logo's `icon` links (§ The logo, as `icon` links, and `quac:theme`) and their values can be a path on the author's computer. A value is written as the project holds it, a blank one included. Global variables, which QGIS does not save in the project, are not written. Absent where the project sets no such variable. The QUAC plugin for QGIS Server does not serve it, as its first release does not declare it. A layer's own `quac_` variables are written on its Collection (§ `quac:variables` on a Collection).
 
 Written by: QGIS project. Experimental: the variables' names are QUAC's own. Example: `{ "quac_site_name": "Riverside Park", "quac_survey_season": "Spring 2026" }`.
 
@@ -462,6 +462,14 @@ The message an application shows once a feature is added to the layer, in place 
 From a QGIS layer variable named `quac_added_message`, set in **Layer Properties › Variables** and held in the same lists as `quac:icon`'s. A blank value writes nothing. QGIS shows no such message. A Collection made from QGIS's per-shape layers takes its first layer's.
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"<h2>Thank you</h2><p>Your tree is on the map.</p>"`.
+
+#### `quac:variables` on a Collection
+
+The layer's own variables whose names start with `quac_`, held the way the top-level Catalog's `quac:variables` holds the project's: an object holding each variable's value as text under its name, in the layer's order. A reader can then fill an expression that reads one, such as `[% @quac_survey_team %]` in this layer's map tip, from the catalogue alone. Where a layer variable and a project variable share a name, the layer's is the one QGIS gives the layer's expressions.
+
+From a QGIS layer's variables (**Layer Properties → Variables**), held in the same lists as `quac:icon`'s, as QGIS reads them (`QgsExpressionContextUtils::layerScope`, `src/core/expression/qgsexpressioncontextutils.cpp`, `qgis/QGIS@master`, read 2026-12-08): each name takes the value at its place, the names past the last value are not read, and a name given twice takes its later value. Only a variable whose name starts with `quac_`, in lower case, is written: every other variable is left out, whatever it holds. The variables QUAC reads for a setting of its own are left out too, and are read as they are without this field: `quac_icon` (`quac:icon`), `quac_added_message` (`quac:added_message`), and each starting `quac_icon_`, `quac_control_` or `quac_no_data_` (a column's `quac:icon`, `quac:control` and `quac:no_data`). A value is written as the layer holds it, a blank one included. Absent where the layer sets no such variable. A Collection made from QGIS's per-shape layers takes its first layer's. The QUAC plugin for QGIS Server does not serve it, as it does not serve the Catalog's.
+
+Written by: QGIS project. Experimental: the variables' names are QUAC's own. Example: `{ "quac_survey_team": "North crew", "quac_review_due": "2027-03-01" }`.
 
 ### How a layer is shown
 

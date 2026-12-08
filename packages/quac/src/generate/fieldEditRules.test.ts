@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionIcon, readCollectionMapTip } from './normalizedProject.ts'
+import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionIcon, readCollectionMapTip, readCollectionVariables } from './normalizedProject.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 
@@ -677,6 +677,57 @@ describe('quac:added_message', () => {
     const collection = { ...collectionFor(''), 'quac:added_message': 42 } as unknown as StacCollection
 
     expect(readCollectionAddedMessage(collection)).toBeNull()
+  })
+})
+
+describe('quac:variables on a Collection', () => {
+  function variables(names: string[], values: string[]): string {
+    const list = (key: string, entries: string[]) => `<Option name="${key}" type="StringList">`
+      + entries.map((entry) => `<Option type="QString" value="${entry}"/>`).join('')
+      + '</Option>'
+    return `<customproperties><Option type="Map">${list('variableNames', names)}${list('variableValues', values)}</Option></customproperties>`
+  }
+
+  it('writes each quac_ variable as the layer holds it, in its order, and no other, and reads them back', () => {
+    const collection = collectionFor(variables(
+      ['quac_survey_team', 'site_code', 'Quac_upper', 'quacteam', 'quac_blank', 'quac_padded'],
+      ['North crew', 'RP-04', 'x', 'y', '', ' a b ']
+    ))
+
+    expect(Object.entries(collection['quac:variables'] as object)).toEqual([['quac_survey_team', 'North crew'], ['quac_blank', ''], ['quac_padded', ' a b ']])
+    expect(JSON.stringify(collection)).not.toContain('RP-04')
+    expect(readCollectionVariables(collection)).toEqual({ quac_survey_team: 'North crew', quac_blank: '', quac_padded: ' a b ' })
+  })
+
+  it('leaves the variables QUAC reads for its own settings to their readers, which read them as before', () => {
+    const collection = collectionFor(variables(
+      ['quac_icon', 'quac_added_message', 'quac_icon_notes', 'quac_control_notes', 'quac_no_data_notes', 'quac_icon_', 'quac_iconic', 'quac_survey_team'],
+      ['tabler:tree', 'Thanks', 'tabler:leaf', 'buttons', '-9999', 'x', 'kept', 'North crew']
+    ))
+
+    expect(collection['quac:variables']).toEqual({ quac_iconic: 'kept', quac_survey_team: 'North crew' })
+    expect(collection['quac:added_message']).toBe('Thanks')
+    expect(collection['quac:icon']).toMatch(/^https:\/\//)
+    expect(column(collection, 'notes')).toMatchObject({ 'quac:no_data': '-9999' })
+  })
+
+  it('reads the lists as QGIS does: stopping where the values run out, a name given twice taking its later value', () => {
+    const collection = collectionFor(variables(['quac_a', 'quac_b', 'quac_a', 'quac_c'], ['1', '2', '3']))
+
+    expect(Object.entries(collection['quac:variables'] as object)).toEqual([['quac_a', '3'], ['quac_b', '2']])
+  })
+
+  it('writes nothing where the layer sets no such variable', () => {
+    expect(collectionFor('')).not.toHaveProperty('quac:variables')
+    expect(collectionFor(variables(['site_code', 'quac_icon'], ['RP-04', 'tabler:tree']))).not.toHaveProperty('quac:variables')
+  })
+
+  it('reads only text values under quac_ names from a hand-written Collection', () => {
+    const collection = { ...collectionFor(''), 'quac:variables': { quac_a: 'x', other: 'y', quac_b: 3 } } as unknown as StacCollection
+
+    expect(readCollectionVariables(collection)).toEqual({ quac_a: 'x' })
+    expect(readCollectionVariables({ ...collectionFor(''), 'quac:variables': ['quac_a'] } as unknown as StacCollection)).toEqual({})
+    expect(readCollectionVariables(null)).toEqual({})
   })
 })
 

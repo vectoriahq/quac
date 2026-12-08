@@ -407,6 +407,8 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The layer's variables whose names start with `quac_`, by name in the layer's order, other than those QUAC reads for a setting of its own.
+    variables: dict[str, str] = field(default_factory=dict)
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.

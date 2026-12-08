@@ -787,6 +787,7 @@ function qgsLayerToNormalized(
     legendImage: layer.legendImage,
     icon: layer.icon,
     addedMessage: layer.addedMessage,
+    variables: layer.variables,
     mapTip: layer.mapTip,
     actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),

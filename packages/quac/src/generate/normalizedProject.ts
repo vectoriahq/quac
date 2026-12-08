@@ -142,7 +142,12 @@ export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
 export const QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
 /** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
 export const QUAC_THEME_FIELD = 'quac:theme'
-/** The top-level Catalog's field holding the source's variables whose names start with `quac_`, other than the logo's, by name. */
+/**
+ * The field holding the source's variables whose names start with `quac_`, by
+ * name: on the top-level Catalog the project's, other than the logo's, and on
+ * a Collection the layer's, other than those QUAC reads for a setting of its
+ * own.
+ */
 export const QUAC_VARIABLES_FIELD = 'quac:variables'
 /** The start of the name of every variable `quac:variables` holds. */
 export const QUAC_VARIABLE_PREFIX = 'quac_'
@@ -297,6 +302,8 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:variables` where it holds one: the layer's own `quac_` variables, by name. */
+  variables?: Record<string, string>
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
   /** Emitted as `quac:actions` where the source has an Open URL action. */
@@ -543,6 +550,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.variables && Object.keys(layer.variables).length > 0) collection[QUAC_VARIABLES_FIELD] = { ...layer.variables }
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
@@ -694,6 +702,17 @@ export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
  */
 export function readCatalogueVariables(catalog: StacCatalog): Record<string, string> {
   const value: unknown = catalog[QUAC_VARIABLES_FIELD]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
+}
+
+/**
+ * A Collection's `quac:variables`, each of its layer's variables' value by its
+ * name, in the Collection's order, read as `readCatalogueVariables` reads the
+ * Catalog's. Empty where the Collection holds none.
+ */
+export function readCollectionVariables(collection: StacCollection | null | undefined): Record<string, string> {
+  const value: unknown = collection?.[QUAC_VARIABLES_FIELD]
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
 }

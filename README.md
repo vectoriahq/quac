@@ -215,6 +215,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | `quac_control_<field>`, buttons or a dropdown | `quac:control` | [control](packages/quac/spec/examples/control/) |
 | `quac_no_data_<field>`, the stored value that means the field holds no value | `quac:no_data` | [no-data](packages/quac/spec/examples/no-data/) |
 | `quac_added_message`, the message once a feature is added | `quac:added_message` | [added-message](packages/quac/spec/examples/added-message/) |
+| any other whose name starts with `quac_`, other than those starting `quac_icon_`, `quac_control_` or `quac_no_data_` | `quac:variables` on the Collection | [layer-variables](packages/quac/spec/examples/layer-variables/) |
 
 **The layer's data**, as QGIS opens it, which the project file does not hold. The QUAC plugin writes these, and QGIS Server's GetProjectSettings reports all but a field's default:
 
