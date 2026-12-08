@@ -471,12 +471,23 @@ function collectRelationsByChildLayerId(
       id: relation.id,
       name: relation.name,
       parentCollectionId: collectionIdOf(relation.parentLayerId),
-      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField }))
+      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField })),
+      ...(isComposition(relation.strength) ? { strength: 'composition' as const } : {})
     })
     byChildLayerId.set(childCollectionId, forChild)
   }
 
   return byChildLayerId
+}
+
+/**
+ * Whether a relation's `strength` makes it a Composition. QGIS reads the
+ * attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+ * number, `1`, and reads anything else as an association
+ * (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+ */
+function isComposition(strength: string | null): boolean {
+  return strength === 'Composition' || strength === '1'
 }
 
 /**
@@ -550,7 +561,12 @@ function valueRelationToJson(collectionId: string, widget: FieldValueRelation): 
     ...(widget.allowMulti ? { allow_multi: true as const } : {}),
     ...(widget.orderBy !== 'key' ? { order_by: widget.orderBy } : {}),
     ...(widget.orderBy === 'field' && widget.orderField ? { order_field: widget.orderField } : {}),
-    ...(widget.descending ? { descending: true as const } : {})
+    ...(widget.descending ? { descending: true as const } : {}),
+    ...(widget.groupField ? { group: widget.groupField } : {}),
+    ...(widget.groupField && widget.displayGroupName ? { display_group_name: true as const } : {}),
+    ...(widget.descriptionExpression ? { description: widget.descriptionExpression } : {}),
+    ...(widget.columns > 1 ? { columns: widget.columns } : {}),
+    ...(widget.completer ? { completer: widget.completer } : {})
   }
 }
 
@@ -788,6 +804,7 @@ function qgsLayerToNormalized(
     icon: layer.icon,
     addedMessage: layer.addedMessage,
     variables: layer.variables,
+    formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
@@ -1194,7 +1211,8 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  fills in once the WFS fetch resolves and the STAC
  *                  catalogue regenerates)
  * - **values**     a field's ValueMap picklist, when QGIS's edit widget
- *                  config declares one
+ *                  config declares one, or a Classification widget's
+ *                  categories from the active style
  * - **quac:value_relation**
  *                  the Collection a field's choices are read from, when
  *                  QGIS's Value Relation edit widget names one the project holds
@@ -1210,13 +1228,16 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *   **quac:reuse_last_value**
  *                  that the field cannot be changed, a value it is filled
  *                  with, that it must not be blank, that the form never
- *                  shows it, and that a new feature is offered its last
+ *                  shows it, and whether a new feature is offered its last
  *                  value, from QGIS's Attributes Form
  * - **quac:searchable**
  *                  that a search of the layer's features skips the field,
  *                  from QGIS's Not searchable in the Fields tab
  * - **quac:color**  that the field holds a colour, when QGIS's Color edit
  *                  widget declares one
+ * - **quac:unique_values**
+ *                  that the field's choices are the values the layer
+ *                  holds, when QGIS's Unique Values edit widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
  *   **quac:form_section** / **quac:form_section_collapsed**
  *                  the expressions that decide whether the form shows the
@@ -1242,6 +1263,15 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:multiline**
  *                  that the form gives the field a text box of several
  *                  lines, from a QGIS Text Edit widget's Multiline
+ * - **quac:html**   that the form shows and stores the field's text as
+ *                  HTML, from a Multiline Text Edit widget's HTML
+ * - **quac:display_format** / **quac:calendar_popup**
+ *                  the pattern dates show in, and that the date box has no
+ *                  calendar, from a QGIS Date/Time widget
+ * - **quac:title_expression** / **quac:description_expression**
+ *                  the expressions that work out the field's label and
+ *                  comment for a feature, from the data-defined Alias and
+ *                  Comment in QGIS's Attributes Form
  *
  * The QGS fieldConfiguration is the source of truth for "what fields
  * exist": this means a hidden WFS layer's schema is fully visible to the
@@ -1337,6 +1367,7 @@ function deriveTableColumns(
     if (editRule?.hidden) column['quac:hidden'] = true
     if (editRule?.notSearchable) column['quac:searchable'] = false
     if (editRule?.reuseLastValue) column['quac:reuse_last_value'] = true
+    else if (editRule?.reuseLastValueOff) column['quac:reuse_last_value'] = false
     if (editRule?.duplicatePolicy) column['quac:duplicate_policy'] = editRule.duplicatePolicy
     if (editRule?.checkbox) {
       const { checkedValue, uncheckedValue, showStoredValue, allowNull } = editRule.checkbox
@@ -1349,7 +1380,10 @@ function deriveTableColumns(
     }
     if (editRule?.range) column['quac:range'] = { ...editRule.range }
     if (editRule?.dateFormat) column['quac:date_format'] = editRule.dateFormat
+    if (editRule?.displayFormat) column['quac:display_format'] = editRule.displayFormat
+    if (editRule?.calendarPopup === false) column['quac:calendar_popup'] = false
     if (editRule?.colour) column['quac:color'] = true
+    if (editRule?.uniqueValues) column['quac:unique_values'] = editRule.uniqueValues.editable ? { editable: true } : {}
     const icon = fieldIcons[name]
     if (icon) column['quac:icon'] = icon
     const control = fieldControls[name]
@@ -1358,6 +1392,9 @@ function deriveTableColumns(
     if (noData) column['quac:no_data'] = noData
     if (editRule?.labelOnTop) column['quac:label_on_top'] = true
     if (editRule?.multiline) column['quac:multiline'] = true
+    if (editRule?.html) column['quac:html'] = true
+    if (editRule?.aliasExpression) column['quac:title_expression'] = editRule.aliasExpression
+    if (editRule?.commentExpression) column['quac:description_expression'] = editRule.commentExpression
     if (formLayout) {
       const placed = placedFields.get(name)
       if (!placed) column['quac:in_form'] = false

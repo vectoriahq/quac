@@ -387,6 +387,13 @@ export interface LayerEntry {
    */
   variables?: Record<string, string>
   /**
+   * Whether QGIS opens the layer's form once a feature is added, from
+   * `<featformsuppress>`: `hide` for 1 (**Hide Form on Add Feature**), `show`
+   * for 2 (**Show Form on Add Feature**). Null or absent for 0, where each
+   * user's own QGIS setting decides.
+   */
+  formOnAdd?: 'hide' | 'show' | null
+  /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
    */
@@ -546,8 +553,7 @@ export interface FieldValueMapEntry {
 /**
  * A field's Value Relation edit widget, as far as QUAC reads it: the
  * lookup layer it names, the fields stored and shown, and how the list is
- * filtered and ordered. The widget's group, description, column count and
- * completer settings are not read.
+ * filtered and ordered, grouped and described, laid out and searched.
  */
 export interface FieldValueRelation {
   /** The lookup layer's id (`Layer`); empty when the widget names none. */
@@ -570,6 +576,16 @@ export interface FieldValueRelation {
   orderField: string | null
   /** Whether the order is reversed (`OrderByDescending`). */
   descending: boolean
+  /** The lookup field the list is grouped by (`Group`); null for none. */
+  groupField: string | null
+  /** Whether each group's name is shown above its entries (`DisplayGroupName`). */
+  displayGroupName: boolean
+  /** The QGIS expression over each lookup record giving its description (`Description`); empty for none. */
+  descriptionExpression: string
+  /** The number of columns a list of several choices is laid out in (`NofColumns`), at least 1. */
+  columns: number
+  /** How a completer matches typed text (`UseCompleter`, `CompleterMatchFlags`); null where the widget has none. */
+  completer: 'starts_with' | 'contains' | null
 }
 
 /**
@@ -687,6 +703,11 @@ export interface FieldEditRule {
   /** True where a new feature or record is offered the value last entered in the field. */
   reuseLastValue: boolean
   /**
+   * True where the source allows a new feature or record the value last
+   * entered in the field but leaves that off until someone turns it on.
+   */
+  reuseLastValueOff?: boolean
+  /**
    * The field's Value Relation, where its choices come from another table and the
    * field stores one key. `allowNull` is the widget's Allow NULL value: the list
    * offers a blank choice. `relation` is the column's whole `quac:value_relation`,
@@ -703,6 +724,14 @@ export interface FieldEditRule {
    * `yyyy-MM-dd` or ISO 8601.
    */
   dateFormat?: string | null
+  /**
+   * The QGIS date pattern the source shows the field's dates in, such as
+   * `dd MMM yyyy` or QGIS's default `yyyy-MM-dd`. Null or absent where the
+   * source names none.
+   */
+  displayFormat?: string | null
+  /** False where the source's form gives the field's date box no calendar. Absent where it does. */
+  calendarPopup?: false
   /** True where the field holds a colour: a QGIS Color widget. */
   colour?: boolean
   /** True where the source's search of a layer's features skips the field: QGIS's Not searchable. */
@@ -717,6 +746,26 @@ export interface FieldEditRule {
   labelOnTop?: boolean
   /** True where the source's form gives the field a box of several lines: a QGIS Text Edit widget's Multiline. */
   multiline?: boolean
+  /** True where the source's form shows and stores the field's text as HTML: a Multiline QGIS Text Edit widget with HTML on. */
+  html?: boolean
+  /** A QGIS expression whose text, where it gives any, is the field's label in the source's form. */
+  aliasExpression?: string | null
+  /** A QGIS expression whose text, where it gives any, is the field's comment in the source's form. */
+  commentExpression?: string | null
+  /**
+   * The field's Unique Values widget: its choices are the values the layer's
+   * features already hold in it. Null or absent where it has none.
+   */
+  uniqueValues?: FieldUniqueValues | null
+}
+
+/**
+ * A QGIS Unique Values widget. `editable` is its **Editable**: the field takes
+ * any typed value, with the values the layer holds suggested; off, it takes
+ * only one of those values.
+ */
+export interface FieldUniqueValues {
+  editable: boolean
 }
 
 /** How the edit form draws a field's list of choices: a row of `buttons`, or a `dropdown`. */

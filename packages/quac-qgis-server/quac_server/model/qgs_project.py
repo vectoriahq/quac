@@ -121,7 +121,8 @@ class FieldValueRelation:
     """
     A field's Value Relation widget, as far as `quac:value_relation` reads it:
     the lookup layer it names, by id and by name, the fields stored and shown,
-    and how the list is filtered and ordered.
+    how the list is filtered and ordered, grouped and described, laid out and
+    searched.
     """
 
     layer_id: str
@@ -135,6 +136,15 @@ class FieldValueRelation:
     order_by: str
     order_field: Optional[str]
     descending: bool
+    # The lookup field the list is grouped by (`Group`); None for none.
+    group_field: Optional[str] = None
+    display_group_name: bool = False
+    # The expression over each lookup record giving its description (`Description`); empty for none.
+    description_expression: str = ''
+    # The columns a list of several choices is laid out in (`NofColumns`), at least 1.
+    columns: int = 1
+    # How a completer matches typed text: `starts_with` or `contains`; None where the widget has none.
+    completer: Optional[str] = None
 
 
 @dataclass
@@ -195,6 +205,13 @@ class FieldCheckbox:
     unchecked_value: Optional[str]
     show_stored_value: bool
     allow_null: bool
+
+
+@dataclass
+class FieldUniqueValues:
+    """A Unique Values widget: `editable` is its Editable, a text box suggesting the layer's values rather than a list of them."""
+
+    editable: bool
 
 
 @dataclass
@@ -259,13 +276,24 @@ class FieldEditRule:
     default_expression: Optional[FieldDefaultExpression] = None
     hidden: bool = False
     reuse_last_value: bool = False
+    # True where reuse is allowed but off until someone turns it on (`AllowedDefaultOff`).
+    reuse_last_value_off: bool = False
     checkbox: Optional[FieldCheckbox] = None
     range: Optional[dict[str, Any]] = None
     date_format: Optional[str] = None
+    # The pattern dates show in, None where it is QGIS's default.
+    display_format: Optional[str] = None
+    # False where the date box has no calendar.
+    calendar_popup: bool = True
     colour: bool = False
     not_searchable: bool = False
     label_on_top: bool = False
     multiline: bool = False
+    html: bool = False
+    # The data-defined Alias and Comment, each one QGIS expression.
+    alias_expression: Optional[str] = None
+    comment_expression: Optional[str] = None
+    unique_values: Optional[FieldUniqueValues] = None
 
 
 @dataclass
@@ -409,6 +437,8 @@ class LayerEntry:
     added_message: Optional[str] = None
     # The layer's variables whose names start with `quac_`, by name in the layer's order, other than those QUAC reads for a setting of its own.
     variables: dict[str, str] = field(default_factory=dict)
+    # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
+    form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.

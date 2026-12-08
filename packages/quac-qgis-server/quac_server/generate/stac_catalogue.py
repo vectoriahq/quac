@@ -248,8 +248,19 @@ def _collect_relations_by_child_layer_id(
             name=relation.name,
             parent_collection_id=sibling_collection_id(siblings_by_id, relation.parent_layer_id),
             fields=[CollectionRelationField(parent=pair.parent_field, child=pair.child_field) for pair in relation.field_pairs],
+            strength='composition' if _is_composition(relation.strength) else None,
         ))
     return by_child_layer_id
+
+
+def _is_composition(strength: Optional[str]) -> bool:
+    """
+    Whether a relation's `strength` makes it a Composition. QGIS reads the
+    attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+    number, `1`, and reads anything else as an association
+    (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+    """
+    return strength in ('Composition', '1')
 
 
 def _walk_qgs_group(group: LayerGroup, layers_by_id: dict[str, LayerEntry], context: _LayerContext) -> list[NormalizedNode]:
@@ -446,6 +457,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         icon=layer.icon,
         added_message=layer.added_message,
         variables=layer.variables,
+        form_on_add=layer.form_on_add,
         map_tip=layer.map_tip,
         actions=layer.actions,
         locks=_combine_locks(layer.locks, _wfs_transaction_locks(layer.id, context.wfs_transaction_layers)),
@@ -713,6 +725,16 @@ def _value_relation_to_json(collection_id: str, widget: FieldValueRelation) -> d
         relation['order_field'] = widget.order_field
     if widget.descending:
         relation['descending'] = True
+    if widget.group_field:
+        relation['group'] = widget.group_field
+        if widget.display_group_name:
+            relation['display_group_name'] = True
+    if widget.description_expression:
+        relation['description'] = widget.description_expression
+    if widget.columns > 1:
+        relation['columns'] = widget.columns
+    if widget.completer:
+        relation['completer'] = widget.completer
     return relation
 
 
@@ -739,13 +761,14 @@ def _derive_table_columns(
     `deriveTableColumns` writes them with no data to read, so with no `type`
     but a virtual field's, which the project saves:
     each with its alias as `title`, its custom comment as `description`, its
-    Value Map's list as `quac:values`, its Value Relation as
+    Value Map's or Classification's list as `quac:values`, its Value Relation as
     `quac:value_relation`, its Attachment widget as `quac:attachment`, its
     Attributes Form settings as `quac:editable`, `quac:default`,
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
-    `quac:range`, `quac:date_format`, `quac:color`, `quac:label_on_top` and
-    `quac:multiline`,
+    `quac:range`, `quac:date_format`, `quac:display_format`,
+    `quac:calendar_popup`, `quac:color`, `quac:unique_values`, `quac:label_on_top`,
+    `quac:multiline`, `quac:html`, `quac:title_expression` and `quac:description_expression`,
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
@@ -801,6 +824,12 @@ def _derive_table_columns(
             column['quac:label_on_top'] = True
         if rule is not None and rule.multiline:
             column['quac:multiline'] = True
+        if rule is not None and rule.html:
+            column['quac:html'] = True
+        if rule is not None and rule.alias_expression:
+            column['quac:title_expression'] = rule.alias_expression
+        if rule is not None and rule.comment_expression:
+            column['quac:description_expression'] = rule.comment_expression
         if form_layout is not None:
             placed = placed_fields.get(name)
             if placed is None:
@@ -885,6 +914,8 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:searchable'] = False
     if rule.reuse_last_value:
         column['quac:reuse_last_value'] = True
+    elif rule.reuse_last_value_off:
+        column['quac:reuse_last_value'] = False
     if rule.duplicate_policy:
         column['quac:duplicate_policy'] = rule.duplicate_policy
     if rule.checkbox is not None:
@@ -902,8 +933,14 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:range'] = dict(rule.range)
     if rule.date_format:
         column['quac:date_format'] = rule.date_format
+    if rule.display_format:
+        column['quac:display_format'] = rule.display_format
+    if not rule.calendar_popup:
+        column['quac:calendar_popup'] = False
     if rule.colour:
         column['quac:color'] = True
+    if rule.unique_values:
+        column['quac:unique_values'] = {'editable': True} if rule.unique_values.editable else {}
 
 
 def _constraint_expression_to_json(constraint: FieldConstraintExpression) -> dict[str, Any]:

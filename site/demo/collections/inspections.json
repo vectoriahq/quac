@@ -104,7 +104,8 @@
       },
       "quac:constraints": {
         "not_null": "enforced"
-      }
+      },
+      "quac:display_format": "d MMM yyyy"
     },
     {
       "name": "notes",

@@ -126,14 +126,18 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Comment (QGIS 4.2 and later) | the column's `description` | |
 | Label on top | `quac:label_on_top` | [label-on-top](packages/quac/spec/examples/label-on-top/) |
 | Text Edit widget: Multiline | `quac:multiline` | [multiline](packages/quac/spec/examples/multiline/) |
+| Text Edit widget: Multiline and HTML | `quac:html` | [html](packages/quac/spec/examples/html/) |
 | Value Map widget | `quac:values` | [value-map](packages/quac/spec/examples/value-map/) |
 | Value Relation widget | `quac:value_relation` | [value-relation](packages/quac/spec/examples/value-relation/) |
 | Relation Reference widget | `quac:relation_reference` | [relation-reference](packages/quac/spec/examples/relation-reference/) |
 | Range widget | `quac:range` | [range](packages/quac/spec/examples/range/) |
 | Checkbox widget | `quac:checkbox` | [checkbox](packages/quac/spec/examples/checkbox/) |
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
+| Date/Time widget: Display Format and Calendar popup | `quac:display_format`, `quac:calendar_popup` | [display-format](packages/quac/spec/examples/display-format/) |
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
+| Unique Values widget | `quac:unique_values` | [unique-values](packages/quac/spec/examples/unique-values/) |
+| Classification widget | `quac:values` | [classification](packages/quac/spec/examples/classification/) |
 | Hidden widget | `quac:hidden` | [hidden](packages/quac/spec/examples/hidden/) |
 | QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |
 | A widget, default or constraint expression QUAC does not read, a Value Relation whose lookup layer is not in the catalogue, or a Relation Reference with no relation for its field | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
@@ -142,12 +146,14 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
 | Editable, unticked | `quac:editable` | [column-editable](packages/quac/spec/examples/column-editable/) |
 | Reuse Last Entered Value | `quac:reuse_last_value` | [reuse-last-value](packages/quac/spec/examples/reuse-last-value/) |
+| Hide Form on Add Feature or Show Form on Add Feature | `quac:form_on_add` | [form-on-add](packages/quac/spec/examples/form-on-add/) |
 | Duplicate policy | `quac:duplicate_policy` | [duplicate-policy](packages/quac/spec/examples/duplicate-policy/) |
 | Drag and Drop Designer: the fields placed, in order | `quac:form_order` and `quac:in_form` | [form-order](packages/quac/spec/examples/form-order/) |
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |
 | Drag and Drop Designer: the titles of the tabs and group boxes | `quac:form_section` | [form-section](packages/quac/spec/examples/form-section/) |
 | Drag and Drop Designer: a group box's Collapsed | `quac:form_section_collapsed` | [form-section-collapsed](packages/quac/spec/examples/form-section-collapsed/) |
 | Drag and Drop Designer: a field's data-defined Editable | `quac:editable_when` | [editable-when](packages/quac/spec/examples/editable-when/) |
+| A field's data-defined Alias and Comment | `quac:title_expression`, `quac:description_expression` | [data-defined-alias](packages/quac/spec/examples/data-defined-alias/) |
 
 **The rest of Layer Properties**, and the Layers panel:
 

@@ -403,10 +403,11 @@ The relations this Collection is the child side of: an array, because one set of
 | `name` | the relation's display name; absent when the source declares none |
 | `parent_collection_id` | the id of the Collection holding the parent records |
 | `fields` | the field pairs joining the two, in source order: an array of `{ parent, child }`, where several pairs make one composite key |
+| `strength` | `composition` where the records are part of their parent, so deleting a parent deletes its records with it; absent for an association, where they are not |
 
 `parent` and `child` rather than QGIS's `referenced` and `referencing`, because the field does not belong to one kind of source. The relation is written on the child rather than kept as a list for the whole catalogue, so it travels with the Collection. A Collection carrying it is a set of records reached through a parent feature; whether it is also a map layer is decided by `quac:private`. A related Collection can itself be a parent, so a chain has no fixed depth.
 
-From a QGIS project's **Relations**.
+From a QGIS project's **Relations**. `strength` is the relation's **Relationship strength**, which QGIS saves as the `<relation>` element's `strength` attribute: `Composition`, or its number `1`, writes `composition`, and `Association`, any other value or none writes nothing (`QgsRelation::createFromXml` and `writeXml`, `src/core/qgsrelation.cpp`). Where it is `composition`, QGIS deletes a parent's records when the parent is deleted, and theirs in turn where their own relations are compositions (`QgsVectorLayer::deleteFeatureCascade`), and copies them when the parent is duplicated (`QgsVectorLayerUtils::duplicateFeature`). QGIS Server's WFS-T delete removes the parent only. A relation is written on its child Collection, so a catalogue that leaves out a Collection, or a person's catalogue that leaves out one they may not see, leaves its relations out with it, and `serverStacCatalogue` also drops a relation whose parent or join fields are not served: a reader following a composition reaches only Collections the catalogue holds. The catalogue the QUAC plugin serves from QGIS Server carries no `quac:related_to`.
 
 Written by: QGIS project. Stable. Example: `[{"id": "tree_inspections", "name": "Inspections", "parent_collection_id": "trees", "fields": [{"parent": "tree_id", "child": "tree_id"}]}]`.
 
@@ -470,6 +471,14 @@ The layer's own variables whose names start with `quac_`, held the way the top-l
 From a QGIS layer's variables (**Layer Properties → Variables**), held in the same lists as `quac:icon`'s, as QGIS reads them (`QgsExpressionContextUtils::layerScope`, `src/core/expression/qgsexpressioncontextutils.cpp`, `qgis/QGIS@master`, read 2026-12-08): each name takes the value at its place, the names past the last value are not read, and a name given twice takes its later value. Only a variable whose name starts with `quac_`, in lower case, is written: every other variable is left out, whatever it holds. The variables QUAC reads for a setting of its own are left out too, and are read as they are without this field: `quac_icon` (`quac:icon`), `quac_added_message` (`quac:added_message`), and each starting `quac_icon_`, `quac_control_` or `quac_no_data_` (a column's `quac:icon`, `quac:control` and `quac:no_data`). A value is written as the layer holds it, a blank one included. Absent where the layer sets no such variable. A Collection made from QGIS's per-shape layers takes its first layer's. Vectoria's decision (2026-12-08): a catalogue QGIS Server serves carries it too, with the same variables left out, the QUAC plugin for QGIS Server included. A layer the server does not serve, or that the person asking may not read, has no Collection, so none of its variables is served.
 
 Written by: QGIS project. Experimental: the variables' names are QUAC's own. Example: `{ "quac_survey_team": "North crew", "quac_review_due": "2027-03-01" }`.
+
+#### `quac:form_on_add`
+
+Whether the source opens the layer's form once a feature is drawn: `hide` to add the feature without showing the form, filling each field with its default, or `show` to open the form every time. Absent, the source leaves it to each user's own setting, and an application does as it would without this field.
+
+From the QGIS layer's Attributes Form tab, the list that QGIS saves as `<featformsuppress>` (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-12-08), with its values in `Qgis::AttributeFormSuppression` (`src/core/qgis.h`): **Hide Form on Add Feature**, `1`, writes `hide`, and **Show Form on Add Feature**, `2`, writes `show`. QGIS's first choice, which follows the user's own setting for new features (`0`), writes nothing, as does an absent element or any other value. A Collection made from QGIS's per-shape layers takes its first layer's.
+
+Written by: QGIS project. Stable. Example: `"hide"`.
 
 ### How a layer is shown
 
@@ -667,9 +676,9 @@ Written by: QGIS project. Stable. Example: `false`.
 
 ### `quac:reuse_last_value`
 
-Written only as `true`: a new feature is offered the value last entered in the field. From **Reuse last entered value**, in either form QGIS reads: the newer `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn">`, or the older `<reuseLastValue><field name reuseLastValue="1">`, the newer winning where both name a field (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`). `AllowedDefaultOff` is left out.
+Whether a new feature is offered the value last entered in the field. `true`: it is, and a reader that lets a person turn the offer off for a field starts it on. `false`: the offer may be turned on but starts off, so a reader with no way to turn it on offers nothing. Absent: it is not offered. From the field's reuse policy on the Attributes Form tab, in either form QGIS reads: the newer `<reuseLastValuePolicy><field name reuseLastValuePolicy>`, `AllowedDefaultOn` writing `true` and `AllowedDefaultOff` writing `false`, or the older `<reuseLastValue><field name reuseLastValue="1">`, which writes `true`; the newer wins where both name a field (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`, read 2026-12-08). QGIS's own form, while it adds a feature, shows a button beside each field with either policy that turns the offer on and off, starting as the policy says (`QgsAttributeFormEditorWidget`, `src/gui/qgsattributeformeditorwidget.cpp`). A reader that only checks for `true` reads `false` as not offered.
 
-Written by: QGIS project. Stable. Example: `true`.
+Written by: QGIS project. Stable. Examples: `true`, `false`.
 
 ### `quac:duplicate_policy`
 
@@ -695,11 +704,29 @@ The QGIS date pattern a text field stores its dates in, as a **Date/Time** widge
 
 Written by: QGIS project. Stable. Example: `"dd/MM/yyyy"`.
 
+### `quac:display_format`
+
+The QGIS date pattern the source shows the field's dates in, wherever it shows one: its attribute table, its identify results and its form (`QgsDateTimeFieldFormatter::representValue`, `src/core/fieldformatter/qgsdatetimefieldformatter.cpp`, and `QgsDateTimeEditWrapper::initWidget`, `src/gui/editorwidgets/qgsdatetimeeditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). From a **Date/Time** widget's **Display Format** (`display_format`), written whenever the widget saves one, QGIS's default patterns included: `yyyy-MM-dd` for a date, `yyyy-MM-dd HH:mm:ss` for a date and time and `HH:mm:ss` for a time. QGIS's Date/Time dialog saves the pattern it shows, so a field whose **Display Format** was left at **Default** carries the default for its type. Vectoria decided on 2026-12-08 that a reader shows a field's dates in this pattern wherever it shows them, the default included. A widget that saves no pattern writes nothing. QGIS shows a date and time in its default pattern followed by the time zone's abbreviation, such as `2026-03-05 09:30:00 (AEDT)` (`QgsDateTimeFieldFormatter::representValue`). The pattern is Qt's, as `quac:date_format`'s is.
+
+Written by: QGIS project. Experimental. Examples: `"d MMM yyyy"`, `"yyyy-MM-dd"`.
+
+### `quac:calendar_popup`
+
+Written only as `false`: the source's form gives the field's date box no calendar to pick from, so a date is typed. From a **Date/Time** widget's **Calendar popup** (`calendar_popup`) left unticked; QGIS's default is a calendar (`QgsDateTimeEditWrapper::initWidget`).
+
+Written by: QGIS project. Experimental. Example: `false`.
+
 ### `quac:color`
 
 Written only as `true`: the field holds a colour. From a **Color** widget (`<editWidget type="Color">`), which has no settings of its own (`QgsColorWidgetFactory::configWidget`, `src/gui/editorwidgets/qgscolorwidgetfactory.cpp`, read 2026-10-25). QGIS reads the stored text with Qt's `QColor`, so a `#rrggbb` value opens in QGIS's colour button.
 
 Written by: QGIS project. Stable. Example: `true`.
+
+### `quac:unique_values`
+
+The field's choices are the values the layer's features already hold in it: `{ editable? }`. Written for every **Unique Values** widget (`<editWidget type="UniqueValues">`), so `{}` takes only one of those values, as QGIS's list does. `editable` is written only as `true`, from the widget's **Editable** (`Editable`, `true` or `1` setting it): the field takes any typed value, and the values the layer holds are suggested as it is typed, without regard to case. QGIS asks the layer's data for the values, of any type, a blank among them where a feature holds none, in no set order (`QgsUniqueValuesWidgetWrapper`, `src/gui/editorwidgets/qgsuniquevaluewidgetwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). The catalogue holds no values: a reader lists them from the layer's features.
+
+Written by: QGIS project. Experimental. Example: `{"editable": true}`.
 
 ### `quac:visible_when`
 
@@ -777,9 +804,23 @@ Written by: QGIS project. Stable. Example: `true`.
 
 ### `quac:multiline`
 
-Written only as `true`: the form gives the field a text box of several lines, so a reader shows it taller than one line even while it is empty. From **Multiline** on a **Text Edit** widget (`<editWidget type="TextEdit">` with `IsMultiline`), `true` or `1` setting it (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-04). The widget's **HTML** option (`UseHtml`) is not read.
+Written only as `true`: the form gives the field a text box of several lines, so a reader shows it taller than one line even while it is empty. From **Multiline** on a **Text Edit** widget (`<editWidget type="TextEdit">` with `IsMultiline`), `true` or `1` setting it (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-04). The widget's **HTML** option is `quac:html`.
 
 Written by: QGIS project. Experimental. Example: `true`.
+
+### `quac:html`
+
+Written only as `true`: the source's form shows the field's text as HTML and stores it as HTML, in a rich text box. From a **Text Edit** widget with both **Multiline** and **HTML** ticked (`IsMultiline` and `UseHtml`): QGIS gives a Multiline field with HTML a rich text box, which saves its content as an HTML document, and gives a field with HTML but not Multiline a one-line box of plain text, so HTML alone writes nothing (`QgsTextEditWrapper::createWidget` and `QgsTextEditWrapper::value`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). The value is HTML as a person or another application wrote it, so a reader removes anything in it that could run code before showing it. `quac:multiline: true` is written beside it.
+
+Written by: QGIS project. Experimental. Example: `true`.
+
+### `quac:title_expression` and `quac:description_expression`
+
+QGIS expressions whose text is the field's label and its comment in the source's form for the feature it shows: a reader works each out from the feature's values and shows its text in place of the column's `title` or `description`. Where an expression gives no text, or cannot be worked out, the form keeps the `title` or `description` (`QgsAttributeForm::updateLabels`, `src/gui/qgsattributeform.cpp`, `qgis/QGIS@master`, read 2026-12-08). QGIS shows the comment where its form shows a field's comment, beside the field's label.
+
+From the field's active data-defined **Alias** and **Comment** properties (the **Data defined override** buttons beside **Alias** and **Comment** on the Attributes Form tab, `<dataDefinedFieldProperties><field name><Option … name="dataDefinedAlias">` and `name="dataDefinedCustomComment"`), read as `quac:editable_when` reads the Editable one, except that a static property is its text in single quotes, and a blank one writes nothing. QGIS works them out for every field its form shows, whether a Drag and Drop Designer layout places it or the form is generated (`QgsAttributeForm::init` and `createWidgetFromDef`), so a column carries them whatever `quac:in_form` says. The Comment property is new in QGIS 4.2.
+
+Written by: QGIS project. Experimental. Examples: `"if(\"last_inspected\" IS NULL, 'Condition', 'Condition at last inspection')"`, `"'Inspected ' || to_string(\"last_inspected\")"`.
 
 ### `quac:computed`
 
@@ -797,22 +838,30 @@ The values the field takes, in the source's order: a list of `{ value, label }`,
 
 From a QGIS **Value Map** widget (`<editWidget type="ValueMap">`): each entry's description as `label` and its value as `value`, read from either form QGIS saves the map in, a list of one-entry maps or, in older projects, one map (`QgsValueMapFieldFormatter::representValue`, same file, read 2026-10-23). An entry with no description is left out. From an ArcGIS coded-value domain: each code as `value` and its name as `label`.
 
-Written by: QGIS project, ArcGIS. Stable. Example: `[{"value": "Healthy", "label": "Healthy"}, {"value": "Stressed", "label": "Stressed"}, {"value": "", "label": "Not recorded"}]`.
+From a QGIS **Classification** widget (`<editWidget type="Classification">`, no settings of its own): the categories of the layer's active style where its renderer is **Categorized** (`<renderer-v2 type="categorizedSymbol">`), in the style's order, whatever field the style classifies by. Each category's `label` is `label`, or its value where the label is blank, and its `value` is `value`. The "all other values" category (`type="NULL"`) and a category of several values (`<val>` children) are written with `value` `""`, since QGIS stores their value as blank text; one with neither label nor value is left out (`QgsClassificationWidgetWrapper::initWidget`, `src/gui/editorwidgets/qgsclassificationwidgetwrapper.cpp`; `QgsCategorizedSymbolRenderer::create`, `src/core/symbology/qgscategorizedsymbolrenderer.cpp`, `qgis/QGIS@master`, read 2026-12-08). Where the active style is not Categorized, or lists no category, QGIS's list is empty: nothing is written, and the widget is listed in `quac:rules_left_out`.
+
+Written by: QGIS project, ArcGIS. Stable; the Classification source is experimental. Example: `[{"value": "Healthy", "label": "Healthy"}, {"value": "Stressed", "label": "Stressed"}, {"value": "", "label": "Not recorded"}]`.
 
 ### `quac:value_relation`
 
-The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending? }`.
+The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending?, group?, display_group_name?, description?, columns?, completer? }`.
 
 - `collection` is that Collection's id, so a reader needs nothing from the source to follow it; `key` is its field the column stores and `value` the field shown for it.
 - `filter` is the QGIS expression narrowing the list, as the project wrote it.
 - `allow_null` and `allow_multi` are written only as `true`: the list offers a blank choice, and the column stores several keys.
 - `order_by` is `value` where the list is ordered by its shown value and `field` where it is ordered by another field, named in `order_field`; absent, the list is ordered by its key. `descending` is written only as `true`.
+- `group` is the lookup field the list is grouped by, and `display_group_name`, written only as `true` and only with `group`, shows each group's name above its entries.
+- `description` is a QGIS expression over each lookup record, shown as that entry's description, as the project wrote it.
+- `columns` is the number of columns a list of several choices is laid out in, written only above 1.
+- `completer` is written only where the list offers a completer: `starts_with` where typed text matches the start of a shown value, and `contains` where it matches anywhere in it.
 
-A column whose `key`, `value` or `collection` is blank is read as having no value relation.
+A column whose `key`, `value` or `collection` is blank is read as having no value relation. A `display_group_name` without a `group`, a `columns` that is not a whole number above 1, and a `completer` that is neither value are read as absent.
 
-From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and `CompleterMatchFlags` are not read.
+A reader that fills a column's `quac:values` from the lookup for its own use may give each entry the record's `group` and `description` beside its `label`; a catalogue's `quac:values` never carries them.
 
-Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true}`.
+From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group` is the **Group column**, `DisplayGroupName` **Display group name**, `Description` **Description** and `NofColumns` **Number of columns** (1 to 10 in the dialog; a value below 1 reads as 1, as `QgsValueRelationWidgetWrapper::columnCount` reads it). `UseCompleter` is **Use completer**; its match is `contains` where `CompleterMatchFlags` holds `Qt::MatchContains` (1), which the dialog writes with **Only match from the beginning of the string** unticked, and `starts_with` otherwise, including a project without the key, as `QgsValueRelationWidgetWrapper` reads it (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`). On a QGIS Server catalogue, a `group` naming a field the lookup hides, or a `description` mentioning one, is dropped and the rest of the value relation kept.
+
+Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true, "group": "family", "display_group_name": true, "description": "\"genus\"", "completer": "contains"}`.
 
 ### `quac:relation_reference`
 
@@ -854,7 +903,7 @@ The field's rules the catalogue leaves out, in the order the source was read, so
 
 | `rule` | Left out | `text` |
 |---|---|---|
-| `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation, Relation Reference or Attachment widget it read but could not carry | the widget's type, such as `RelationReference` |
+| `widget` | an edit widget the producer does not read, which may restrict the field's values or how it is entered, or a Value Relation, Relation Reference, Attachment or Classification widget it read but could not carry | the widget's type, such as `RelationReference` |
 | `default` | a default value expression the producer cannot read, one that reads another layer by a key where the producer was not asked to keep those, or one that names a field a QGIS Server catalogue hides | the expression |
 | `constraint` | a constraint expression the producer cannot read, one that reads another layer by a key where the producer was not asked to keep those, or one that names a field a QGIS Server catalogue hides; `strength` is `enforced` or `warn`, as in `quac:constraints` | the expression |
 | `value_relation` | a Value Relation whose lookup layer has no Collection in the catalogue | none: the lookup can be a layer the source keeps out of what it publishes |
@@ -862,6 +911,6 @@ The field's rules the catalogue leaves out, in the order the source was read, so
 
 `text` is written as the source wrote it, and left off where there is none or where it names a field a QGIS Server catalogue hides. A rule listed here is not also written in its own field: the column has no `quac:default`, constraint expression or `quac:value_relation` for it. A `computed` rule is the exception: the column keeps its `quac:computed`, with the expression where the catalogue carries it, so a reader still knows the field is worked out and never stored, and knows on load that it cannot work the value out itself. A reader that checks new features from the catalogue alone treats an enforced `constraint`, a `value_relation` or a `widget` as a rule it cannot check, and so does `validateNewFeature`. A `warn` constraint refuses nothing, a `default` changes what a field is filled with, not what it accepts, and a `computed` field is filled by no new feature.
 
-From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or a Relation Reference with no relation joining its field to a parent the project holds, or an Attachment that picks a folder or several files; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; each virtual field whose expression `readQgisExpression(expression, { geometry: true })` cannot read, such as one with an aggregate, a variable or a read of another layer; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions, apart from a virtual field's, which the catalogue still carries. The catalogue `generateServerStacCatalogue` gives for QGIS Server lists no `computed` rule, because the server gives the values. It also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served, and, as a `widget`, a Relation Reference it drops with its relation or because its filter uses a hidden field.
+From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or a Relation Reference with no relation joining its field to a parent the project holds, or an Attachment that picks a folder or several files, or a Classification whose active style lists no categories; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; each virtual field whose expression `readQgisExpression(expression, { geometry: true })` cannot read, such as one with an aggregate, a variable or a read of another layer; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions, apart from a virtual field's, which the catalogue still carries. The catalogue `generateServerStacCatalogue` gives for QGIS Server lists no `computed` rule, because the server gives the values. It also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served, and, as a `widget`, a Relation Reference it drops with its relation or because its filter uses a hidden field.
 
 Written by: QGIS project, the QUAC plugin for QGIS. Experimental. Example: `[{ "rule": "constraint", "text": "array_length(string_to_array(\"species\", ',')) < 3", "strength": "enforced" }]`.

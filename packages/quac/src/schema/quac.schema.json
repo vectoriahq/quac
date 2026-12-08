@@ -360,6 +360,11 @@
           "minProperties": 1,
           "propertyNames": { "pattern": "^quac_", "not": { "anyOf": [{ "enum": ["quac_icon", "quac_added_message"] }, { "pattern": "^quac_(icon|control|no_data)_" }] } },
           "additionalProperties": { "type": "string" }
+
+        },
+        "quac:form_on_add": {
+          "description": "Whether the source opens the Collection's form once a feature is added: hide or show. Absent where each user's own setting decides. Written from a QGIS layer's Hide Form on Add Feature or Show Form on Add Feature, in the Attributes Form tab.",
+          "enum": ["hide", "show"]
         },
         "quac:map_tip": {
           "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
@@ -621,6 +626,10 @@
           "type": "string",
           "minLength": 1
         },
+        "strength": {
+          "description": "The records are part of their parent, so deleting the parent deletes them. Absent for an association. Written from a QGIS relation's Relationship strength set to Composition.",
+          "const": "composition"
+        },
         "fields": {
           "type": "array",
           "minItems": 1,
@@ -672,8 +681,8 @@
           "const": false
         },
         "quac:reuse_last_value": {
-          "description": "A new feature or record is offered the value last entered in the field. Written from QGIS's Reuse last entered value.",
-          "const": true
+          "description": "Whether a new feature or record is offered the value last entered in the field: true where it is, false where it may be but is not until someone turns it on. Absent where it is not offered. Written from QGIS's reuse policy for the field.",
+          "type": "boolean"
         },
         "quac:duplicate_policy": {
           "description": "What the field does when a feature is duplicated: default takes the field's default value, unset clears it. Written from the field's Duplicate setting in QGIS.",
@@ -692,6 +701,15 @@
           "description": "The QGIS date pattern a text field stores its dates in, such as dd/MM/yyyy. Written from a QGIS Date/Time widget, only where the format is not ISO 8601.",
           "type": "string",
           "minLength": 1
+        },
+        "quac:display_format": {
+          "description": "The QGIS date pattern the source shows the field's dates in, such as dd MMM yyyy. Written from a QGIS Date/Time widget's Display Format, QGIS's default for the field's type included.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quac:calendar_popup": {
+          "description": "The source's form gives the field's date box no calendar. Written from a QGIS Date/Time widget with Calendar popup off.",
+          "const": false
         },
         "quac:visible_when": {
           "description": "The QGIS expressions that decide whether the form shows the field, outermost container first, each as QGIS wrote it. The field shows while all are true. Written from the enabled visibility expressions of the containers around it in a Drag and Drop Designer form.",
@@ -729,6 +747,16 @@
         "quac:color": {
           "description": "The field holds a colour, which the form shows as a swatch and changes with a colour picker. Written from a QGIS Color widget.",
           "const": true
+        },
+        "quac:unique_values": {
+          "description": "The field's choices are the values the layer's features already hold in it. Written from a QGIS Unique Values widget, for every one, so {} takes only one of those values; editable is written only as true, from Editable: the field takes any typed value, with those values suggested.",
+          "type": "object",
+          "properties": {
+            "editable": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
         },
         "quac:editable_when": {
           "description": "A QGIS expression: the source's form locks the field while it comes out false, and leaves it as its Editable box says when it comes out NULL. A field-type property is the field in double quotes, and a static one is true or false. Written from a placed field's data-defined Editable property in a Drag and Drop Designer form.",
@@ -773,6 +801,20 @@
         "quac:multiline": {
           "description": "The form gives the field a text box of several lines. Written from a QGIS Text Edit widget's Multiline.",
           "const": true
+        },
+        "quac:html": {
+          "description": "The form shows and stores the field's text as HTML. Written from a QGIS Text Edit widget with both Multiline and HTML on.",
+          "const": true
+        },
+        "quac:title_expression": {
+          "description": "A QGIS expression whose text, where it gives any, is the field's label in the source's form for a feature. Written from the field's data-defined Alias property; a static one is its text in single quotes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quac:description_expression": {
+          "description": "A QGIS expression whose text, where it gives any, is the field's comment in the source's form for a feature. Written from the field's data-defined Comment property; a static one is its text in single quotes.",
+          "type": "string",
+          "minLength": 1
         },
         "quac:computed": {
           "description": "The source works the field's value out for each feature and never stores it, so a reader shows it and never writes it. Written from a QGIS virtual field, with quac:editable as false beside it.",
@@ -1159,7 +1201,38 @@
         "descending": {
           "const": true,
           "description": "The order is reversed."
+        },
+        "group": {
+          "description": "The field of the lookup Collection the list is grouped by.",
+          "type": "string",
+          "minLength": 1
+        },
+        "display_group_name": {
+          "const": true,
+          "description": "With group: each group's name is shown above its entries."
+        },
+        "description": {
+          "description": "A QGIS expression over each lookup record, shown as that entry's description.",
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "description": "The number of columns a list of several choices is laid out in. Absent, it is one.",
+          "type": "integer",
+          "minimum": 2
+        },
+        "completer": {
+          "enum": [
+            "starts_with",
+            "contains"
+          ],
+          "description": "The list offers a completer, matching typed text against the start of each shown value (starts_with) or anywhere in it (contains). Absent, it offers none."
         }
+      },
+      "dependencies": {
+        "display_group_name": [
+          "group"
+        ]
       },
       "if": {
         "properties": {
