@@ -94,6 +94,9 @@ class PluginZipTest(unittest.TestCase):
         self.assertLessEqual(len(metadata['about'].split()), 200, 'about is a few short paragraphs; the README holds the detail')
         self.assertEqual([key for key, value in metadata.items() if '<' in value or '>' in value], [], 'no field holds an angle bracket')
         self.assertTrue(metadata.get('changelog', '').startswith(f"{metadata['version']} ("), 'the changelog starts with this version')
+        changelog = metadata['changelog']
+        self.assertLessEqual(len(re.findall(r'^\d+\.\d+\.\d+ \(', changelog, re.MULTILINE)), 3, 'the changelog holds the last three versions')
+        self.assertTrue(changelog.rstrip().endswith('Earlier versions: https://github.com/vectoriahq/quac/releases'), 'the changelog ends with where the earlier versions are')
 
     def test_holds_no_compiled_python(self) -> None:
         self.assertEqual([name for name in self.names if re.search(r'__pycache__|\.pyc$', name)], [])
