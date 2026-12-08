@@ -457,6 +457,8 @@ class LayerEntry:
     added_message: Optional[str] = None
     # The layer's Digitizing tab, where any of it is away from QGIS's defaults.
     geometry_options: Optional[LayerGeometryOptions] = None
+    # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
+    form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.

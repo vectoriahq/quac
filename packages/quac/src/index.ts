@@ -195,6 +195,7 @@ export {
   readCollectionIcon,
   readCollectionAddedMessage,
   readCollectionGeometryOptions,
+  readCollectionFormOnAdd,
   readCollectionMapTip,
   readCollectionActions,
   readCollectionComputedFields,

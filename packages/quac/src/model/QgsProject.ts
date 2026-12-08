@@ -382,6 +382,13 @@ export interface LayerEntry {
   /** The layer's Digitizing tab, where any of it is away from QGIS's defaults. Null or absent otherwise. */
   geometryOptions?: LayerGeometryOptions | null
   /**
+   * Whether QGIS opens the layer's form once a feature is added, from
+   * `<featformsuppress>`: `hide` for 1 (**Hide Form on Add Feature**), `show`
+   * for 2 (**Show Form on Add Feature**). Null or absent for 0, where each
+   * user's own QGIS setting decides.
+   */
+  formOnAdd?: 'hide' | 'show' | null
+  /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
    */

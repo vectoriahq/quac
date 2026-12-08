@@ -807,6 +807,7 @@ function qgsLayerToNormalized(
     icon: layer.icon,
     addedMessage: layer.addedMessage,
     geometryOptions: geometryOptionsToJson(layer.geometryOptions ?? null, context),
+    formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
