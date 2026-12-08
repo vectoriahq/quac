@@ -130,6 +130,11 @@
           "quac:color": true
         },
         {
+          "name": "surveyor",
+          "type": "string",
+          "quac:unique_values": { "editable": true }
+        },
+        {
           "name": "heritage",
           "quac:icon": "https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/building-monument.svg",
           "quac:checkbox": { "checked": "Y", "unchecked": "N", "show_stored": true, "allow_null": true }
