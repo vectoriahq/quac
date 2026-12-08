@@ -47,6 +47,7 @@ from ..model.qgs_project import (
     VirtualField,
 )
 from .custom_properties import read_custom_property_list
+from .parse_data_defined_editable import parse_data_defined_field_properties
 from .parse_data_source import parse_data_source
 from .parse_form_layout import parse_form_layout
 from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
@@ -667,9 +668,13 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).not_searchable = True
         if widget_type == 'Color':
             rule_for(name).colour = True
-        # A Text Edit widget is a box of several lines where `IsMultiline` is on.
-        if widget_type == 'TextEdit' and edit_widget is not None and _read_flag(_read_option_map(edit_widget), 'IsMultiline'):
-            rule_for(name).multiline = True
+        # A Text Edit widget is a box of several lines where `IsMultiline` is on, and a rich text box, which shows and stores HTML, where `UseHtml` is on as well.
+        if widget_type == 'TextEdit' and edit_widget is not None:
+            text_options = _read_option_map(edit_widget)
+            if _read_flag(text_options, 'IsMultiline'):
+                rule_for(name).multiline = True
+                if _read_flag(text_options, 'UseHtml'):
+                    rule_for(name).html = True
         if widget_type in ('CheckBox', 'Range', 'DateTime'):
             _read_widget_options(edit_widget, name, widget_type, rule_for, allow_null_off)
         if widget_type == 'UuidGenerator':
@@ -724,8 +729,17 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).read_only = True
 
     for name, reuse in _parse_reuse_last_value(maplayer).items():
-        if reuse:
+        if reuse == 'on':
             rule_for(name).reuse_last_value = True
+        if reuse == 'off':
+            rule_for(name).reuse_last_value_off = True
+
+    # QGIS works the Alias and Comment out for every field of the form, placed by a layout or generated.
+    for name, properties in parse_data_defined_field_properties(maplayer).items():
+        if 'alias' in properties:
+            rule_for(name).alias_expression = properties['alias']
+        if 'comment' in properties:
+            rule_for(name).comment_expression = properties['comment']
 
     # QGIS reads the flag as a number, any but zero setting it.
     for node in _children(direct_child(maplayer, 'labelOnTop'), 'field'):
@@ -802,8 +816,18 @@ def _read_widget_options(
     date_format = js_trim(options['field_format']) if 'field_format' in options else ''
     if date_format and date_format != 'yyyy-MM-dd' and not _read_flag(options, 'field_iso_format', False):
         rule_for(name).date_format = date_format
+    # The pattern QGIS shows the value in; its defaults, one per field type, write nothing.
+    display_format = js_trim(options['display_format']) if 'display_format' in options else ''
+    if display_format and display_format not in _DEFAULT_DISPLAY_FORMATS:
+        rule_for(name).display_format = display_format
+    if not _read_flag(options, 'calendar_popup', True):
+        rule_for(name).calendar_popup = False
     if not _read_flag(options, 'allow_null', True):
         allow_null_off.add(name)
+
+
+# QGIS's default display patterns for a date, a date and time, and a time.
+_DEFAULT_DISPLAY_FORMATS = frozenset(('yyyy-MM-dd', 'yyyy-MM-dd HH:mm:ss', 'HH:mm:ss'))
 
 
 def _constraint_strength(strength: Optional[str]) -> Optional[str]:
@@ -812,23 +836,25 @@ def _constraint_strength(strength: Optional[str]) -> Optional[str]:
     return 'enforced' if value == '1' else 'warn' if value == '2' else None
 
 
-def _parse_reuse_last_value(maplayer: Element) -> dict[str, bool]:
+def _parse_reuse_last_value(maplayer: Element) -> dict[str, str]:
     """
-    Which fields offer a new feature the value last entered, from either of
-    QGIS's two forms: an older project's `<reuseLastValue>`, read first, and
-    `<reuseLastValuePolicy>`, which wins. `AllowedDefaultOff` reads as not
-    reused.
+    Each field's reuse policy, from either of QGIS's two forms: `on`, `off`
+    (allowed but off until someone turns it on) or `none`. An older project's
+    `<reuseLastValue>` is read first, any non-zero number as `on` and zero as
+    `none`, and `<reuseLastValuePolicy>` wins, `AllowedDefaultOn` as `on`,
+    `AllowedDefaultOff` as `off` and any other key as `none`.
     """
-    reuse: dict[str, bool] = {}
+    reuse: dict[str, str] = {}
     for node in _children(direct_child(maplayer, 'reuseLastValue'), 'field'):
         name = node.get('name')
         flag = js_number(node.get('reuseLastValue'))
         if name:
-            reuse[name] = _is_integer(flag) and flag != 0
+            reuse[name] = 'on' if _is_integer(flag) and flag != 0 else 'none'
     for node in _children(direct_child(maplayer, 'reuseLastValuePolicy'), 'field'):
         name = node.get('name')
+        policy = node.get('reuseLastValuePolicy')
         if name:
-            reuse[name] = node.get('reuseLastValuePolicy') == 'AllowedDefaultOn'
+            reuse[name] = 'on' if policy == 'AllowedDefaultOn' else 'off' if policy == 'AllowedDefaultOff' else 'none'
     return reuse
 
 

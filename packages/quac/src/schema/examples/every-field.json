@@ -100,6 +100,8 @@
           "name": "survey_date",
           "description": "The day of the site visit, not the day the record was typed up",
           "quac:date_format": "dd/MM/yyyy",
+          "quac:display_format": "d MMM yyyy",
+          "quac:calendar_popup": false,
           "quac:label_on_top": true,
           "quac:reuse_last_value": true,
           "quac:qgis_server_hidden": ["wfs"],
@@ -140,6 +142,9 @@
           "quac:form_section": ["Tree", "Removal"],
           "quac:form_section_collapsed": [false, true],
           "quac:multiline": true,
+          "quac:html": true,
+          "quac:title_expression": "if(\"status\" = 'Removed', 'Why it was removed', 'Removal reason')",
+          "quac:description_expression": "'Inspected ' || to_string(\"last_inspected\")",
           "quac:editable_when": "\"last_inspected\" IS NULL"
         },
         {

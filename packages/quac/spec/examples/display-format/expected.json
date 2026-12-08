@@ -1,0 +1,27 @@
+{
+  "type": "Catalog",
+  "id": "display-format",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "surveyed",
+          "quac:display_format": "d MMM yyyy",
+          "quac:calendar_popup": false
+        }
+      ]
+    }
+  ]
+}

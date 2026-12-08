@@ -259,13 +259,23 @@ class FieldEditRule:
     default_expression: Optional[FieldDefaultExpression] = None
     hidden: bool = False
     reuse_last_value: bool = False
+    # True where reuse is allowed but off until someone turns it on (`AllowedDefaultOff`).
+    reuse_last_value_off: bool = False
     checkbox: Optional[FieldCheckbox] = None
     range: Optional[dict[str, Any]] = None
     date_format: Optional[str] = None
+    # The pattern dates show in, None where it is QGIS's default.
+    display_format: Optional[str] = None
+    # False where the date box has no calendar.
+    calendar_popup: bool = True
     colour: bool = False
     not_searchable: bool = False
     label_on_top: bool = False
     multiline: bool = False
+    html: bool = False
+    # The data-defined Alias and Comment, each one QGIS expression.
+    alias_expression: Optional[str] = None
+    comment_expression: Optional[str] = None
 
 
 @dataclass

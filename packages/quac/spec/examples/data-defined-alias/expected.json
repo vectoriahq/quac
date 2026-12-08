@@ -1,0 +1,27 @@
+{
+  "type": "Catalog",
+  "id": "data-defined-alias",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "condition",
+          "quac:title_expression": "if(\"last_inspected\" IS NULL, 'Condition', 'Condition at last inspection')",
+          "quac:description_expression": "'Inspected ' || to_string(\"last_inspected\")"
+        }
+      ]
+    }
+  ]
+}

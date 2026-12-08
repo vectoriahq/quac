@@ -1225,7 +1225,10 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
  * Only `quac:editable: false` makes a field read-only, only
  * `quac:searchable: false` keeps it out of a search, and only
  * `quac:hidden: true`, `quac:reuse_last_value: true`, `quac:color: true` and
- * `quac:label_on_top: true` and `quac:multiline: true` set theirs. A `quac:icon` that is not an `https://` address is left out, as
+ * `quac:label_on_top: true`, `quac:multiline: true`, `quac:html: true` and
+ * `quac:calendar_popup: false` set theirs, and `quac:reuse_last_value: false`
+ * sets `reuseLastValueOff`. A blank `quac:display_format`,
+ * `quac:title_expression` or `quac:description_expression` is left out. A `quac:icon` that is not an `https://` address is left out, as
  * is a `quac:control` other than `buttons` or `dropdown`. A
  * `quac:no_data` is read without its surrounding spaces, and a blank
  * one is left out.
@@ -1248,6 +1251,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const constraintExpression = readConstraintExpression(constraints?.expression)
     const hidden = candidate['quac:hidden'] === true
     const reuseLastValue = candidate['quac:reuse_last_value'] === true
+    const reuseLastValueOff = candidate['quac:reuse_last_value'] === false
     const duplicatePolicy = candidate['quac:duplicate_policy'] === 'default' || candidate['quac:duplicate_policy'] === 'unset'
       ? candidate['quac:duplicate_policy']
       : null
@@ -1261,11 +1265,16 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const noData = readNonBlank(candidate['quac:no_data'])
     const labelOnTop = candidate['quac:label_on_top'] === true
     const multiline = candidate['quac:multiline'] === true
+    const html = candidate['quac:html'] === true
+    const displayFormat = readNonBlank(candidate['quac:display_format'])
+    const calendarPopup = candidate['quac:calendar_popup'] === false ? false as const : undefined
+    const aliasExpression = readNonBlank(candidate['quac:title_expression'])
+    const commentExpression = readNonBlank(candidate['quac:description_expression'])
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline || reuseLastValueOff || html || displayFormat || calendarPopup === false || aliasExpression || commentExpression) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1280,6 +1289,12 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(noData ? { noData } : {}),
         ...(labelOnTop ? { labelOnTop } : {}),
         ...(multiline ? { multiline } : {}),
+        ...(reuseLastValueOff ? { reuseLastValueOff } : {}),
+        ...(html ? { html } : {}),
+        ...(displayFormat ? { displayFormat } : {}),
+        ...(calendarPopup === false ? { calendarPopup } : {}),
+        ...(aliasExpression ? { aliasExpression } : {}),
+        ...(commentExpression ? { commentExpression } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
     }

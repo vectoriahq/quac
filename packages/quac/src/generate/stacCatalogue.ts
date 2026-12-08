@@ -1209,7 +1209,7 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *   **quac:reuse_last_value**
  *                  that the field cannot be changed, a value it is filled
  *                  with, that it must not be blank, that the form never
- *                  shows it, and that a new feature is offered its last
+ *                  shows it, and whether a new feature is offered its last
  *                  value, from QGIS's Attributes Form
  * - **quac:searchable**
  *                  that a search of the layer's features skips the field,
@@ -1241,6 +1241,15 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:multiline**
  *                  that the form gives the field a text box of several
  *                  lines, from a QGIS Text Edit widget's Multiline
+ * - **quac:html**   that the form shows and stores the field's text as
+ *                  HTML, from a Multiline Text Edit widget's HTML
+ * - **quac:display_format** / **quac:calendar_popup**
+ *                  the pattern dates show in, and that the date box has no
+ *                  calendar, from a QGIS Date/Time widget
+ * - **quac:title_expression** / **quac:description_expression**
+ *                  the expressions that work out the field's label and
+ *                  comment for a feature, from the data-defined Alias and
+ *                  Comment in QGIS's Attributes Form
  *
  * The QGS fieldConfiguration is the source of truth for "what fields
  * exist": this means a hidden WFS layer's schema is fully visible to the
@@ -1336,6 +1345,7 @@ function deriveTableColumns(
     if (editRule?.hidden) column['quac:hidden'] = true
     if (editRule?.notSearchable) column['quac:searchable'] = false
     if (editRule?.reuseLastValue) column['quac:reuse_last_value'] = true
+    else if (editRule?.reuseLastValueOff) column['quac:reuse_last_value'] = false
     if (editRule?.duplicatePolicy) column['quac:duplicate_policy'] = editRule.duplicatePolicy
     if (editRule?.checkbox) {
       const { checkedValue, uncheckedValue, showStoredValue, allowNull } = editRule.checkbox
@@ -1348,6 +1358,8 @@ function deriveTableColumns(
     }
     if (editRule?.range) column['quac:range'] = { ...editRule.range }
     if (editRule?.dateFormat) column['quac:date_format'] = editRule.dateFormat
+    if (editRule?.displayFormat) column['quac:display_format'] = editRule.displayFormat
+    if (editRule?.calendarPopup === false) column['quac:calendar_popup'] = false
     if (editRule?.colour) column['quac:color'] = true
     const icon = fieldIcons[name]
     if (icon) column['quac:icon'] = icon
@@ -1357,6 +1369,9 @@ function deriveTableColumns(
     if (noData) column['quac:no_data'] = noData
     if (editRule?.labelOnTop) column['quac:label_on_top'] = true
     if (editRule?.multiline) column['quac:multiline'] = true
+    if (editRule?.html) column['quac:html'] = true
+    if (editRule?.aliasExpression) column['quac:title_expression'] = editRule.aliasExpression
+    if (editRule?.commentExpression) column['quac:description_expression'] = editRule.commentExpression
     if (formLayout) {
       const placed = placedFields.get(name)
       if (!placed) column['quac:in_form'] = false
