@@ -678,8 +678,8 @@ function parseFieldAttachments(
       storage: storageType
         ? {
             type: storageType,
-            url: storageUrl && !carriesUserInfo(storageUrl) ? storageUrl : null,
-            urlExpression: storageUrlExpression && !carriesUserInfo(storageUrlExpression) ? storageUrlExpression : null
+            url: storageUrl && !mayCarryCredential(storageUrl) ? storageUrl : null,
+            urlExpression: storageUrlExpression && !mayCarryCredential(storageUrlExpression) ? storageUrlExpression : null
           }
         : null,
       defaultRootExpression: readWidgetProperty(editWidget, 'propertyRootPath'),
@@ -743,11 +743,15 @@ function readWidgetProperty(editWidget: Element, key: string): string | null {
 }
 
 /**
- * Whether text holds an address carrying a user name or password, such as
- * `https://user:secret@files.example.test/`, which a catalogue never writes.
+ * Whether text holds an address that may carry a credential, which a catalogue
+ * never writes: one with a user name or password before its host, such as
+ * `https://name:password@files.example.test/`, or one with a query string,
+ * which can hold a signature, a token or a key, such as
+ * `https://store.example.test/docs?sv=2024&sig=abc`. Text holding several
+ * addresses, such as an expression, is tested at each.
  */
-function carriesUserInfo(text: string): boolean {
-  return /[a-z][a-z0-9+.-]*:\/\/[^/\s'"@]*@/i.test(text)
+function mayCarryCredential(text: string): boolean {
+  return /[a-z][a-z0-9+.-]*:\/\/[^/\s'"@]*@/i.test(text) || /[a-z][a-z0-9+.-]*:\/\/[^\s'"?]*\?/i.test(text)
 }
 
 /** The document viewer's width or height, in pixels: a whole number above 0, or null for Auto. */

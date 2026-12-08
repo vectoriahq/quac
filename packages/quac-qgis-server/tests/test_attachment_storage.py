@@ -106,6 +106,20 @@ class AttachmentStorage(unittest.TestCase):
                     self.assertNotIn('s3cret', text)
                     self.assertNotIn('a1b2c3d', text)
 
+    def test_never_writes_an_address_with_a_query_string_in_the_address_or_its_expression(self) -> None:
+        for storage in (
+            '<Option type="QString" value="https://store.example.test/docs?sv=2024&amp;sig=abc" name="StorageUrl"/>',
+            _collection(_property('storageUrl', "'https://store.example.test/docs?sv=2024&amp;sig=abc' || &quot;zone&quot;")),
+        ):
+            with self.subTest(storage=storage):
+                xml = _project(_report(f'<Option type="QString" value="WebDAV" name="StorageType"/>{storage}'))
+                self.assertEqual(_attachment(f'<Option type="QString" value="WebDAV" name="StorageType"/>{storage}')['storage'], {'type': 'WebDAV'})
+                catalogue = json.dumps(generate_stac_catalogue(parse_qgs_xml(xml)))
+                served = json.dumps(generate_server_stac_catalogue(parse_qgs_xml(xml), SERVER))
+                self.assertIn('WebDAV', catalogue)
+                for text in (catalogue, served):
+                    self.assertNotIn('sig=abc', text)
+
     def test_reads_a_data_defined_property_only_while_it_is_an_active_expression_or_field(self) -> None:
         for prop in (_property('documentViewerContent', "'image'", active='false'), _property('documentViewerContent', "'image'", kind='1'), _property('documentViewerContent', ' ')):
             with self.subTest(prop=prop):

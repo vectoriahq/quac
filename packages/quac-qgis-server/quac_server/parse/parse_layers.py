@@ -612,8 +612,8 @@ def _parse_field_attachments(
             max_short_side=sizes.max_short_side if viewer == 'image' else None,
             storage=AttachmentStorage(
                 type=storage_type,
-                url=storage_url if storage_url and not _carries_user_info(storage_url) else None,
-                url_expression=storage_url_expression if storage_url_expression and not _carries_user_info(storage_url_expression) else None,
+                url=storage_url if storage_url and not _may_carry_credential(storage_url) else None,
+                url_expression=storage_url_expression if storage_url_expression and not _may_carry_credential(storage_url_expression) else None,
             ) if storage_type else None,
             default_root_expression=_read_widget_property(edit_widget, 'propertyRootPath'),
             viewer_expression=_read_widget_property(edit_widget, 'documentViewerContent'),
@@ -668,13 +668,19 @@ def _read_property(prop: Element) -> Optional[str]:
     return None
 
 
-# An address carrying a user name or password: a name, and a password after a colon, before an `@` ahead of its host.
+# An address with a user name, or a name and a password after a colon, before an `@` ahead of its host.
 _USER_INFO = re.compile(r'[a-z][a-z0-9+.-]*://[^/\s\'"@]*@', re.IGNORECASE)
+# An address with a query string, which can hold a signature, a token or a key.
+_QUERY = re.compile(r'[a-z][a-z0-9+.-]*://[^\s\'"?]*\?', re.IGNORECASE)
 
 
-def _carries_user_info(text: str) -> bool:
-    """Whether text holds an address carrying a user name or password, which a catalogue never writes."""
-    return _USER_INFO.search(text) is not None
+def _may_carry_credential(text: str) -> bool:
+    """
+    Whether text holds an address that may carry a credential, which a catalogue never
+    writes: one with a user name or password before its host, or one with a query string.
+    Text holding several addresses, such as an expression, is tested at each.
+    """
+    return _USER_INFO.search(text) is not None or _QUERY.search(text) is not None
 
 
 def _read_viewer_size(value: Optional[str]) -> Optional[int]:

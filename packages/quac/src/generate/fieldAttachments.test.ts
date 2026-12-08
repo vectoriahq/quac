@@ -317,6 +317,22 @@ describe('quac:attachment storage and display settings', () => {
     }
   })
 
+  it('never writes an address with a query string, which can carry a signature, a token or a key, in the address or its expression', () => {
+    for (const storage of [
+      '<Option type="QString" value="https://store.example.test/docs?sv=2024&amp;sig=abc" name="StorageUrl"/>',
+      propertyCollection(property('storageUrl', '\'https://store.example.test/docs?sv=2024&amp;sig=abc\' || &quot;zone&quot;'))
+    ]) {
+      const xml = reportField(`<Option type="QString" value="WebDAV" name="StorageType"/>${storage}`)
+      const catalogue = JSON.stringify(generateStacCatalogue(projectWithFieldConfig(xml)))
+      const served = JSON.stringify(generateServerStacCatalogue(projectWithFieldConfig(xml), { serverAddress: 'https://qgis.example.test/ows?MAP=/projects/attachments.qgs' }))
+      expect(attachmentFor(xml, 'report')?.storage).toEqual({ type: 'WebDAV' })
+      for (const text of [catalogue, served]) {
+        expect(text).toContain('WebDAV')
+        expect(text).not.toContain('sig=abc')
+      }
+    }
+  })
+
   it('reads a data-defined property only while it is active, and an expression or a field', () => {
     for (const inactive of [property('documentViewerContent', '\'image\'', { active: 'false' }), property('documentViewerContent', '\'image\'', { type: '1' }), property('documentViewerContent', ' ')]) {
       expect(attachmentFor(reportField(propertyCollection(inactive)), 'report')).toEqual({ relative_storage: 'absolute' })

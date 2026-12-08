@@ -21,4 +21,4 @@
 - `viewer_expression` holding the expression, beside `viewer: "image"`;
 - `viewer_height: 300`.
 
-The authentication is not written. A Store URL carrying a user name or password writes no `url`.
+The authentication is not written. A Store URL with a user name or password before its host, or with a query string, writes no `url`, since either can carry a credential.
