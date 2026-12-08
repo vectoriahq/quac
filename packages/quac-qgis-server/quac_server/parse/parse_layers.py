@@ -422,6 +422,10 @@ def _value_map_options(edit_widget: Element) -> list[Element]:
     return []
 
 
+# `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it.
+_QT_MATCH_CONTAINS = 1
+
+
 def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelation]:
     """
     Each field's Value Relation widget, keyed by field name, from the layer's
@@ -429,8 +433,13 @@ def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelat
     config is a flat map of `<Option name value>`. The lookup is named by
     `Layer`, its id, and `LayerName`; a widget naming neither, or with no
     `Key` or no `Value`, is left out. The order is `OrderByValue` first, then
-    `OrderByField` where it names a field, and the key otherwise. Where
-    `<field>`s share a name, the first that gives a widget decides it.
+    `OrderByField` where it names a field, and the key otherwise. `Group`,
+    `DisplayGroupName`, `Description` and `NofColumns` (at least 1) are read
+    as they stand, and where `UseCompleter` is on the completer matches
+    anywhere in an entry where `CompleterMatchFlags` holds `Qt::MatchContains`
+    (1), and from its start otherwise, as `QgsValueRelationWidgetWrapper`
+    reads it. Where `<field>`s share a name, the first that gives a widget
+    decides it.
     """
     result: dict[str, FieldValueRelation] = {}
     field_config = direct_child(maplayer, 'fieldConfiguration')
@@ -463,6 +472,15 @@ def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelat
             order_by='value' if by_value else 'field' if order_field else 'key',
             order_field=None if by_value else order_field,
             descending=_read_flag(options, 'OrderByDescending'),
+            group_field=_read_trimmed_option(options, 'Group'),
+            display_group_name=_read_flag(options, 'DisplayGroupName'),
+            description_expression=_read_trimmed_option(options, 'Description') or '',
+            columns=max(1, _read_qt_int(options.get('NofColumns'))),
+            completer=(
+                None if not _read_flag(options, 'UseCompleter')
+                else 'contains' if _read_qt_int(options.get('CompleterMatchFlags')) & _QT_MATCH_CONTAINS
+                else 'starts_with'
+            ),
         )
     return result
 

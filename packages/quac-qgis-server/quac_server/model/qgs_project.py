@@ -121,7 +121,8 @@ class FieldValueRelation:
     """
     A field's Value Relation widget, as far as `quac:value_relation` reads it:
     the lookup layer it names, by id and by name, the fields stored and shown,
-    and how the list is filtered and ordered.
+    how the list is filtered and ordered, grouped and described, laid out and
+    searched.
     """
 
     layer_id: str
@@ -135,6 +136,15 @@ class FieldValueRelation:
     order_by: str
     order_field: Optional[str]
     descending: bool
+    # The lookup field the list is grouped by (`Group`); None for none.
+    group_field: Optional[str] = None
+    display_group_name: bool = False
+    # The expression over each lookup record giving its description (`Description`); empty for none.
+    description_expression: str = ''
+    # The columns a list of several choices is laid out in (`NofColumns`), at least 1.
+    columns: int = 1
+    # How a completer matches typed text: `starts_with` or `contains`; None where the widget has none.
+    completer: Optional[str] = None
 
 
 @dataclass

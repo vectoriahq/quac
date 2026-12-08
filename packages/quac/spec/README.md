@@ -793,18 +793,24 @@ Written by: QGIS project, ArcGIS. Stable. Example: `[{"value": "Healthy", "label
 
 ### `quac:value_relation`
 
-The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending? }`.
+The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending?, group?, display_group_name?, description?, columns?, completer? }`.
 
 - `collection` is that Collection's id, so a reader needs nothing from the source to follow it; `key` is its field the column stores and `value` the field shown for it.
 - `filter` is the QGIS expression narrowing the list, as the project wrote it.
 - `allow_null` and `allow_multi` are written only as `true`: the list offers a blank choice, and the column stores several keys.
 - `order_by` is `value` where the list is ordered by its shown value and `field` where it is ordered by another field, named in `order_field`; absent, the list is ordered by its key. `descending` is written only as `true`.
+- `group` is the lookup field the list is grouped by, and `display_group_name`, written only as `true` and only with `group`, shows each group's name above its entries.
+- `description` is a QGIS expression over each lookup record, shown as that entry's description, as the project wrote it.
+- `columns` is the number of columns a list of several choices is laid out in, written only above 1.
+- `completer` is written only where the list offers a completer: `starts_with` where typed text matches the start of a shown value, and `contains` where it matches anywhere in it.
 
-A column whose `key`, `value` or `collection` is blank is read as having no value relation.
+A column whose `key`, `value` or `collection` is blank is read as having no value relation. A `display_group_name` without a `group`, a `columns` that is not a whole number above 1, and a `completer` that is neither value are read as absent.
 
-From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and `CompleterMatchFlags` are not read.
+A reader that fills a column's `quac:values` from the lookup for its own use may give each entry the record's `group` and `description` beside its `label`; a catalogue's `quac:values` never carries them.
 
-Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true}`.
+From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group` is the **Group column**, `DisplayGroupName` **Display group name**, `Description` **Description** and `NofColumns` **Number of columns** (1 to 10 in the dialog; a value below 1 reads as 1, as `QgsValueRelationWidgetWrapper::columnCount` reads it). `UseCompleter` is **Use completer**; its match is `contains` where `CompleterMatchFlags` holds `Qt::MatchContains` (1), which the dialog writes with **Only match from the beginning of the string** unticked, and `starts_with` otherwise, including a project without the key, as `QgsValueRelationWidgetWrapper` reads it (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`). On a QGIS Server catalogue, a `group` naming a field the lookup hides, or a `description` mentioning one, is dropped and the rest of the value relation kept.
+
+Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true, "group": "family", "display_group_name": true, "description": "\"genus\"", "completer": "contains"}`.
 
 ### `quac:relation_reference`
 

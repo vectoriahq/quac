@@ -666,6 +666,8 @@ def plan_publication(
                 elif isinstance(relation, dict) and _choices_use_hidden(relation, hidden, copied_hidden.get(relation.get('collection'), set())):
                     column = {key: value for key, value in column.items() if key != 'quac:value_relation'}
                     publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, f"the choices for field {column['name']}"))
+                elif isinstance(relation, dict):
+                    column = {**column, 'quac:value_relation': _choices_without_hidden_extras(relation, copied_hidden.get(relation.get('collection'), set()))}
                 column = _without_unwritten_lookups(column, unwritten, title, publication)
                 column = _without_hidden_key_lookups(column, copied_hidden, lookup_collections, title, publication)
                 _note_local_folder(column, layers_by_id.get(collection['id']), title, publication)
@@ -1348,6 +1350,17 @@ def _choices_use_hidden(relation: dict[str, Any], hidden: set[str], lookup_hidde
         or _mentions_any(relation.get('filter'), lookup_hidden)
         or _mentions_any(relation.get('filter'), hidden)
     )
+
+
+def _choices_without_hidden_extras(relation: dict[str, Any], lookup_hidden: set[str]) -> dict[str, Any]:
+    """A Value Relation without a `group` naming a lookup field a copy leaves out, or a `description` mentioning one; the list works without them."""
+    kept = dict(relation)
+    if kept.get('group') in lookup_hidden:
+        kept.pop('group', None)
+        kept.pop('display_group_name', None)
+    if _mentions_any(kept.get('description'), lookup_hidden):
+        kept.pop('description', None)
+    return kept
 
 
 def _capitalised(text: str) -> str:

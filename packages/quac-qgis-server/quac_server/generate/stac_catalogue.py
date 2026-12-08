@@ -713,6 +713,16 @@ def _value_relation_to_json(collection_id: str, widget: FieldValueRelation) -> d
         relation['order_field'] = widget.order_field
     if widget.descending:
         relation['descending'] = True
+    if widget.group_field:
+        relation['group'] = widget.group_field
+        if widget.display_group_name:
+            relation['display_group_name'] = True
+    if widget.description_expression:
+        relation['description'] = widget.description_expression
+    if widget.columns > 1:
+        relation['columns'] = widget.columns
+    if widget.completer:
+        relation['completer'] = widget.completer
     return relation
 
 
