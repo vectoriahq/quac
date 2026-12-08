@@ -152,7 +152,10 @@ def _read_relation_item(element: Element) -> Optional[FormLayoutItem]:
     its `relation` is blank or `[None]`. The buttons are `buttons` in
     `<editor_configuration>`, else the element's own `buttons`, else every
     button but those whose `showLinkButton`, `showUnlinkButton` or
-    `showSaveChildEditsButton` reads as 0, an absent one reading as 1.
+    `showSaveChildEditsButton` reads as 0, an absent one reading as 1. Its
+    form on add is hidden where `forceSuppressFormPopup` reads as a whole
+    number other than 0, and its link filter is the configuration's
+    `filter_expression`, as written, where not blank.
     """
     relation = js_trim(element.get('relation') or '')
     if not relation or relation == '[None]':
@@ -168,6 +171,7 @@ def _read_relation_item(element: Element) -> Optional[FormLayoutItem]:
     allow_no_geometry = config.get('allow_add_child_feature_with_no_geometry')
     many_to_many = js_trim(element.get('nmRelationId') or '')
     widget = js_trim(element.get('relationWidgetTypeId') or '')
+    link_filter = config['filter_expression'][1] if 'filter_expression' in config else ''
     label = js_trim(element.get('label') or '')
     shown = _shows_label(element)
     return FormLayoutItem(
@@ -181,6 +185,8 @@ def _read_relation_item(element: Element) -> Optional[FormLayoutItem]:
         allow_add_without_geometry=allow_no_geometry is not None and _variant_to_bool(allow_no_geometry),
         widget=widget if widget and widget != 'relation_editor' else None,
         label_from_relation=shown and not label,
+        form_on_add_hidden=_read_qt_int(element.get('forceSuppressFormPopup') or '0') != 0,
+        link_filter=link_filter if js_trim(link_filter) else None,
     )
 
 

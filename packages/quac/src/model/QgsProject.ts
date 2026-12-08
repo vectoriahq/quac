@@ -667,6 +667,10 @@ export interface FormLayoutRelationItem extends FormLayoutItemPlace {
   allowAddWithoutGeometry?: true
   /** The relation widget's type where it is not QGIS's own `relation_editor`. */
   widget?: string
+  /** `hide` where QGIS adds a child record from this editor without opening its form. */
+  formOnAdd?: 'hide'
+  /** The expression that narrows the list of records the Link button offers, as written. */
+  linkFilter?: string
   /**
    * True where QGIS shows a label and the element names none of its own, so
    * the label is the relation's name, which the project's relations give.

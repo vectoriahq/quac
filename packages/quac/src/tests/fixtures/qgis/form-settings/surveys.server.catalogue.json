@@ -522,6 +522,21 @@
             "DeleteChildFeature",
             "ZoomToChildFeature"
           ]
+        },
+        {
+          "type": "relation",
+          "label": "Sites to visit",
+          "relation": "kinds_sites",
+          "buttons": [
+            "Link",
+            "Unlink",
+            "SaveChildEdits",
+            "AddChildFeature",
+            "DuplicateChildFeature",
+            "DeleteChildFeature",
+            "ZoomToChildFeature"
+          ],
+          "form_on_add": "hide"
         }
       ],
       "quac:measurement": {

@@ -169,6 +169,9 @@ const RELATION_EDITOR_BUTTONS: readonly RelationEditorButton[] = ['Link', 'Unlin
  * `allow_add_child_feature_with_no_geometry` reads as true; absent, QGIS takes
  * true and false. `manyToMany` is `nmRelationId` where not blank, and
  * `widget` is `relationWidgetTypeId` where neither blank nor `relation_editor`.
+ * `formOnAdd` is `hide` where `forceSuppressFormPopup` reads as a whole number
+ * other than 0, and `linkFilter` is the configuration's `filter_expression`,
+ * as written, where not blank.
  * Its `label` is the element's `label` where not blank and its label is
  * shown; where the label is shown and the element names none,
  * `labelFromRelation` says QGIS shows the relation's name
@@ -190,6 +193,7 @@ function readRelationItem(element: Element, place: FormLayoutItemPlace): FormLay
   const allowNoGeometry = config.get('allow_add_child_feature_with_no_geometry')
   const manyToMany = element.getAttribute('nmRelationId')?.trim()
   const widget = element.getAttribute('relationWidgetTypeId')?.trim()
+  const linkFilter = config.get('filter_expression')?.value
   const label = element.getAttribute('label')?.trim()
   const shown = showsLabel(element)
   return {
@@ -202,6 +206,8 @@ function readRelationItem(element: Element, place: FormLayoutItemPlace): FormLay
     ...(showFirst && !variantToBool(showFirst) ? { showFirstFeature: false as const } : {}),
     ...(allowNoGeometry && variantToBool(allowNoGeometry) ? { allowAddWithoutGeometry: true as const } : {}),
     ...(widget && widget !== 'relation_editor' ? { widget } : {}),
+    ...(readQtInt(element.getAttribute('forceSuppressFormPopup') ?? '0') !== 0 ? { formOnAdd: 'hide' as const } : {}),
+    ...(linkFilter?.trim() ? { linkFilter } : {}),
     ...(shown && !label ? { labelFromRelation: true as const } : {})
   }
 }

@@ -644,7 +644,9 @@ function formItemToJson(item: FormLayoutItem): CollectionFormItem {
       ...(item.manyToMany ? { many_to_many: item.manyToMany } : {}),
       ...(item.showFirstFeature === false ? { show_first_feature: false as const } : {}),
       ...(item.allowAddWithoutGeometry ? { allow_add_without_geometry: true as const } : {}),
-      ...(item.widget ? { widget: item.widget } : {})
+      ...(item.widget ? { widget: item.widget } : {}),
+      ...(item.formOnAdd ? { form_on_add: item.formOnAdd } : {}),
+      ...(item.linkFilter ? { link_filter: item.linkFilter } : {})
     }
   }
   if (item.type === 'action') return { ...place, type: 'action', action: item.action }
@@ -1447,6 +1449,7 @@ function readFormItems(declared: unknown, placed: ReadonlySet<string>, actionIds
     if (fields.type === 'relation' && relation && Array.isArray(fields.buttons)) {
       const manyToMany = readNonBlank(fields.many_to_many)
       const widget = readNonBlank(fields.widget)
+      const linkFilter = typeof fields.link_filter === 'string' && fields.link_filter.trim() ? fields.link_filter : null
       return [{
         type: 'relation',
         ...place,
@@ -1455,7 +1458,9 @@ function readFormItems(declared: unknown, placed: ReadonlySet<string>, actionIds
         ...(manyToMany ? { manyToMany } : {}),
         ...(fields.show_first_feature === false ? { showFirstFeature: false as const } : {}),
         ...(fields.allow_add_without_geometry === true ? { allowAddWithoutGeometry: true as const } : {}),
-        ...(widget ? { widget } : {})
+        ...(widget ? { widget } : {}),
+        ...(fields.form_on_add === 'hide' ? { formOnAdd: 'hide' as const } : {}),
+        ...(linkFilter ? { linkFilter } : {})
       }]
     }
     const action = readNonBlank(fields.action)

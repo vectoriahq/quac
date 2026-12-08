@@ -515,6 +515,17 @@ describe('quac:form_items, relation editors and action buttons', () => {
     }])
   })
 
+  it('writes Force hide form on add feature as form_on_add, and the filter expression as written', () => {
+    const filter = (value: string) => `<Option type="QString" value="${value}" name="filter_expression"/>`
+    const item = (attributes: string, config: string) => itemsOf(relationXml(`relation="asset_inspections" ${attributes}`, config))?.[0]
+    expect(item('forceSuppressFormPopup="1"', filter('&quot;done&quot; = 0 '))).toMatchObject({ form_on_add: 'hide', link_filter: '"done" = 0 ' })
+    expect(item('forceSuppressFormPopup="2"', filter(''))).toMatchObject({ form_on_add: 'hide' })
+    for (const [attributes, config] of [['forceSuppressFormPopup="0"', filter('  ')], ['forceSuppressFormPopup="yes"', ''], ['', '']]) {
+      expect(item(attributes!, config!)).not.toHaveProperty('form_on_add')
+      expect(item(attributes!, config!)).not.toHaveProperty('link_filter')
+    }
+  })
+
   it('labels a relation editor with the relation\'s name where it names none, and with nothing where its label is hidden', () => {
     expect(itemsOf(relationXml('relation="asset_inspections" label="" relationWidgetTypeId="relation_editor"', null))).toEqual([{ type: 'relation', after: 'asset_id', label: 'Inspections', relation: 'asset_inspections', buttons: ALL }])
     expect(itemsOf(relationXml('relation="asset_inspections" label="Visits"', null).replace('showLabel="1"', 'showLabel="0"'))?.[0]).not.toHaveProperty('label')
@@ -557,7 +568,8 @@ describe('quac:form_items, relation editors and action buttons', () => {
       'quac:form_order': ['a'],
       'quac:actions': [{ id: 'x', name: 'Open', address: 'https://example.test/' }],
       'quac:form_items': [
-        { type: 'relation', relation: 'r1', buttons: ['ZoomToChildFeature', 'Bogus', 'Link'], many_to_many: ' ', show_first_feature: false, allow_add_without_geometry: 'yes', widget: 'w' },
+        { type: 'relation', relation: 'r1', buttons: ['ZoomToChildFeature', 'Bogus', 'Link'], many_to_many: ' ', show_first_feature: false, allow_add_without_geometry: 'yes', widget: 'w', form_on_add: 'hide', link_filter: '"a" = 1' },
+        { type: 'relation', relation: 'r3', buttons: [], form_on_add: 'show', link_filter: ' ' },
         { type: 'relation', relation: 'r2' },
         { type: 'action', action: 'x' },
         { type: 'action', action: 'y' }
@@ -565,7 +577,8 @@ describe('quac:form_items, relation editors and action buttons', () => {
     } as unknown as StacCollection
 
     expect(readCollectionFormLayout(collection)?.items).toEqual([
-      { type: 'relation', visibleWhen: [], relation: 'r1', buttons: ['Link', 'ZoomToChildFeature'], showFirstFeature: false, widget: 'w' },
+      { type: 'relation', visibleWhen: [], relation: 'r1', buttons: ['Link', 'ZoomToChildFeature'], showFirstFeature: false, widget: 'w', formOnAdd: 'hide', linkFilter: '"a" = 1' },
+      { type: 'relation', visibleWhen: [], relation: 'r3', buttons: [] },
       { type: 'action', visibleWhen: [], action: 'x' }
     ])
   })

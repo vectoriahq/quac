@@ -420,6 +420,10 @@ def _form_item_to_json(item: FormLayoutItem) -> dict[str, Any]:
             written['allow_add_without_geometry'] = True
         if item.widget:
             written['widget'] = item.widget
+        if item.form_on_add_hidden:
+            written['form_on_add'] = 'hide'
+        if item.link_filter:
+            written['link_filter'] = item.link_filter
     elif item.type == 'action':
         written['action'] = item.action
     elif item.line:

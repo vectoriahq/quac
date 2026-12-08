@@ -266,6 +266,9 @@ class FormLayoutItem:
     allow_add_without_geometry: bool = False
     widget: Optional[str] = None
     label_from_relation: bool = False
+    # A relation editor's Force hide form on add feature, and the expression narrowing the records its Link button offers, as written.
+    form_on_add_hidden: bool = False
+    link_filter: Optional[str] = None
     action: str = ''
 
 

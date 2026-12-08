@@ -40,7 +40,9 @@
             "ZoomToChildFeature"
           ],
           "show_first_feature": false,
-          "allow_add_without_geometry": true
+          "allow_add_without_geometry": true,
+          "form_on_add": "hide",
+          "link_filter": "\"inspected_on\" IS NULL"
         }
       ],
       "quac:qgis_server_wms_name": "Trees",

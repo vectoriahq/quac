@@ -100,6 +100,15 @@ class RelationEditors(unittest.TestCase):
             'many_to_many': 'r2', 'show_first_feature': False, 'allow_add_without_geometry': True, 'widget': 'custom_list',
         })
 
+    def test_form_on_add_and_link_filter(self) -> None:
+        def item(attributes: str, value: str) -> dict:
+            return self._item(_relation(f'relation="r1" {attributes}', f'<Option type="QString" value="{value}" name="filter_expression"/>'))
+        self.assertEqual({key: value for key, value in item('forceSuppressFormPopup="1"', '&quot;done&quot; = 0 ').items() if key in ('form_on_add', 'link_filter')}, {'form_on_add': 'hide', 'link_filter': '"done" = 0 '})
+        self.assertEqual(item('forceSuppressFormPopup="2"', '').get('form_on_add'), 'hide')
+        for attributes, value in (('forceSuppressFormPopup="0"', '  '), ('forceSuppressFormPopup="yes"', ''), ('', '')):
+            self.assertNotIn('form_on_add', item(attributes, value))
+            self.assertNotIn('link_filter', item(attributes, value))
+
     def test_blank_or_none_relation_and_blank_action_are_skipped(self) -> None:
         layout = parse_form_layout(fromstring(_layer(  # nosec B314
             _relation('relation=""') + _relation('relation="[None]"') + '<attributeEditorAction name="" ActionUUID=" "/>'

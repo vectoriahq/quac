@@ -307,8 +307,9 @@ export type CollectionFormItem = CollectionFormItemPlace & (
  * A relation editor in `quac:form_items`: the id of the relation in the child
  * Collection's `quac:related_to`, the buttons QGIS leaves on, the second
  * relation of a many-to-many link, whether it opens on no child record,
- * whether a child can be added without a geometry, and its widget type where
- * not QGIS's own.
+ * whether a child can be added without a geometry, its widget type where
+ * not QGIS's own, `form_on_add: "hide"` where a child is added without its
+ * form, and the expression narrowing the records its Link button offers.
  */
 export interface CollectionFormRelationItem {
   type: 'relation'
@@ -318,6 +319,8 @@ export interface CollectionFormRelationItem {
   show_first_feature?: false
   allow_add_without_geometry?: true
   widget?: string
+  form_on_add?: 'hide'
+  link_filter?: string
 }
 
 /** Where a `quac:form_items` entry is placed, and its label. */

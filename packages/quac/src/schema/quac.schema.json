@@ -1359,6 +1359,15 @@
           "type": "string",
           "minLength": 1
         },
+        "form_on_add": {
+          "description": "A relation editor adds a child record without opening its form: QGIS's Force hide form on add feature. Written only as hide.",
+          "const": "hide"
+        },
+        "link_filter": {
+          "description": "A relation editor's filter expression, as QGIS wrote it: it narrows only the list of records its Link button offers, not the child records it shows.",
+          "type": "string",
+          "minLength": 1
+        },
         "action": {
           "description": "An action button's action: the id of an entry in the Collection's quac:actions.",
           "type": "string",

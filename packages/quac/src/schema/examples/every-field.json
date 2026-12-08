@@ -57,7 +57,7 @@
         { "type": "spacer", "after": "photo", "section": ["Tree"], "line": true },
         { "type": "html", "after": "photo", "label": "Why trees are removed", "section": ["Tree", "Removal"], "section_collapsed": [false, true], "visible_when": ["\"status\" <> 'Healthy'"], "html": "<p>See the removal policy.</p>" },
         { "type": "action", "after": "removal_reason", "section": ["Tree"], "action": "{0b9b8a91-2547-4611-9851-8279358fbe6c}" },
-        { "type": "relation", "after": "removal_reason", "label": "Inspections", "relation": "tree_inspections", "buttons": ["AddChildFeature", "ZoomToChildFeature"], "many_to_many": "inspection_inspectors", "show_first_feature": false, "allow_add_without_geometry": true, "widget": "custom_list" }
+        { "type": "relation", "after": "removal_reason", "label": "Inspections", "relation": "tree_inspections", "buttons": ["AddChildFeature", "ZoomToChildFeature"], "many_to_many": "inspection_inspectors", "show_first_feature": false, "allow_add_without_geometry": true, "widget": "custom_list", "form_on_add": "hide", "link_filter": "\"inspected_on\" > now() - '1 year'" }
       ],
       "quac:primary_key": ["fid"],
       "quac:layer_crs": "EPSG:28355",
