@@ -376,6 +376,14 @@
           "additionalProperties": false
 
         },
+        "quac:variables": {
+          "description": "The layer's variables whose names start with quac_, other than those QUAC reads for a setting of its own (quac_icon, quac_added_message, and those starting quac_icon_, quac_control_ or quac_no_data_), each value as text by the variable's name. Written from a QGIS layer's variables (Layer Properties, Variables).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^quac_", "not": { "anyOf": [{ "enum": ["quac_icon", "quac_added_message"] }, { "pattern": "^quac_(icon|control|no_data)_" }] } },
+          "additionalProperties": { "type": "string" }
+
+        },
         "quac:form_on_add": {
           "description": "Whether the source opens the Collection's form once a feature is added: hide or show. Absent where each user's own setting decides. Written from a QGIS layer's Hide Form on Add Feature or Show Form on Add Feature, in the Attributes Form tab.",
           "enum": ["hide", "show"]

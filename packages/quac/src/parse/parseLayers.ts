@@ -196,6 +196,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
     geometryOptions: parseGeometryOptions(maplayer),
+    variables: parseLayerVariables(maplayer),
     formOnAdd: parseFormOnAdd(maplayer),
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
@@ -1522,6 +1523,44 @@ function parseFieldNoData(maplayer: Element): Record<string, string> {
     if (text) values[field] = text
   }
   return values
+}
+
+/** The start of the name of every layer variable `parseLayerVariables` reads. */
+const QUAC_LAYER_VARIABLE_PREFIX = 'quac_'
+
+/**
+ * The layer variables QUAC reads for a setting of its own, which
+ * `parseLayerVariables` leaves to their own readers: by name, and by the start
+ * of a name that a field's name follows.
+ */
+const OWN_LAYER_VARIABLES = new Set([LAYER_ICON_VARIABLE, ADDED_MESSAGE_VARIABLE])
+const OWN_LAYER_VARIABLE_PREFIXES = [FIELD_ICON_VARIABLE_PREFIX, FIELD_CONTROL_VARIABLE_PREFIX, FIELD_NO_DATA_VARIABLE_PREFIX]
+
+/**
+ * Reads the layer's variables whose names start with `quac_`, in lower case,
+ * each value as the layer holds it, a blank one included, in the layer's
+ * order. Every other variable is left unread, whatever it holds, as is each
+ * one QUAC reads for a setting of its own: `quac_icon`, `quac_added_message`,
+ * and those starting `quac_icon_`, `quac_control_` or `quac_no_data_`.
+ *
+ * Read from the same lists as `quac_icon` (`parseFieldIcons` shows them), as
+ * QGIS reads them (`QgsExpressionContextUtils::layerScope`,
+ * `src/core/expression/qgsexpressioncontextutils.cpp`, `qgis/QGIS@master`,
+ * read 2026-12-08): each name with the value at its place, stopping where the
+ * values run out, and a name given twice takes its later value.
+ */
+function parseLayerVariables(maplayer: Element): Record<string, string> {
+  const properties = directChild(maplayer, 'customproperties')
+  const variables = nameRecord<string>()
+  if (!properties) return variables
+  const names = readCustomPropertyList(properties, 'variableNames')
+  const values = readCustomPropertyList(properties, 'variableValues')
+  names.forEach((name, index) => {
+    if (index >= values.length || !name.startsWith(QUAC_LAYER_VARIABLE_PREFIX)) return
+    if (OWN_LAYER_VARIABLES.has(name) || OWN_LAYER_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix))) return
+    variables[name] = values[index]!
+  })
+  return variables
 }
 
 /** Each of the layer's variables named `prefix` and a field's name, as that field's name and the variable's value. */

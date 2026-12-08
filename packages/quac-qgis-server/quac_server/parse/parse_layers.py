@@ -150,6 +150,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
         geometry_options=_parse_geometry_options(maplayer),
+        variables=_parse_layer_variables(maplayer),
         form_on_add=_parse_form_on_add(maplayer),
         map_tip=_parse_map_tip(maplayer),
         virtual_fields=virtual_fields,
@@ -1272,6 +1273,37 @@ def _parse_added_message(maplayer: Element) -> Optional[str]:
     """The message the layer's `quac_added_message` variable holds, as written; None where it has none or it is blank."""
     value = _read_layer_variable(maplayer, _ADDED_MESSAGE_VARIABLE)
     return None if value is None or js_trim(value) == '' else value
+
+
+# The start of the name of every layer variable `_parse_layer_variables` reads.
+_QUAC_LAYER_VARIABLE_PREFIX = 'quac_'
+# The layer variables QUAC reads for a setting of its own, by name and by the start of a name a field's name follows.
+_OWN_LAYER_VARIABLES = frozenset((_LAYER_ICON_VARIABLE, _ADDED_MESSAGE_VARIABLE))
+_OWN_LAYER_VARIABLE_PREFIXES = (_FIELD_ICON_VARIABLE_PREFIX, _FIELD_CONTROL_VARIABLE_PREFIX, _FIELD_NO_DATA_VARIABLE_PREFIX)
+
+
+def _parse_layer_variables(maplayer: Element) -> dict[str, str]:
+    """
+    The layer's variables whose names start with `quac_`, each value as the
+    layer holds it, in the layer's order, as QGIS reads them: each name with the
+    value at its place, stopping where the values run out, a name given twice
+    taking its later value. Those QUAC reads for a setting of its own are left
+    to their own readers: `quac_icon`, `quac_added_message`, and those starting
+    `quac_icon_`, `quac_control_` or `quac_no_data_`.
+    """
+    properties = direct_child(maplayer, 'customproperties')
+    variables: dict[str, str] = {}
+    if properties is None:
+        return variables
+    names = read_custom_property_list(properties, 'variableNames')
+    values = read_custom_property_list(properties, 'variableValues')
+    for index, name in enumerate(names):
+        if index >= len(values) or not name.startswith(_QUAC_LAYER_VARIABLE_PREFIX):
+            continue
+        if name in _OWN_LAYER_VARIABLES or name.startswith(_OWN_LAYER_VARIABLE_PREFIXES):
+            continue
+        variables[name] = values[index]
+    return variables
 
 
 def _read_field_variables(maplayer: Element, prefix: str) -> list[tuple[str, str]]:

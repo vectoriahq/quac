@@ -203,6 +203,7 @@ export {
   readCollectionIcon,
   readCollectionAddedMessage,
   readCollectionGeometryOptions,
+  readCollectionVariables,
   readCollectionFormOnAdd,
   readCollectionMapTip,
   readCollectionActions,

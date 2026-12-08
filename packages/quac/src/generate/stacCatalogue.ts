@@ -829,6 +829,7 @@ function qgsLayerToNormalized(
     icon: layer.icon,
     addedMessage: layer.addedMessage,
     geometryOptions: geometryOptionsToJson(layer.geometryOptions ?? null, context),
+    variables: layer.variables,
     formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,

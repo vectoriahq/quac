@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:variables"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

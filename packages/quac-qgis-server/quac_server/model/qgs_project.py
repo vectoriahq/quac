@@ -493,6 +493,8 @@ class LayerEntry:
     added_message: Optional[str] = None
     # The layer's Digitizing tab, where any of it is away from QGIS's defaults.
     geometry_options: Optional[LayerGeometryOptions] = None
+    # The layer's variables whose names start with `quac_`, by name in the layer's order, other than those QUAC reads for a setting of its own.
+    variables: dict[str, str] = field(default_factory=dict)
     # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
     form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
