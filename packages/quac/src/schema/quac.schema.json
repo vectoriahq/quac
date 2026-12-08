@@ -723,6 +723,16 @@
           "description": "The field holds a colour, which the form shows as a swatch and changes with a colour picker. Written from a QGIS Color widget.",
           "const": true
         },
+        "quac:unique_values": {
+          "description": "The field's choices are the values the layer's features already hold in it. Written from a QGIS Unique Values widget, for every one, so {} takes only one of those values; editable is written only as true, from Editable: the field takes any typed value, with those values suggested.",
+          "type": "object",
+          "properties": {
+            "editable": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
+        },
         "quac:editable_when": {
           "description": "A QGIS expression: the source's form locks the field while it comes out false, and leaves it as its Editable box says when it comes out NULL. A field-type property is the field in double quotes, and a static one is true or false. Written from a placed field's data-defined Editable property in a Drag and Drop Designer form.",
           "type": "string",

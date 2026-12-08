@@ -12,7 +12,7 @@ from typing import Optional
 from xml.etree.ElementTree import Element  # nosec B405
 
 from ..js_compat import js_trim
-from ..model.qgs_project import LayerStyle
+from ..model.qgs_project import FieldValueMapEntry, LayerStyle
 from .xml_text import direct_child, first_descendant
 
 
@@ -51,6 +51,30 @@ def parse_layer_styles(maplayer: Element) -> tuple[list[LayerStyle], int]:
         return styles, active_index
     except Exception:  # noqa: BLE001 - as the JavaScript, unreadable styles are no styles
         return [], -1
+
+
+def read_active_style_categories(maplayer: Element) -> Optional[list[FieldValueMapEntry]]:
+    """
+    The categories of the layer's active style, as a QGIS Classification widget
+    lists them, as the JavaScript's `readActiveStyleCategories` reads them: each
+    category's label, or its value where the label is blank, with the value as
+    text, in the style's order; the "all other values" category and one of
+    several values store blank. None where the renderer directly inside
+    `<maplayer>` is not a categorised one.
+    """
+    renderer = direct_child(maplayer, 'renderer-v2')
+    if renderer is None or renderer.get('type') != 'categorizedSymbol':
+        return None
+    categories = direct_child(renderer, 'categories')
+    entries: list[FieldValueMapEntry] = []
+    for category in categories if categories is not None else []:
+        if category.tag != 'category':
+            continue
+        value = '' if category.get('type') == 'NULL' else category.get('value') or ''
+        label = category.get('label') or value
+        if label:
+            entries.append(FieldValueMapEntry(value=value, label=label))
+    return entries
 
 
 def _capture_maplayer_renderer(maplayer: Element, tag: str) -> Optional[Element]:

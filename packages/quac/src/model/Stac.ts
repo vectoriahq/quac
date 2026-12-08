@@ -184,6 +184,8 @@ export interface TableColumn {
   'quac:checkbox'?: TableColumnCheckbox
   /** The limits and number format of a number column, each member written only where the source sets it. */
   'quac:range'?: TableColumnRange
+  /** Declares that the column's choices are the values the layer's features already hold in it. */
+  'quac:unique_values'?: TableColumnUniqueValues
   /**
    * Written only for a text column that holds dates in a format other than
    * ISO 8601: a QGIS date pattern such as `dd/MM/yyyy`.
@@ -342,6 +344,15 @@ export interface TableColumnCheckbox {
   show_stored?: true
   /** Written only as `true`: a blank is a third state. */
   allow_null?: true
+}
+
+/**
+ * A Unique Values widget. `editable` is written only as `true`: the column
+ * takes any typed value, with the values it holds suggested. `{}` takes only
+ * one of the values the layer's features hold.
+ */
+export interface TableColumnUniqueValues {
+  editable?: true
 }
 
 /** A number column's limits and format. */

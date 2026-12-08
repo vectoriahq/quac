@@ -710,6 +710,20 @@ export interface FieldEditRule {
   labelOnTop?: boolean
   /** True where the source's form gives the field a box of several lines: a QGIS Text Edit widget's Multiline. */
   multiline?: boolean
+  /**
+   * The field's Unique Values widget: its choices are the values the layer's
+   * features already hold in it. Null or absent where it has none.
+   */
+  uniqueValues?: FieldUniqueValues | null
+}
+
+/**
+ * A QGIS Unique Values widget. `editable` is its **Editable**: the field takes
+ * any typed value, with the values the layer holds suggested; off, it takes
+ * only one of those values.
+ */
+export interface FieldUniqueValues {
+  editable: boolean
 }
 
 /** How the edit form draws a field's list of choices: a row of `buttons`, or a `dropdown`. */

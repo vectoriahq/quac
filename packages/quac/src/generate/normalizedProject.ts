@@ -7,7 +7,7 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FieldUniqueValues, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
 import type { CollectionAction, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
@@ -1261,11 +1261,12 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const noData = readNonBlank(candidate['quac:no_data'])
     const labelOnTop = candidate['quac:label_on_top'] === true
     const multiline = candidate['quac:multiline'] === true
+    const uniqueValues = readColumnUniqueValues(candidate['quac:unique_values'])
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline || uniqueValues) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1280,6 +1281,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(noData ? { noData } : {}),
         ...(labelOnTop ? { labelOnTop } : {}),
         ...(multiline ? { multiline } : {}),
+        ...(uniqueValues ? { uniqueValues } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
     }
@@ -1373,6 +1375,12 @@ function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
     showStoredValue: fields.show_stored === true,
     allowNull: fields.allow_null === true
   }
+}
+
+/** A `quac:unique_values`. Any object reads as the widget, `editable` only where it is `true`. */
+function readColumnUniqueValues(declared: unknown): FieldUniqueValues | null {
+  const fields = readObject(declared)
+  return fields ? { editable: fields.editable === true } : null
 }
 
 /** A `quac:range`; a member that is not a finite number, a suffix that is not text, or a style it does not name, is left out. */

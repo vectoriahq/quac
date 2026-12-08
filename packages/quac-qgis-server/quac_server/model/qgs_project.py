@@ -198,6 +198,13 @@ class FieldCheckbox:
 
 
 @dataclass
+class FieldUniqueValues:
+    """A Unique Values widget: `editable` is its Editable, a text box suggesting the layer's values rather than a list of them."""
+
+    editable: bool
+
+
+@dataclass
 class FieldAttachment:
     """
     A field's Attachment widget, which QGIS calls `ExternalResource`: what its
@@ -266,6 +273,7 @@ class FieldEditRule:
     not_searchable: bool = False
     label_on_top: bool = False
     multiline: bool = False
+    unique_values: Optional[FieldUniqueValues] = None
 
 
 @dataclass
