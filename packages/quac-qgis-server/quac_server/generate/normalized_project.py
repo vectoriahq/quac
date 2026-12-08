@@ -75,13 +75,16 @@ class CollectionRelation:
     """
     One relation a Collection declares in `quac:related_to`: its id, the name
     it is shown under (empty where the source gives none), the parent
-    Collection its records hang off, and the field pairs joining them.
+    Collection its records hang off, the field pairs joining them, and
+    `composition` where the source makes the records part of their parent,
+    None for an association.
     """
 
     id: str
     name: str
     parent_collection_id: str
     fields: list[CollectionRelationField]
+    strength: Optional[str] = None
 
 
 @dataclass
@@ -363,6 +366,7 @@ def _relation_to_json(relation: CollectionRelation) -> dict[str, Any]:
         **({'name': relation.name} if relation.name else {}),
         'parent_collection_id': relation.parent_collection_id,
         'fields': [{'parent': pair.parent, 'child': pair.child} for pair in relation.fields],
+        **({'strength': 'composition'} if relation.strength == 'composition' else {}),
     }
 
 

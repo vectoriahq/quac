@@ -188,6 +188,8 @@ export interface TableColumn {
   'quac:checkbox'?: TableColumnCheckbox
   /** The limits and number format of a number column, each member written only where the source sets it. */
   'quac:range'?: TableColumnRange
+  /** Declares that the column's choices are the values the layer's features already hold in it. */
+  'quac:unique_values'?: TableColumnUniqueValues
   /**
    * Written only for a text column that holds dates in a format other than
    * ISO 8601: a QGIS date pattern such as `dd/MM/yyyy`.
@@ -350,6 +352,16 @@ export interface TableColumnValueRelation {
   order_field?: string
   /** Written only as `true`: the order is reversed. */
   descending?: true
+  /** The lookup field the list is grouped by. */
+  group?: string
+  /** Written only as `true`, and only with `group`: each group's name is shown above its entries. */
+  display_group_name?: true
+  /** A QGIS expression over each lookup record, shown as that entry's description. */
+  description?: string
+  /** Written only above 1: the number of columns a list of several choices is laid out in. */
+  columns?: number
+  /** Written only where the list offers a completer: whether typed text matches the start of an entry or anywhere in it. */
+  completer?: 'starts_with' | 'contains'
 }
 
 /**
@@ -380,6 +392,15 @@ export interface TableColumnCheckbox {
   show_stored?: true
   /** Written only as `true`: a blank is a third state. */
   allow_null?: true
+}
+
+/**
+ * A Unique Values widget. `editable` is written only as `true`: the column
+ * takes any typed value, with the values it holds suggested. `{}` takes only
+ * one of the values the layer's features hold.
+ */
+export interface TableColumnUniqueValues {
+  editable?: true
 }
 
 /** A number column's limits and format. */
@@ -445,6 +466,18 @@ export interface TableColumnValue {
    * built from (`withValueRelationLists`); a catalogue never carries it.
    */
   icon?: string
+  /**
+   * The value's group, from the lookup field a Value Relation's `group` names.
+   * Filled only on a reader's working copy of a Collection; a catalogue never
+   * carries it.
+   */
+  group?: string
+  /**
+   * The value's description, from a Value Relation's `description` expression
+   * over its lookup record. Filled only on a reader's working copy of a
+   * Collection; a catalogue never carries it.
+   */
+  description?: string
 }
 
 /** A column whose value is a path to a file. An absent member means the source declared nothing. */
