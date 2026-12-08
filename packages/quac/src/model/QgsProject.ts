@@ -695,8 +695,45 @@ export interface FormLayoutSpacerItem extends FormLayoutItemPlace {
   line?: true
 }
 
+/**
+ * A relation editor: the child records of `relation`, the relation's id as the
+ * project saves it, with the buttons it shows, by QGIS's names.
+ */
+export interface FormLayoutRelationItem extends FormLayoutItemPlace {
+  type: 'relation'
+  relation: string
+  /** The buttons left on, of `Link`, `Unlink`, `SaveChildEdits`, `AddChildFeature`, `DuplicateChildFeature`, `DeleteChildFeature` and `ZoomToChildFeature`, in that order. */
+  buttons: RelationEditorButton[]
+  /** The id of the second relation of a many-to-many link, as written. Absent for one-to-many. */
+  manyToMany?: string
+  /** False where the editor opens on no child record rather than the first. */
+  showFirstFeature?: false
+  /** True where a child record can be added without a geometry. */
+  allowAddWithoutGeometry?: true
+  /** The relation widget's type where it is not QGIS's own `relation_editor`. */
+  widget?: string
+  /** `hide` where QGIS adds a child record from this editor without opening its form. */
+  formOnAdd?: 'hide'
+  /** The expression that narrows the list of records the Link button offers, as written. */
+  linkFilter?: string
+  /**
+   * True where QGIS shows a label and the element names none of its own, so
+   * the label is the relation's name, which the project's relations give.
+   */
+  labelFromRelation?: true
+}
+
+/** A button of QGIS's relation editor, by its `QgsRelationEditorWidget::Button` name. */
+export type RelationEditorButton = 'Link' | 'Unlink' | 'SaveChildEdits' | 'AddChildFeature' | 'DuplicateChildFeature' | 'DeleteChildFeature' | 'ZoomToChildFeature'
+
+/** An action button: the action whose `<actionsetting id>` is `action`, as the form's element names it. */
+export interface FormLayoutActionItem extends FormLayoutItemPlace {
+  type: 'action'
+  action: string
+}
+
 /** An item a form places besides its fields and containers. */
-export type FormLayoutItem = FormLayoutTextItem | FormLayoutHtmlItem | FormLayoutSpacerItem
+export type FormLayoutItem = FormLayoutTextItem | FormLayoutHtmlItem | FormLayoutSpacerItem | FormLayoutRelationItem | FormLayoutActionItem
 
 /** A field the form places. */
 export interface FormLayoutField {
@@ -1162,6 +1199,8 @@ export interface VirtualField {
  * enabled only while the layer is being edited.
  */
 export interface LayerAction {
+  /** The action's `<actionsetting id>`, as written. Absent where it is blank. */
+  id?: string
   name: string
   address: string
   shortName?: string

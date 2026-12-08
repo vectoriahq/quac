@@ -8,6 +8,7 @@ import { QUAC_SCHEMA_URL } from '../model/quacExtension.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import fixtureXml from '../tests/fixtures/qgis/related-datasets/street-trees.qgs?raw'
+import relationEditorXml from '../../spec/examples/form-relation-editor/project.qgs?raw'
 import serverAddresses from '../tests/fixtures/server-addresses.json'
 
 import type { StacCatalog, StacCollection, TableColumn } from '../model/Stac.ts'
@@ -394,5 +395,31 @@ describe('generateServerStacCatalogue', () => {
 
   it.each(serverAddresses.cases)('names $address in a WMS link as $wms', ({ address, wms }) => {
     expect(serverWmsEndpoint(address)).toBe(wms)
+  })
+})
+
+describe('a served form\'s relation editor', () => {
+  const itemTypes = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<{ type: string }> | undefined)?.map((item) => item.type)
+  const hideInChild = (flags: string) => {
+    const at = relationEditorXml.lastIndexOf('<field configurationFlags="NoFlag" name="tree_id"/>')
+    return relationEditorXml.slice(0, at) + `<field configurationFlags="${flags}" name="tree_id"/>` + relationEditorXml.slice(at + '<field configurationFlags="NoFlag" name="tree_id"/>'.length)
+  }
+
+  it('stays with its relation, and goes where the relation joins on a field the child hides or the child is not served', () => {
+    expect(itemTypes(relationEditorXml)).toEqual(['action', 'relation'])
+    expect(itemTypes(hideInChild('HideFromWfs'))).toEqual(['action'])
+    const restricted = relationEditorXml.replace('</qgis>', '<properties><WMSRestrictedLayers type="QStringList"><value>Inspections</value></WMSRestrictedLayers></properties></qgis>')
+    expect(itemTypes(restricted)).toEqual(['action'])
+  })
+
+  it('leaves out a link filter that names a field the child hides, listing it in the item\'s rules_left_out', () => {
+    const relationItem = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<Record<string, unknown>>).find((item) => item.type === 'relation')
+    expect(relationItem(relationEditorXml)).toMatchObject({ link_filter: '"inspected_on" IS NULL' })
+    expect(relationItem(relationEditorXml)).not.toHaveProperty('rules_left_out')
+    const hidden = relationEditorXml.replace('<field configurationFlags="NoFlag" name="inspected_on"/>', '<field configurationFlags="HideFromWms" name="inspected_on"/>')
+    const served = relationItem(hidden)!
+    expect(served).not.toHaveProperty('link_filter')
+    expect(served.rules_left_out).toEqual([{ rule: 'link_filter' }])
+    expect(served).toMatchObject({ relation: 'tree_inspections', form_on_add: 'hide', buttons: ['AddChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature'] })
   })
 })

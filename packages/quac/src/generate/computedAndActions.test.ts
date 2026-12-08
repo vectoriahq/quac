@@ -18,8 +18,8 @@ import type { StacCollection, TableColumn } from '../model/Stac.ts'
 const SERVER = 'https://qgis.example.test/ows'
 const DRAWING_ADDRESS = '[% \'https://files.example.test/drawings/\' || "drawing_ref" || \'.pdf\' %]'
 const FAULT_ADDRESS = 'https://faults.example.test/new?pipe=[% "drawing_ref" %]'
-const OPEN_DRAWING_ACTION = { name: 'Open drawing', address: DRAWING_ADDRESS, shortName: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] }
-const REPORT_FAULT_ACTION = { name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editableOnly: true }
+const OPEN_DRAWING_ACTION = { id: '{0b9b8a91-2547-4611-9851-8279358fbe6c}', name: 'Open drawing', address: DRAWING_ADDRESS, shortName: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] }
+const REPORT_FAULT_ACTION = { id: '{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}', name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editableOnly: true }
 const KEY_CONSTRAINT = '"us_level" >= attribute(get_feature(\'Pits\', \'pit_no\', "up_pit_no"), \'floor_level\')'
 const GRADE = '("us_level" - "ds_level") / $length'
 /** Virtual field expressions `readQgisExpression(expression, { geometry: true })` cannot read, each as `test_computed_and_actions.py` lists them too. */
@@ -215,12 +215,13 @@ describe('a layer\'s Open URL actions', () => {
     expect(parseQgsXml(computedXml).layers[0]!).not.toHaveProperty('actions')
   })
 
-  it('keep the short name and icon as written, and leave each off where blank', () => {
+  it('keep the id, short name and icon as written, and leave each off where blank', () => {
     const changed = (from: string, to: string) => {
       expect(actionsXml).toContain(from)
       return parseQgsXml(actionsXml.replace(from, to)).layers[0]!.actions![0]!
     }
     expect(changed('shortTitle="Drawing"', 'shortTitle=" Drawing "').shortName).toBe(' Drawing ')
+    expect(changed('id="{0b9b8a91-2547-4611-9851-8279358fbe6c}"', 'id=" "')).not.toHaveProperty('id')
     expect(changed('shortTitle="Drawing"', 'shortTitle=" "')).not.toHaveProperty('shortName')
     expect(changed('icon=":/images/themes/default/mActionOpen.svg"', 'icon=""')).not.toHaveProperty('icon')
     expect(changed('icon=":/images/themes/default/mActionOpen.svg"', 'icon="/home/example/icons/drawing.svg"').icon).toBe('/home/example/icons/drawing.svg')
@@ -254,8 +255,8 @@ describe('a layer\'s Open URL actions', () => {
   it('are written on the Collection and read back, the address unfilled', () => {
     const [pipes] = collectionsOf(actionsXml)
     expect(pipes!['quac:actions']).toEqual([
-      { name: 'Open drawing', address: DRAWING_ADDRESS, short_name: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] },
-      { name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
+      { id: '{0b9b8a91-2547-4611-9851-8279358fbe6c}', name: 'Open drawing', address: DRAWING_ADDRESS, short_name: 'Drawing', icon: ':/images/themes/default/mActionOpen.svg', scopes: ['Canvas', 'Feature'] },
+      { id: '{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}', name: 'Report a fault', address: FAULT_ADDRESS, icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
     ])
     expect(readCollectionActions(pipes)).toEqual(pipes!['quac:actions'])
     expect(collectionsOf(computedXml)[0]!).not.toHaveProperty('quac:actions')
@@ -312,7 +313,7 @@ describe('a layer\'s Open URL actions', () => {
     // Only the action whose address uses the hidden field is dropped, whole; the other keeps every member.
     const oneUses = actionsXml.replace('https://faults.example.test/new?pipe=[% &quot;drawing_ref&quot; %]', 'https://faults.example.test/new')
     expect(servedOf(hide(oneUses, 'drawing_ref'))[0]!['quac:actions']).toEqual([
-      { name: 'Report a fault', address: 'https://faults.example.test/new', icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
+      { id: '{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}', name: 'Report a fault', address: 'https://faults.example.test/new', icon: 'https://icons.example.test/fault.svg', scopes: ['Canvas', 'Field', 'Feature'], editable_only: true }
     ])
   })
 })

@@ -11,6 +11,7 @@
       "quac:opacity": 1,
       "quac:actions": [
         {
+          "id": "{0b9b8a91-2547-4611-9851-8279358fbe6c}",
           "name": "Open drawing",
           "address": "[% 'https://files.example.test/drawings/' || \"drawing_ref\" || '.pdf' %]",
           "short_name": "Drawing",
@@ -21,6 +22,7 @@
           ]
         },
         {
+          "id": "{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}",
           "name": "Report a fault",
           "address": "https://faults.example.test/new?pipe=[% \"drawing_ref\" %]",
           "icon": "https://icons.example.test/fault.svg",

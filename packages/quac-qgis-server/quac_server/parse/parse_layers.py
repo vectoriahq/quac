@@ -1205,8 +1205,8 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
     action's description and `action` its address, text holding QGIS
     expressions between `[%` and `%]`, kept as written, unfilled and
     unchecked. Any other type of action is left out, and so is one with a
-    blank name or address. `shortTitle` and `icon` are kept as written, None
-    where blank; the scopes are the `<actionScope>` ids in the order saved, a
+    blank name or address. `id`, `shortTitle` and `icon` are kept as written,
+    None where blank; the scopes are the `<actionScope>` ids in the order saved, a
     blank one or one given twice left out, and `Canvas`, `Field` and `Feature`
     where none is saved, as `QgsAction::readXml` reads such an action; and the
     action is enabled only when editable where `isEnabledOnlyWhenEditable` is
@@ -1230,6 +1230,7 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
             icon=icon if js_trim(icon) else None,
             scopes=_read_action_scopes(node),
             editable_only=_read_qt_int(node.get('isEnabledOnlyWhenEditable')) != 0,
+            id=(node.get('id') or '') if js_trim(node.get('id') or '') else None,
         ))
     return actions
 

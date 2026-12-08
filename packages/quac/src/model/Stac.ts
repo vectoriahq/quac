@@ -272,13 +272,15 @@ export interface TableColumnComputed {
 }
 
 /**
- * One entry of a Collection's `quac:actions`: an Open URL action's name and
+ * One entry of a Collection's `quac:actions`: an Open URL action's id, which
+ * a `quac:form_items` action button names it by, its name and
  * its address, text holding QGIS expressions between `[%` and `%]`; its short
  * name and icon as the source wrote them; the ids of the scopes it is offered
  * in; and `editable_only` where it is enabled only while the layer is being
  * edited.
  */
 export interface CollectionAction {
+  id?: string
   name: string
   address: string
   short_name?: string
@@ -289,7 +291,8 @@ export interface CollectionAction {
 
 /**
  * One entry of a Collection's `quac:form_items`: an item its source's form
- * places besides fields and containers, with the field in `quac:form_order` it
+ * places besides fields and containers (text, HTML, a spacer, a relation
+ * editor or an action button), with the field in `quac:form_order` it
  * follows (`after`, absent before every field), the label the form shows for it,
  * and the `section`, `section_collapsed` and `visible_when` a column in its
  * place would have.
@@ -298,7 +301,31 @@ export type CollectionFormItem = CollectionFormItemPlace & (
   | { type: 'text'; text: string }
   | { type: 'html'; html: string }
   | { type: 'spacer'; line?: true }
+  | CollectionFormRelationItem
+  | { type: 'action'; action: string }
 )
+
+/**
+ * A relation editor in `quac:form_items`: the id of the relation in the child
+ * Collection's `quac:related_to`, the buttons QGIS leaves on, the second
+ * relation of a many-to-many link, whether it opens on no child record,
+ * whether a child can be added without a geometry, its widget type where
+ * not QGIS's own, `form_on_add: "hide"` where a child is added without its
+ * form, and the expression narrowing the records its Link button offers.
+ */
+export interface CollectionFormRelationItem {
+  type: 'relation'
+  relation: string
+  buttons: string[]
+  many_to_many?: string
+  show_first_feature?: false
+  allow_add_without_geometry?: true
+  widget?: string
+  form_on_add?: 'hide'
+  link_filter?: string
+  /** Written by a QGIS Server catalogue that leaves out a `link_filter` naming a field the listed layer hides. */
+  rules_left_out?: Array<{ rule: 'link_filter'; text?: string }>
+}
 
 /** Where a `quac:form_items` entry is placed, and its label. */
 export interface CollectionFormItemPlace {

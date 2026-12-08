@@ -1424,7 +1424,8 @@ const OPEN_URL_ACTION_TYPE = '5'
  * Any other type of action, such as Python, is left out, and so is an action
  * with a blank name or address.
  *
- * `shortTitle` and `icon` are kept as written, and left off where blank: QGIS
+ * `id`, which a form's action button names the action by, `shortTitle` and
+ * `icon` are kept as written, and left off where blank: QGIS
  * saves the icon exactly as it was given, a path on the computer, a built-in
  * resource such as `:/images/themes/default/mActionOpen.svg`, or anything
  * else typed in. `scopes` are the `id`s of the `<actionScope>`s in the order
@@ -1445,7 +1446,9 @@ function parseActions(maplayer: Element): LayerAction[] {
     if (!name || !address) continue
     const shortName = node.getAttribute('shortTitle') ?? ''
     const icon = node.getAttribute('icon') ?? ''
+    const id = node.getAttribute('id') ?? ''
     actions.push({
+      ...(id.trim() ? { id } : {}),
       name,
       address,
       ...(shortName.trim() ? { shortName } : {}),

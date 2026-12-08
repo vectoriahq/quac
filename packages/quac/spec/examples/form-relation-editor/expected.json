@@ -1,0 +1,84 @@
+{
+  "type": "Catalog",
+  "id": "form-relation-editor",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:actions": [
+        {
+          "id": "{0b9b8a91-2547-4611-9851-8279358fbe6c}",
+          "name": "Open record",
+          "address": "https://trees.example.test/records/[% \"tree_id\" %]",
+          "short_name": "Record",
+          "scopes": [
+            "Form"
+          ]
+        }
+      ],
+      "quac:form_order": [
+        "tree_id"
+      ],
+      "quac:form_items": [
+        {
+          "type": "action",
+          "after": "tree_id",
+          "action": "{0b9b8a91-2547-4611-9851-8279358fbe6c}"
+        },
+        {
+          "type": "relation",
+          "after": "tree_id",
+          "label": "Inspections",
+          "relation": "tree_inspections",
+          "buttons": [
+            "AddChildFeature",
+            "DeleteChildFeature",
+            "ZoomToChildFeature"
+          ],
+          "show_first_feature": false,
+          "allow_add_without_geometry": true,
+          "form_on_add": "hide",
+          "link_filter": "\"inspected_on\" IS NULL"
+        }
+      ],
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    },
+    {
+      "type": "Collection",
+      "id": "inspections_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:related_to": [
+        {
+          "id": "tree_inspections",
+          "name": "Inspections",
+          "parent_collection_id": "trees_1",
+          "fields": [
+            {
+              "parent": "tree_id",
+              "child": "tree_id"
+            }
+          ],
+          "strength": "composition"
+        }
+      ],
+      "quac:qgis_server_wms_name": "Inspections",
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      }
+    }
+  ]
+}

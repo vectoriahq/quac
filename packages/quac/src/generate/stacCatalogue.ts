@@ -33,7 +33,7 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing, LayerGeometryOptions } from '../model/QgsProject.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, FormLayoutItem, LayerAction, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing, LayerGeometryOptions } from '../model/QgsProject.ts'
 import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation, CollectionGeometryOptions } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
@@ -247,6 +247,7 @@ function qgsProjectToNormalized(
     layerWgs84Extents,
     styleFiles,
     relationsByChildLayerId: collectRelationsByChildLayerId(project.relations ?? [], layersById, collectionIdOf),
+    carriedRelations: new Map((project.relations ?? []).filter((relation) => isRelationInProject(relation, layersById)).map((relation) => [relation.id, relation])),
     valueRelationsByLayerId: collectValueRelationsByLayerId(project.layers, layersById, collectionIdOf),
     relationReferencesByLayerId: collectRelationReferencesByLayerId(project.layers, project.relations ?? [], layersById),
     siblingsById,
@@ -410,6 +411,8 @@ interface LayerContext {
   projectFileName: string | undefined
   layerWgs84Extents: Map<string, BoundingBox> | undefined
   relationsByChildLayerId: Map<string, CollectionRelation[]>
+  /** The relations the catalogue carries, by id: those whose two layers the project holds. */
+  carriedRelations: Map<string, QgsRelation>
   valueRelationsByLayerId: Map<string, Record<string, TableColumnValueRelation>>
   relationReferencesByLayerId: Map<string, Record<string, TableColumnRelationReference>>
   /** `findGeometrySiblings`. */
@@ -428,6 +431,35 @@ interface LayerContext {
   projectContacts: readonly LayerContact[]
   /** The id of the Collection a project layer is written as, or null where the project has no such layer. */
   collectionIdOfLayer: (layerId: string) => string | null
+}
+
+/**
+ * A layer's form items as the catalogue carries them. A relation editor stays
+ * where the catalogue carries its relation, taking the relation's name as its
+ * label where QGIS shows that. An action button stays where the layer's
+ * `quac:actions` carries its action, and names it by the action's `id` as
+ * written: QGIS finds the action by its id read as a UUID, braces and case
+ * aside (`QgsAttributeEditorAction::action`, `QUuid`).
+ */
+function carriedFormItems(items: FormLayoutItem[], actions: LayerAction[], relations: ReadonlyMap<string, QgsRelation>): FormLayoutItem[] {
+  return items.flatMap((item): FormLayoutItem[] => {
+    if (item.type === 'relation') {
+      const relation = relations.get(item.relation)
+      if (!relation) return []
+      const { labelFromRelation, ...kept } = item
+      return [labelFromRelation && relation.name ? { ...kept, label: relation.name } : kept]
+    }
+    if (item.type === 'action') {
+      const action = actions.find((entry) => entry.id !== undefined && uuidKey(entry.id) === uuidKey(item.action))
+      return action ? [{ ...item, action: action.id! }] : []
+    }
+    return [item]
+  })
+}
+
+/** A UUID's text as `QUuid` reads it, with its braces and case set aside. */
+function uuidKey(text: string): string {
+  return text.trim().replace(/^\{(.*)\}$/, '$1').toLowerCase()
 }
 
 /**
@@ -806,7 +838,7 @@ function qgsLayerToNormalized(
       layer.virtualFields
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
-    formItems: layer.formLayout?.items,
+    formItems: layer.formLayout?.items ? carriedFormItems(layer.formLayout.items, layer.actions ?? [], context.carriedRelations) : undefined,
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: keywords.length > 0 ? [...keywords] : undefined,
     license: license.license,
