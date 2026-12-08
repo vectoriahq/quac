@@ -38,6 +38,8 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The source's settings for a new or edited geometry: `{precision?, remove_duplicate_nodes?, checks?, allowed_gaps?}`.
+QUAC_GEOMETRY_OPTIONS_FIELD = 'quac:geometry_options'
 # The layer's Open URL actions, a list of `{name, address}`, and the mark of a column the source works out and never stores.
 QUAC_ACTIONS_FIELD = 'quac:actions'
 QUAC_COMPUTED_FIELD = 'quac:computed'
@@ -122,6 +124,8 @@ class NormalizedLayer:
     legend_image: Optional[str] = None
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The source's settings for a new or edited geometry, written as `quac:geometry_options`.
+    geometry_options: Optional[dict[str, Any]] = None
     # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
     map_tip: Optional[str] = None
     # The layer's Open URL actions, written as `quac:actions` where it has one.
@@ -327,6 +331,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ICON_FIELD] = layer.icon
     if layer.added_message:
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
+    if layer.geometry_options:
+        collection[QUAC_GEOMETRY_OPTIONS_FIELD] = layer.geometry_options
     if layer.map_tip:
         collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
     if layer.actions:

@@ -463,6 +463,23 @@ From a QGIS layer variable named `quac_added_message`, set in **Layer Properties
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"<h2>Thank you</h2><p>Your tree is on the map.</p>"`.
 
+#### `quac:geometry_options`
+
+What the source does to a geometry that is drawn or edited, before the feature is saved: `{ precision?, remove_duplicate_nodes?, checks?, allowed_gaps? }`. Each member is written only where it is away from the source's default. Absent, the source does none of it.
+
+| Key | Meaning |
+|---|---|
+| `precision` | the size of the grid, in the layer's map units, that each vertex is snapped to; above 0 |
+| `remove_duplicate_nodes` | written only as `true`: a vertex that repeats the one before it is removed |
+| `checks` | the checks a geometry is to pass, in the source's order, by QGIS's ids: `QgsIsValidCheck` (**Is Valid**), and for a polygon layer `QgsGeometryGapCheck` (**Gap**), `QgsGeometryOverlapCheck` (**Overlap**) and `QgsGeometryMissingVertexCheck` (**Missing Vertex**) (`src/analysis/vector/geometry_checker/`). A reader that cannot run a check it is given saves the feature as it would without it |
+| `allowed_gaps` | for the Gap check: `{ collection, buffer }`. A gap that lies inside the features of the Collection whose `id` is `collection`, each grown by `buffer` in map units, is allowed |
+
+From the QGIS vector layer's **Digitizing** tab: **Geometry precision**, **Remove duplicate nodes**, **Geometry checks** and **Topology checks** (`src/ui/qgsvectorlayerdigitizingproperties.ui`, `qgis/QGIS@master`, read 2026-12-08). QGIS saves them as `<geometryOptions geometryPrecision removeDuplicateNodes>`, holding `<activeChecks>` and `<checkConfiguration>` (`QgsGeometryOptions::writeXml`, `src/core/qgsgeometryoptions.cpp`), under every vector layer. A layer whose precision is 0, which does not remove duplicate nodes and which ticks no check writes nothing. They are read as `QgsGeometryOptions::readXml` reads them: a precision that is not a number is 0, and only `removeDuplicateNodes="1"` removes them. A precision below 0 is not written, and a check id is written once. Setting a precision ticks **Remove duplicate nodes** in QGIS, so the two usually come together.
+
+`allowed_gaps` is the Gap check's **Allowed Gaps** box, held in `<checkConfiguration>` as the Gap check's `allowedGapsEnabled`, `allowedGapsLayer` and `allowedGapsBuffer`. It is written only where the Gap check is ticked, the box is ticked and its layer is in the catalogue, as the Gap check allows no gap where its layer cannot be found (`QgsGeometryGapCheck::prepare`, `src/analysis/vector/geometry_checker/qgsgeometrygapcheck.cpp`). That is the only check configuration the Digitizing tab sets; any other `<checkConfiguration>` entry is not read. A catalogue QGIS Server serves names the Allowed Gaps layer by its served `id`, and leaves `allowed_gaps` out where that layer is not served.
+
+Written by: QGIS project. Experimental. Example: `{"precision": 0.0001, "remove_duplicate_nodes": true, "checks": ["QgsIsValidCheck", "QgsGeometryGapCheck"], "allowed_gaps": {"collection": "easements_1", "buffer": 0.00001}}`.
+
 ### How a layer is shown
 
 #### `quac:legend_image`

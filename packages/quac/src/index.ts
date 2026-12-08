@@ -16,6 +16,7 @@ export type {
   LayerStyle,
   LayerResourceMetadata,
   LayerScaleRange,
+  LayerGeometryOptions,
   LayerContact,
   LayerAttribution,
   FieldAttachment,
@@ -67,6 +68,7 @@ export type {
   TableColumnCheckbox,
   TableColumnComputed,
   CollectionAction,
+  CollectionGeometryOptions,
   TableColumnRange
 } from './model/Stac.ts'
 export { STAC_VERSION } from './model/Stac.ts'
@@ -190,6 +192,7 @@ export {
   readCollectionOpacity,
   readCollectionIcon,
   readCollectionAddedMessage,
+  readCollectionGeometryOptions,
   readCollectionMapTip,
   readCollectionActions,
   readCollectionComputedFields,

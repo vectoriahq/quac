@@ -51,7 +51,7 @@ from ..model.stac_projection import PROJECTION_EXTENSION
 from ..model.stac_tree_walk import catalogue_folder
 from ..model.stac_wms import WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS, choose_wms_crs
 from .server_layer_tree import server_layer_tree, wms_published_layer_ids
-from .normalized_project import build_stac_extent, union_bboxes, with_data_type, with_field_size
+from .normalized_project import QUAC_GEOMETRY_OPTIONS_FIELD, build_stac_extent, union_bboxes, with_data_type, with_field_size
 from .stac_catalogue import effective_wgs84_bbox, generate_stac_catalogue
 from .wfs_stac_catalogue import wfs_get_feature_asset
 from .wms_stac_catalogue import map_qt_type_to_stac_table_type
@@ -298,6 +298,19 @@ def _serve_collection(source: dict[str, Any], context: _ServeContext) -> dict[st
     else:
         collection.pop('assets', None)
         collection['quac:editable'] = False
+
+    # The Allowed Gaps layer is named by its served id, and left out where it is not served.
+    geometry_options = collection.get(QUAC_GEOMETRY_OPTIONS_FIELD)
+    if isinstance(geometry_options, dict) and isinstance(geometry_options.get('allowed_gaps'), dict):
+        allowed_gaps = geometry_options['allowed_gaps']
+        served = {key: value for key, value in geometry_options.items() if key != 'allowed_gaps'}
+        served_gaps_id = context.served_ids.get(allowed_gaps['collection'])
+        if served_gaps_id:
+            served['allowed_gaps'] = {**allowed_gaps, 'collection': served_gaps_id}
+        if served:
+            collection[QUAC_GEOMETRY_OPTIONS_FIELD] = served
+        else:
+            collection.pop(QUAC_GEOMETRY_OPTIONS_FIELD, None)
 
     # The served Collection gives the data asset afresh, without `proj:code`.
     extensions = [url for url in source.get('stac_extensions') or [] if url not in (QUAC_SCHEMA_URL, WEB_MAP_LINKS_EXTENSION, PROJECTION_EXTENSION)]

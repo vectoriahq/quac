@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_GEOMETRY_OPTIONS_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -10,7 +10,7 @@ import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '.
 import { readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
 
 import type { BoundingBox, LayerEntry, QgsProject } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
+import type { CollectionGeometryOptions, StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
 
 /**
  * The catalogue a QGIS Server would serve for a project: the QUAC plugin's
@@ -300,6 +300,16 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
   } else {
     delete collection.assets
     collection['quac:editable'] = false
+  }
+
+  // The Allowed Gaps layer is named by its served id, and left out where it is not served.
+  const geometryOptions = source[QUAC_GEOMETRY_OPTIONS_FIELD] as CollectionGeometryOptions | undefined
+  if (geometryOptions?.allowed_gaps) {
+    const { allowed_gaps: allowedGaps, ...rest } = geometryOptions
+    const servedGapsId = context.servedIds.get(allowedGaps.collection)
+    const served = servedGapsId ? { ...rest, allowed_gaps: { ...allowedGaps, collection: servedGapsId } } : rest
+    if (Object.keys(served).length > 0) collection[QUAC_GEOMETRY_OPTIONS_FIELD] = served
+    else delete collection[QUAC_GEOMETRY_OPTIONS_FIELD]
   }
 
   // The served Collection gives the data asset afresh, without `proj:code`.

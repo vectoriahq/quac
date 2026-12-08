@@ -379,6 +379,8 @@ export interface LayerEntry {
    * none.
    */
   addedMessage?: string | null
+  /** The layer's Digitizing tab, where any of it is away from QGIS's defaults. Null or absent otherwise. */
+  geometryOptions?: LayerGeometryOptions | null
   /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
@@ -797,6 +799,26 @@ export type FieldFixedValue = string | number | boolean | null
  * (`QgsScaleRangeWidget`, `src/gui/qgsscalerangewidget.cpp`, `qgis/QGIS@master`,
  * read 2026-10-04).
  */
+/**
+ * A layer's Digitizing tab, from `<geometryOptions>` (`QgsGeometryOptions`,
+ * `src/core/qgsgeometryoptions.cpp`, `qgis/QGIS@master`, read 2026-12-08).
+ * Absent or null where every setting is QGIS's default.
+ */
+export interface LayerGeometryOptions {
+  /** **Geometry precision**, in the layer's map units: the grid each new or edited vertex is snapped to. Null where it is 0, QGIS's default. */
+  precision: number | null
+  /** **Remove duplicate nodes**. */
+  removeDuplicateNodes: boolean
+  /** The ids of the **Geometry checks** and **Topology checks** ticked, such as `QgsIsValidCheck`, in the order QGIS saved them. */
+  checks: string[]
+  /**
+   * The Gap check's **Allowed Gaps**, where the Gap check is ticked and its
+   * Allowed Gaps box is: the id of the layer whose features mark the gaps
+   * allowed, and the buffer around them, in map units. Null otherwise.
+   */
+  allowedGaps: { layerId: string, buffer: number } | null
+}
+
 export interface LayerScaleRange {
   minScale: number | null
   maxScale: number | null

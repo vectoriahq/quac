@@ -42,11 +42,13 @@ from ..model.qgs_project import (
     MetadataLink,
     LayerEntry,
     LayerResourceMetadata,
+    LayerAllowedGaps,
+    LayerGeometryOptions,
     LayerScaleRange,
     ServerHiddenFields,
     VirtualField,
 )
-from .custom_properties import read_custom_property_list
+from .custom_properties import is_true_value, read_custom_property_list
 from .parse_data_source import parse_data_source
 from .parse_form_layout import parse_form_layout
 from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
@@ -143,6 +145,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
+        geometry_options=_parse_geometry_options(maplayer),
         map_tip=_parse_map_tip(maplayer),
         virtual_fields=virtual_fields,
         actions=_parse_actions(maplayer),
@@ -1265,6 +1268,75 @@ def _parse_display_expression(maplayer: Element) -> Optional[str]:
     """The layer's Display Name, as written, where it is an expression other than a single field in double quotes."""
     text = direct_child_text(maplayer, 'previewExpression')
     return text if text and not _SINGLE_FIELD.match(text) else None
+
+
+# The id of QGIS's Gap check, the one check whose configuration the Digitizing tab sets.
+_GAP_CHECK = 'QgsGeometryGapCheck'
+# A decimal number as Qt's `QString::toDouble` reads one QGIS wrote.
+_DECIMAL = re.compile(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?')
+_WHOLE = re.compile(r'\+?\d+')
+
+
+def _read_decimal(text: Optional[str]) -> float:
+    """A decimal number as Qt reads one, surrounding spaces allowed; 0 where it is not one."""
+    trimmed = js_trim(text or '')
+    if not trimmed.isascii() or _DECIMAL.fullmatch(trimmed) is None:
+        return 0
+    value = js_number(trimmed)
+    return value if is_finite(value) else 0
+
+
+def _parse_geometry_options(maplayer: Element) -> Optional[LayerGeometryOptions]:
+    """
+    The layer's Digitizing tab, from `<geometryOptions>`, as `QgsGeometryOptions::readXml`
+    reads it: a precision that is no number is 0 and one below 0 is none, only
+    `removeDuplicateNodes="1"` removes them, and a check id is read once, a blank one not at all.
+    None where the block is absent or every setting is QGIS's default.
+    """
+    block = direct_child(maplayer, 'geometryOptions')
+    if block is None:
+        return None
+    precision_value = _read_decimal(block.get('geometryPrecision'))
+    precision = precision_value if precision_value > 0 else None
+    duplicates = js_trim(block.get('removeDuplicateNodes') or '')
+    remove_duplicate_nodes = duplicates.isascii() and _WHOLE.fullmatch(duplicates) is not None and int(duplicates) == 1
+
+    checks_block = direct_child(block, 'activeChecks')
+    checks: list[str] = []
+    if checks_block is not None and checks_block.get('type') in ('StringList', 'List'):
+        for option in checks_block:
+            check_id = js_trim(option.get('value') or '') if option.tag == 'Option' else ''
+            if check_id and check_id not in checks:
+                checks.append(check_id)
+
+    allowed_gaps = _read_allowed_gaps(block) if _GAP_CHECK in checks else None
+    if precision is None and not remove_duplicate_nodes and not checks:
+        return None
+    return LayerGeometryOptions(precision=precision, remove_duplicate_nodes=remove_duplicate_nodes, checks=checks, allowed_gaps=allowed_gaps)
+
+
+def _read_allowed_gaps(block: Element) -> Optional[LayerAllowedGaps]:
+    """The Gap check's Allowed Gaps, where `allowedGapsEnabled` is true and `allowedGapsLayer` names a layer; the buffer 0 where it is no number."""
+    configuration = direct_child(block, 'checkConfiguration')
+    if configuration is None or configuration.get('type') != 'Map':
+        return None
+    gap = next((option for option in configuration if option.tag == 'Option' and option.get('name') == _GAP_CHECK and option.get('type') == 'Map'), None)
+    if gap is None:
+        return None
+
+    def option(name: str) -> Optional[Element]:
+        return next((entry for entry in gap if entry.tag == 'Option' and entry.get('name') == name), None)
+
+    enabled = option('allowedGapsEnabled')
+    enabled_value = enabled.get('value') if enabled is not None else None
+    if not (enabled_value == 'true' if enabled is not None and enabled.get('type') == 'bool' else is_true_value(enabled_value)):
+        return None
+    layer = option('allowedGapsLayer')
+    layer_id = js_trim(layer.get('value') or '') if layer is not None else ''
+    if not layer_id:
+        return None
+    buffer = option('allowedGapsBuffer')
+    return LayerAllowedGaps(layer_id=layer_id, buffer=_read_decimal(buffer.get('value') if buffer is not None else None))
 
 
 def _parse_queryable(maplayer: Element) -> bool:

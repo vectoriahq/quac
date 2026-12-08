@@ -354,6 +354,27 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:geometry_options": {
+          "description": "The source's settings for a new or edited geometry, each written only away from its default. Written from a QGIS vector layer's Digitizing tab.",
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "precision": { "description": "Geometry precision: the grid, in the layer's map units, each vertex is snapped to.", "type": "number", "exclusiveMinimum": 0 },
+            "remove_duplicate_nodes": { "description": "Remove duplicate nodes.", "const": true },
+            "checks": { "description": "The ids of the Geometry checks and Topology checks ticked, as QGIS names them, such as QgsIsValidCheck.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+            "allowed_gaps": {
+              "description": "The Gap check's Allowed Gaps: the Collection whose features mark the gaps allowed, and the buffer around them, in map units.",
+              "type": "object",
+              "required": ["collection", "buffer"],
+              "properties": {
+                "collection": { "type": "string", "minLength": 1 },
+                "buffer": { "type": "number" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "quac:map_tip": {
           "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
           "type": "string",

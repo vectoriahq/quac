@@ -426,3 +426,18 @@ export interface TableColumnAttachment {
   /** What a stored path is relative to. */
   relative_storage: 'absolute' | 'project' | 'default-root'
 }
+
+/**
+ * A Collection's `quac:geometry_options`: the source's settings for a new or
+ * edited geometry, each written only away from its default.
+ */
+export interface CollectionGeometryOptions {
+  /** The grid, in the layer's map units, each vertex is snapped to. */
+  precision?: number
+  /** Duplicate vertices are removed. */
+  remove_duplicate_nodes?: true
+  /** The ids of the checks run on a new or edited geometry, as QGIS names them, such as `QgsIsValidCheck`. */
+  checks?: string[]
+  /** The Gap check's allowed gaps: the Collection whose features mark them, and the buffer around those features, in map units. */
+  allowed_gaps?: { collection: string, buffer: number }
+}

@@ -1,0 +1,46 @@
+{
+  "type": "Catalog",
+  "id": "geometry-options",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "parcels_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:geometry_options": {
+        "precision": 0.0001,
+        "remove_duplicate_nodes": true,
+        "checks": [
+          "QgsIsValidCheck",
+          "QgsGeometryGapCheck"
+        ],
+        "allowed_gaps": {
+          "collection": "easements_1",
+          "buffer": 0.00001
+        }
+      },
+      "quac:qgis_server_wms_name": "Parcels",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      }
+    },
+    {
+      "type": "Collection",
+      "id": "easements_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Easements",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      }
+    }
+  ]
+}

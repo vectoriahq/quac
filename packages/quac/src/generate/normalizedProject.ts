@@ -8,7 +8,7 @@ import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
 import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { CollectionAction, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { CollectionAction, CollectionGeometryOptions, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -82,6 +82,12 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
  * between `[%` and `%]`, which a reader fills in for a feature.
  */
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+
+/**
+ * The key a Collection takes for the source's settings for a new or edited
+ * geometry: `{ precision?, remove_duplicate_nodes?, checks?, allowed_gaps? }`.
+ */
+export const QUAC_GEOMETRY_OPTIONS_FIELD = 'quac:geometry_options'
 
 /**
  * The key a Collection takes for the layer's Open URL actions: a list of
@@ -297,6 +303,8 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:geometry_options`: the source's settings for a new or edited geometry. */
+  geometryOptions?: CollectionGeometryOptions
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
   /** Emitted as `quac:actions` where the source has an Open URL action. */
@@ -543,6 +551,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.geometryOptions) collection[QUAC_GEOMETRY_OPTIONS_FIELD] = layer.geometryOptions
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
@@ -1060,6 +1069,32 @@ export function readCollectionIcon(collection: StacCollection | null | undefined
 export function readCollectionAddedMessage(collection: StacCollection | null | undefined): string | null {
   const message = collection?.[QUAC_ADDED_MESSAGE_FIELD]
   return typeof message === 'string' && message.trim() !== '' ? message : null
+}
+
+/**
+ * A Collection's settings for a new or edited geometry
+ * (`quac:geometry_options`), or null where it gives none. A member of the
+ * wrong kind is not read: a `precision` that is not a number above 0, a
+ * `remove_duplicate_nodes` other than true, a check id that is not text or is
+ * blank, and an `allowed_gaps` without a `collection` or a numeric `buffer`.
+ * Null where no member is left.
+ */
+export function readCollectionGeometryOptions(collection: StacCollection | null | undefined): CollectionGeometryOptions | null {
+  const value: unknown = collection?.[QUAC_GEOMETRY_OPTIONS_FIELD]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const fields = value as Record<string, unknown>
+  const checks = Array.isArray(fields.checks) ? fields.checks.filter((id): id is string => typeof id === 'string' && id.trim() !== '') : []
+  const gaps = fields.allowed_gaps as Record<string, unknown> | null | undefined
+  const allowedGaps = gaps && typeof gaps === 'object' && typeof gaps.collection === 'string' && gaps.collection !== '' && typeof gaps.buffer === 'number' && Number.isFinite(gaps.buffer)
+    ? { collection: gaps.collection, buffer: gaps.buffer }
+    : null
+  const options: CollectionGeometryOptions = {
+    ...(typeof fields.precision === 'number' && Number.isFinite(fields.precision) && fields.precision > 0 ? { precision: fields.precision } : {}),
+    ...(fields.remove_duplicate_nodes === true ? { remove_duplicate_nodes: true as const } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
+    ...(allowedGaps ? { allowed_gaps: allowedGaps } : {})
+  }
+  return Object.keys(options).length > 0 ? options : null
 }
 
 /**
