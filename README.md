@@ -34,6 +34,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 - the titles of its tabs and group boxes
 - text, HTML, spacers, related records and action buttons placed among the fields, and fields shown without a label
 - fields shown only while a condition holds, such as "Cause of damage" once "Damaged" is ticked
+- text, pictures, related records and buttons placed among the fields
 
 **Sources**
 - QGIS projects and QGIS Server, WFS, WMS, OGC API Features and ArcGIS
