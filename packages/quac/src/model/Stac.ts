@@ -172,8 +172,12 @@ export interface TableColumn {
   'quac:hidden'?: true
   /** Written only as `false`: a search of the layer's features skips the column. */
   'quac:searchable'?: false
-  /** Written only as `true`: a new feature is offered the value last entered in the column. */
-  'quac:reuse_last_value'?: true
+  /**
+   * Whether a new feature is offered the value last entered in the column:
+   * `true` where it is, `false` where it may be but is not until someone turns
+   * it on. Absent where it is not offered.
+   */
+  'quac:reuse_last_value'?: boolean
   /**
    * Written only when the column does not pass its value on to a duplicate of
    * a feature: `default` takes the column's default value, or stays blank where
@@ -184,11 +188,17 @@ export interface TableColumn {
   'quac:checkbox'?: TableColumnCheckbox
   /** The limits and number format of a number column, each member written only where the source sets it. */
   'quac:range'?: TableColumnRange
+  /** Declares that the column's choices are the values the layer's features already hold in it. */
+  'quac:unique_values'?: TableColumnUniqueValues
   /**
    * Written only for a text column that holds dates in a format other than
    * ISO 8601: a QGIS date pattern such as `dd/MM/yyyy`.
    */
   'quac:date_format'?: string
+  /** The QGIS date pattern the source shows the column's dates in, QGIS's default included. */
+  'quac:display_format'?: string
+  /** Written only as `false`: the source's form gives the column's date box no calendar. */
+  'quac:calendar_popup'?: false
   /**
    * The QGIS expressions that decide whether the source's form shows the
    * column, outermost container first. Written only for a column inside
@@ -208,6 +218,8 @@ export interface TableColumn {
   'quac:form_section_collapsed'?: boolean[]
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
+  /** Written only as `false`: the source's form shows the placed column without its label. */
+  'quac:show_label'?: false
   /** Written only as `true`: the column holds a colour. */
   'quac:color'?: true
   /**
@@ -232,6 +244,12 @@ export interface TableColumn {
   'quac:label_on_top'?: true
   /** Written only as `true`: the source's form gives the column a text box of several lines. */
   'quac:multiline'?: true
+  /** Written only as `true`: the source's form shows and stores the column's text as HTML. */
+  'quac:html'?: true
+  /** A QGIS expression whose text, where it gives any, is the column's label in the source's form for a feature. */
+  'quac:title_expression'?: string
+  /** A QGIS expression whose text, where it gives any, is the column's comment in the source's form for a feature. */
+  'quac:description_expression'?: string
   /**
    * Declares that the source works the column's value out for each feature and
    * never stores it: a reader shows it and never writes it. `expression` is
@@ -254,19 +272,68 @@ export interface TableColumnComputed {
 }
 
 /**
- * One entry of a Collection's `quac:actions`: an Open URL action's name and
+ * One entry of a Collection's `quac:actions`: an Open URL action's id, which
+ * a `quac:form_items` action button names it by, its name and
  * its address, text holding QGIS expressions between `[%` and `%]`; its short
  * name and icon as the source wrote them; the ids of the scopes it is offered
  * in; and `editable_only` where it is enabled only while the layer is being
  * edited.
  */
 export interface CollectionAction {
+  id?: string
   name: string
   address: string
   short_name?: string
   icon?: string
   scopes?: string[]
   editable_only?: true
+}
+
+/**
+ * One entry of a Collection's `quac:form_items`: an item its source's form
+ * places besides fields and containers (text, HTML, a spacer, a relation
+ * editor or an action button), with the field in `quac:form_order` it
+ * follows (`after`, absent before every field), the label the form shows for it,
+ * and the `section`, `section_collapsed` and `visible_when` a column in its
+ * place would have.
+ */
+export type CollectionFormItem = CollectionFormItemPlace & (
+  | { type: 'text'; text: string }
+  | { type: 'html'; html: string }
+  | { type: 'spacer'; line?: true }
+  | CollectionFormRelationItem
+  | { type: 'action'; action: string }
+)
+
+/**
+ * A relation editor in `quac:form_items`: the id of the relation in the child
+ * Collection's `quac:related_to`, the buttons QGIS leaves on, the second
+ * relation of a many-to-many link, whether it opens on no child record,
+ * whether a child can be added without a geometry, its widget type where
+ * not QGIS's own, `form_on_add: "hide"` where a child is added without its
+ * form, and the expression narrowing the records its Link button offers.
+ */
+export interface CollectionFormRelationItem {
+  type: 'relation'
+  relation: string
+  buttons: string[]
+  many_to_many?: string
+  show_first_feature?: false
+  allow_add_without_geometry?: true
+  widget?: string
+  form_on_add?: 'hide'
+  link_filter?: string
+  /** Written by a QGIS Server catalogue that leaves out a `link_filter` naming a field the listed layer hides. */
+  rules_left_out?: Array<{ rule: 'link_filter'; text?: string }>
+}
+
+/** Where a `quac:form_items` entry is placed, and its label. */
+export interface CollectionFormItemPlace {
+  after?: string
+  label?: string
+  section?: string[]
+  section_collapsed?: boolean[]
+  visible_when?: string[]
 }
 
 /** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */
@@ -312,6 +379,16 @@ export interface TableColumnValueRelation {
   order_field?: string
   /** Written only as `true`: the order is reversed. */
   descending?: true
+  /** The lookup field the list is grouped by. */
+  group?: string
+  /** Written only as `true`, and only with `group`: each group's name is shown above its entries. */
+  display_group_name?: true
+  /** A QGIS expression over each lookup record, shown as that entry's description. */
+  description?: string
+  /** Written only above 1: the number of columns a list of several choices is laid out in. */
+  columns?: number
+  /** Written only where the list offers a completer: whether typed text matches the start of an entry or anywhere in it. */
+  completer?: 'starts_with' | 'contains'
 }
 
 /**
@@ -327,6 +404,26 @@ export interface TableColumnRelationReference {
   allow_null?: true
   /** A QGIS expression narrowing the parent's features. */
   filter?: string
+  /** The parent's fields offered as filters, in order: a value picked for each narrows the parent's features. */
+  filter_fields?: string[]
+  /** Written only as `true`, beside `filter_fields`: each filter narrows the values the next one offers. */
+  chain_filters?: true
+  /** A field name or QGIS expression the parent's features are listed by. */
+  order_expression?: string
+  /** Written only as `true`: the list is in descending order. */
+  descending?: true
+  /** Written only as `true`: the parent can be picked by identifying it on the map. */
+  map_identification?: true
+  /** Written only as `true`: the parent's form shows embedded under the field. */
+  show_form?: true
+  /** Written only as `false`: no button opens the parent's form. */
+  show_open_form_button?: false
+  /** Written only as `true`: a button adds a new parent feature. */
+  allow_add_features?: true
+  /** Written only as `true`: the parent shows in a read-only line rather than a list. */
+  read_only?: true
+  /** The most parent features the list loads. */
+  fetch_limit?: number
 }
 
 /**
@@ -342,6 +439,15 @@ export interface TableColumnCheckbox {
   show_stored?: true
   /** Written only as `true`: a blank is a third state. */
   allow_null?: true
+}
+
+/**
+ * A Unique Values widget. `editable` is written only as `true`: the column
+ * takes any typed value, with the values it holds suggested. `{}` takes only
+ * one of the values the layer's features hold.
+ */
+export interface TableColumnUniqueValues {
+  editable?: true
 }
 
 /** A number column's limits and format. */
@@ -407,6 +513,18 @@ export interface TableColumnValue {
    * built from (`withValueRelationLists`); a catalogue never carries it.
    */
   icon?: string
+  /**
+   * The value's group, from the lookup field a Value Relation's `group` names.
+   * Filled only on a reader's working copy of a Collection; a catalogue never
+   * carries it.
+   */
+  group?: string
+  /**
+   * The value's description, from a Value Relation's `description` expression
+   * over its lookup record. Filled only on a reader's working copy of a
+   * Collection; a catalogue never carries it.
+   */
+  description?: string
 }
 
 /** A column whose value is a path to a file. An absent member means the source declared nothing. */
@@ -425,4 +543,34 @@ export interface TableColumnAttachment {
   default_root?: string
   /** What a stored path is relative to. */
   relative_storage: 'absolute' | 'project' | 'default-root'
+  /** The external storage a picked file is sent to, and the address it is sent to or the expression giving it. */
+  storage?: { type: string, url?: string, url_expression?: string }
+  /** The QGIS expression giving the folder the files live in, which wins over `default_root`. */
+  default_root_expression?: string
+  /** The QGIS expression giving how the file is shown, which wins over `viewer`. */
+  viewer_expression?: string
+  /** The path is shown as a read-only link, by the file's name or by its full path. */
+  link?: 'file_name' | 'full_path'
+  /** Written only as false: the path is not shown. */
+  show_path?: false
+  /** Written only as false: no button opens a file picker. */
+  show_button?: false
+  /** The size of the document viewer, in pixels. */
+  viewer_width?: number
+  viewer_height?: number
+}
+
+/**
+ * A Collection's `quac:geometry_options`: the source's settings for a new or
+ * edited geometry, each written only away from its default.
+ */
+export interface CollectionGeometryOptions {
+  /** The grid, in the layer's map units, each vertex is snapped to. */
+  precision?: number
+  /** Duplicate vertices are removed. */
+  remove_duplicate_nodes?: true
+  /** The ids of the checks run on a new or edited geometry, as QGIS names them, such as `QgsIsValidCheck`. */
+  checks?: string[]
+  /** The Gap check's allowed gaps: the Collection whose features mark them, and the buffer around those features, in map units. */
+  allowed_gaps?: { collection: string, buffer: number }
 }

@@ -1,9 +1,10 @@
-import { readCustomPropertyList } from './customProperties.ts'
+import { isTrueValue, readCustomPropertyList } from './customProperties.ts'
+import { parseDataDefinedFieldProperties } from './parseDataDefinedEditable.ts'
 import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
 import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin.ts'
 import { parseQfieldSyncAttachmentNaming, parseQfieldSyncLocks, parseQfieldSyncMaxImageSize } from './parseQfieldSync.ts'
-import { parseLayerStyles } from './parseStyle.ts'
+import { parseLayerStyles, readActiveStyleCategories } from './parseStyle.ts'
 import { readQgisExpression, unescapeStringLiteral } from './qgisExpression.ts'
 import { resolveFieldIconAddress } from '../model/fieldIconAddress.ts'
 import { devLog } from '../util/devLog.ts'
@@ -30,6 +31,7 @@ import type {
   MetadataLink,
   LayerEntry,
   LayerResourceMetadata,
+  LayerGeometryOptions,
   LayerScaleRange,
   ProjectNote,
   ProjectNoteReason,
@@ -149,9 +151,10 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const fieldValueRelations = parseFieldValueRelations(maplayer)
   const fieldRelationReferences = parseFieldRelationReferences(maplayer)
   const fieldAttachments = parseFieldAttachments(maplayer, photoSettings.merginNaming[id] ?? nameRecord<string>(), photoSettings)
+  const fieldValueMaps = parseFieldValueMaps(maplayer)
 
   if (dataSource.kind === 'unsupported') note('source', null, dataSource.hint)
-  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments }, note)
+  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments, fieldValueMaps }, note)
 
   const layer: LayerEntry = {
     id,
@@ -183,7 +186,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     activeStyleIndex: activeIndex,
     resourceMetadata: parseLayerResourceMetadata(maplayer),
     attribution: parseLayerAttribution(maplayer),
-    fieldValueMaps: parseFieldValueMaps(maplayer),
+    fieldValueMaps,
     isPrivate: parsePrivate(maplayer),
     legendImage: parseLegendImage(maplayer),
     fieldValueRelations,
@@ -192,6 +195,9 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
+    geometryOptions: parseGeometryOptions(maplayer),
+    variables: parseLayerVariables(maplayer),
+    formOnAdd: parseFormOnAdd(maplayer),
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
@@ -228,16 +234,18 @@ type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string |
  * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, of which only
  * Multiline is carried. An empty type is a field with no widget set.
  */
-const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
+const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator', 'UniqueValues', 'Classification'])
 
 /**
  * Notes each field's widget the Collection does not carry: one of a type not
  * in `READ_WIDGET_TYPES`, and a Value Relation or Attachment widget its reader
- * above passed over.
+ * above passed over. A Classification widget whose active style lists no
+ * categories is noted too: QGIS shows it as an empty list, which the
+ * Collection does not carry.
  */
 function noteUnreadWidgets(
   maplayer: Element,
-  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment> },
+  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment>, fieldValueMaps: Record<string, FieldValueMapEntry[]> },
   note: NoteSink
 ): void {
   const seen = new Set<string>()
@@ -246,7 +254,8 @@ function noteUnreadWidgets(
     seen.add(name)
     const type = editWidget.getAttribute('type') ?? ''
     const passedOver = (type === 'ValueRelation' && !read.fieldValueRelations[name]) ||
-      (type === 'ExternalResource' && !read.fieldAttachments[name])
+      (type === 'ExternalResource' && !read.fieldAttachments[name]) ||
+      (type === 'Classification' && !read.fieldValueMaps[name])
     if (!READ_WIDGET_TYPES.has(type) || passedOver) note('widget', name, type)
   }
 }
@@ -425,7 +434,7 @@ function parseServerKeywords(maplayer: Element): string[] {
 const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
 
 /**
- * Reads every field's ValueMap edit widget into its picklist, keyed by field
+ * Reads every field's ValueMap or Classification edit widget into its picklist, keyed by field
  * name. QGIS 3.x writes a widget's config as a generic `<Option>` tree
  * (verified in this project's own fixtures, e.g.
  * a saved QGIS project's `TextEdit`/`CheckBox` field
@@ -457,13 +466,25 @@ const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
  * `QgsValueMapFieldFormatter::NULL_VALUE` (same file); it is read as an empty
  * string, the blank choice's label.
  *
- * A field with no ValueMap widget, or one with no entries, is absent from the
+ * A Classification widget's entries are the categories of the layer's active
+ * style (`readActiveStyleCategories`), which QGIS lists in the same kind of
+ * combo box.
+ *
+ * A field with neither widget, or one with no entries, is absent from the
  * returned map.
  */
 function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEntry[]> {
   const result = nameRecord<FieldValueMapEntry[]>()
+  let categories: FieldValueMapEntry[] | null | undefined
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
     if (result[name]) continue
+
+    // A Classification widget's choices are the active style's categories (`readActiveStyleCategories`).
+    if (editWidget?.getAttribute('type') === 'Classification') {
+      categories ??= readActiveStyleCategories(maplayer)
+      if (categories?.length) result[name] = categories.map((entry) => ({ ...entry }))
+      continue
+    }
 
     if (editWidget?.getAttribute('type') !== 'ValueMap') continue
 
@@ -510,11 +531,26 @@ function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEnt
  * `OrderByField` where it names a field, and the key otherwise
  * (`QgsValueRelationFieldFormatter::createCache`,
  * `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`, same commit).
- * `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and
- * `CompleterMatchFlags` are not read.
+ *
+ * The widget also names the lookup field the list is grouped by (`Group`),
+ * whether each group's name is shown (`DisplayGroupName`), an expression giving
+ * each entry's description (`Description`), the columns a list of several
+ * choices is laid out in (`NofColumns`, 1 to 10 in the dialog, read as at
+ * least 1 as `QgsValueRelationWidgetWrapper::columnCount` does) and whether it
+ * offers a completer (`UseCompleter`). The completer matches anywhere in an
+ * entry where `CompleterMatchFlags` holds `Qt::MatchContains` (1), and from its
+ * start otherwise, including where the key is absent, as
+ * `QgsValueRelationWidgetWrapper::initWidget` reads it
+ * (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`,
+ * `qgis/QGIS@f6e3683`, read 2026-12-08; the dialog writes 2,
+ * `Qt::MatchStartsWith`, when **Only match from the beginning of the string**
+ * is ticked).
  *
  * A field with no ValueRelation widget is absent from the returned map.
  */
+/** `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it. */
+const QT_MATCH_CONTAINS = 1
+
 function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueRelation> {
   const result = nameRecord<FieldValueRelation>()
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
@@ -541,7 +577,13 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
       allowMulti: readFlag(options, 'AllowMulti'),
       orderBy: readFlag(options, 'OrderByValue') ? 'value' : orderField ? 'field' : 'key',
       orderField: readFlag(options, 'OrderByValue') ? null : orderField,
-      descending: readFlag(options, 'OrderByDescending')
+      descending: readFlag(options, 'OrderByDescending'),
+      groupField: readTrimmedOption(options, 'Group'),
+      displayGroupName: readFlag(options, 'DisplayGroupName'),
+      descriptionExpression: readTrimmedOption(options, 'Description') ?? '',
+      columns: Math.max(1, readQtInt(options.get('NofColumns') ?? null)),
+      completer: !readFlag(options, 'UseCompleter') ? null
+        : (readQtInt(options.get('CompleterMatchFlags') ?? null) & QT_MATCH_CONTAINS) !== 0 ? 'contains' : 'starts_with'
     }
   }
   return result
@@ -560,9 +602,28 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
  *         <Option type="QString" value="trees_inspections" name="Relation"/>
  *         <Option type="bool" value="false" name="AllowNULL"/>
  *         <Option type="QString" value="" name="FilterExpression"/>
+ *         <Option type="StringList" name="FilterFields">
+ *           <Option type="QString" value="district"/>
+ *         </Option>
+ *         <Option type="bool" value="true" name="ChainFilters"/>
+ *         <Option type="QString" value="&quot;planted&quot;" name="OrderExpression"/>
+ *         <Option type="bool" value="false" name="OrderDescending"/>
+ *         <Option type="bool" value="true" name="MapIdentification"/>
+ *         <Option type="bool" value="true" name="FetchLimitActive"/>
+ *         <Option type="int" value="100" name="FetchLimitNumber"/>
  *       </Option>
  *     </config>
  *   </editWidget>
+ *
+ * `FilterFields` is a string list, written as `QgsXmlUtils::writeVariant`
+ * writes one (`src/core/qgsxmlutils.cpp`, `qgis/QGIS@master`, read
+ * 2026-12-08): an `<Option type="QString">` per field, and no `type` where
+ * the list is empty. QGIS's wrapper reads `ChainFilters` only beside
+ * `FilterFields`, takes `ShowOpenFormButton` as on where it is unset, and
+ * limits the list to `FetchLimitNumber` only where `FetchLimitActive` is on
+ * (`QgsRelationReferenceWidgetWrapper::initWidget`, same commit). Where
+ * `FetchLimitActive` is unset QGIS uses its own setting, which a project does
+ * not hold, so no limit is read.
  *
  * Every Relation Reference widget is read, as QGIS falls back to the first
  * relation joining the field where `Relation` names none or one the project
@@ -580,10 +641,22 @@ function parseFieldRelationReferences(maplayer: Element): Record<string, FieldRe
     if (editWidget?.getAttribute('type') !== 'RelationReference') continue
 
     const options = readOptionMap(editWidget)
+    const filterFields = readOptionStringList(editWidget, 'FilterFields').map((field) => field.trim()).filter(Boolean)
+    const fetchLimit = readFlag(options, 'FetchLimitActive') ? Number.parseInt(options.get('FetchLimitNumber') ?? '', 10) : Number.NaN
     result[name] = {
       relationId: readTrimmedOption(options, 'Relation') ?? '',
       allowNull: options.has('AllowNULL') ? readFlag(options, 'AllowNULL') : null,
-      filterExpression: readTrimmedOption(options, 'FilterExpression') ?? ''
+      filterExpression: readTrimmedOption(options, 'FilterExpression') ?? '',
+      filterFields,
+      chainFilters: filterFields.length > 0 && readFlag(options, 'ChainFilters'),
+      orderExpression: readTrimmedOption(options, 'OrderExpression') ?? '',
+      orderDescending: readFlag(options, 'OrderDescending'),
+      mapIdentification: readFlag(options, 'MapIdentification'),
+      showForm: readFlag(options, 'ShowForm'),
+      showOpenFormButton: readFlag(options, 'ShowOpenFormButton', true),
+      allowAddFeatures: readFlag(options, 'AllowAddFeatures'),
+      readOnly: readFlag(options, 'ReadOnly'),
+      fetchLimit: Number.isInteger(fetchLimit) && fetchLimit > 0 ? fetchLimit : null
     }
   }
   return result
@@ -661,6 +734,10 @@ function parseFieldAttachments(
     if (storageMode !== undefined && !SINGLE_FILE_STORAGE_MODES.has(Number(storageMode))) continue
 
     const viewer = DOCUMENT_VIEWERS[Number(options.get('DocumentViewer'))] ?? null
+    const storageUrlExpression = readWidgetProperty(editWidget, 'storageUrl')
+    const storageType = readTrimmedOption(options, 'StorageType')
+    const storageUrl = readTrimmedOption(options, 'StorageUrl')
+    const useLink = readFlag(options, 'UseLink')
     result[name] = {
       viewer,
       filter: readTrimmedOption(options, 'FileWidgetFilter'),
@@ -670,10 +747,90 @@ function parseFieldAttachments(
       naming: qfieldNaming[name] ?? merginNaming[name] ?? null,
       // Both apps shrink only a photo.
       maxLongSide: viewer === 'image' ? sizes.maxLongSide : null,
-      maxShortSide: viewer === 'image' ? sizes.maxShortSide : null
+      maxShortSide: viewer === 'image' ? sizes.maxShortSide : null,
+      storage: storageType
+        ? {
+            type: storageType,
+            url: storageUrl && !mayCarryCredential(storageUrl) ? storageUrl : null,
+            urlExpression: storageUrlExpression && !mayCarryCredential(storageUrlExpression) ? storageUrlExpression : null
+          }
+        : null,
+      defaultRootExpression: readWidgetProperty(editWidget, 'propertyRootPath'),
+      viewerExpression: readWidgetProperty(editWidget, 'documentViewerContent'),
+      link: useLink ? (readFlag(options, 'FullUrl') ? 'full_path' : 'file_name') : null,
+      showPath: readFlag(options, 'FileWidget', true),
+      showButton: readFlag(options, 'FileWidgetButton', true),
+      viewerWidth: readViewerSize(options.get('DocumentViewerWidth')),
+      viewerHeight: readViewerSize(options.get('DocumentViewerHeight'))
     }
   }
   return result
+}
+
+/**
+ * Reads one of an edit widget's data-defined properties, from the property
+ * collection QGIS saves in its config as `PropertyCollection`
+ * (`QgsExternalResourceConfigDlg::config`,
+ * `src/gui/editorwidgets/qgsexternalresourceconfigdlg.cpp`, `qgis/QGIS@master`,
+ * read 2026-12-08), in the form `QgsPropertyCollection::toVariant` writes,
+ * as `parseDataDefinedEditable` reads a field's:
+ *
+ *   <Option type="Map" name="PropertyCollection">
+ *     <Option type="QString" value="" name="name"/>
+ *     <Option type="Map" name="properties">
+ *       <Option type="Map" name="storageUrl">
+ *         <Option type="bool" value="true" name="active"/>
+ *         <Option type="QString" value="'https://files.example.test/' || &quot;site&quot;" name="expression"/>
+ *         <Option type="int" value="3" name="type"/>
+ *       </Option>
+ *     </Option>
+ *     <Option type="QString" value="collection" name="type"/>
+ *   </Option>
+ *
+ * The property's names are `QgsWidgetWrapper::propertyDefinitions`'s
+ * (`src/gui/editorwidgets/core/qgswidgetwrapper.cpp`): `propertyRootPath`,
+ * `documentViewerContent` and `storageUrl`. An expression (type 3) is read as
+ * written, and a field (type 2) as the field's name in double quotes. Null
+ * where the property is absent, not active, of another type, or blank.
+ */
+function readWidgetProperty(editWidget: Element, key: string): string | null {
+  const property = editWidget.querySelector(`:scope > config > Option[type="Map"] > Option[name="PropertyCollection"] > Option[name="properties"] > Option[name="${key}"]`)
+  if (!property) return null
+  const values = new Map<string, string>()
+  for (const option of Array.from(property.children)) {
+    const name = option.getAttribute('name')
+    if (name && option.tagName === 'Option') values.set(name, option.getAttribute('value') ?? '')
+  }
+  const active = values.get('active')?.trim().toLowerCase()
+  if (active !== 'true' && active !== '1') return null
+  switch (Number.parseInt(values.get('type') ?? '', 10)) {
+    case 2: {
+      const field = values.get('field')?.trim()
+      return field ? `"${field.replaceAll('"', '""')}"` : null
+    }
+    case 3:
+      return values.get('expression')?.trim() || null
+    default:
+      return null
+  }
+}
+
+/**
+ * Whether text holds an address that may carry a credential, which a catalogue
+ * never writes: one with a user name or password before its host, such as
+ * `https://name:password@files.example.test/`, or one with a query string,
+ * which can hold a signature, a token or a key, such as
+ * `https://store.example.test/docs?sv=2024&sig=abc`. Text holding several
+ * addresses, such as an expression, is tested at each.
+ */
+function mayCarryCredential(text: string): boolean {
+  return /[a-z][a-z0-9+.-]*:\/\/[^/\s'"@]*@/i.test(text) || /[a-z][a-z0-9+.-]*:\/\/[^\s'"?]*\?/i.test(text)
+}
+
+/** The document viewer's width or height, in pixels: a whole number above 0, or null for Auto. */
+function readViewerSize(value: string | undefined): number | null {
+  const size = Number((value ?? '').trim())
+  return /^\s*\+?\d+\s*$/.test(value ?? '') && Number.isSafeInteger(size) && size > 0 ? size : null
 }
 
 /**
@@ -763,10 +920,23 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     // `src/gui/editorwidgets/qgscolorwidgetfactory.cpp`, `qgis/QGIS@master`,
     // read 2026-10-25).
     if (widgetType === 'Color') ruleFor(name).colour = true
+    // A Unique Values widget lists the values the layer holds; with `Editable`
+    // it is a text box suggesting them (`QgsUniqueValuesWidgetWrapper`,
+    // `src/gui/editorwidgets/qgsuniquevaluewidgetwrapper.cpp`, `qgis/QGIS@master`,
+    // read 2026-12-08).
+    if (widgetType === 'UniqueValues') ruleFor(name).uniqueValues = { editable: readFlag(readOptionMap(directChild(field, 'editWidget')), 'Editable') }
     // A Text Edit widget is a box of several lines where `IsMultiline` is on
     // (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`,
     // `qgis/QGIS@master`, read 2026-12-04).
-    if (widgetType === 'TextEdit' && readFlag(readOptionMap(directChild(field, 'editWidget')), 'IsMultiline')) ruleFor(name).multiline = true
+    // It is a rich text box, which shows and stores HTML, where `UseHtml` is on
+    // as well; `UseHtml` alone changes nothing.
+    if (widgetType === 'TextEdit') {
+      const options = readOptionMap(directChild(field, 'editWidget'))
+      if (readFlag(options, 'IsMultiline')) {
+        ruleFor(name).multiline = true
+        if (readFlag(options, 'UseHtml')) ruleFor(name).html = true
+      }
+    }
     if (widgetType === 'CheckBox' || widgetType === 'Range' || widgetType === 'DateTime') {
       readWidgetOptions(field, name, widgetType, ruleFor, allowNullOff)
     }
@@ -834,7 +1004,17 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
   }
 
   for (const [name, reuse] of parseReuseLastValue(maplayer)) {
-    if (reuse) ruleFor(name).reuseLastValue = true
+    if (reuse === 'on') ruleFor(name).reuseLastValue = true
+    if (reuse === 'off') ruleFor(name).reuseLastValueOff = true
+  }
+
+  // QGIS works the Alias and Comment out for every field of the form, whether
+  // a Drag and Drop Designer layout places it or the form is generated
+  // (`QgsAttributeForm::init` and `createWidgetFromDef`, `src/gui/qgsattributeform.cpp`,
+  // `qgis/QGIS@master`, read 2026-12-08).
+  for (const [name, properties] of parseDataDefinedFieldProperties(maplayer)) {
+    if (properties.alias) ruleFor(name).aliasExpression = properties.alias
+    if (properties.comment) ruleFor(name).commentExpression = properties.comment
   }
 
   // QGIS reads the flag as a number, any non-zero one setting it
@@ -917,6 +1097,13 @@ function readWidgetOptions(
       // application already reads, so they write nothing.
       const format = options.get('field_format')?.trim()
       if (format && format !== 'yyyy-MM-dd' && !readFlag(options, 'field_iso_format', false)) ruleFor(name).dateFormat = format
+      // The pattern QGIS shows the value in (`QgsDateTimeFieldFormatter::representValue`
+      // and `QgsDateTimeEditWrapper::initWidget`, `qgis/QGIS@master`, read
+      // 2026-12-08), QGIS's default for the field's type included, as Vectoria
+      // decided on 2026-12-08.
+      const displayFormat = options.get('display_format')?.trim()
+      if (displayFormat) ruleFor(name).displayFormat = displayFormat
+      if (!readFlag(options, 'calendar_popup', true)) ruleFor(name).calendarPopup = false
       if (!readFlag(options, 'allow_null', true)) allowNullOff.add(name)
     }
   }
@@ -932,26 +1119,27 @@ function constraintStrength(strength: string | null): 'enforced' | 'warn' | null
 }
 
 /**
- * Which fields offer a new feature the value last entered, from either of
- * QGIS's two forms. An older project writes
- * `<reuseLastValue><field name reuseLastValue="1"/></reuseLastValue>`; QGIS now
- * writes `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn"/></reuseLastValuePolicy>`,
- * and reads the older block first so the newer one wins
- * (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`,
- * `qgis/QGIS@master`, read 2026-10-23). `AllowedDefaultOff` reads as not
- * reused: it is off until someone ticks it in QGIS's own form, which a
- * reading application's form may have no tick for.
+ * Each field's reuse policy for a new feature's value, from either of QGIS's
+ * two forms: `on` where the value last entered is offered, `off` where it may
+ * be but is not until someone turns it on, `none` where it is not. An older
+ * project writes `<reuseLastValue><field name reuseLastValue="1"/></reuseLastValue>`,
+ * any non-zero number reading as `on` and zero as `none`; QGIS now writes
+ * `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn"/></reuseLastValuePolicy>`,
+ * with `AllowedDefaultOff` as `off` and any other key as `none`, and reads the
+ * older block first so the newer one wins (`QgsEditFormConfig::readXml`,
+ * `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-12-08).
  */
-function parseReuseLastValue(maplayer: Element): Map<string, boolean> {
-  const reuse = new Map<string, boolean>()
+function parseReuseLastValue(maplayer: Element): Map<string, 'on' | 'off' | 'none'> {
+  const reuse = new Map<string, 'on' | 'off' | 'none'>()
   for (const node of directChild(maplayer, 'reuseLastValue')?.querySelectorAll(':scope > field') ?? []) {
     const name = node.getAttribute('name')
     const flag = Number(node.getAttribute('reuseLastValue'))
-    if (name) reuse.set(name, Number.isInteger(flag) && flag !== 0)
+    if (name) reuse.set(name, Number.isInteger(flag) && flag !== 0 ? 'on' : 'none')
   }
   for (const node of directChild(maplayer, 'reuseLastValuePolicy')?.querySelectorAll(':scope > field') ?? []) {
     const name = node.getAttribute('name')
-    if (name) reuse.set(name, node.getAttribute('reuseLastValuePolicy') === 'AllowedDefaultOn')
+    const policy = node.getAttribute('reuseLastValuePolicy')
+    if (name) reuse.set(name, policy === 'AllowedDefaultOn' ? 'on' : policy === 'AllowedDefaultOff' ? 'off' : 'none')
   }
   return reuse
 }
@@ -1320,7 +1508,8 @@ const OPEN_URL_ACTION_TYPE = '5'
  * Any other type of action, such as Python, is left out, and so is an action
  * with a blank name or address.
  *
- * `shortTitle` and `icon` are kept as written, and left off where blank: QGIS
+ * `id`, which a form's action button names the action by, `shortTitle` and
+ * `icon` are kept as written, and left off where blank: QGIS
  * saves the icon exactly as it was given, a path on the computer, a built-in
  * resource such as `:/images/themes/default/mActionOpen.svg`, or anything
  * else typed in. `scopes` are the `id`s of the `<actionScope>`s in the order
@@ -1341,7 +1530,9 @@ function parseActions(maplayer: Element): LayerAction[] {
     if (!name || !address) continue
     const shortName = node.getAttribute('shortTitle') ?? ''
     const icon = node.getAttribute('icon') ?? ''
+    const id = node.getAttribute('id') ?? ''
     actions.push({
+      ...(id.trim() ? { id } : {}),
       name,
       address,
       ...(shortName.trim() ? { shortName } : {}),
@@ -1421,6 +1612,44 @@ function parseFieldNoData(maplayer: Element): Record<string, string> {
   return values
 }
 
+/** The start of the name of every layer variable `parseLayerVariables` reads. */
+const QUAC_LAYER_VARIABLE_PREFIX = 'quac_'
+
+/**
+ * The layer variables QUAC reads for a setting of its own, which
+ * `parseLayerVariables` leaves to their own readers: by name, and by the start
+ * of a name that a field's name follows.
+ */
+const OWN_LAYER_VARIABLES = new Set([LAYER_ICON_VARIABLE, ADDED_MESSAGE_VARIABLE])
+const OWN_LAYER_VARIABLE_PREFIXES = [FIELD_ICON_VARIABLE_PREFIX, FIELD_CONTROL_VARIABLE_PREFIX, FIELD_NO_DATA_VARIABLE_PREFIX]
+
+/**
+ * Reads the layer's variables whose names start with `quac_`, in lower case,
+ * each value as the layer holds it, a blank one included, in the layer's
+ * order. Every other variable is left unread, whatever it holds, as is each
+ * one QUAC reads for a setting of its own: `quac_icon`, `quac_added_message`,
+ * and those starting `quac_icon_`, `quac_control_` or `quac_no_data_`.
+ *
+ * Read from the same lists as `quac_icon` (`parseFieldIcons` shows them), as
+ * QGIS reads them (`QgsExpressionContextUtils::layerScope`,
+ * `src/core/expression/qgsexpressioncontextutils.cpp`, `qgis/QGIS@master`,
+ * read 2026-12-08): each name with the value at its place, stopping where the
+ * values run out, and a name given twice takes its later value.
+ */
+function parseLayerVariables(maplayer: Element): Record<string, string> {
+  const properties = directChild(maplayer, 'customproperties')
+  const variables = nameRecord<string>()
+  if (!properties) return variables
+  const names = readCustomPropertyList(properties, 'variableNames')
+  const values = readCustomPropertyList(properties, 'variableValues')
+  names.forEach((name, index) => {
+    if (index >= values.length || !name.startsWith(QUAC_LAYER_VARIABLE_PREFIX)) return
+    if (OWN_LAYER_VARIABLES.has(name) || OWN_LAYER_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix))) return
+    variables[name] = values[index]!
+  })
+  return variables
+}
+
 /** Each of the layer's variables named `prefix` and a field's name, as that field's name and the variable's value. */
 function readFieldVariables(maplayer: Element, prefix: string): Array<[string, string]> {
   const properties = directChild(maplayer, 'customproperties')
@@ -1467,6 +1696,123 @@ function readPreviewExpression(maplayer: Element): string | null {
 function parseDisplayExpression(maplayer: Element): string | null {
   const text = readPreviewExpression(maplayer)
   return text && !SINGLE_FIELD.test(text) ? text : null
+}
+
+/** The id of QGIS's Gap check, the one check whose configuration the Digitizing tab sets. */
+const GAP_CHECK = 'QgsGeometryGapCheck'
+
+/**
+ * Reads the layer's Digitizing tab, from the `<geometryOptions>` QGIS writes
+ * under `<maplayer>` (`QgsGeometryOptions::writeXml`,
+ * `src/core/qgsgeometryoptions.cpp`, `qgis/QGIS@master`, read 2026-12-08), its
+ * lists written by `QgsXmlUtils::writeVariant` (`src/core/qgsxmlutils.cpp`):
+ *
+ *   <geometryOptions removeDuplicateNodes="1" geometryPrecision="0.01">
+ *     <activeChecks type="StringList">
+ *       <Option type="QString" value="QgsIsValidCheck"/>
+ *       <Option type="QString" value="QgsGeometryGapCheck"/>
+ *     </activeChecks>
+ *     <checkConfiguration type="Map">
+ *       <Option type="Map" name="QgsGeometryGapCheck">
+ *         <Option type="double" value="0.5" name="allowedGapsBuffer"/>
+ *         <Option type="bool" value="true" name="allowedGapsEnabled"/>
+ *         <Option type="QString" value="allowed_gaps_1" name="allowedGapsLayer"/>
+ *       </Option>
+ *     </checkConfiguration>
+ *   </geometryOptions>
+ *
+ * Every layer QGIS saves holds the block, with `<activeChecks/>` and
+ * `<checkConfiguration/>` empty and both attributes `0` where nothing is set,
+ * as `packages/quac/src/tests/fixtures/qgis/graffiti/graffiti.qgs` holds it.
+ * The controls are **Geometry precision**, **Remove duplicate nodes**,
+ * **Geometry checks** and **Topology checks**, and the Gap check's **Allowed
+ * Gaps** (`src/ui/qgsvectorlayerdigitizingproperties.ui` and
+ * `src/app/qgsvectorlayerdigitizingproperties.cpp`). The Gap check's Allowed
+ * Gaps is the only check configuration that page sets, and the only one read.
+ *
+ * Read as `QgsGeometryOptions::readXml` reads it: a precision that is not a
+ * number is 0, and only `removeDuplicateNodes="1"` removes them. A precision
+ * below 0 is read as none. A check id is read once, and a blank one not at all.
+ * Null where the block is absent or every setting is QGIS's default.
+ */
+function parseGeometryOptions(maplayer: Element): LayerGeometryOptions | null {
+  const block = directChild(maplayer, 'geometryOptions')
+  if (!block) return null
+  const precisionValue = readDecimal(block.getAttribute('geometryPrecision'))
+  const precision = precisionValue > 0 ? precisionValue : null
+  const duplicates = (block.getAttribute('removeDuplicateNodes') ?? '').trim()
+  const removeDuplicateNodes = /^[+]?\d+$/.test(duplicates) && Number(duplicates) === 1
+
+  const checksBlock = directChild(block, 'activeChecks')
+  const checksType = checksBlock?.getAttribute('type')
+  const checks: string[] = []
+  if (checksBlock && (checksType === 'StringList' || checksType === 'List')) {
+    for (const option of Array.from(checksBlock.children)) {
+      const id = option.tagName === 'Option' ? (option.getAttribute('value') ?? '').trim() : ''
+      if (id && !checks.includes(id)) checks.push(id)
+    }
+  }
+
+  const allowedGaps = checks.includes(GAP_CHECK) ? readAllowedGaps(block) : null
+  if (precision === null && !removeDuplicateNodes && checks.length === 0) return null
+  return { precision, removeDuplicateNodes, checks, allowedGaps }
+}
+
+/**
+ * The Gap check's Allowed Gaps, from `<checkConfiguration>`, as the Gap check
+ * reads it (`QgsGeometryGapCheck::prepare`,
+ * `src/analysis/vector/geometry_checker/qgsgeometrygapcheck.cpp`): only where
+ * `allowedGapsEnabled` is true and `allowedGapsLayer` names a layer, with
+ * `allowedGapsBuffer` as a number, 0 where it is not one.
+ */
+function readAllowedGaps(block: Element): { layerId: string, buffer: number } | null {
+  const configuration = directChild(block, 'checkConfiguration')
+  if (configuration?.getAttribute('type') !== 'Map') return null
+  const gap = Array.from(configuration.children).find((option) => option.tagName === 'Option' && option.getAttribute('name') === GAP_CHECK && option.getAttribute('type') === 'Map')
+  if (!gap) return null
+  const option = (name: string) => Array.from(gap.children).find((entry) => entry.tagName === 'Option' && entry.getAttribute('name') === name) ?? null
+  const enabled = option('allowedGapsEnabled')
+  const enabledValue = enabled?.getAttribute('value') ?? null
+  if (!(enabled?.getAttribute('type') === 'bool' ? enabledValue === 'true' : isTrueValue(enabledValue))) return null
+  const layerId = (option('allowedGapsLayer')?.getAttribute('value') ?? '').trim()
+  if (!layerId) return null
+  return { layerId, buffer: readDecimal(option('allowedGapsBuffer')?.getAttribute('value') ?? null) }
+}
+
+/** A decimal number as Qt's `QString::toDouble` reads one QGIS wrote, surrounding spaces allowed; 0 where it is not one. */
+function readDecimal(text: string | null): number {
+  const trimmed = (text ?? '').trim()
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed)) return 0
+  const value = Number(trimmed)
+  return Number.isFinite(value) ? value : 0
+}
+
+/**
+ * QGIS's `Qgis::AttributeFormSuppression`, by its own order from zero
+ * (`src/core/qgis.h`, `qgis/QGIS@master`, read 2026-12-08): `Default` (0) leaves
+ * it to the user's own setting and reads as null, `On` (1) hides the form and
+ * `Off` (2) shows it.
+ */
+const FORM_ON_ADD: ('hide' | 'show' | null)[] = [null, 'hide', 'show']
+
+/**
+ * Reads whether QGIS opens the layer's form once a feature is added, from the
+ * `<featformsuppress>` QGIS writes beside `<editorlayout>`
+ * (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`,
+ * same commit), as `packages/quac/src/tests/fixtures/qgis/graffiti/graffiti.qgs`
+ * holds it:
+ *
+ *   <featformsuppress>0</featformsuppress>
+ *
+ * The control is the Attributes Form tab's **Hide Form on Add Feature** /
+ * **Show Form on Add Feature** list (`QgsAttributesFormProperties`,
+ * `src/gui/vector/qgsattributesformproperties.cpp`). Null where the element is
+ * absent, as QGIS reads that, or holds 0 or anything else.
+ */
+function parseFormOnAdd(maplayer: Element): 'hide' | 'show' | null {
+  const text = directChildText(maplayer, 'featformsuppress')
+  if (text === null || !/^\d+$/.test(text.trim())) return null
+  return FORM_ON_ADD[Number(text.trim())] ?? null
 }
 
 /**
@@ -1601,6 +1947,21 @@ function readOptionMap(editWidget: Element | null): Map<string, string> {
     if (key && value !== null) options.set(key, value)
   }
   return options
+}
+
+/**
+ * The entries of a widget option saved as a string list
+ * (`<Option name="…" type="StringList">` holding an `<Option value="…">` per
+ * entry). Empty where the option is absent or holds none.
+ */
+function readOptionStringList(editWidget: Element | null, key: string): string[] {
+  for (const option of editWidget?.querySelectorAll(':scope > config > Option[type="Map"] > Option') ?? []) {
+    if (option.getAttribute('name') !== key || option.getAttribute('type') !== 'StringList') continue
+    return Array.from(option.children)
+      .filter((entry) => entry.tagName === 'Option')
+      .map((entry) => entry.getAttribute('value') ?? '')
+  }
+  return []
 }
 
 /** A Boolean widget option: `true` or `1` is on, any other value off, and an absent key `fallback`. */

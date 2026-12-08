@@ -29,11 +29,15 @@ from ..model.qgs_project import (
     FieldDefaultValue,
     FieldEditRule,
     FieldFixedValue,
+    FieldRelationReference,
     FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
+    FormLayoutItem,
+    LayerAction,
     LayerContact,
     LayerEntry,
+    LayerGeometryOptions,
     LayerFormLayout,
     LayerGroup,
     LayerTreeNode,
@@ -59,6 +63,7 @@ from ..util.catalogue_file_formats import PROJECT_DATA_ROLES, declared_media_typ
 from .arcgis_stac_catalogue import arcgis_query_asset
 from .normalized_project import (
     QUAC_MEASUREMENT_FIELD,
+    QUAC_VARIABLES_FIELD,
     CollectionFilter,
     CollectionRelation,
     CollectionRelationField,
@@ -90,8 +95,6 @@ LOGO_VARIABLE = 'quac_logo'
 LOGO_DARK_VARIABLE = 'quac_logo_dark'
 # The top-level Catalog's field listing the logo variables that write no `icon` link, and why.
 QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
-# The top-level Catalog's field holding the project's variables whose names start with `quac_`, other than the logo's, by name.
-QUAC_VARIABLES_FIELD = 'quac:variables'
 # The start of the name of every variable `quac:variables` holds.
 QUAC_VARIABLE_PREFIX = 'quac_'
 # The logo files a catalogue links, by extension, with the media type of each.
@@ -137,11 +140,18 @@ class _LayerContext:
         self.value_relations_by_layer_id = _collect_value_relations_by_layer_id(project.layers, siblings_by_id)
         self.relation_references_by_layer_id = _collect_relation_references_by_layer_id(project.layers, project.relations, layers_by_id)
         self.relations_by_child_layer_id = _collect_relations_by_child_layer_id(project.relations, layers_by_id, siblings_by_id)
+        # The relations the catalogue carries, by id: those whose two layers the project holds.
+        self.carried_relations = {relation.id: relation for relation in project.relations if is_relation_in_project(relation, layers_by_id)}
         # The filters the project sets up, by the id of the Collection each goes onto.
         self.filters_by_collection_id = _collect_filters_by_collection_id(project.mergin_filters, layers_by_id, siblings_by_id)
         # The project's own keywords and contacts, which a layer with none of its own takes.
         self.project_keywords = project.metadata.keywords
         self.project_contacts = project.metadata.contacts
+        self._layers_by_id = layers_by_id
+
+    def collection_id_of_layer(self, layer_id: str) -> Optional[str]:
+        """The id of the Collection a project layer is written as, or None where the project has no such layer."""
+        return sibling_collection_id(self.siblings_by_id, layer_id) if layer_id in self._layers_by_id else None
 
 
 def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[str, BoundingBox], initial_view: Optional[BoundingBox]) -> NormalizedProject:
@@ -229,6 +239,39 @@ def _collect_filters_by_collection_id(
     return by_collection_id
 
 
+def _carried_form_items(items: list[FormLayoutItem], actions: list[LayerAction], relations: dict[str, QgsRelation]) -> list[FormLayoutItem]:
+    """
+    A layer's form items as the catalogue carries them, as `carriedFormItems`
+    does: a relation editor where the catalogue carries its relation, labelled
+    with the relation's name where QGIS shows that, and an action button where
+    the layer's `quac:actions` carries its action, naming the action's `id` as
+    written, the UUIDs compared with their braces and case set aside.
+    """
+    carried: list[FormLayoutItem] = []
+    for item in items:
+        if item.type == 'relation':
+            relation = relations.get(item.relation)
+            if relation is None:
+                continue
+            label = relation.name if item.label_from_relation and relation.name else item.label
+            carried.append(replace(item, label=label, label_from_relation=False))
+        elif item.type == 'action':
+            action = next((entry for entry in actions if entry.id is not None and _uuid_key(entry.id) == _uuid_key(item.action)), None)
+            if action is not None and action.id is not None:
+                carried.append(replace(item, action=action.id))
+        else:
+            carried.append(item)
+    return carried
+
+
+def _uuid_key(text: str) -> str:
+    """A UUID's text as `QUuid` reads it, with its braces and case set aside."""
+    key = js_trim(text)
+    if len(key) >= 2 and key.startswith('{') and key.endswith('}'):
+        key = key[1:-1]
+    return key.lower()
+
+
 def _collect_relations_by_child_layer_id(
     relations: list[QgsRelation],
     layers_by_id: dict[str, LayerEntry],
@@ -249,8 +292,19 @@ def _collect_relations_by_child_layer_id(
             name=relation.name,
             parent_collection_id=sibling_collection_id(siblings_by_id, relation.parent_layer_id),
             fields=[CollectionRelationField(parent=pair.parent_field, child=pair.child_field) for pair in relation.field_pairs],
+            strength='composition' if _is_composition(relation.strength) else None,
         ))
     return by_child_layer_id
+
+
+def _is_composition(strength: Optional[str]) -> bool:
+    """
+    Whether a relation's `strength` makes it a Composition. QGIS reads the
+    attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+    number, `1`, and reads anything else as an association
+    (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+    """
+    return strength in ('Composition', '1')
 
 
 def _walk_qgs_group(group: LayerGroup, layers_by_id: dict[str, LayerEntry], context: _LayerContext) -> list[NormalizedNode]:
@@ -431,6 +485,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.virtual_fields,
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
+        form_items=_carried_form_items(layer.form_layout.items, layer.actions, context.carried_relations) if layer.form_layout is not None else [],
         license=license_value,
         license_text=license_text,
         temporal_interval=metadata.temporal_interval,
@@ -446,6 +501,9 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         legend_image=layer.legend_image,
         icon=layer.icon,
         added_message=layer.added_message,
+        geometry_options=_geometry_options_to_json(layer.geometry_options, context),
+        variables=layer.variables,
+        form_on_add=layer.form_on_add,
         map_tip=layer.map_tip,
         actions=layer.actions,
         locks=_combine_locks(layer.locks, _wfs_transaction_locks(layer.id, context.wfs_transaction_layers)),
@@ -458,6 +516,28 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         keywords=list(metadata.keywords or context.project_keywords),
         providers=_build_layer_providers(layer, context.project_contacts),
     )
+
+
+def _geometry_options_to_json(options: Optional[LayerGeometryOptions], context: _LayerContext) -> Optional[dict[str, Any]]:
+    """
+    A layer's Digitizing tab as `quac:geometry_options` stores it, each member only away from
+    QGIS's default; the Allowed Gaps layer named by its Collection's id, and left out where the
+    project has no such layer. None where nothing is left to write.
+    """
+    if options is None:
+        return None
+    json: dict[str, Any] = {}
+    if options.precision is not None:
+        json['precision'] = options.precision
+    if options.remove_duplicate_nodes:
+        json['remove_duplicate_nodes'] = True
+    if options.checks:
+        json['checks'] = list(options.checks)
+    if options.allowed_gaps is not None:
+        collection = context.collection_id_of_layer(options.allowed_gaps.layer_id)
+        if collection is not None:
+            json['allowed_gaps'] = {'collection': collection, 'buffer': options.allowed_gaps.buffer}
+    return json or None
 
 
 def _build_layer_providers(layer: LayerEntry, project_contacts: list[LayerContact]) -> list[dict[str, Any]]:
@@ -665,6 +745,37 @@ def _collect_value_relations_by_layer_id(
     return by_layer_id
 
 
+def _relation_reference_settings_to_json(widget: FieldRelationReference) -> dict[str, Any]:
+    """
+    A Relation Reference widget's settings besides its relation, blank and
+    filter, as `quac:relation_reference` stores them, as the JavaScript's
+    `relationReferenceSettingsToJson` gives them: a member at QGIS's default
+    is left off.
+    """
+    settings: dict[str, Any] = {}
+    if widget.filter_fields:
+        settings['filter_fields'] = list(widget.filter_fields)
+        if widget.chain_filters:
+            settings['chain_filters'] = True
+    if widget.order_expression:
+        settings['order_expression'] = widget.order_expression
+    if widget.order_descending:
+        settings['descending'] = True
+    if widget.map_identification:
+        settings['map_identification'] = True
+    if widget.show_form:
+        settings['show_form'] = True
+    if not widget.show_open_form_button:
+        settings['show_open_form_button'] = False
+    if widget.allow_add_features:
+        settings['allow_add_features'] = True
+    if widget.read_only:
+        settings['read_only'] = True
+    if widget.fetch_limit is not None:
+        settings['fetch_limit'] = widget.fetch_limit
+    return settings
+
+
 def _collect_relation_references_by_layer_id(
     layers: list[LayerEntry],
     relations: list[QgsRelation],
@@ -692,6 +803,7 @@ def _collect_relation_references_by_layer_id(
                 reference['allow_null'] = True
             if widget.filter_expression:
                 reference['filter'] = widget.filter_expression
+            reference.update(_relation_reference_settings_to_json(widget))
             references[field] = reference
         if references:
             by_layer_id[layer.id] = references
@@ -713,6 +825,16 @@ def _value_relation_to_json(collection_id: str, widget: FieldValueRelation) -> d
         relation['order_field'] = widget.order_field
     if widget.descending:
         relation['descending'] = True
+    if widget.group_field:
+        relation['group'] = widget.group_field
+        if widget.display_group_name:
+            relation['display_group_name'] = True
+    if widget.description_expression:
+        relation['description'] = widget.description_expression
+    if widget.columns > 1:
+        relation['columns'] = widget.columns
+    if widget.completer:
+        relation['completer'] = widget.completer
     return relation
 
 
@@ -739,17 +861,18 @@ def _derive_table_columns(
     `deriveTableColumns` writes them with no data to read, so with no `type`
     but a virtual field's, which the project saves:
     each with its alias as `title`, its custom comment as `description`, its
-    Value Map's list as `quac:values`, its Value Relation as
+    Value Map's or Classification's list as `quac:values`, its Value Relation as
     `quac:value_relation`, its Attachment widget as `quac:attachment`, its
     Attributes Form settings as `quac:editable`, `quac:default`,
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
-    `quac:range`, `quac:date_format`, `quac:color`, `quac:label_on_top` and
-    `quac:multiline`,
+    `quac:range`, `quac:date_format`, `quac:display_format`,
+    `quac:calendar_popup`, `quac:color`, `quac:unique_values`, `quac:label_on_top`,
+    `quac:multiline`, `quac:html`, `quac:title_expression` and `quac:description_expression`,
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
-    `quac:form_section_collapsed` and `quac:editable_when`, then the
+    `quac:form_section_collapsed`, `quac:editable_when` and `quac:show_label`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
     rules the Collection leaves out as `quac:rules_left_out`. A virtual field
     is `quac:editable` false and carries its expression as `quac:computed`.
@@ -801,6 +924,12 @@ def _derive_table_columns(
             column['quac:label_on_top'] = True
         if rule is not None and rule.multiline:
             column['quac:multiline'] = True
+        if rule is not None and rule.html:
+            column['quac:html'] = True
+        if rule is not None and rule.alias_expression:
+            column['quac:title_expression'] = rule.alias_expression
+        if rule is not None and rule.comment_expression:
+            column['quac:description_expression'] = rule.comment_expression
         if form_layout is not None:
             placed = placed_fields.get(name)
             if placed is None:
@@ -813,6 +942,8 @@ def _derive_table_columns(
                 column['quac:form_section_collapsed'] = list(placed.section_collapsed)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
+            if placed is not None and not placed.show_label:
+                column['quac:show_label'] = False
         hidden_from = [service for service, names in (('wms', server_hidden_fields.wms), ('wfs', server_hidden_fields.wfs)) if name in names] if server_hidden_fields is not None else []
         if hidden_from:
             column['quac:qgis_server_hidden'] = hidden_from
@@ -885,6 +1016,8 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:searchable'] = False
     if rule.reuse_last_value:
         column['quac:reuse_last_value'] = True
+    elif rule.reuse_last_value_off:
+        column['quac:reuse_last_value'] = False
     if rule.duplicate_policy:
         column['quac:duplicate_policy'] = rule.duplicate_policy
     if rule.checkbox is not None:
@@ -902,8 +1035,14 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:range'] = dict(rule.range)
     if rule.date_format:
         column['quac:date_format'] = rule.date_format
+    if rule.display_format:
+        column['quac:display_format'] = rule.display_format
+    if not rule.calendar_popup:
+        column['quac:calendar_popup'] = False
     if rule.colour:
         column['quac:color'] = True
+    if rule.unique_values:
+        column['quac:unique_values'] = {'editable': True} if rule.unique_values.editable else {}
 
 
 def _constraint_expression_to_json(constraint: FieldConstraintExpression) -> dict[str, Any]:
@@ -1018,4 +1157,26 @@ def _attachment_to_json(attachment: FieldAttachment) -> dict[str, Any]:
         out['max_long_side'] = attachment.max_long_side
     if attachment.max_short_side:
         out['max_short_side'] = attachment.max_short_side
+    if attachment.storage is not None:
+        # The address only where no expression gives it, as QGIS uses the expression where it has one.
+        storage: dict[str, Any] = {'type': attachment.storage.type}
+        if attachment.storage.url_expression:
+            storage['url_expression'] = attachment.storage.url_expression
+        elif attachment.storage.url:
+            storage['url'] = attachment.storage.url
+        out['storage'] = storage
+    if attachment.default_root_expression:
+        out['default_root_expression'] = attachment.default_root_expression
+    if attachment.viewer_expression:
+        out['viewer_expression'] = attachment.viewer_expression
+    if attachment.link:
+        out['link'] = attachment.link
+    if not attachment.show_path:
+        out['show_path'] = False
+    if not attachment.show_button:
+        out['show_button'] = False
+    if attachment.viewer_width:
+        out['viewer_width'] = attachment.viewer_width
+    if attachment.viewer_height:
+        out['viewer_height'] = attachment.viewer_height
     return out

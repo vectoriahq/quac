@@ -49,9 +49,19 @@
       "quac:filters": [{ "field": "status", "name": "Condition" }, { "field": "species" }],
       "quac:locks": { "add": { "expression": "\"status\" = 'surveyed'" }, "delete": true },
       "quac:added_message": "<h2>Thank you</h2><p>Your tree is on the map.</p>",
+      "quac:geometry_options": { "precision": 0.01, "remove_duplicate_nodes": true, "checks": ["QgsIsValidCheck"] },
+      "quac:variables": { "quac_survey_team": "North crew" },
+      "quac:form_on_add": "show",
       "quac:map_tip": "<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>",
-      "quac:actions": [{ "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
+      "quac:actions": [{ "id": "{0b9b8a91-2547-4611-9851-8279358fbe6c}", "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
       "quac:form_order": ["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"],
+      "quac:form_items": [
+        { "type": "text", "label": "Tree", "section": ["Tree"], "text": "Tree [% \"tree_id\" %]" },
+        { "type": "spacer", "after": "photo", "section": ["Tree"], "line": true },
+        { "type": "html", "after": "photo", "label": "Why trees are removed", "section": ["Tree", "Removal"], "section_collapsed": [false, true], "visible_when": ["\"status\" <> 'Healthy'"], "html": "<p>See the removal policy.</p>" },
+        { "type": "action", "after": "removal_reason", "section": ["Tree"], "action": "{0b9b8a91-2547-4611-9851-8279358fbe6c}" },
+        { "type": "relation", "after": "removal_reason", "label": "Inspections", "relation": "tree_inspections", "buttons": ["AddChildFeature", "ZoomToChildFeature"], "many_to_many": "inspection_inspectors", "show_first_feature": false, "allow_add_without_geometry": true, "widget": "custom_list", "form_on_add": "hide", "link_filter": "\"inspected_on\" > now() - '1 year'" }
+      ],
       "quac:primary_key": ["fid"],
       "quac:layer_crs": "EPSG:28355",
       "table:columns": [
@@ -62,6 +72,7 @@
         },
         {
           "name": "tree_id",
+          "quac:show_label": false,
           "quac:editable": false,
           "quac:default": { "kind": "uuid", "format": "with_braces", "on_update": false }
         },
@@ -76,7 +87,12 @@
             "allow_null": true,
             "order_by": "field",
             "order_field": "sort_order",
-            "descending": true
+            "descending": true,
+            "group": "family",
+            "display_group_name": true,
+            "description": "\"genus\" || ' ' || \"species\"",
+            "columns": 2,
+            "completer": "contains"
           }
         },
         {
@@ -100,6 +116,8 @@
           "name": "survey_date",
           "description": "The day of the site visit, not the day the record was typed up",
           "quac:date_format": "dd/MM/yyyy",
+          "quac:display_format": "d MMM yyyy",
+          "quac:calendar_popup": false,
           "quac:label_on_top": true,
           "quac:reuse_last_value": true,
           "quac:qgis_server_hidden": ["wfs"],
@@ -123,6 +141,11 @@
           "quac:color": true
         },
         {
+          "name": "surveyor",
+          "type": "string",
+          "quac:unique_values": { "editable": true }
+        },
+        {
           "name": "heritage",
           "quac:icon": "https://cdn.jsdelivr.net/npm/@tabler/icons@3/icons/outline/building-monument.svg",
           "quac:checkbox": { "checked": "Y", "unchecked": "N", "show_stored": true, "allow_null": true }
@@ -140,6 +163,9 @@
           "quac:form_section": ["Tree", "Removal"],
           "quac:form_section_collapsed": [false, true],
           "quac:multiline": true,
+          "quac:html": true,
+          "quac:title_expression": "if(\"status\" = 'Removed', 'Why it was removed', 'Removal reason')",
+          "quac:description_expression": "'Inspected ' || to_string(\"last_inspected\")",
           "quac:editable_when": "\"last_inspected\" IS NULL"
         },
         {
@@ -156,6 +182,10 @@
         {
           "name": "photo",
           "quac:attachment": { "viewer": "image", "filter": "Images (*.jpg *.png)", "default_root": "photos", "relative_storage": "project", "naming": "'DCIM/trees_' || format_date(now(),'yyyyMMddhhmmsszzz') || '.{extension }'", "max_long_side": 2000, "max_short_side": 1500 }
+        },
+        {
+          "name": "report",
+          "quac:attachment": { "viewer": "web", "relative_storage": "absolute", "storage": { "type": "WebDAV", "url_expression": "'https://files.example.test/reports/' || \"tree_id\"" }, "default_root_expression": "'reports/' || \"zone\"", "viewer_expression": "CASE WHEN \"status\" = 'surveyed' THEN 'web' ELSE 'nocontent' END", "link": "full_path", "show_path": false, "show_button": false, "viewer_width": 640, "viewer_height": 480 }
         }
       ]
     },
@@ -174,13 +204,14 @@
           "id": "tree_inspections",
           "name": "Inspections",
           "parent_collection_id": "trees",
-          "fields": [{ "parent": "tree_id", "child": "tree_id" }]
+          "fields": [{ "parent": "tree_id", "child": "tree_id" }],
+          "strength": "composition"
         }
       ],
       "table:columns": [
         {
           "name": "tree_id",
-          "quac:relation_reference": { "relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020" }
+          "quac:relation_reference": { "relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020", "filter_fields": ["district", "species"], "chain_filters": true, "order_expression": "\"planted\"", "descending": true, "map_identification": true, "show_form": true, "show_open_form_button": false, "allow_add_features": true, "read_only": true, "fetch_limit": 100 }
         }
       ]
     },

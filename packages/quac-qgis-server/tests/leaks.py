@@ -125,7 +125,11 @@ def leak_failures(catalogue: dict[str, Any], project_text: str, server_address: 
             lookup_hidden = hidden_by_name.get(lookup, set())
             failures += [
                 f'the Value Relation of {name!r}.{column!r} names the hidden field {field!r} of {lookup!r}'
-                for field in (relation.get('key'), relation.get('value'), relation.get('order_field')) if field in lookup_hidden
+                for field in (relation.get('key'), relation.get('value'), relation.get('order_field'), relation.get('group')) if field in lookup_hidden
+            ]
+            failures += [
+                f'the Value Relation description of {name!r}.{column!r} names the hidden field {field!r} of {lookup!r}'
+                for field in lookup_hidden if isinstance(relation.get('description'), str) and _mentions(relation['description'], field)
             ]
             failures += [
                 f'the Value Relation filter of {name!r}.{column!r} names the hidden field {field!r}'
@@ -176,7 +180,7 @@ def _access_failures(catalogue: dict[str, Any], access: dict[str, Any], every_st
             elif lookup_answer.fields is not None:
                 failures += [
                     f'the Value Relation of {collection["id"]!r}.{column!r} names {field!r}, which the person may not see'
-                    for field in (relation.get('key'), relation.get('value'), relation.get('order_field')) if field is not None and field not in lookup_answer.fields
+                    for field in (relation.get('key'), relation.get('value'), relation.get('order_field'), relation.get('group')) if field is not None and field not in lookup_answer.fields
                 ]
         locks = collection.get('quac:locks') or {}
         for edit, allowed in (('add', answer.insert), ('attributes', answer.update), ('geometry', answer.update), ('delete', answer.delete)):

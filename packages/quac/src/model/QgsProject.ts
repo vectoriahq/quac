@@ -379,6 +379,22 @@ export interface LayerEntry {
    * none.
    */
   addedMessage?: string | null
+  /** The layer's Digitizing tab, where any of it is away from QGIS's defaults. Null or absent otherwise. */
+  geometryOptions?: LayerGeometryOptions | null
+  /**
+   * The layer's variables whose names start with `quac_`, by name in the
+   * layer's order, other than the ones QUAC reads for a setting of its own:
+   * `quac_icon`, `quac_added_message`, and those starting `quac_icon_`,
+   * `quac_control_` or `quac_no_data_`. Absent or empty where it sets none.
+   */
+  variables?: Record<string, string>
+  /**
+   * Whether QGIS opens the layer's form once a feature is added, from
+   * `<featformsuppress>`: `hide` for 1 (**Hide Form on Add Feature**), `show`
+   * for 2 (**Show Form on Add Feature**). Null or absent for 0, where each
+   * user's own QGIS setting decides.
+   */
+  formOnAdd?: 'hide' | 'show' | null
   /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
@@ -539,8 +555,7 @@ export interface FieldValueMapEntry {
 /**
  * A field's Value Relation edit widget, as far as QUAC reads it: the
  * lookup layer it names, the fields stored and shown, and how the list is
- * filtered and ordered. The widget's group, description, column count and
- * completer settings are not read.
+ * filtered and ordered, grouped and described, laid out and searched.
  */
 export interface FieldValueRelation {
   /** The lookup layer's id (`Layer`); empty when the widget names none. */
@@ -563,14 +578,24 @@ export interface FieldValueRelation {
   orderField: string | null
   /** Whether the order is reversed (`OrderByDescending`). */
   descending: boolean
+  /** The lookup field the list is grouped by (`Group`); null for none. */
+  groupField: string | null
+  /** Whether each group's name is shown above its entries (`DisplayGroupName`). */
+  displayGroupName: boolean
+  /** The QGIS expression over each lookup record giving its description (`Description`); empty for none. */
+  descriptionExpression: string
+  /** The number of columns a list of several choices is laid out in (`NofColumns`), at least 1. */
+  columns: number
+  /** How a completer matches typed text (`UseCompleter`, `CompleterMatchFlags`); null where the widget has none. */
+  completer: 'starts_with' | 'contains' | null
 }
 
 /**
  * A field's Relation Reference edit widget, as far as QUAC reads it: the
  * relation whose parent features it offers, whether it offers a blank, and
- * the expression narrowing the parent features. Its map identification,
- * filter fields, embedded form, add-feature button and fetch limit are not
- * read.
+ * the expression narrowing the parent features, and the widget's other
+ * settings: its filter fields, order, map identification, embedded form,
+ * buttons, read-only line and fetch limit.
  */
 export interface FieldRelationReference {
   /** The relation's id (`Relation`); empty when the widget names none. */
@@ -579,6 +604,26 @@ export interface FieldRelationReference {
   allowNull: boolean | null
   /** The QGIS expression narrowing the parent features (`FilterExpression`); empty for none. */
   filterExpression: string
+  /** The parent's fields offered as filters, in order (`FilterFields`); empty for none. */
+  filterFields: string[]
+  /** Whether each filter narrows the choices of the next (`ChainFilters`). */
+  chainFilters: boolean
+  /** The field or expression the parent features are ordered by (`OrderExpression`); empty for none. */
+  orderExpression: string
+  /** Whether the order is descending (`OrderDescending`). */
+  orderDescending: boolean
+  /** Whether the parent can be picked on the map (`MapIdentification`). */
+  mapIdentification: boolean
+  /** Whether the parent's form shows embedded under the field (`ShowForm`). */
+  showForm: boolean
+  /** Whether a button opens the parent's form (`ShowOpenFormButton`). */
+  showOpenFormButton: boolean
+  /** Whether a button adds a new parent feature (`AllowAddFeatures`). */
+  allowAddFeatures: boolean
+  /** Whether the parent shows in a read-only line rather than a list (`ReadOnly`). */
+  readOnly: boolean
+  /** The most parent features the list loads (`FetchLimitNumber`, where `FetchLimitActive` is on); null for no limit set. */
+  fetchLimit: number | null
 }
 
 /**
@@ -606,12 +651,109 @@ export interface FieldAttachment {
   maxLongSide: number | null
   /** For an image: the shortest side, in pixels, a new photo is shrunk to (the Mergin Maps plugin). Null for none. */
   maxShortSide: number | null
+  /**
+   * The external storage a picked file is sent to (**Storage type** and
+   * **Store URL**): QGIS's id for the storage, such as `WebDAV`, the address
+   * as written and its data-defined expression. Null or absent where the
+   * widget keeps the file where it is picked. Its authentication is never read.
+   */
+  storage?: { type: string, url: string | null, urlExpression: string | null } | null
+  /** The data-defined expression beside **Default path**, as written. Null or absent where none is active. */
+  defaultRootExpression?: string | null
+  /** The data-defined expression beside the document viewer's **Type**, as written. Null or absent where none is active. */
+  viewerExpression?: string | null
+  /** **Use a hyperlink for document path (read-only)**, and with it **Display the full path**. Null or absent where the path is not a link. */
+  link?: 'file_name' | 'full_path' | null
+  /** **Display Resource Path**: false where the path is hidden. True where absent. */
+  showPath?: boolean
+  /** **Display button to open file dialog**: false where the button is hidden. True where absent. */
+  showButton?: boolean
+  /** The document viewer's **Width** and **Height**, in pixels. Null or absent for Auto. */
+  viewerWidth?: number | null
+  viewerHeight?: number | null
 }
 
-/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order. */
+/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order, and what it places besides them. */
 export interface LayerFormLayout {
   fields: FormLayoutField[]
+  /** The form's items other than fields and containers, in the form's order. Absent where it has none. */
+  items?: FormLayoutItem[]
 }
+
+/** Where the form places an item other than a field, and the label it shows for it. */
+export interface FormLayoutItemPlace {
+  /**
+   * The placed field the item follows: the last field before it in the form's
+   * order. Absent where it comes before every field.
+   */
+  after?: string
+  /** The label QGIS shows for the item. Absent where it shows none. */
+  label?: string
+  /** As a field's `visibleWhen`: the expressions of the containers around the item. */
+  visibleWhen: string[]
+  /** As a field's `section`. */
+  section?: string[]
+  /** As a field's `sectionCollapsed`. */
+  sectionCollapsed?: boolean[]
+}
+
+/** A Text Widget: text with expressions between `[%` and `%]`, as QGIS wrote it. */
+export interface FormLayoutTextItem extends FormLayoutItemPlace {
+  type: 'text'
+  text: string
+}
+
+/** An HTML Widget: HTML with expressions in `expression.evaluate("…")`, as QGIS wrote it. */
+export interface FormLayoutHtmlItem extends FormLayoutItemPlace {
+  type: 'html'
+  html: string
+}
+
+/** A Spacer Widget, with `line` true where it draws a horizontal line. */
+export interface FormLayoutSpacerItem extends FormLayoutItemPlace {
+  type: 'spacer'
+  line?: true
+}
+
+/**
+ * A relation editor: the child records of `relation`, the relation's id as the
+ * project saves it, with the buttons it shows, by QGIS's names.
+ */
+export interface FormLayoutRelationItem extends FormLayoutItemPlace {
+  type: 'relation'
+  relation: string
+  /** The buttons left on, of `Link`, `Unlink`, `SaveChildEdits`, `AddChildFeature`, `DuplicateChildFeature`, `DeleteChildFeature` and `ZoomToChildFeature`, in that order. */
+  buttons: RelationEditorButton[]
+  /** The id of the second relation of a many-to-many link, as written. Absent for one-to-many. */
+  manyToMany?: string
+  /** False where the editor opens on no child record rather than the first. */
+  showFirstFeature?: false
+  /** True where a child record can be added without a geometry. */
+  allowAddWithoutGeometry?: true
+  /** The relation widget's type where it is not QGIS's own `relation_editor`. */
+  widget?: string
+  /** `hide` where QGIS adds a child record from this editor without opening its form. */
+  formOnAdd?: 'hide'
+  /** The expression that narrows the list of records the Link button offers, as written. */
+  linkFilter?: string
+  /**
+   * True where QGIS shows a label and the element names none of its own, so
+   * the label is the relation's name, which the project's relations give.
+   */
+  labelFromRelation?: true
+}
+
+/** A button of QGIS's relation editor, by its `QgsRelationEditorWidget::Button` name. */
+export type RelationEditorButton = 'Link' | 'Unlink' | 'SaveChildEdits' | 'AddChildFeature' | 'DuplicateChildFeature' | 'DeleteChildFeature' | 'ZoomToChildFeature'
+
+/** An action button: the action whose `<actionsetting id>` is `action`, as the form's element names it. */
+export interface FormLayoutActionItem extends FormLayoutItemPlace {
+  type: 'action'
+  action: string
+}
+
+/** An item a form places besides its fields and containers. */
+export type FormLayoutItem = FormLayoutTextItem | FormLayoutHtmlItem | FormLayoutSpacerItem | FormLayoutRelationItem | FormLayoutActionItem
 
 /** A field the form places. */
 export interface FormLayoutField {
@@ -632,6 +774,8 @@ export interface FormLayoutField {
    * order. Absent where none does.
    */
   sectionCollapsed?: boolean[]
+  /** False where the form shows the field without its label. Absent where it shows it. */
+  showLabel?: false
   /**
    * The QGIS expression behind the field's data-defined Editable property:
    * the field is locked while it comes out false. A field-type property is the
@@ -680,6 +824,11 @@ export interface FieldEditRule {
   /** True where a new feature or record is offered the value last entered in the field. */
   reuseLastValue: boolean
   /**
+   * True where the source allows a new feature or record the value last
+   * entered in the field but leaves that off until someone turns it on.
+   */
+  reuseLastValueOff?: boolean
+  /**
    * The field's Value Relation, where its choices come from another table and the
    * field stores one key. `allowNull` is the widget's Allow NULL value: the list
    * offers a blank choice. `relation` is the column's whole `quac:value_relation`,
@@ -696,6 +845,14 @@ export interface FieldEditRule {
    * `yyyy-MM-dd` or ISO 8601.
    */
   dateFormat?: string | null
+  /**
+   * The QGIS date pattern the source shows the field's dates in, such as
+   * `dd MMM yyyy` or QGIS's default `yyyy-MM-dd`. Null or absent where the
+   * source names none.
+   */
+  displayFormat?: string | null
+  /** False where the source's form gives the field's date box no calendar. Absent where it does. */
+  calendarPopup?: false
   /** True where the field holds a colour: a QGIS Color widget. */
   colour?: boolean
   /** True where the source's search of a layer's features skips the field: QGIS's Not searchable. */
@@ -710,6 +867,26 @@ export interface FieldEditRule {
   labelOnTop?: boolean
   /** True where the source's form gives the field a box of several lines: a QGIS Text Edit widget's Multiline. */
   multiline?: boolean
+  /** True where the source's form shows and stores the field's text as HTML: a Multiline QGIS Text Edit widget with HTML on. */
+  html?: boolean
+  /** A QGIS expression whose text, where it gives any, is the field's label in the source's form. */
+  aliasExpression?: string | null
+  /** A QGIS expression whose text, where it gives any, is the field's comment in the source's form. */
+  commentExpression?: string | null
+  /**
+   * The field's Unique Values widget: its choices are the values the layer's
+   * features already hold in it. Null or absent where it has none.
+   */
+  uniqueValues?: FieldUniqueValues | null
+}
+
+/**
+ * A QGIS Unique Values widget. `editable` is its **Editable**: the field takes
+ * any typed value, with the values the layer holds suggested; off, it takes
+ * only one of those values.
+ */
+export interface FieldUniqueValues {
+  editable: boolean
 }
 
 /** How the edit form draws a field's list of choices: a row of `buttons`, or a `dropdown`. */
@@ -797,6 +974,26 @@ export type FieldFixedValue = string | number | boolean | null
  * (`QgsScaleRangeWidget`, `src/gui/qgsscalerangewidget.cpp`, `qgis/QGIS@master`,
  * read 2026-10-04).
  */
+/**
+ * A layer's Digitizing tab, from `<geometryOptions>` (`QgsGeometryOptions`,
+ * `src/core/qgsgeometryoptions.cpp`, `qgis/QGIS@master`, read 2026-12-08).
+ * Absent or null where every setting is QGIS's default.
+ */
+export interface LayerGeometryOptions {
+  /** **Geometry precision**, in the layer's map units: the grid each new or edited vertex is snapped to. Null where it is 0, QGIS's default. */
+  precision: number | null
+  /** **Remove duplicate nodes**. */
+  removeDuplicateNodes: boolean
+  /** The ids of the **Geometry checks** and **Topology checks** ticked, such as `QgsIsValidCheck`, in the order QGIS saved them. */
+  checks: string[]
+  /**
+   * The Gap check's **Allowed Gaps**, where the Gap check is ticked and its
+   * Allowed Gaps box is: the id of the layer whose features mark the gaps
+   * allowed, and the buffer around them, in map units. Null otherwise.
+   */
+  allowedGaps: { layerId: string, buffer: number } | null
+}
+
 export interface LayerScaleRange {
   minScale: number | null
   maxScale: number | null
@@ -1022,6 +1219,8 @@ export interface VirtualField {
  * enabled only while the layer is being edited.
  */
 export interface LayerAction {
+  /** The action's `<actionsetting id>`, as written. Absent where it is blank. */
+  id?: string
   name: string
   address: string
   shortName?: string

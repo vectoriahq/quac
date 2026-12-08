@@ -49,6 +49,26 @@ class BoundingBox:
 
 
 @dataclass
+class LayerAllowedGaps:
+    """The Gap check's Allowed Gaps: the id of the layer whose features mark the gaps allowed, and the buffer around them, in map units."""
+
+    layer_id: str
+    buffer: float
+
+
+@dataclass
+class LayerGeometryOptions:
+    """A layer's Digitizing tab, from `<geometryOptions>`; None where every setting is QGIS's default."""
+
+    # Geometry precision, in map units; None where it is 0.
+    precision: Optional[float]
+    remove_duplicate_nodes: bool
+    # The ids of the Geometry checks and Topology checks ticked, in the order QGIS saved them.
+    checks: list[str]
+    allowed_gaps: Optional[LayerAllowedGaps]
+
+
+@dataclass
 class LayerScaleRange:
     """The scales the layer is drawn between; None on a side with no limit."""
 
@@ -121,7 +141,8 @@ class FieldValueRelation:
     """
     A field's Value Relation widget, as far as `quac:value_relation` reads it:
     the lookup layer it names, by id and by name, the fields stored and shown,
-    and how the list is filtered and ordered.
+    how the list is filtered and ordered, grouped and described, laid out and
+    searched.
     """
 
     layer_id: str
@@ -135,6 +156,15 @@ class FieldValueRelation:
     order_by: str
     order_field: Optional[str]
     descending: bool
+    # The lookup field the list is grouped by (`Group`); None for none.
+    group_field: Optional[str] = None
+    display_group_name: bool = False
+    # The expression over each lookup record giving its description (`Description`); empty for none.
+    description_expression: str = ''
+    # The columns a list of several choices is laid out in (`NofColumns`), at least 1.
+    columns: int = 1
+    # How a completer matches typed text: `starts_with` or `contains`; None where the widget has none.
+    completer: Optional[str] = None
 
 
 @dataclass
@@ -142,13 +172,24 @@ class FieldRelationReference:
     """
     A field's Relation Reference widget, as far as `quac:relation_reference`
     reads it: the relation it names (empty where it names none), whether it
-    offers a blank (None where the widget does not say), and the expression
-    narrowing the parent's features.
+    offers a blank (None where the widget does not say), the expression
+    narrowing the parent's features, and the widget's other settings, as the
+    JavaScript's `FieldRelationReference` holds them.
     """
 
     relation_id: str
     allow_null: Optional[bool]
     filter_expression: str
+    filter_fields: list[str] = field(default_factory=list)
+    chain_filters: bool = False
+    order_expression: str = ''
+    order_descending: bool = False
+    map_identification: bool = False
+    show_form: bool = False
+    show_open_form_button: bool = True
+    allow_add_features: bool = False
+    read_only: bool = False
+    fetch_limit: Optional[int] = None
 
 
 # A fixed default, typed as QGIS's expression parser reads the literal: text, a number, true or false, or None for NULL.
@@ -198,6 +239,22 @@ class FieldCheckbox:
 
 
 @dataclass
+class AttachmentStorage:
+    """An Attachment widget's external storage: QGIS's id for it, such as `WebDAV`, the address as written and its data-defined expression."""
+
+    type: str
+    url: Optional[str] = None
+    url_expression: Optional[str] = None
+
+
+@dataclass
+class FieldUniqueValues:
+    """A Unique Values widget: `editable` is its Editable, a text box suggesting the layer's values rather than a list of them."""
+
+    editable: bool
+
+
+@dataclass
 class FieldAttachment:
     """
     A field's Attachment widget, which QGIS calls `ExternalResource`: what its
@@ -215,6 +272,19 @@ class FieldAttachment:
     naming: Optional[str] = None
     max_long_side: Optional[int] = None
     max_short_side: Optional[int] = None
+    # The external storage a picked file is sent to (Storage type, Store URL and its expression); never its authentication.
+    storage: Optional[AttachmentStorage] = None
+    # The data-defined expressions beside Default path and the document viewer's Type, as written.
+    default_root_expression: Optional[str] = None
+    viewer_expression: Optional[str] = None
+    # 'file_name' or 'full_path' where the path is a read-only link.
+    link: Optional[str] = None
+    # Display Resource Path and Display button to open file dialog.
+    show_path: bool = True
+    show_button: bool = True
+    # The document viewer's size, in pixels; None for Auto.
+    viewer_width: Optional[int] = None
+    viewer_height: Optional[int] = None
 
 
 @dataclass
@@ -231,13 +301,53 @@ class FormLayoutField:
     editable_when: Optional[str] = None
     section: list[str] = field(default_factory=list)
     section_collapsed: list[bool] = field(default_factory=list)
+    # False where the form shows the field without its label.
+    show_label: bool = True
+
+
+@dataclass
+class FormLayoutItem:
+    """
+    An item a Drag and Drop Designer form places besides fields and containers,
+    as `QgsProject.ts`'s `FormLayoutItem` holds it: `type` is `text`, `html` or
+    `spacer`; `after` the placed field before it, None where it comes before
+    every field; `label` the label QGIS shows for it, None where it shows none;
+    `visible_when`, `section` and `section_collapsed` as a field's; `text` a
+    text's or an HTML's content as written, and `line` whether a spacer draws a
+    horizontal line. `type` is also `relation` for a relation editor and
+    `action` for an action button.
+    """
+
+    type: str
+    visible_when: list[str]
+    after: Optional[str] = None
+    label: Optional[str] = None
+    section: list[str] = field(default_factory=list)
+    section_collapsed: list[bool] = field(default_factory=list)
+    text: str = ''
+    line: bool = False
+    # A relation editor's relation id, buttons left on by QGIS's names, second relation of a many-to-many link,
+    # whether it opens on the first child record, whether a child can be added without a geometry, its widget type
+    # where not `relation_editor`, and whether its label is the relation's name. An action button's action id.
+    relation: str = ''
+    buttons: list[str] = field(default_factory=list)
+    many_to_many: Optional[str] = None
+    show_first_feature: bool = True
+    allow_add_without_geometry: bool = False
+    widget: Optional[str] = None
+    label_from_relation: bool = False
+    # A relation editor's Force hide form on add feature, and the expression narrowing the records its Link button offers, as written.
+    form_on_add_hidden: bool = False
+    link_filter: Optional[str] = None
+    action: str = ''
 
 
 @dataclass
 class LayerFormLayout:
-    """A layer's Drag and Drop Designer form: the fields it places, in its order."""
+    """A layer's Drag and Drop Designer form: the fields it places, in its order, and the items it places besides them."""
 
     fields: list[FormLayoutField]
+    items: list[FormLayoutItem] = field(default_factory=list)
 
 
 @dataclass
@@ -259,13 +369,24 @@ class FieldEditRule:
     default_expression: Optional[FieldDefaultExpression] = None
     hidden: bool = False
     reuse_last_value: bool = False
+    # True where reuse is allowed but off until someone turns it on (`AllowedDefaultOff`).
+    reuse_last_value_off: bool = False
     checkbox: Optional[FieldCheckbox] = None
     range: Optional[dict[str, Any]] = None
     date_format: Optional[str] = None
+    # The pattern dates show in, None where it is QGIS's default.
+    display_format: Optional[str] = None
+    # False where the date box has no calendar.
+    calendar_popup: bool = True
     colour: bool = False
     not_searchable: bool = False
     label_on_top: bool = False
     multiline: bool = False
+    html: bool = False
+    # The data-defined Alias and Comment, each one QGIS expression.
+    alias_expression: Optional[str] = None
+    comment_expression: Optional[str] = None
+    unique_values: Optional[FieldUniqueValues] = None
 
 
 @dataclass
@@ -359,6 +480,8 @@ class LayerAction:
     icon: Optional[str] = None
     scopes: tuple[str, ...] = ()
     editable_only: bool = False
+    # The action's `<actionsetting id>` as written, which a form's action button names it by; None where blank.
+    id: Optional[str] = None
 
 
 @dataclass
@@ -407,6 +530,12 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The layer's Digitizing tab, where any of it is away from QGIS's defaults.
+    geometry_options: Optional[LayerGeometryOptions] = None
+    # The layer's variables whose names start with `quac_`, by name in the layer's order, other than those QUAC reads for a setting of its own.
+    variables: dict[str, str] = field(default_factory=dict)
+    # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
+    form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.

@@ -1,0 +1,60 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Geometry options" version="3.44.8-Solothurn">
+  <title>Geometry options</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="parcels_1" name="Parcels" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="easements_1" name="Easements" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>parcels_1</id>
+      <datasource>./parcels_1.geojson</datasource>
+      <layername>Parcels</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <geometryOptions removeDuplicateNodes="1" geometryPrecision="0.0001">
+        <activeChecks type="StringList">
+          <Option type="QString" value="QgsIsValidCheck"/>
+          <Option type="QString" value="QgsGeometryGapCheck"/>
+        </activeChecks>
+        <checkConfiguration type="Map">
+          <Option type="Map" name="QgsGeometryGapCheck">
+            <Option type="double" value="0.00001" name="allowedGapsBuffer"/>
+            <Option type="bool" value="true" name="allowedGapsEnabled"/>
+            <Option type="QString" value="easements_1" name="allowedGapsLayer"/>
+          </Option>
+        </checkConfiguration>
+      </geometryOptions>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="parcel_id"/>
+      </fieldConfiguration>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>easements_1</id>
+      <datasource>./easements_1.geojson</datasource>
+      <layername>Easements</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <geometryOptions removeDuplicateNodes="0" geometryPrecision="0">
+        <activeChecks/>
+        <checkConfiguration/>
+      </geometryOptions>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="easement_id"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

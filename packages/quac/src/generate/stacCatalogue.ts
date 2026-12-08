@@ -33,8 +33,8 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, FormLayoutItem, LayerAction, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing, LayerGeometryOptions } from '../model/QgsProject.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation, CollectionGeometryOptions } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 /**
@@ -247,6 +247,7 @@ function qgsProjectToNormalized(
     layerWgs84Extents,
     styleFiles,
     relationsByChildLayerId: collectRelationsByChildLayerId(project.relations ?? [], layersById, collectionIdOf),
+    carriedRelations: new Map((project.relations ?? []).filter((relation) => isRelationInProject(relation, layersById)).map((relation) => [relation.id, relation])),
     valueRelationsByLayerId: collectValueRelationsByLayerId(project.layers, layersById, collectionIdOf),
     relationReferencesByLayerId: collectRelationReferencesByLayerId(project.layers, project.relations ?? [], layersById),
     siblingsById,
@@ -255,7 +256,8 @@ function qgsProjectToNormalized(
     wmsPublishing: project.wmsPublishing ?? null,
     filtersByCollectionId: collectFiltersByCollectionId(project.merginFilters ?? [], layersById, collectionIdOf),
     projectKeywords: project.metadata.keywords ?? [],
-    projectContacts: project.metadata.contacts ?? []
+    projectContacts: project.metadata.contacts ?? [],
+    collectionIdOfLayer: (layerId) => (layersById.has(layerId) ? collectionIdOf(layerId) : null)
   }
   const nodes = walkQgsGroup(project.layerTree, layersById, context)
 
@@ -409,6 +411,8 @@ interface LayerContext {
   projectFileName: string | undefined
   layerWgs84Extents: Map<string, BoundingBox> | undefined
   relationsByChildLayerId: Map<string, CollectionRelation[]>
+  /** The relations the catalogue carries, by id: those whose two layers the project holds. */
+  carriedRelations: Map<string, QgsRelation>
   valueRelationsByLayerId: Map<string, Record<string, TableColumnValueRelation>>
   relationReferencesByLayerId: Map<string, Record<string, TableColumnRelationReference>>
   /** `findGeometrySiblings`. */
@@ -425,6 +429,37 @@ interface LayerContext {
   projectKeywords: readonly string[]
   /** The project's own contacts, which a layer with none of its own takes. */
   projectContacts: readonly LayerContact[]
+  /** The id of the Collection a project layer is written as, or null where the project has no such layer. */
+  collectionIdOfLayer: (layerId: string) => string | null
+}
+
+/**
+ * A layer's form items as the catalogue carries them. A relation editor stays
+ * where the catalogue carries its relation, taking the relation's name as its
+ * label where QGIS shows that. An action button stays where the layer's
+ * `quac:actions` carries its action, and names it by the action's `id` as
+ * written: QGIS finds the action by its id read as a UUID, braces and case
+ * aside (`QgsAttributeEditorAction::action`, `QUuid`).
+ */
+function carriedFormItems(items: FormLayoutItem[], actions: LayerAction[], relations: ReadonlyMap<string, QgsRelation>): FormLayoutItem[] {
+  return items.flatMap((item): FormLayoutItem[] => {
+    if (item.type === 'relation') {
+      const relation = relations.get(item.relation)
+      if (!relation) return []
+      const { labelFromRelation, ...kept } = item
+      return [labelFromRelation && relation.name ? { ...kept, label: relation.name } : kept]
+    }
+    if (item.type === 'action') {
+      const action = actions.find((entry) => entry.id !== undefined && uuidKey(entry.id) === uuidKey(item.action))
+      return action ? [{ ...item, action: action.id! }] : []
+    }
+    return [item]
+  })
+}
+
+/** A UUID's text as `QUuid` reads it, with its braces and case set aside. */
+function uuidKey(text: string): string {
+  return text.trim().replace(/^\{(.*)\}$/, '$1').toLowerCase()
 }
 
 /**
@@ -471,12 +506,23 @@ function collectRelationsByChildLayerId(
       id: relation.id,
       name: relation.name,
       parentCollectionId: collectionIdOf(relation.parentLayerId),
-      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField }))
+      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField })),
+      ...(isComposition(relation.strength) ? { strength: 'composition' as const } : {})
     })
     byChildLayerId.set(childCollectionId, forChild)
   }
 
   return byChildLayerId
+}
+
+/**
+ * Whether a relation's `strength` makes it a Composition. QGIS reads the
+ * attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+ * number, `1`, and reads anything else as an association
+ * (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+ */
+function isComposition(strength: string | null): boolean {
+  return strength === 'Composition' || strength === '1'
 }
 
 /**
@@ -530,13 +576,34 @@ function collectRelationReferencesByLayerId(
       references[field] = {
         relation: relation.id,
         ...(allowNull ? { allow_null: true as const } : {}),
-        ...(widget.filterExpression ? { filter: widget.filterExpression } : {})
+        ...(widget.filterExpression ? { filter: widget.filterExpression } : {}),
+        ...relationReferenceSettingsToJson(widget)
       }
     }
     if (Object.keys(references).length > 0) byLayerId.set(layer.id, references)
   }
 
   return byLayerId
+}
+
+/**
+ * A Relation Reference widget's settings besides its relation, blank and
+ * filter, as `quac:relation_reference` stores them: a member at QGIS's default
+ * is left off.
+ */
+function relationReferenceSettingsToJson(widget: FieldRelationReference): Omit<TableColumnRelationReference, 'relation' | 'allow_null' | 'filter'> {
+  return {
+    ...(widget.filterFields.length > 0 ? { filter_fields: [...widget.filterFields] } : {}),
+    ...(widget.filterFields.length > 0 && widget.chainFilters ? { chain_filters: true as const } : {}),
+    ...(widget.orderExpression ? { order_expression: widget.orderExpression } : {}),
+    ...(widget.orderDescending ? { descending: true as const } : {}),
+    ...(widget.mapIdentification ? { map_identification: true as const } : {}),
+    ...(widget.showForm ? { show_form: true as const } : {}),
+    ...(widget.showOpenFormButton ? {} : { show_open_form_button: false as const }),
+    ...(widget.allowAddFeatures ? { allow_add_features: true as const } : {}),
+    ...(widget.readOnly ? { read_only: true as const } : {}),
+    ...(widget.fetchLimit !== null ? { fetch_limit: widget.fetchLimit } : {})
+  }
 }
 
 /** A Value Relation widget as `quac:value_relation` stores it: a member at its default is left off. */
@@ -550,7 +617,12 @@ function valueRelationToJson(collectionId: string, widget: FieldValueRelation): 
     ...(widget.allowMulti ? { allow_multi: true as const } : {}),
     ...(widget.orderBy !== 'key' ? { order_by: widget.orderBy } : {}),
     ...(widget.orderBy === 'field' && widget.orderField ? { order_field: widget.orderField } : {}),
-    ...(widget.descending ? { descending: true as const } : {})
+    ...(widget.descending ? { descending: true as const } : {}),
+    ...(widget.groupField ? { group: widget.groupField } : {}),
+    ...(widget.groupField && widget.displayGroupName ? { display_group_name: true as const } : {}),
+    ...(widget.descriptionExpression ? { description: widget.descriptionExpression } : {}),
+    ...(widget.columns > 1 ? { columns: widget.columns } : {}),
+    ...(widget.completer ? { completer: widget.completer } : {})
   }
 }
 
@@ -766,6 +838,7 @@ function qgsLayerToNormalized(
       layer.virtualFields
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
+    formItems: layer.formLayout?.items ? carriedFormItems(layer.formLayout.items, layer.actions ?? [], context.carriedRelations) : undefined,
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: keywords.length > 0 ? [...keywords] : undefined,
     license: license.license,
@@ -787,6 +860,9 @@ function qgsLayerToNormalized(
     legendImage: layer.legendImage,
     icon: layer.icon,
     addedMessage: layer.addedMessage,
+    geometryOptions: geometryOptionsToJson(layer.geometryOptions ?? null, context),
+    variables: layer.variables,
+    formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
@@ -795,6 +871,24 @@ function qgsLayerToNormalized(
     ...(links.length > 0 ? { links } : {}),
     ...(webMapLink ? { extensions: [WEB_MAP_LINKS_EXTENSION] } : {})
   }
+}
+
+/**
+ * A layer's Digitizing tab as `quac:geometry_options` stores it, each member
+ * only where it is away from QGIS's default. The Allowed Gaps layer is named
+ * by its Collection's id, and left out with its buffer where the project has
+ * no such layer. Undefined where nothing is left to write.
+ */
+function geometryOptionsToJson(options: LayerGeometryOptions | null, context: LayerContext): CollectionGeometryOptions | undefined {
+  if (!options) return undefined
+  const allowedGapsCollection = options.allowedGaps ? context.collectionIdOfLayer(options.allowedGaps.layerId) : null
+  const json: CollectionGeometryOptions = {
+    ...(options.precision !== null ? { precision: options.precision } : {}),
+    ...(options.removeDuplicateNodes ? { remove_duplicate_nodes: true as const } : {}),
+    ...(options.checks.length > 0 ? { checks: [...options.checks] } : {}),
+    ...(options.allowedGaps && allowedGapsCollection !== null ? { allowed_gaps: { collection: allowedGapsCollection, buffer: options.allowedGaps.buffer } } : {})
+  }
+  return Object.keys(json).length > 0 ? json : undefined
 }
 
 /** The title of the `related` link to the QGIS project a layer's Collection was written from. */
@@ -1193,7 +1287,8 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  fills in once the WFS fetch resolves and the STAC
  *                  catalogue regenerates)
  * - **values**     a field's ValueMap picklist, when QGIS's edit widget
- *                  config declares one
+ *                  config declares one, or a Classification widget's
+ *                  categories from the active style
  * - **quac:value_relation**
  *                  the Collection a field's choices are read from, when
  *                  QGIS's Value Relation edit widget names one the project holds
@@ -1209,21 +1304,24 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *   **quac:reuse_last_value**
  *                  that the field cannot be changed, a value it is filled
  *                  with, that it must not be blank, that the form never
- *                  shows it, and that a new feature is offered its last
+ *                  shows it, and whether a new feature is offered its last
  *                  value, from QGIS's Attributes Form
  * - **quac:searchable**
  *                  that a search of the layer's features skips the field,
  *                  from QGIS's Not searchable in the Fields tab
  * - **quac:color**  that the field holds a colour, when QGIS's Color edit
  *                  widget declares one
+ * - **quac:unique_values**
+ *                  that the field's choices are the values the layer
+ *                  holds, when QGIS's Unique Values edit widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
- *   **quac:form_section** / **quac:form_section_collapsed**
+ *   **quac:form_section** / **quac:form_section_collapsed** / **quac:show_label**
  *                  the expressions that decide whether the form shows the
  *                  field, that the form layout does not place it, the
  *                  expression that locks it while false, the titles of
- *                  the tabs and group boxes around it, and which of those
- *                  group boxes start closed, from QGIS's Drag and Drop
- *                  Designer
+ *                  the tabs and group boxes around it, which of those
+ *                  group boxes start closed, and that the form shows it
+ *                  without its label, from QGIS's Drag and Drop Designer
  * - **quac:icon**   the address of the icon drawn beside the field's name,
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
@@ -1241,6 +1339,15 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  * - **quac:multiline**
  *                  that the form gives the field a text box of several
  *                  lines, from a QGIS Text Edit widget's Multiline
+ * - **quac:html**   that the form shows and stores the field's text as
+ *                  HTML, from a Multiline Text Edit widget's HTML
+ * - **quac:display_format** / **quac:calendar_popup**
+ *                  the pattern dates show in, and that the date box has no
+ *                  calendar, from a QGIS Date/Time widget
+ * - **quac:title_expression** / **quac:description_expression**
+ *                  the expressions that work out the field's label and
+ *                  comment for a feature, from the data-defined Alias and
+ *                  Comment in QGIS's Attributes Form
  *
  * The QGS fieldConfiguration is the source of truth for "what fields
  * exist": this means a hidden WFS layer's schema is fully visible to the
@@ -1336,6 +1443,7 @@ function deriveTableColumns(
     if (editRule?.hidden) column['quac:hidden'] = true
     if (editRule?.notSearchable) column['quac:searchable'] = false
     if (editRule?.reuseLastValue) column['quac:reuse_last_value'] = true
+    else if (editRule?.reuseLastValueOff) column['quac:reuse_last_value'] = false
     if (editRule?.duplicatePolicy) column['quac:duplicate_policy'] = editRule.duplicatePolicy
     if (editRule?.checkbox) {
       const { checkedValue, uncheckedValue, showStoredValue, allowNull } = editRule.checkbox
@@ -1348,7 +1456,10 @@ function deriveTableColumns(
     }
     if (editRule?.range) column['quac:range'] = { ...editRule.range }
     if (editRule?.dateFormat) column['quac:date_format'] = editRule.dateFormat
+    if (editRule?.displayFormat) column['quac:display_format'] = editRule.displayFormat
+    if (editRule?.calendarPopup === false) column['quac:calendar_popup'] = false
     if (editRule?.colour) column['quac:color'] = true
+    if (editRule?.uniqueValues) column['quac:unique_values'] = editRule.uniqueValues.editable ? { editable: true } : {}
     const icon = fieldIcons[name]
     if (icon) column['quac:icon'] = icon
     const control = fieldControls[name]
@@ -1357,6 +1468,9 @@ function deriveTableColumns(
     if (noData) column['quac:no_data'] = noData
     if (editRule?.labelOnTop) column['quac:label_on_top'] = true
     if (editRule?.multiline) column['quac:multiline'] = true
+    if (editRule?.html) column['quac:html'] = true
+    if (editRule?.aliasExpression) column['quac:title_expression'] = editRule.aliasExpression
+    if (editRule?.commentExpression) column['quac:description_expression'] = editRule.commentExpression
     if (formLayout) {
       const placed = placedFields.get(name)
       if (!placed) column['quac:in_form'] = false
@@ -1364,6 +1478,7 @@ function deriveTableColumns(
       if (placed?.section?.length) column['quac:form_section'] = [...placed.section]
       if (placed?.section?.length && placed.sectionCollapsed?.includes(true)) column['quac:form_section_collapsed'] = [...placed.sectionCollapsed]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
+      if (placed?.showLabel === false) column['quac:show_label'] = false
     }
     const hiddenFrom: TableColumnServerService[] = []
     if (serverHiddenFields?.wms.includes(name)) hiddenFrom.push('wms')
@@ -1475,7 +1590,23 @@ function attachmentToJson(attachment: FieldAttachment): TableColumnAttachment {
     relative_storage: attachment.relativeStorage,
     ...(attachment.naming ? { naming: attachment.naming } : {}),
     ...(attachment.maxLongSide ? { max_long_side: attachment.maxLongSide } : {}),
-    ...(attachment.maxShortSide ? { max_short_side: attachment.maxShortSide } : {})
+    ...(attachment.maxShortSide ? { max_short_side: attachment.maxShortSide } : {}),
+    ...(attachment.storage ? { storage: storageToJson(attachment.storage) } : {}),
+    ...(attachment.defaultRootExpression ? { default_root_expression: attachment.defaultRootExpression } : {}),
+    ...(attachment.viewerExpression ? { viewer_expression: attachment.viewerExpression } : {}),
+    ...(attachment.link ? { link: attachment.link } : {}),
+    ...(attachment.showPath === false ? { show_path: false as const } : {}),
+    ...(attachment.showButton === false ? { show_button: false as const } : {}),
+    ...(attachment.viewerWidth ? { viewer_width: attachment.viewerWidth } : {}),
+    ...(attachment.viewerHeight ? { viewer_height: attachment.viewerHeight } : {})
+  }
+}
+
+/** An Attachment widget's external storage as `quac:attachment` stores it: the address only where no expression gives it, as QGIS uses the expression where it has one. */
+function storageToJson(storage: NonNullable<FieldAttachment['storage']>): NonNullable<TableColumnAttachment['storage']> {
+  return {
+    type: storage.type,
+    ...(storage.urlExpression ? { url_expression: storage.urlExpression } : storage.url ? { url: storage.url } : {})
   }
 }
 

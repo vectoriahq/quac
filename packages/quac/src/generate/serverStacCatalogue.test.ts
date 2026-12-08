@@ -8,6 +8,7 @@ import { QUAC_SCHEMA_URL } from '../model/quacExtension.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import fixtureXml from '../tests/fixtures/qgis/related-datasets/street-trees.qgs?raw'
+import relationEditorXml from '../../spec/examples/form-relation-editor/project.qgs?raw'
 import serverAddresses from '../tests/fixtures/server-addresses.json'
 
 import type { StacCatalog, StacCollection, TableColumn } from '../model/Stac.ts'
@@ -91,6 +92,13 @@ describe('generateServerStacCatalogue', () => {
   it('rewrites a relation to the parent\'s WMS name', () => {
     expect(byId(serve(project())).get('Inspections')!['quac:related_to']).toEqual([
       { id: 'tree_inspections_rel', name: 'Inspections', parent_collection_id: 'Street trees', fields: [{ parent: 'tree_id', child: 'tree_id' }] }
+    ])
+  })
+
+  it('keeps a Composition\'s strength on a relation it serves', () => {
+    const composition = project({ edit: (xml) => xml.replace('strength="Association"', 'strength="Composition"') })
+    expect(byId(serve(composition)).get('Inspections')!['quac:related_to']).toEqual([
+      { id: 'tree_inspections_rel', name: 'Inspections', parent_collection_id: 'Street trees', fields: [{ parent: 'tree_id', child: 'tree_id' }], strength: 'composition' }
     ])
   })
 
@@ -264,6 +272,32 @@ describe('generateServerStacCatalogue', () => {
     expect(description('planted')).toBeUndefined()
   })
 
+  it("serves the project's and each layer's quac_ variables, leaving out the same ones as the project file's catalogue", () => {
+    const projectVariables = '<Variables><variableNames type="QStringList"><value>quac_site_name</value><value>site_code</value><value>quac_logo</value></variableNames>'
+      + '<variableValues type="QStringList"><value>Riverside Park</value><value>RP-04</value><value>images/logo.svg</value></variableValues></Variables>'
+    const layerVariables = '<customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_survey_team"/><Option type="QString" value="crew_code"/><Option type="QString" value="quac_icon"/></Option>'
+      + '<Option name="variableValues" type="StringList"><Option type="QString" value="North crew"/><Option type="QString" value="NC-1"/><Option type="QString" value="tabler:tree"/></Option></Option></customproperties>'
+    const xml = project({ edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${layerVariables}`).replace('<properties>', `<properties>${projectVariables}`) })
+    const served = serve(xml)
+    expect(served['quac:variables']).toEqual({ quac_site_name: 'Riverside Park' })
+    expect(byId(served).get('Street trees')!['quac:variables']).toEqual({ quac_survey_team: 'North crew' })
+    expect(JSON.stringify(served)).not.toMatch(/RP-04|NC-1/)
+  })
+
+  it("serves no variable of a layer it does not serve", () => {
+    const layerVariables = '<customproperties><Option type="Map"><Option name="variableNames" type="StringList"><Option type="QString" value="quac_survey_team"/></Option>'
+      + '<Option name="variableValues" type="StringList"><Option type="QString" value="North crew"/></Option></Option></customproperties>'
+    const xml = project({ restricted: ['Street trees'], edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id>${layerVariables}`) })
+    expect(byId(serve(xml)).has('Street trees')).toBe(false)
+    expect(JSON.stringify(serve(xml))).not.toContain('North crew')
+  })
+
+  it('serves Hide Form on Add Feature as quac:form_on_add', () => {
+    const xml = project({ edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id><featformsuppress>1</featformsuppress>`) })
+    expect(byId(serve(xml)).get('Street trees')!['quac:form_on_add']).toBe('hide')
+    expect(byId(serve(project())).get('Street trees')!).not.toHaveProperty('quac:form_on_add')
+  })
+
   it("writes a field's comment and Label on top from the project, and nothing for a field hidden from WMS", () => {
     const settings = '<customComments><customComment field="species" value="Common name"/><customComment field="planted" value="Year planted"/></customComments>'
       + '<labelOnTop><field name="tree_id" labelOnTop="0"/><field name="species" labelOnTop="1"/><field name="planted" labelOnTop="1"/></labelOnTop>'
@@ -361,5 +395,31 @@ describe('generateServerStacCatalogue', () => {
 
   it.each(serverAddresses.cases)('names $address in a WMS link as $wms', ({ address, wms }) => {
     expect(serverWmsEndpoint(address)).toBe(wms)
+  })
+})
+
+describe('a served form\'s relation editor', () => {
+  const itemTypes = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<{ type: string }> | undefined)?.map((item) => item.type)
+  const hideInChild = (flags: string) => {
+    const at = relationEditorXml.lastIndexOf('<field configurationFlags="NoFlag" name="tree_id"/>')
+    return relationEditorXml.slice(0, at) + `<field configurationFlags="${flags}" name="tree_id"/>` + relationEditorXml.slice(at + '<field configurationFlags="NoFlag" name="tree_id"/>'.length)
+  }
+
+  it('stays with its relation, and goes where the relation joins on a field the child hides or the child is not served', () => {
+    expect(itemTypes(relationEditorXml)).toEqual(['action', 'relation'])
+    expect(itemTypes(hideInChild('HideFromWfs'))).toEqual(['action'])
+    const restricted = relationEditorXml.replace('</qgis>', '<properties><WMSRestrictedLayers type="QStringList"><value>Inspections</value></WMSRestrictedLayers></properties></qgis>')
+    expect(itemTypes(restricted)).toEqual(['action'])
+  })
+
+  it('leaves out a link filter that names a field the child hides, listing it in the item\'s rules_left_out', () => {
+    const relationItem = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<Record<string, unknown>>).find((item) => item.type === 'relation')
+    expect(relationItem(relationEditorXml)).toMatchObject({ link_filter: '"inspected_on" IS NULL' })
+    expect(relationItem(relationEditorXml)).not.toHaveProperty('rules_left_out')
+    const hidden = relationEditorXml.replace('<field configurationFlags="NoFlag" name="inspected_on"/>', '<field configurationFlags="HideFromWms" name="inspected_on"/>')
+    const served = relationItem(hidden)!
+    expect(served).not.toHaveProperty('link_filter')
+    expect(served.rules_left_out).toEqual([{ rule: 'link_filter' }])
+    expect(served).toMatchObject({ relation: 'tree_inspections', form_on_add: 'hide', buttons: ['AddChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature'] })
   })
 })

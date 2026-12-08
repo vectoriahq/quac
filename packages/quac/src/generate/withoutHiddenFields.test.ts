@@ -67,9 +67,117 @@ describe('withoutHiddenFields', () => {
     expect(performance.now() - started).toBeLessThan(1000)
   })
 
+  it('drops a Value Relation\'s group or description that uses a hidden lookup field, and keeps the list', () => {
+    const relation = {
+      collection: 'species',
+      key: 'code',
+      value: 'name',
+      group: 'family',
+      display_group_name: true,
+      description: '"genus" || \' \' || "epithet"',
+      columns: 2,
+      completer: 'contains'
+    }
+    const withList = { ...collection, 'table:columns': [{ name: 'species', 'quac:value_relation': relation }] } as unknown as StacCollection
+    const hiding = (fields: string[]) => (withoutHiddenFields(withList, 'submissions', {
+      hiddenOf: (id) => new Set(id === 'species' ? fields : []),
+      servedId: (id) => id
+    })['table:columns'] as unknown[] | undefined)?.[0]
+
+    expect(hiding([])).toEqual({ name: 'species', 'quac:value_relation': relation })
+    expect(hiding(['family'])).toEqual({
+      name: 'species',
+      'quac:value_relation': { collection: 'species', key: 'code', value: 'name', description: relation.description, columns: 2, completer: 'contains' }
+    })
+    expect(hiding(['epithet'])).toEqual({
+      name: 'species',
+      'quac:value_relation': { collection: 'species', key: 'code', value: 'name', group: 'family', display_group_name: true, columns: 2, completer: 'contains' }
+    })
+  })
+
   it('does not change the Collection it was given', () => {
     const copy = structuredClone(collection)
     withoutHiddenFields(collection, 'submissions', { hiddenOf: () => new Set(['email']), servedId: (id) => id })
     expect(collection).toEqual(copy)
+  })
+})
+
+describe('withoutHiddenFields, for quac:form_items', () => {
+  const context = { hiddenOf: (id: string) => new Set(id === 'submissions' ? ['email'] : []), servedId: (id: string) => id }
+  const itemsFor = (items: unknown[], order = ['comment', 'email', 'park_id']) =>
+    withoutHiddenFields({ ...collection, 'quac:form_order': order, 'quac:form_items': items } as unknown as StacCollection, 'submissions', context)
+
+  it('drops an item whose text, HTML or visible_when names a hidden field', () => {
+    const shown = itemsFor([
+      { type: 'text', text: 'From [% "email" %]' },
+      { type: 'text', text: 'Your email is kept private. [% "comment" %]' },
+      { type: 'html', html: '<p>email</p><script>document.write(expression.evaluate("\\"email\\""))</script>' },
+      { type: 'html', html: '<p>Write to the email on file.</p>' },
+      { type: 'spacer', visible_when: ['"email" IS NOT NULL'] },
+      { type: 'spacer', line: true, visible_when: ['"comment" IS NOT NULL'] }
+    ])
+
+    expect(shown['quac:form_items']).toEqual([
+      { type: 'text', text: 'Your email is kept private. [% "comment" %]' },
+      { type: 'html', html: '<p>Write to the email on file.</p>' },
+      { type: 'spacer', line: true, visible_when: ['"comment" IS NOT NULL'] }
+    ])
+  })
+
+  it('moves an item after a hidden field to the last field before it that is kept, or before every field', () => {
+    expect(itemsFor([{ type: 'spacer', after: 'email' }, { type: 'spacer', after: 'park_id' }])['quac:form_items'])
+      .toEqual([{ type: 'spacer', after: 'comment' }, { type: 'spacer', after: 'park_id' }])
+    expect(itemsFor([{ type: 'spacer', after: 'email' }], ['email', 'comment'])['quac:form_items']).toEqual([{ type: 'spacer' }])
+  })
+
+  it('drops the field where no item is kept, and leaves the items alone where no field is hidden', () => {
+    expect(itemsFor([{ type: 'text', text: '[% "email" %]' }])).not.toHaveProperty('quac:form_items')
+    const items = [{ type: 'text', after: 'email', text: '[% "email" %]' }]
+    expect(withoutHiddenFields({ ...collection, 'quac:form_items': items } as unknown as StacCollection, 'submissions', { hiddenOf: () => new Set(), servedId: (id) => id })['quac:form_items']).toEqual(items)
+  })
+})
+
+describe('withoutHiddenFields, for relation editors and action buttons', () => {
+  const served = (extra: Record<string, unknown>, relationServed?: (id: string) => boolean) =>
+    withoutHiddenFields({ ...collection, ...extra } as unknown as StacCollection, 'submissions', {
+      hiddenOf: (id: string) => new Set(id === 'submissions' ? ['email'] : []),
+      servedId: (id: string) => id,
+      ...(relationServed ? { relationServed } : {})
+    })
+
+  it('drops an action button with its action', () => {
+    const shown = served({
+      'quac:actions': [
+        { id: 'a1', name: 'Mail', address: 'mailto:[% "email" %]' },
+        { id: 'a2', name: 'Open', address: 'https://example.test/[% "comment" %]' }
+      ],
+      'quac:form_items': [{ type: 'action', action: 'a1' }, { type: 'action', action: 'a2' }]
+    })
+    expect(shown['quac:form_items']).toEqual([{ type: 'action', action: 'a2' }])
+  })
+
+  it('drops a relation editor whose relation is not served, and keeps every one without relationServed', () => {
+    const items = [{ type: 'relation', relation: 'kept', buttons: [] }, { type: 'relation', relation: 'gone', buttons: [] }]
+    expect(served({ 'quac:form_items': items }, (id) => id === 'kept')['quac:form_items']).toEqual([items[0]])
+    expect(served({ 'quac:form_items': items })['quac:form_items']).toEqual(items)
+  })
+
+  it('leaves out a link filter naming a field the listed layer hides: the child, or the far layer of a many-to-many link', () => {
+    const shown = withoutHiddenFields({ ...collection, 'quac:form_items': [
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"secret" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"open" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r2', link_filter: '"secret" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r3', link_filter: '"secret" = 1' }
+    ] } as unknown as StacCollection, 'submissions', {
+      hiddenOf: (id: string) => new Set(id === 'children' || id === 'far' ? ['secret'] : []),
+      servedId: (id: string) => id,
+      linkedLayerOf: (relation, manyToMany) => (manyToMany === 'r2' ? 'far' : manyToMany === 'r3' ? 'open_far' : relation === 'r1' ? 'children' : null)
+    })
+    expect(shown['quac:form_items']).toEqual([
+      { type: 'relation', relation: 'r1', buttons: [], rules_left_out: [{ rule: 'link_filter' }] },
+      { type: 'relation', relation: 'r1', buttons: [], link_filter: '"open" = 1' },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r2', rules_left_out: [{ rule: 'link_filter' }] },
+      { type: 'relation', relation: 'r1', buttons: [], many_to_many: 'r3', link_filter: '"secret" = 1' }
+    ])
   })
 })

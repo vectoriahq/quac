@@ -1,7 +1,7 @@
 import { writeLayoutTemplate, writeXmlElement } from './parsePrintLayouts.ts'
 import { devLog } from '../util/devLog.ts'
 
-import type { LayerStyle } from '../model/QgsProject.ts'
+import type { FieldValueMapEntry, LayerStyle } from '../model/QgsProject.ts'
 
 /**
  * Captures all named styles defined for a layer, plus the index of the
@@ -165,6 +165,34 @@ function readCategorisedField(renderer: Element | null): string | null {
   const type = renderer.getAttribute('type')
   if (type !== 'categorizedSymbol' && type !== 'graduatedSymbol') return null
   return renderer.getAttribute('attr')?.trim() || null
+}
+
+/**
+ * The categories of the layer's active style, as a QGIS Classification widget
+ * lists them: each category's label, or its value where the label is blank,
+ * with the value as text, in the style's order. Null where the active renderer
+ * is not a categorised one, where QGIS's list is empty.
+ *
+ * The widget reads the layer's current renderer whatever field it classifies
+ * by, and stores `value().toString()`: the "all other values" category
+ * (`type="NULL"`) and a category of several values (`<val>` children) both
+ * store blank (`QgsClassificationWidgetWrapper::initWidget`,
+ * `src/gui/editorwidgets/qgsclassificationwidgetwrapper.cpp`;
+ * `QgsCategorizedSymbolRenderer::create`,
+ * `src/core/symbology/qgscategorizedsymbolrenderer.cpp`, `qgis/QGIS@master`,
+ * read 2026-12-08). A category with neither label nor value is left out, as
+ * a reader offers a blank choice of its own.
+ */
+export function readActiveStyleCategories(maplayer: Element): FieldValueMapEntry[] | null {
+  const renderer = directChild(maplayer, 'renderer-v2')
+  if (renderer?.getAttribute('type') !== 'categorizedSymbol') return null
+  const entries: FieldValueMapEntry[] = []
+  for (const category of renderer.querySelectorAll(':scope > categories > category')) {
+    const value = category.getAttribute('type') === 'NULL' ? '' : category.getAttribute('value') ?? ''
+    const label = category.getAttribute('label') || value
+    if (label) entries.push({ value, label })
+  }
+  return entries
 }
 
 /**

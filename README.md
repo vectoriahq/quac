@@ -32,6 +32,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 **Forms**
 - field order
 - the titles of its tabs and group boxes
+- text, HTML, spacers, related records and action buttons placed among the fields, and fields shown without a label
 - fields shown only while a condition holds, such as "Cause of damage" once "Damaged" is ticked
 - text, pictures, related records and buttons placed among the fields
 
@@ -127,14 +128,19 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Comment (QGIS 4.2 and later) | the column's `description` | |
 | Label on top | `quac:label_on_top` | [label-on-top](packages/quac/spec/examples/label-on-top/) |
 | Text Edit widget: Multiline | `quac:multiline` | [multiline](packages/quac/spec/examples/multiline/) |
+| Text Edit widget: Multiline and HTML | `quac:html` | [html](packages/quac/spec/examples/html/) |
 | Value Map widget | `quac:values` | [value-map](packages/quac/spec/examples/value-map/) |
 | Value Relation widget | `quac:value_relation` | [value-relation](packages/quac/spec/examples/value-relation/) |
 | Relation Reference widget | `quac:relation_reference` | [relation-reference](packages/quac/spec/examples/relation-reference/) |
 | Range widget | `quac:range` | [range](packages/quac/spec/examples/range/) |
 | Checkbox widget | `quac:checkbox` | [checkbox](packages/quac/spec/examples/checkbox/) |
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
+| Date/Time widget: Display Format and Calendar popup | `quac:display_format`, `quac:calendar_popup` | [display-format](packages/quac/spec/examples/display-format/) |
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |
+| Attachment widget: Storage type and Store URL, the hyperlink, the path and button shown, and the document viewer's size and data-defined Type | `quac:attachment` | [attachment-storage](packages/quac/spec/examples/attachment-storage/) |
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
+| Unique Values widget | `quac:unique_values` | [unique-values](packages/quac/spec/examples/unique-values/) |
+| Classification widget | `quac:values` | [classification](packages/quac/spec/examples/classification/) |
 | Hidden widget | `quac:hidden` | [hidden](packages/quac/spec/examples/hidden/) |
 | QGIS Server: a field's WMS and WFS boxes, unticked | `quac:qgis_server_hidden` | [qgis-server-hidden](packages/quac/spec/examples/qgis-server-hidden/) |
 | A widget, default or constraint expression QUAC does not read, a Value Relation whose lookup layer is not in the catalogue, or a Relation Reference with no relation for its field | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
@@ -143,12 +149,17 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
 | Editable, unticked | `quac:editable` | [column-editable](packages/quac/spec/examples/column-editable/) |
 | Reuse Last Entered Value | `quac:reuse_last_value` | [reuse-last-value](packages/quac/spec/examples/reuse-last-value/) |
+| Hide Form on Add Feature or Show Form on Add Feature | `quac:form_on_add` | [form-on-add](packages/quac/spec/examples/form-on-add/) |
 | Duplicate policy | `quac:duplicate_policy` | [duplicate-policy](packages/quac/spec/examples/duplicate-policy/) |
 | Drag and Drop Designer: the fields placed, in order | `quac:form_order` and `quac:in_form` | [form-order](packages/quac/spec/examples/form-order/) |
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |
 | Drag and Drop Designer: the titles of the tabs and group boxes | `quac:form_section` | [form-section](packages/quac/spec/examples/form-section/) |
 | Drag and Drop Designer: a group box's Collapsed | `quac:form_section_collapsed` | [form-section-collapsed](packages/quac/spec/examples/form-section-collapsed/) |
+| Drag and Drop Designer: Text, HTML and Spacer Widgets | `quac:form_items` | [form-items](packages/quac/spec/examples/form-items/) |
+| Drag and Drop Designer: a relation editor and an action button | `quac:form_items` | [form-relation-editor](packages/quac/spec/examples/form-relation-editor/) |
+| Drag and Drop Designer: a field's Show label | `quac:show_label` | [show-label](packages/quac/spec/examples/show-label/) |
 | Drag and Drop Designer: a field's data-defined Editable | `quac:editable_when` | [editable-when](packages/quac/spec/examples/editable-when/) |
+| A field's data-defined Alias and Comment | `quac:title_expression`, `quac:description_expression` | [data-defined-alias](packages/quac/spec/examples/data-defined-alias/) |
 
 **The rest of Layer Properties**, and the Layers panel:
 
@@ -164,6 +175,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Symbology tab: a Categorized style | `quac:categorised_field` | [categorised-field](packages/quac/spec/examples/categorised-field/) |
 | Symbology tab: Opacity | `quac:opacity` | [opacity](packages/quac/spec/examples/opacity/) |
 | Rendering tab: Scale Dependent Visibility | `quac:min_scale` and `quac:max_scale` | [scale-range](packages/quac/spec/examples/scale-range/) |
+| Digitizing tab: Geometry precision, Remove duplicate nodes, Geometry checks and Topology checks, with the Gap check's Allowed Gaps | `quac:geometry_options` | [geometry-options](packages/quac/spec/examples/geometry-options/) |
 | Legend tab: Legend placeholder image | `quac:legend_image` | [legend-image](packages/quac/spec/examples/legend-image/) |
 | Metadata tab: Access ▸ Licenses, as text that is no SPDX identifier or web address | `quac:license_text` | [license-text](packages/quac/spec/examples/license-text/) |
 | Source tab: Provider Feature Filter | `quac:feature_filter` | [feature-filter](packages/quac/spec/examples/feature-filter/) |
@@ -216,6 +228,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | `quac_control_<field>`, buttons or a dropdown | `quac:control` | [control](packages/quac/spec/examples/control/) |
 | `quac_no_data_<field>`, the stored value that means the field holds no value | `quac:no_data` | [no-data](packages/quac/spec/examples/no-data/) |
 | `quac_added_message`, the message once a feature is added | `quac:added_message` | [added-message](packages/quac/spec/examples/added-message/) |
+| any other whose name starts with `quac_`, other than those starting `quac_icon_`, `quac_control_` or `quac_no_data_` | `quac:variables` on the Collection | [layer-variables](packages/quac/spec/examples/layer-variables/) |
 
 **The layer's data**, as QGIS opens it, which the project file does not hold. The QUAC plugin writes these, and QGIS Server's GetProjectSettings reports all but a field's default:
 

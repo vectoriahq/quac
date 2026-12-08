@@ -354,6 +354,40 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:geometry_options": {
+          "description": "The source's settings for a new or edited geometry, each written only away from its default. Written from a QGIS vector layer's Digitizing tab.",
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "precision": { "description": "Geometry precision: the grid, in the layer's map units, each vertex is snapped to.", "type": "number", "exclusiveMinimum": 0 },
+            "remove_duplicate_nodes": { "description": "Remove duplicate nodes.", "const": true },
+            "checks": { "description": "The ids of the Geometry checks and Topology checks ticked, as QGIS names them, such as QgsIsValidCheck.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+            "allowed_gaps": {
+              "description": "The Gap check's Allowed Gaps: the Collection whose features mark the gaps allowed, and the buffer around them, in map units.",
+              "type": "object",
+              "required": ["collection", "buffer"],
+              "properties": {
+                "collection": { "type": "string", "minLength": 1 },
+                "buffer": { "type": "number" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+
+        },
+        "quac:variables": {
+          "description": "The layer's variables whose names start with quac_, other than those QUAC reads for a setting of its own (quac_icon, quac_added_message, and those starting quac_icon_, quac_control_ or quac_no_data_), each value as text by the variable's name. Written from a QGIS layer's variables (Layer Properties, Variables).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^quac_", "not": { "anyOf": [{ "enum": ["quac_icon", "quac_added_message"] }, { "pattern": "^quac_(icon|control|no_data)_" }] } },
+          "additionalProperties": { "type": "string" }
+
+        },
+        "quac:form_on_add": {
+          "description": "Whether the source opens the Collection's form once a feature is added: hide or show. Absent where each user's own setting decides. Written from a QGIS layer's Hide Form on Add Feature or Show Form on Add Feature, in the Attributes Form tab.",
+          "enum": ["hide", "show"]
+        },
         "quac:map_tip": {
           "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
           "type": "string",
@@ -367,6 +401,7 @@
             "type": "object",
             "required": ["name", "address"],
             "properties": {
+              "id": { "description": "The action's id as the source wrote it, which a quac:form_items action button names it by: QGIS's action UUID.", "type": "string", "minLength": 1 },
               "name": { "description": "The name the source shows for the action.", "type": "string", "minLength": 1 },
               "address": { "description": "The address the action opens, as the source wrote it: text holding QGIS expressions between [% and %], unfilled.", "type": "string", "minLength": 1 },
               "short_name": { "description": "The short name the source gives the action, as written: QGIS's Short Name, which it shows in place of the name where space is short.", "type": "string", "minLength": 1 },
@@ -395,6 +430,14 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/name"
+          }
+        },
+        "quac:form_items": {
+          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML, spacers, relation editors and action buttons. Each names the field in quac:form_order it follows, and has the section, section_collapsed and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/formItem"
           }
         },
         "quac:light_style": {
@@ -614,6 +657,10 @@
           "type": "string",
           "minLength": 1
         },
+        "strength": {
+          "description": "The records are part of their parent, so deleting the parent deletes them. Absent for an association. Written from a QGIS relation's Relationship strength set to Composition.",
+          "const": "composition"
+        },
         "fields": {
           "type": "array",
           "minItems": 1,
@@ -665,8 +712,8 @@
           "const": false
         },
         "quac:reuse_last_value": {
-          "description": "A new feature or record is offered the value last entered in the field. Written from QGIS's Reuse last entered value.",
-          "const": true
+          "description": "Whether a new feature or record is offered the value last entered in the field: true where it is, false where it may be but is not until someone turns it on. Absent where it is not offered. Written from QGIS's reuse policy for the field.",
+          "type": "boolean"
         },
         "quac:duplicate_policy": {
           "description": "What the field does when a feature is duplicated: default takes the field's default value, unset clears it. Written from the field's Duplicate setting in QGIS.",
@@ -685,6 +732,15 @@
           "description": "The QGIS date pattern a text field stores its dates in, such as dd/MM/yyyy. Written from a QGIS Date/Time widget, only where the format is not ISO 8601.",
           "type": "string",
           "minLength": 1
+        },
+        "quac:display_format": {
+          "description": "The QGIS date pattern the source shows the field's dates in, such as dd MMM yyyy. Written from a QGIS Date/Time widget's Display Format, QGIS's default for the field's type included.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quac:calendar_popup": {
+          "description": "The source's form gives the field's date box no calendar. Written from a QGIS Date/Time widget with Calendar popup off.",
+          "const": false
         },
         "quac:visible_when": {
           "description": "The QGIS expressions that decide whether the form shows the field, outermost container first, each as QGIS wrote it. The field shows while all are true. Written from the enabled visibility expressions of the containers around it in a Drag and Drop Designer form.",
@@ -715,6 +771,10 @@
             "type": "boolean"
           }
         },
+        "quac:show_label": {
+          "description": "The source's form shows the field without its label. Written from a placed field whose Show label is unticked in a Drag and Drop Designer form.",
+          "const": false
+        },
         "quac:in_form": {
           "description": "The source's form layout does not place the field, so its form leaves the field out. Written from a Drag and Drop Designer form that does not list it.",
           "const": false
@@ -722,6 +782,16 @@
         "quac:color": {
           "description": "The field holds a colour, which the form shows as a swatch and changes with a colour picker. Written from a QGIS Color widget.",
           "const": true
+        },
+        "quac:unique_values": {
+          "description": "The field's choices are the values the layer's features already hold in it. Written from a QGIS Unique Values widget, for every one, so {} takes only one of those values; editable is written only as true, from Editable: the field takes any typed value, with those values suggested.",
+          "type": "object",
+          "properties": {
+            "editable": {
+              "const": true
+            }
+          },
+          "additionalProperties": false
         },
         "quac:editable_when": {
           "description": "A QGIS expression: the source's form locks the field while it comes out false, and leaves it as its Editable box says when it comes out NULL. A field-type property is the field in double quotes, and a static one is true or false. Written from a placed field's data-defined Editable property in a Drag and Drop Designer form.",
@@ -766,6 +836,20 @@
         "quac:multiline": {
           "description": "The form gives the field a text box of several lines. Written from a QGIS Text Edit widget's Multiline.",
           "const": true
+        },
+        "quac:html": {
+          "description": "The form shows and stores the field's text as HTML. Written from a QGIS Text Edit widget with both Multiline and HTML on.",
+          "const": true
+        },
+        "quac:title_expression": {
+          "description": "A QGIS expression whose text, where it gives any, is the field's label in the source's form for a feature. Written from the field's data-defined Alias property; a static one is its text in single quotes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "quac:description_expression": {
+          "description": "A QGIS expression whose text, where it gives any, is the field's comment in the source's form for a feature. Written from the field's data-defined Comment property; a static one is its text in single quotes.",
+          "type": "string",
+          "minLength": 1
         },
         "quac:computed": {
           "description": "The source works the field's value out for each feature and never stores it, so a reader shows it and never writes it. Written from a QGIS virtual field, with quac:editable as false beside it.",
@@ -1097,6 +1181,53 @@
         "filter": {
           "type": "string",
           "description": "A QGIS expression narrowing the parent's features."
+        },
+        "filter_fields": {
+          "type": "array",
+          "description": "The parent's fields offered as filters, in order: a value picked for each narrows the parent's features.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "chain_filters": {
+          "const": true,
+          "description": "Each filter narrows the values the next one offers. Written only beside filter_fields."
+        },
+        "order_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A field name or QGIS expression the parent's features are listed by."
+        },
+        "descending": {
+          "const": true,
+          "description": "The parent's features are listed in descending order."
+        },
+        "map_identification": {
+          "const": true,
+          "description": "The parent can be picked by identifying it on the map."
+        },
+        "show_form": {
+          "const": true,
+          "description": "The parent's form shows embedded under the field."
+        },
+        "show_open_form_button": {
+          "const": false,
+          "description": "No button opens the parent's form."
+        },
+        "allow_add_features": {
+          "const": true,
+          "description": "A button adds a new parent feature."
+        },
+        "read_only": {
+          "const": true,
+          "description": "The parent shows in a read-only line rather than a list."
+        },
+        "fetch_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most parent features the list loads."
         }
       },
       "additionalProperties": false
@@ -1152,7 +1283,38 @@
         "descending": {
           "const": true,
           "description": "The order is reversed."
+        },
+        "group": {
+          "description": "The field of the lookup Collection the list is grouped by.",
+          "type": "string",
+          "minLength": 1
+        },
+        "display_group_name": {
+          "const": true,
+          "description": "With group: each group's name is shown above its entries."
+        },
+        "description": {
+          "description": "A QGIS expression over each lookup record, shown as that entry's description.",
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "description": "The number of columns a list of several choices is laid out in. Absent, it is one.",
+          "type": "integer",
+          "minimum": 2
+        },
+        "completer": {
+          "enum": [
+            "starts_with",
+            "contains"
+          ],
+          "description": "The list offers a completer, matching typed text against the start of each shown value (starts_with) or anywhere in it (contains). Absent, it offers none."
         }
+      },
+      "dependencies": {
+        "display_group_name": [
+          "group"
+        ]
       },
       "if": {
         "properties": {
@@ -1223,6 +1385,49 @@
           "type": "integer",
           "minimum": 1,
           "description": "For an image: the shortest side, in pixels, a new photo is shrunk to."
+        },
+        "storage": {
+          "type": "object",
+          "description": "The external storage a picked file is sent to, by QGIS's id for it, such as WebDAV or AWSS3, with the address it is sent to or the QGIS expression giving that address. Never an authentication.",
+          "required": ["type"],
+          "properties": {
+            "type": { "type": "string", "minLength": 1 },
+            "url": { "type": "string", "minLength": 1 },
+            "url_expression": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "default_root_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The QGIS expression giving the folder the files live in, evaluated for the record. Where present it wins over default_root."
+        },
+        "viewer_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The QGIS expression giving how the file is shown, evaluated for the record: image, web, audio, video or nocontent, in any case. Where present it wins over viewer."
+        },
+        "link": {
+          "enum": ["file_name", "full_path"],
+          "description": "The path is shown as a read-only link, by the file's name or by its full path."
+        },
+        "show_path": {
+          "const": false,
+          "description": "The path is not shown."
+        },
+        "show_button": {
+          "const": false,
+          "description": "No button opens a file picker."
+        },
+        "viewer_width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The width of the document viewer, in pixels. Absent, the reader sizes it."
+        },
+        "viewer_height": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The height of the document viewer, in pixels. Absent, the reader sizes it."
         }
       },
       "additionalProperties": false
@@ -1231,6 +1436,144 @@
       "enum": [
         "enforced",
         "warn"
+      ]
+    },
+    "formItem": {
+      "description": "An item a Drag and Drop Designer form places besides fields and containers.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "description": "text: a Text Widget, html: an HTML Widget, spacer: a Spacer Widget, relation: a relation editor, action: an action button.",
+          "enum": ["text", "html", "spacer", "relation", "action"]
+        },
+        "after": {
+          "description": "The field in quac:form_order the item follows. Absent where it comes before every field.",
+          "$ref": "#/definitions/name"
+        },
+        "label": {
+          "description": "The label the form shows for the item: beside a text, above HTML and a relation editor. Absent where it shows none, and never for a spacer or an action button.",
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "description": "As a column's quac:form_section.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "section_collapsed": {
+          "description": "As a column's quac:form_section_collapsed.",
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "const": true
+          },
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "visible_when": {
+          "description": "As a column's quac:visible_when.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "text": {
+          "description": "A text's text, with QGIS expressions between [% and %], as QGIS wrote it.",
+          "type": "string"
+        },
+        "html": {
+          "description": "The HTML, with QGIS expressions in expression.evaluate(\"...\"), as QGIS wrote it.",
+          "type": "string"
+        },
+        "line": {
+          "description": "A spacer draws a horizontal line. Written only as true.",
+          "const": true
+        },
+        "relation": {
+          "description": "A relation editor's relation: the id of an entry in the child Collection's quac:related_to.",
+          "type": "string",
+          "minLength": 1
+        },
+        "buttons": {
+          "description": "The buttons a relation editor shows, by QGIS's names, in QGIS's order.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["Link", "Unlink", "SaveChildEdits", "AddChildFeature", "DuplicateChildFeature", "DeleteChildFeature", "ZoomToChildFeature"]
+          }
+        },
+        "many_to_many": {
+          "description": "For a relation editor of a many-to-many link, the id of the second relation, from the linking table to the far layer, as QGIS wrote it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "show_first_feature": {
+          "description": "A relation editor opens on no child record rather than the first. Written only as false.",
+          "const": false
+        },
+        "allow_add_without_geometry": {
+          "description": "A relation editor lets a child record be added without a geometry. Written only as true.",
+          "const": true
+        },
+        "widget": {
+          "description": "The relation widget's type, where it is not QGIS's own relation_editor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "form_on_add": {
+          "description": "A relation editor adds a child record without opening its form: QGIS's Force hide form on add feature. Written only as hide.",
+          "const": "hide"
+        },
+        "link_filter": {
+          "description": "A relation editor's filter expression, as QGIS wrote it: it narrows only the list of records its Link button offers, not the child records it shows.",
+          "type": "string",
+          "minLength": 1
+        },
+        "rules_left_out": {
+          "description": "A relation editor's rules the catalogue leaves out, as a column's quac:rules_left_out: link_filter where a QGIS Server catalogue leaves out a filter expression naming a field the listed layer hides, its text left off.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["rule"],
+            "properties": {
+              "rule": { "const": "link_filter" },
+              "text": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "action": {
+          "description": "An action button's action: the id of an entry in the Collection's quac:actions.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": { "required": ["text"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "html" } } },
+          "then": { "required": ["html"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "relation" } } },
+          "then": { "required": ["relation", "buttons"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "action" } } },
+          "then": { "required": ["action"] }
+        }
       ]
     },
     "name": {

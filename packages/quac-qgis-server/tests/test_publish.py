@@ -122,8 +122,8 @@ def layer_variables(**variables: str) -> str:
     return f'<customproperties><Option type="Map"><Option name="variableNames" type="StringList">{names}</Option><Option name="variableValues" type="StringList">{values}</Option></Option></customproperties>'
 
 
-def relation_xml(relation_id: str, name: str, parent: str, child: str, field: str = 'id') -> str:
-    return f'<relation id={quoteattr(relation_id)} name={quoteattr(name)} referencedLayer={quoteattr(parent)} referencingLayer={quoteattr(child)} strength="Association"><fieldRef referencedField={quoteattr(field)} referencingField={quoteattr(field)}/></relation>'
+def relation_xml(relation_id: str, name: str, parent: str, child: str, field: str = 'id', strength: str = 'Association') -> str:
+    return f'<relation id={quoteattr(relation_id)} name={quoteattr(name)} referencedLayer={quoteattr(parent)} referencingLayer={quoteattr(child)} strength={quoteattr(strength)}><fieldRef referencedField={quoteattr(field)} referencingField={quoteattr(field)}/></relation>'
 
 
 def form_parts(fields: dict[str, dict[str, str]]) -> str:
@@ -649,6 +649,12 @@ class ProjectSettings(unittest.TestCase):
         self.assertEqual(publication.dropped_relations, [publish.DroppedRelation('Parks', 'Trail parks', 'Trails')])
         self.assertNotIn('trails_3', beyond_left_out(publication))
         self.assertIn('Relations to a layer left out were left out too: Parks (Trail parks, to Trails).', publish.message(publication)[1])
+
+    def test_writes_a_compositions_strength_and_nothing_for_an_association(self) -> None:
+        for strength, written in (('Composition', {'strength': 'composition'}), ('1', {'strength': 'composition'}), ('Association', {}), ('composition', {})):
+            project = with_parts(parks_project(), f'<relations>{relation_xml("kind_parks", "Kind", "kinds_4", "parks_1", strength=strength)}</relations>')
+            _name, parks = collection(plan(project), 'parks_1')
+            self.assertEqual(parks['quac:related_to'], [{'id': 'kind_parks', 'name': 'Kind', 'parent_collection_id': 'kinds_4', 'fields': [{'parent': 'id', 'child': 'id'}], **written}], strength)
 
     def test_drops_the_field_where_every_relation_is_dropped(self) -> None:
         publication = plan(with_parts(parks_project(), f'<relations>{relation_xml("trail_parks", "", "trails_3", "parks_1")}</relations>'))
@@ -1929,6 +1935,23 @@ class KeyLookups(unittest.TestCase):
         publication = copy_plan(pipes_project(pits_layer=pits(hidden=('pit_no',)), pipes_layer=pipes(default="attribute(get_feature('Pits', 'floor_level', \"us_level\"), 'floor_level')")), copies=every_copy('pipes_6', 'pits_5'))
         self.assertIn('quac:default', pipe_columns(publication)['ds_level'])
         self.assertEqual(publication.dropped_for_hidden_fields, [publish.DroppedForHiddenField('Pipes', 'the constraint of field us_level')])
+
+
+class ChoicesWithoutHiddenExtras(unittest.TestCase):
+    RELATION = {'collection': 'kinds', 'key': 'code', 'value': 'name', 'group': 'family', 'display_group_name': True, 'description': '"notes"', 'completer': 'contains'}
+
+    def test_keeps_a_group_and_description_using_no_field_a_copy_leaves_out(self) -> None:
+        self.assertEqual(publish._choices_without_hidden_extras(self.RELATION, {'other'}), self.RELATION)
+
+    def test_drops_a_group_or_description_using_a_field_a_copy_leaves_out(self) -> None:
+        self.assertEqual(
+            publish._choices_without_hidden_extras(self.RELATION, {'family'}),
+            {'collection': 'kinds', 'key': 'code', 'value': 'name', 'description': '"notes"', 'completer': 'contains'},
+        )
+        self.assertEqual(
+            publish._choices_without_hidden_extras(self.RELATION, {'notes'}),
+            {'collection': 'kinds', 'key': 'code', 'value': 'name', 'group': 'family', 'display_group_name': True, 'completer': 'contains'},
+        )
 
 
 if __name__ == '__main__':

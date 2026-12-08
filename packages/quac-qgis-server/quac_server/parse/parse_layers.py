@@ -13,6 +13,7 @@ the layer's other metadata.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
@@ -21,12 +22,14 @@ from xml.etree.ElementTree import Element  # nosec B405
 import base64
 import binascii
 
-from ..js_compat import JS_SPACE, is_finite, js_number, js_trim, whole
+from ..js_compat import JS_SPACE, is_finite, js_number, js_parse_int, js_trim, whole
 from ..model.field_icon_address import resolve_field_icon_address
 from ..model.qgs_project import (
     BoundingBox,
+    AttachmentStorage,
     FieldAttachment,
     FieldCheckbox,
+    FieldUniqueValues,
     FieldConstraintExpression,
     FieldDefaultExpression,
     FieldDefaultValue,
@@ -42,16 +45,19 @@ from ..model.qgs_project import (
     MetadataLink,
     LayerEntry,
     LayerResourceMetadata,
+    LayerAllowedGaps,
+    LayerGeometryOptions,
     LayerScaleRange,
     ServerHiddenFields,
     VirtualField,
 )
-from .custom_properties import read_custom_property_list
+from .custom_properties import is_true_value, read_custom_property_list
+from .parse_data_defined_editable import parse_data_defined_field_properties
 from .parse_data_source import parse_data_source
 from .parse_form_layout import parse_form_layout
 from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
 from .parse_qfield_sync import parse_qfield_sync_attachment_naming, parse_qfield_sync_locks, parse_qfield_sync_max_image_size
-from .parse_style import parse_layer_styles
+from .parse_style import parse_layer_styles, read_active_style_categories
 from .qgis_expression import read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
 
@@ -100,8 +106,9 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
     styles, active_style_index = parse_layer_styles(maplayer)
     field_value_relations = _parse_field_value_relations(maplayer)
     field_attachments = _parse_field_attachments(maplayer, photo_settings.mergin_naming.get(layer_id, {}), photo_settings)
+    field_value_maps = _parse_field_value_maps(maplayer)
     left_out: dict[str, list[FieldRuleLeftOut]] = {}
-    _note_unread_widgets(maplayer, field_value_relations, field_attachments, left_out)
+    _note_unread_widgets(maplayer, field_value_relations, field_attachments, field_value_maps, left_out)
     field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups)
     virtual_fields = _parse_virtual_fields(maplayer)
     # A reader works a computed column out with `read_qgis_expression`'s geometry alone, so one it cannot read is listed as left out, and still written.
@@ -128,7 +135,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         editable=maplayer.get('readOnly') != '1',
         field_names=_parse_field_names(maplayer),
         field_aliases=_parse_field_aliases(maplayer),
-        field_value_maps=_parse_field_value_maps(maplayer),
+        field_value_maps=field_value_maps,
         styles=styles,
         active_style_index=active_style_index,
         resource_metadata=_parse_layer_resource_metadata(maplayer),
@@ -143,6 +150,9 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
+        geometry_options=_parse_geometry_options(maplayer),
+        variables=_parse_layer_variables(maplayer),
+        form_on_add=_parse_form_on_add(maplayer),
         map_tip=_parse_map_tip(maplayer),
         virtual_fields=virtual_fields,
         actions=_parse_actions(maplayer),
@@ -156,19 +166,21 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
 
 
 # The edit widgets whose settings a Collection carries, by the type QGIS saves in `<editWidget type>`; an empty type is a field with no widget set.
-_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'})
+_READ_WIDGET_TYPES = frozenset({'', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator', 'UniqueValues', 'Classification'})
 
 
 def _note_unread_widgets(
     maplayer: Element,
     field_value_relations: dict[str, FieldValueRelation],
     field_attachments: dict[str, FieldAttachment],
+    field_value_maps: dict[str, list[FieldValueMapEntry]],
     left_out: dict[str, list[FieldRuleLeftOut]],
 ) -> None:
     """
     Adds to `left_out` each field's widget the Collection does not carry: one
-    of a type not in `_READ_WIDGET_TYPES`, and a Value Relation or Attachment
-    widget its reader passed over, as the JavaScript's `noteUnreadWidgets` notes them.
+    of a type not in `_READ_WIDGET_TYPES`, and a Value Relation, Attachment or
+    Classification widget its reader passed over, as the JavaScript's
+    `noteUnreadWidgets` notes them.
     """
     seen: set[str] = set()
     for name, field in _layer_fields(maplayer):
@@ -177,7 +189,11 @@ def _note_unread_widgets(
             continue
         seen.add(name)
         widget_type = edit_widget.get('type') or ''
-        passed_over = (widget_type == 'ValueRelation' and name not in field_value_relations) or (widget_type == 'ExternalResource' and name not in field_attachments)
+        passed_over = (
+            (widget_type == 'ValueRelation' and name not in field_value_relations)
+            or (widget_type == 'ExternalResource' and name not in field_attachments)
+            or (widget_type == 'Classification' and name not in field_value_maps)
+        )
         if widget_type not in _READ_WIDGET_TYPES or passed_over:
             left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='widget', text=widget_type))
 
@@ -380,10 +396,12 @@ def _parse_field_value_maps(maplayer: Element) -> dict[str, list[FieldValueMapEn
     one-entry `Map`s, and in older projects one flat `Map`. Each entry's `name`
     is the label and its `value` the stored value, QGIS's blank code read as
     `''`. An entry with no label is left out, and so is a field whose widget
-    leaves no entry. Where `<field>`s share a name, the first that gives a
-    list decides it.
+    leaves no entry. A Classification widget's list is the active style's
+    categories (`read_active_style_categories`). Where `<field>`s share a name,
+    the first that gives a list decides it.
     """
     result: dict[str, list[FieldValueMapEntry]] = {}
+    categories: Optional[list[FieldValueMapEntry]] = None
     field_config = direct_child(maplayer, 'fieldConfiguration')
     if field_config is None:
         return result
@@ -392,6 +410,13 @@ def _parse_field_value_maps(maplayer: Element) -> dict[str, list[FieldValueMapEn
         if not name or name in result:
             continue
         edit_widget = direct_child(node, 'editWidget')
+        if edit_widget is not None and edit_widget.get('type') == 'Classification':
+            # A Classification widget's choices are the active style's categories.
+            if categories is None:
+                categories = read_active_style_categories(maplayer) or []
+            if categories:
+                result[name] = [FieldValueMapEntry(value=entry.value, label=entry.label) for entry in categories]
+            continue
         if edit_widget is None or edit_widget.get('type') != 'ValueMap':
             continue
         entries = [
@@ -422,6 +447,10 @@ def _value_map_options(edit_widget: Element) -> list[Element]:
     return []
 
 
+# `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it.
+_QT_MATCH_CONTAINS = 1
+
+
 def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelation]:
     """
     Each field's Value Relation widget, keyed by field name, from the layer's
@@ -429,8 +458,13 @@ def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelat
     config is a flat map of `<Option name value>`. The lookup is named by
     `Layer`, its id, and `LayerName`; a widget naming neither, or with no
     `Key` or no `Value`, is left out. The order is `OrderByValue` first, then
-    `OrderByField` where it names a field, and the key otherwise. Where
-    `<field>`s share a name, the first that gives a widget decides it.
+    `OrderByField` where it names a field, and the key otherwise. `Group`,
+    `DisplayGroupName`, `Description` and `NofColumns` (at least 1) are read
+    as they stand, and where `UseCompleter` is on the completer matches
+    anywhere in an entry where `CompleterMatchFlags` holds `Qt::MatchContains`
+    (1), and from its start otherwise, as `QgsValueRelationWidgetWrapper`
+    reads it. Where `<field>`s share a name, the first that gives a widget
+    decides it.
     """
     result: dict[str, FieldValueRelation] = {}
     field_config = direct_child(maplayer, 'fieldConfiguration')
@@ -463,6 +497,15 @@ def _parse_field_value_relations(maplayer: Element) -> dict[str, FieldValueRelat
             order_by='value' if by_value else 'field' if order_field else 'key',
             order_field=None if by_value else order_field,
             descending=_read_flag(options, 'OrderByDescending'),
+            group_field=_read_trimmed_option(options, 'Group'),
+            display_group_name=_read_flag(options, 'DisplayGroupName'),
+            description_expression=_read_trimmed_option(options, 'Description') or '',
+            columns=max(1, _read_qt_int(options.get('NofColumns'))),
+            completer=(
+                None if not _read_flag(options, 'UseCompleter')
+                else 'contains' if _read_qt_int(options.get('CompleterMatchFlags')) & _QT_MATCH_CONTAINS
+                else 'starts_with'
+            ),
         )
     return result
 
@@ -471,8 +514,9 @@ def _parse_field_relation_references(maplayer: Element) -> dict[str, FieldRelati
     """
     Each field's Relation Reference widget, keyed by field name, from the
     layer's own `<fieldConfiguration><field><editWidget type="RelationReference">`:
-    `Relation`, `AllowNULL`, None where the widget does not set it, and
-    `FilterExpression`. Every such widget is read; the catalogue finds its
+    `Relation`, `AllowNULL`, None where the widget does not set it,
+    `FilterExpression`, and the widget's other settings as the JavaScript's
+    `parseFieldRelationReferences` reads them. Every such widget is read; the catalogue finds its
     relation and its blank. Where `<field>`s share a name, the first that
     gives a widget decides it.
     """
@@ -488,12 +532,44 @@ def _parse_field_relation_references(maplayer: Element) -> dict[str, FieldRelati
         if edit_widget is None or edit_widget.get('type') != 'RelationReference':
             continue
         options = _read_option_map(edit_widget)
+        filter_fields = [field for field in (js_trim(entry) for entry in _read_option_string_list(edit_widget, 'FilterFields')) if field]
+        fetch_limit = js_parse_int(options.get('FetchLimitNumber')) if _read_flag(options, 'FetchLimitActive') else math.nan
         result[name] = FieldRelationReference(
             relation_id=_read_trimmed_option(options, 'Relation') or '',
             allow_null=_read_flag(options, 'AllowNULL') if 'AllowNULL' in options else None,
             filter_expression=_read_trimmed_option(options, 'FilterExpression') or '',
+            filter_fields=filter_fields,
+            chain_filters=bool(filter_fields) and _read_flag(options, 'ChainFilters'),
+            order_expression=_read_trimmed_option(options, 'OrderExpression') or '',
+            order_descending=_read_flag(options, 'OrderDescending'),
+            map_identification=_read_flag(options, 'MapIdentification'),
+            show_form=_read_flag(options, 'ShowForm'),
+            show_open_form_button=_read_flag(options, 'ShowOpenFormButton', True),
+            allow_add_features=_read_flag(options, 'AllowAddFeatures'),
+            read_only=_read_flag(options, 'ReadOnly'),
+            fetch_limit=whole(float(fetch_limit)) if is_finite(fetch_limit) and fetch_limit > 0 else None,
         )
     return result
+
+
+def _read_option_string_list(edit_widget: Element, key: str) -> list[str]:
+    """
+    The entries of a widget option saved as a string list (`<Option name="…"
+    type="StringList">` holding an `<Option value="…">` per entry), as the
+    JavaScript's `readOptionStringList` reads them. Empty where the option is
+    absent or holds none.
+    """
+    for config in edit_widget:
+        if config.tag != 'config':
+            continue
+        for wrapper in config:
+            if wrapper.tag != 'Option' or wrapper.get('type') != 'Map':
+                continue
+            for option in wrapper:
+                if option.tag != 'Option' or option.get('name') != key or option.get('type') != 'StringList':
+                    continue
+                return [entry.get('value') or '' for entry in option if entry.tag == 'Option']
+    return []
 
 
 def _read_option_map(edit_widget: Element) -> dict[str, str]:
@@ -595,6 +671,10 @@ def _parse_field_attachments(
             continue
         relative_storage = _js_index(_RELATIVE_STORAGE, options.get('RelativeStorage'))
         viewer = _js_index(_DOCUMENT_VIEWERS, options.get('DocumentViewer'))
+        storage_type = _read_trimmed_option(options, 'StorageType')
+        storage_url = _read_trimmed_option(options, 'StorageUrl')
+        storage_url_expression = _read_widget_property(edit_widget, 'storageUrl')
+        use_link = _read_flag(options, 'UseLink')
         result[name] = FieldAttachment(
             viewer=viewer,
             filter=_read_trimmed_option(options, 'FileWidgetFilter'),
@@ -605,8 +685,85 @@ def _parse_field_attachments(
             # Both apps shrink only a photo.
             max_long_side=sizes.max_long_side if viewer == 'image' else None,
             max_short_side=sizes.max_short_side if viewer == 'image' else None,
+            storage=AttachmentStorage(
+                type=storage_type,
+                url=storage_url if storage_url and not _may_carry_credential(storage_url) else None,
+                url_expression=storage_url_expression if storage_url_expression and not _may_carry_credential(storage_url_expression) else None,
+            ) if storage_type else None,
+            default_root_expression=_read_widget_property(edit_widget, 'propertyRootPath'),
+            viewer_expression=_read_widget_property(edit_widget, 'documentViewerContent'),
+            link=('full_path' if _read_flag(options, 'FullUrl') else 'file_name') if use_link else None,
+            show_path=_read_flag(options, 'FileWidget', True),
+            show_button=_read_flag(options, 'FileWidgetButton', True),
+            viewer_width=_read_viewer_size(options.get('DocumentViewerWidth')),
+            viewer_height=_read_viewer_size(options.get('DocumentViewerHeight')),
         )
     return result
+
+
+def _read_widget_property(edit_widget: Element, key: str) -> Optional[str]:
+    """
+    One of an edit widget's data-defined properties, from the `PropertyCollection` in its
+    config, as `QgsPropertyCollection::toVariant` writes it: an active expression (type 3) as
+    written, an active field (type 2) as its name in double quotes; None otherwise or where blank.
+    """
+    for config in edit_widget:
+        if config.tag != 'config':
+            continue
+        for wrapper in config:
+            if wrapper.tag != 'Option' or wrapper.get('type') != 'Map':
+                continue
+            for collection in wrapper:
+                if collection.tag != 'Option' or collection.get('name') != 'PropertyCollection':
+                    continue
+                for properties in collection:
+                    if properties.tag != 'Option' or properties.get('name') != 'properties':
+                        continue
+                    for prop in properties:
+                        if prop.tag == 'Option' and prop.get('name') == key:
+                            return _read_property(prop)
+    return None
+
+
+def _read_property(prop: Element) -> Optional[str]:
+    values: dict[str, str] = {}
+    for option in prop:
+        name = option.get('name')
+        if name and option.tag == 'Option':
+            values[name] = option.get('value') or ''
+    if js_trim(values.get('active', '')).lower() not in ('true', '1'):
+        return None
+    kind = re.match(r'[ \t\n\r]*([+-]?\d+)', values.get('type', ''))
+    kind_value = int(kind.group(1)) if kind and kind.group(1).isascii() else None
+    if kind_value == 2:
+        field_name = js_trim(values.get('field', ''))
+        return '"' + field_name.replace('"', '""') + '"' if field_name else None
+    if kind_value == 3:
+        return js_trim(values.get('expression', '')) or None
+    return None
+
+
+# An address with a user name, or a name and a password after a colon, before an `@` ahead of its host.
+_USER_INFO = re.compile(r'[a-z][a-z0-9+.-]*://[^/\s\'"@]*@', re.IGNORECASE)
+# An address with a query string, which can hold a signature, a token or a key.
+_QUERY = re.compile(r'[a-z][a-z0-9+.-]*://[^\s\'"?]*\?', re.IGNORECASE)
+
+
+def _may_carry_credential(text: str) -> bool:
+    """
+    Whether text holds an address that may carry a credential, which a catalogue never
+    writes: one with a user name or password before its host, or one with a query string.
+    Text holding several addresses, such as an expression, is tested at each.
+    """
+    return _USER_INFO.search(text) is not None or _QUERY.search(text) is not None
+
+
+def _read_viewer_size(value: Optional[str]) -> Optional[int]:
+    """The document viewer's width or height: a whole number above 0, or None for Auto."""
+    if value is None or not value.isascii() or re.fullmatch(r'\s*\+?\d+\s*', value) is None:
+        return None
+    size = int(value.strip())
+    return size if 0 < size <= 2 ** 53 - 1 else None
 
 
 # The default-value expressions read as `now`, compared with spaces removed and in lower case. `$now` is QGIS's older spelling of `now()`.
@@ -667,9 +824,16 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).not_searchable = True
         if widget_type == 'Color':
             rule_for(name).colour = True
-        # A Text Edit widget is a box of several lines where `IsMultiline` is on.
-        if widget_type == 'TextEdit' and edit_widget is not None and _read_flag(_read_option_map(edit_widget), 'IsMultiline'):
-            rule_for(name).multiline = True
+        # A Unique Values widget lists the values the layer holds; with `Editable` it is a text box suggesting them.
+        if widget_type == 'UniqueValues' and edit_widget is not None:
+            rule_for(name).unique_values = FieldUniqueValues(editable=_read_flag(_read_option_map(edit_widget), 'Editable'))
+        # A Text Edit widget is a box of several lines where `IsMultiline` is on, and a rich text box, which shows and stores HTML, where `UseHtml` is on as well.
+        if widget_type == 'TextEdit' and edit_widget is not None:
+            text_options = _read_option_map(edit_widget)
+            if _read_flag(text_options, 'IsMultiline'):
+                rule_for(name).multiline = True
+                if _read_flag(text_options, 'UseHtml'):
+                    rule_for(name).html = True
         if widget_type in ('CheckBox', 'Range', 'DateTime'):
             _read_widget_options(edit_widget, name, widget_type, rule_for, allow_null_off)
         if widget_type == 'UuidGenerator':
@@ -724,8 +888,17 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
             rule_for(name).read_only = True
 
     for name, reuse in _parse_reuse_last_value(maplayer).items():
-        if reuse:
+        if reuse == 'on':
             rule_for(name).reuse_last_value = True
+        if reuse == 'off':
+            rule_for(name).reuse_last_value_off = True
+
+    # QGIS works the Alias and Comment out for every field of the form, placed by a layout or generated.
+    for name, properties in parse_data_defined_field_properties(maplayer).items():
+        if 'alias' in properties:
+            rule_for(name).alias_expression = properties['alias']
+        if 'comment' in properties:
+            rule_for(name).comment_expression = properties['comment']
 
     # QGIS reads the flag as a number, any but zero setting it.
     for node in _children(direct_child(maplayer, 'labelOnTop'), 'field'):
@@ -802,6 +975,12 @@ def _read_widget_options(
     date_format = js_trim(options['field_format']) if 'field_format' in options else ''
     if date_format and date_format != 'yyyy-MM-dd' and not _read_flag(options, 'field_iso_format', False):
         rule_for(name).date_format = date_format
+    # The pattern QGIS shows the value in, QGIS's default for the field's type included, as Vectoria decided on 2026-12-08.
+    display_format = js_trim(options['display_format']) if 'display_format' in options else ''
+    if display_format:
+        rule_for(name).display_format = display_format
+    if not _read_flag(options, 'calendar_popup', True):
+        rule_for(name).calendar_popup = False
     if not _read_flag(options, 'allow_null', True):
         allow_null_off.add(name)
 
@@ -812,23 +991,25 @@ def _constraint_strength(strength: Optional[str]) -> Optional[str]:
     return 'enforced' if value == '1' else 'warn' if value == '2' else None
 
 
-def _parse_reuse_last_value(maplayer: Element) -> dict[str, bool]:
+def _parse_reuse_last_value(maplayer: Element) -> dict[str, str]:
     """
-    Which fields offer a new feature the value last entered, from either of
-    QGIS's two forms: an older project's `<reuseLastValue>`, read first, and
-    `<reuseLastValuePolicy>`, which wins. `AllowedDefaultOff` reads as not
-    reused.
+    Each field's reuse policy, from either of QGIS's two forms: `on`, `off`
+    (allowed but off until someone turns it on) or `none`. An older project's
+    `<reuseLastValue>` is read first, any non-zero number as `on` and zero as
+    `none`, and `<reuseLastValuePolicy>` wins, `AllowedDefaultOn` as `on`,
+    `AllowedDefaultOff` as `off` and any other key as `none`.
     """
-    reuse: dict[str, bool] = {}
+    reuse: dict[str, str] = {}
     for node in _children(direct_child(maplayer, 'reuseLastValue'), 'field'):
         name = node.get('name')
         flag = js_number(node.get('reuseLastValue'))
         if name:
-            reuse[name] = _is_integer(flag) and flag != 0
+            reuse[name] = 'on' if _is_integer(flag) and flag != 0 else 'none'
     for node in _children(direct_child(maplayer, 'reuseLastValuePolicy'), 'field'):
         name = node.get('name')
+        policy = node.get('reuseLastValuePolicy')
         if name:
-            reuse[name] = node.get('reuseLastValuePolicy') == 'AllowedDefaultOn'
+            reuse[name] = 'on' if policy == 'AllowedDefaultOn' else 'off' if policy == 'AllowedDefaultOff' else 'none'
     return reuse
 
 
@@ -1106,8 +1287,8 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
     action's description and `action` its address, text holding QGIS
     expressions between `[%` and `%]`, kept as written, unfilled and
     unchecked. Any other type of action is left out, and so is one with a
-    blank name or address. `shortTitle` and `icon` are kept as written, None
-    where blank; the scopes are the `<actionScope>` ids in the order saved, a
+    blank name or address. `id`, `shortTitle` and `icon` are kept as written,
+    None where blank; the scopes are the `<actionScope>` ids in the order saved, a
     blank one or one given twice left out, and `Canvas`, `Field` and `Feature`
     where none is saved, as `QgsAction::readXml` reads such an action; and the
     action is enabled only when editable where `isEnabledOnlyWhenEditable` is
@@ -1131,6 +1312,7 @@ def _parse_actions(maplayer: Element) -> list[LayerAction]:
             icon=icon if js_trim(icon) else None,
             scopes=_read_action_scopes(node),
             editable_only=_read_qt_int(node.get('isEnabledOnlyWhenEditable')) != 0,
+            id=(node.get('id') or '') if js_trim(node.get('id') or '') else None,
         ))
     return actions
 
@@ -1174,6 +1356,37 @@ def _parse_added_message(maplayer: Element) -> Optional[str]:
     """The message the layer's `quac_added_message` variable holds, as written; None where it has none or it is blank."""
     value = _read_layer_variable(maplayer, _ADDED_MESSAGE_VARIABLE)
     return None if value is None or js_trim(value) == '' else value
+
+
+# The start of the name of every layer variable `_parse_layer_variables` reads.
+_QUAC_LAYER_VARIABLE_PREFIX = 'quac_'
+# The layer variables QUAC reads for a setting of its own, by name and by the start of a name a field's name follows.
+_OWN_LAYER_VARIABLES = frozenset((_LAYER_ICON_VARIABLE, _ADDED_MESSAGE_VARIABLE))
+_OWN_LAYER_VARIABLE_PREFIXES = (_FIELD_ICON_VARIABLE_PREFIX, _FIELD_CONTROL_VARIABLE_PREFIX, _FIELD_NO_DATA_VARIABLE_PREFIX)
+
+
+def _parse_layer_variables(maplayer: Element) -> dict[str, str]:
+    """
+    The layer's variables whose names start with `quac_`, each value as the
+    layer holds it, in the layer's order, as QGIS reads them: each name with the
+    value at its place, stopping where the values run out, a name given twice
+    taking its later value. Those QUAC reads for a setting of its own are left
+    to their own readers: `quac_icon`, `quac_added_message`, and those starting
+    `quac_icon_`, `quac_control_` or `quac_no_data_`.
+    """
+    properties = direct_child(maplayer, 'customproperties')
+    variables: dict[str, str] = {}
+    if properties is None:
+        return variables
+    names = read_custom_property_list(properties, 'variableNames')
+    values = read_custom_property_list(properties, 'variableValues')
+    for index, name in enumerate(names):
+        if index >= len(values) or not name.startswith(_QUAC_LAYER_VARIABLE_PREFIX):
+            continue
+        if name in _OWN_LAYER_VARIABLES or name.startswith(_OWN_LAYER_VARIABLE_PREFIXES):
+            continue
+        variables[name] = values[index]
+    return variables
 
 
 def _read_field_variables(maplayer: Element, prefix: str) -> list[tuple[str, str]]:
@@ -1265,6 +1478,91 @@ def _parse_display_expression(maplayer: Element) -> Optional[str]:
     """The layer's Display Name, as written, where it is an expression other than a single field in double quotes."""
     text = direct_child_text(maplayer, 'previewExpression')
     return text if text and not _SINGLE_FIELD.match(text) else None
+
+
+# The id of QGIS's Gap check, the one check whose configuration the Digitizing tab sets.
+_GAP_CHECK = 'QgsGeometryGapCheck'
+# A decimal number as Qt's `QString::toDouble` reads one QGIS wrote.
+_DECIMAL = re.compile(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?')
+_WHOLE = re.compile(r'\+?\d+')
+
+
+def _read_decimal(text: Optional[str]) -> float:
+    """A decimal number as Qt reads one, surrounding spaces allowed; 0 where it is not one."""
+    trimmed = js_trim(text or '')
+    if not trimmed.isascii() or _DECIMAL.fullmatch(trimmed) is None:
+        return 0
+    value = js_number(trimmed)
+    return value if is_finite(value) else 0
+
+
+def _parse_geometry_options(maplayer: Element) -> Optional[LayerGeometryOptions]:
+    """
+    The layer's Digitizing tab, from `<geometryOptions>`, as `QgsGeometryOptions::readXml`
+    reads it: a precision that is no number is 0 and one below 0 is none, only
+    `removeDuplicateNodes="1"` removes them, and a check id is read once, a blank one not at all.
+    None where the block is absent or every setting is QGIS's default.
+    """
+    block = direct_child(maplayer, 'geometryOptions')
+    if block is None:
+        return None
+    precision_value = _read_decimal(block.get('geometryPrecision'))
+    precision = precision_value if precision_value > 0 else None
+    duplicates = js_trim(block.get('removeDuplicateNodes') or '')
+    remove_duplicate_nodes = duplicates.isascii() and _WHOLE.fullmatch(duplicates) is not None and int(duplicates) == 1
+
+    checks_block = direct_child(block, 'activeChecks')
+    checks: list[str] = []
+    if checks_block is not None and checks_block.get('type') in ('StringList', 'List'):
+        for option in checks_block:
+            check_id = js_trim(option.get('value') or '') if option.tag == 'Option' else ''
+            if check_id and check_id not in checks:
+                checks.append(check_id)
+
+    allowed_gaps = _read_allowed_gaps(block) if _GAP_CHECK in checks else None
+    if precision is None and not remove_duplicate_nodes and not checks:
+        return None
+    return LayerGeometryOptions(precision=precision, remove_duplicate_nodes=remove_duplicate_nodes, checks=checks, allowed_gaps=allowed_gaps)
+
+
+def _read_allowed_gaps(block: Element) -> Optional[LayerAllowedGaps]:
+    """The Gap check's Allowed Gaps, where `allowedGapsEnabled` is true and `allowedGapsLayer` names a layer; the buffer 0 where it is no number."""
+    configuration = direct_child(block, 'checkConfiguration')
+    if configuration is None or configuration.get('type') != 'Map':
+        return None
+    gap = next((option for option in configuration if option.tag == 'Option' and option.get('name') == _GAP_CHECK and option.get('type') == 'Map'), None)
+    if gap is None:
+        return None
+
+    def option(name: str) -> Optional[Element]:
+        return next((entry for entry in gap if entry.tag == 'Option' and entry.get('name') == name), None)
+
+    enabled = option('allowedGapsEnabled')
+    enabled_value = enabled.get('value') if enabled is not None else None
+    if not (enabled_value == 'true' if enabled is not None and enabled.get('type') == 'bool' else is_true_value(enabled_value)):
+        return None
+    layer = option('allowedGapsLayer')
+    layer_id = js_trim(layer.get('value') or '') if layer is not None else ''
+    if not layer_id:
+        return None
+    buffer = option('allowedGapsBuffer')
+    return LayerAllowedGaps(layer_id=layer_id, buffer=_read_decimal(buffer.get('value') if buffer is not None else None))
+
+
+# QGIS's `Qgis::AttributeFormSuppression`, by its own order from zero: `Default` (0) reads as None, `On` (1) hides the form, `Off` (2) shows it.
+_FORM_ON_ADD: tuple[Optional[str], ...] = (None, 'hide', 'show')
+
+
+def _parse_form_on_add(maplayer: Element) -> Optional[str]:
+    """`<featformsuppress>`: 'hide' for 1 (Hide Form on Add Feature), 'show' for 2 (Show Form on Add Feature); None for 0, an absent element or anything else."""
+    text = direct_child_text(maplayer, 'featformsuppress')
+    if text is None:
+        return None
+    text = js_trim(text)
+    if not text.isascii() or not text.isdigit():
+        return None
+    index = int(text)
+    return _FORM_ON_ADD[index] if index < len(_FORM_ON_ADD) else None
 
 
 def _parse_queryable(maplayer: Element) -> bool:

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional, Union
 
 from ..js_compat import js_trim
-from ..model.qgs_project import BoundingBox, EditLock, LayerAction, LayerScaleRange
+from ..model.qgs_project import BoundingBox, EditLock, FormLayoutItem, LayerAction, LayerScaleRange
 from ..model.quac_extension import declare_quac_extension
 from ..model.stac_projection import PROJ_CODE, PROJECTION_EXTENSION
 from ..parse.parse_print_layouts import is_computer_path
@@ -38,6 +38,12 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The source's settings for a new or edited geometry: `{precision?, remove_duplicate_nodes?, checks?, allowed_gaps?}`.
+QUAC_GEOMETRY_OPTIONS_FIELD = 'quac:geometry_options'
+# The field holding the source's variables whose names start with `quac_`, by name: the project's on the top-level Catalog, the layer's on a Collection.
+QUAC_VARIABLES_FIELD = 'quac:variables'
+# Whether the source opens the form once a feature is added: 'hide' or 'show'.
+QUAC_FORM_ON_ADD_FIELD = 'quac:form_on_add'
 # The layer's Open URL actions, a list of `{name, address}`, and the mark of a column the source works out and never stores.
 QUAC_ACTIONS_FIELD = 'quac:actions'
 QUAC_COMPUTED_FIELD = 'quac:computed'
@@ -51,6 +57,9 @@ QUAC_MEASUREMENT_FIELD = 'quac:measurement'
 
 # The fields a Collection's edit form places, in the layout's order: a QGIS Drag and Drop Designer form.
 QUAC_FORM_ORDER_FIELD = 'quac:form_order'
+
+# The items a Collection's edit form places besides fields and containers, in the layout's order: a QGIS Drag and Drop Designer form's Text, HTML and Spacer Widgets.
+QUAC_FORM_ITEMS_FIELD = 'quac:form_items'
 
 # The WGS84 box the source's author saved the map showing, on the top-level Catalog.
 _INITIAL_VIEW_FIELD = 'quac:initial_view'
@@ -72,13 +81,16 @@ class CollectionRelation:
     """
     One relation a Collection declares in `quac:related_to`: its id, the name
     it is shown under (empty where the source gives none), the parent
-    Collection its records hang off, and the field pairs joining them.
+    Collection its records hang off, the field pairs joining them, and
+    `composition` where the source makes the records part of their parent,
+    None for an association.
     """
 
     id: str
     name: str
     parent_collection_id: str
     fields: list[CollectionRelationField]
+    strength: Optional[str] = None
 
 
 @dataclass
@@ -122,6 +134,12 @@ class NormalizedLayer:
     legend_image: Optional[str] = None
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The source's settings for a new or edited geometry, written as `quac:geometry_options`.
+    geometry_options: Optional[dict[str, Any]] = None
+    # The layer's own `quac_` variables, by name, written as `quac:variables` where it holds one.
+    variables: dict[str, str] = field(default_factory=dict)
+    # Whether the source opens the form once a feature is added, written as `quac:form_on_add`.
+    form_on_add: Optional[str] = None
     # The template of the layer's map tip, as the source wrote it, written as `quac:map_tip`.
     map_tip: Optional[str] = None
     # The layer's Open URL actions, written as `quac:actions` where it has one.
@@ -131,6 +149,8 @@ class NormalizedLayer:
     filters: list[CollectionFilter] = field(default_factory=list)
     # The fields the layer's form places, in its order, written as `quac:form_order`; None for a layer with no form layout.
     form_order: Optional[list[str]] = None
+    # The items the layer's form places besides fields and containers, in its order, written as `quac:form_items` where it places one.
+    form_items: list[FormLayoutItem] = field(default_factory=list)
     # Every geometry type, in order, for a Collection made from QGIS's per-shape layers, written as `quac:geometry_type` in place of `geometry_type`.
     geometry_types: Optional[list[str]] = None
     # Fields that name the layer's source, such as `quac:wfs_endpoint`, copied straight onto the Collection.
@@ -327,12 +347,20 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ICON_FIELD] = layer.icon
     if layer.added_message:
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
+    if layer.geometry_options:
+        collection[QUAC_GEOMETRY_OPTIONS_FIELD] = layer.geometry_options
+    if layer.variables:
+        collection[QUAC_VARIABLES_FIELD] = dict(layer.variables)
+    if layer.form_on_add:
+        collection[QUAC_FORM_ON_ADD_FIELD] = layer.form_on_add
     if layer.map_tip:
         collection[QUAC_MAP_TIP_FIELD] = layer.map_tip
     if layer.actions:
         collection[QUAC_ACTIONS_FIELD] = [_action_to_json(action) for action in layer.actions]
     if layer.form_order is not None:
         collection[QUAC_FORM_ORDER_FIELD] = layer.form_order
+    if layer.form_items:
+        collection[QUAC_FORM_ITEMS_FIELD] = [_form_item_to_json(item) for item in layer.form_items]
     for key, value in layer.vendor_fields.items():
         collection[key] = value
 
@@ -356,6 +384,7 @@ def _relation_to_json(relation: CollectionRelation) -> dict[str, Any]:
         **({'name': relation.name} if relation.name else {}),
         'parent_collection_id': relation.parent_collection_id,
         'fields': [{'parent': pair.parent, 'child': pair.child} for pair in relation.fields],
+        **({'strength': 'composition'} if relation.strength == 'composition' else {}),
     }
 
 
@@ -385,6 +414,45 @@ def with_data_type(column: dict[str, Any]) -> dict[str, Any]:
 _SIZED_COLUMN_TYPES = {'string', 'int', 'long', 'double'}
 
 
+def _form_item_to_json(item: FormLayoutItem) -> dict[str, Any]:
+    """A form item as `quac:form_items` stores it, as `formItemToJson` writes it: its place first, `visible_when` only where it holds an expression."""
+    written: dict[str, Any] = {'type': item.type}
+    if item.after is not None:
+        written['after'] = item.after
+    if item.label is not None:
+        written['label'] = item.label
+    if item.section:
+        written['section'] = list(item.section)
+    if item.section and True in item.section_collapsed:
+        written['section_collapsed'] = list(item.section_collapsed)
+    if item.visible_when:
+        written['visible_when'] = list(item.visible_when)
+    if item.type == 'text':
+        written['text'] = item.text
+    elif item.type == 'html':
+        written['html'] = item.text
+    elif item.type == 'relation':
+        written['relation'] = item.relation
+        written['buttons'] = list(item.buttons)
+        if item.many_to_many:
+            written['many_to_many'] = item.many_to_many
+        if not item.show_first_feature:
+            written['show_first_feature'] = False
+        if item.allow_add_without_geometry:
+            written['allow_add_without_geometry'] = True
+        if item.widget:
+            written['widget'] = item.widget
+        if item.form_on_add_hidden:
+            written['form_on_add'] = 'hide'
+        if item.link_filter:
+            written['link_filter'] = item.link_filter
+    elif item.type == 'action':
+        written['action'] = item.action
+    elif item.line:
+        written['line'] = True
+    return written
+
+
 def _action_to_json(action: LayerAction) -> dict[str, Any]:
     """
     An Open URL action as `quac:actions` stores it: a member the project leaves
@@ -392,7 +460,8 @@ def _action_to_json(action: LayerAction) -> dict[str, Any]:
     that is a path on the computer that saved the project (`is_computer_path`)
     is left off, as a print layout's path is.
     """
-    entry: dict[str, Any] = {'name': action.name, 'address': action.address}
+    entry: dict[str, Any] = {'id': action.id} if action.id else {}
+    entry.update({'name': action.name, 'address': action.address})
     if action.short_name:
         entry['short_name'] = action.short_name
     if action.icon and not is_computer_path(action.icon):

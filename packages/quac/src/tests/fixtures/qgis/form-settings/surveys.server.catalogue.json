@@ -81,6 +81,30 @@
       "quac:editable": false,
       "quac:identifiable": true,
       "quac:opacity": 1,
+      "quac:related_to": [
+        {
+          "id": "kinds_sites",
+          "name": "Sites of this kind",
+          "parent_collection_id": "Site kinds",
+          "fields": [
+            {
+              "parent": "code",
+              "child": "kind"
+            }
+          ]
+        }
+      ],
+      "quac:actions": [
+        {
+          "id": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}",
+          "name": "Open the site's page",
+          "address": "https://surveys.example.test/sites/[% \"code\" %]",
+          "short_name": "Site page",
+          "scopes": [
+            "Form"
+          ]
+        }
+      ],
       "quac:form_order": [
         "code",
         "surveyor",
@@ -95,6 +119,54 @@
         "sketch",
         "height",
         "closed"
+      ],
+      "quac:form_items": [
+        {
+          "type": "text",
+          "section": [
+            "Site"
+          ],
+          "text": "Record one visit per site."
+        },
+        {
+          "type": "text",
+          "after": "code",
+          "label": "Site",
+          "section": [
+            "Site"
+          ],
+          "text": "Site [% \"code\" %]"
+        },
+        {
+          "type": "html",
+          "after": "condition",
+          "label": "How to judge",
+          "section": [
+            "Health",
+            "When unhealthy"
+          ],
+          "visible_when": [
+            "\"visits\" > 0",
+            "\"healthy\" = 'no'"
+          ],
+          "html": "<p>Judge <script>document.write(expression.evaluate(\"\\\"kind\\\"\"))</script> sites by their leaves.</p>"
+        },
+        {
+          "type": "spacer",
+          "after": "notes",
+          "section": [
+            "Kind"
+          ],
+          "visible_when": [
+            "aggregate('Site kinds', 'count', \"code\") > 0"
+          ],
+          "line": true
+        },
+        {
+          "type": "action",
+          "after": "closed",
+          "action": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}"
+        }
       ],
       "quac:measurement": {
         "area_unit": "ha",
@@ -159,7 +231,8 @@
           "quac:reuse_last_value": true,
           "quac:form_section": [
             "Site"
-          ]
+          ],
+          "quac:show_label": false
         },
         {
           "name": "visits",
@@ -171,6 +244,7 @@
           "quac:constraints": {
             "not_null": "enforced"
           },
+          "quac:reuse_last_value": false,
           "quac:range": {
             "min": 0,
             "max": 10,
@@ -189,6 +263,7 @@
             "not_null": "enforced"
           },
           "quac:date_format": "dd.MM.yyyy",
+          "quac:display_format": "dd.MM.yyyy",
           "quac:form_section": [
             "Site"
           ]
@@ -434,6 +509,36 @@
       "quac:identifiable": true,
       "quac:opacity": 1,
       "quac:form_order": [],
+      "quac:form_items": [
+        {
+          "type": "relation",
+          "label": "Sites of this kind",
+          "relation": "kinds_sites",
+          "buttons": [
+            "Unlink",
+            "SaveChildEdits",
+            "AddChildFeature",
+            "DuplicateChildFeature",
+            "DeleteChildFeature",
+            "ZoomToChildFeature"
+          ]
+        },
+        {
+          "type": "relation",
+          "label": "Sites to visit",
+          "relation": "kinds_sites",
+          "buttons": [
+            "Link",
+            "Unlink",
+            "SaveChildEdits",
+            "AddChildFeature",
+            "DuplicateChildFeature",
+            "DeleteChildFeature",
+            "ZoomToChildFeature"
+          ],
+          "form_on_add": "hide"
+        }
+      ],
       "quac:measurement": {
         "area_unit": "ha",
         "distance_unit": "km"

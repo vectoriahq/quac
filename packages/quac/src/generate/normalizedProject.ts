@@ -7,8 +7,8 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { CollectionAction, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FieldUniqueValues, FormLayoutField, FormLayoutItem, LayerAction, RelationEditorButton, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation, CollectionGeometryOptions } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -84,6 +84,19 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
 
 /**
+ * The key a Collection takes for the source's settings for a new or edited
+ * geometry: `{ precision?, remove_duplicate_nodes?, checks?, allowed_gaps? }`.
+ */
+export const QUAC_GEOMETRY_OPTIONS_FIELD = 'quac:geometry_options'
+
+/**
+ * The key a Collection takes for whether the source opens its form once a
+ * feature is added: `hide` or `show`, absent where each user's own setting
+ * decides.
+ */
+export const QUAC_FORM_ON_ADD_FIELD = 'quac:form_on_add'
+
+/**
  * The key a Collection takes for the layer's Open URL actions: a list of
  * `{ name, address, short_name?, icon?, scopes?, editable_only? }`, each
  * address text holding QGIS expressions between `[%` and `%]`.
@@ -115,6 +128,14 @@ export const QUAC_MEASUREMENT_FIELD = 'quac:measurement'
 export const QUAC_FORM_ORDER_FIELD = 'quac:form_order'
 
 /**
+ * The key a Collection takes for the items its source's form layout places
+ * besides fields and containers, in the layout's order: a QGIS Drag and Drop
+ * Designer form's Text, HTML and Spacer Widgets (`packages/quac/spec/README.md`).
+ * Written only where the layout places one.
+ */
+export const QUAC_FORM_ITEMS_FIELD = 'quac:form_items'
+
+/**
  * The key a group Catalog takes when its source shows only one of its children
  * at a time: a QGIS mutually exclusive group. Written only when true.
  */
@@ -142,7 +163,12 @@ export const QUAC_LEFT_OUT_FIELD = 'quac:left_out'
 export const QUAC_LOGO_LEFT_OUT_FIELD = 'quac:logo_left_out'
 /** The key an `icon` link takes for the theme its image is for: `dark` for the logo shown in a dark theme. */
 export const QUAC_THEME_FIELD = 'quac:theme'
-/** The top-level Catalog's field holding the source's variables whose names start with `quac_`, other than the logo's, by name. */
+/**
+ * The field holding the source's variables whose names start with `quac_`, by
+ * name: on the top-level Catalog the project's, other than the logo's, and on
+ * a Collection the layer's, other than those QUAC reads for a setting of its
+ * own.
+ */
 export const QUAC_VARIABLES_FIELD = 'quac:variables'
 /** The start of the name of every variable `quac:variables` holds. */
 export const QUAC_VARIABLE_PREFIX = 'quac_'
@@ -161,6 +187,11 @@ export interface CollectionRelation {
   parentCollectionId: string
   /** The field pairs joining this Collection to the parent. Several make one composite key. */
   fields: CollectionRelationField[]
+  /**
+   * `composition` where the source makes this Collection's records part of
+   * their parent, so deleting the parent deletes them; absent for an association.
+   */
+  strength?: 'composition'
 }
 
 /** One field on each side of a relation's join. */
@@ -297,6 +328,12 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:geometry_options`: the source's settings for a new or edited geometry. */
+  geometryOptions?: CollectionGeometryOptions
+  /** Emitted as `quac:variables` where it holds one: the layer's own `quac_` variables, by name. */
+  variables?: Record<string, string>
+  /** Emitted as `quac:form_on_add`: whether the source opens the form once a feature is added. */
+  formOnAdd?: 'hide' | 'show' | null
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
   /** Emitted as `quac:actions` where the source has an Open URL action. */
@@ -310,6 +347,11 @@ export interface NormalizedLayer {
    * Emitted as `quac:form_order`; absent for a source with no form layout.
    */
   formOrder?: string[]
+  /**
+   * The items the source's form layout places besides fields and containers,
+   * in its order. Emitted as `quac:form_items`; absent where it places none.
+   */
+  formItems?: FormLayoutItem[]
   /**
    * Source-declaring fields copied straight onto the Collection, such as
    * the `quac:wfs_*` keys the profile defines. Omitted keys simply don't appear on the
@@ -543,9 +585,13 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.geometryOptions) collection[QUAC_GEOMETRY_OPTIONS_FIELD] = layer.geometryOptions
+  if (layer.variables && Object.keys(layer.variables).length > 0) collection[QUAC_VARIABLES_FIELD] = { ...layer.variables }
+  if (layer.formOnAdd) collection[QUAC_FORM_ON_ADD_FIELD] = layer.formOnAdd
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
+  if (layer.formItems && layer.formItems.length > 0) collection[QUAC_FORM_ITEMS_FIELD] = layer.formItems.map(formItemToJson)
 
   // Source-declaring vendor fields (`quac:wfs_*`), copied verbatim so a consumer reads the source structurally rather than by
   // sniffing the asset href.
@@ -609,6 +655,36 @@ export function withDataType(column: TableColumn): TableColumn {
   return { ...column, data_type: DATA_TYPE_BY_COLUMN_TYPE[type as TableColumnType] }
 }
 
+/** A form item as `quac:form_items` stores it, its place first and `visible_when` written only where it holds an expression. */
+function formItemToJson(item: FormLayoutItem): CollectionFormItem {
+  const place = {
+    type: item.type,
+    ...(item.after !== undefined ? { after: item.after } : {}),
+    ...(item.label !== undefined ? { label: item.label } : {}),
+    ...(item.section?.length ? { section: [...item.section] } : {}),
+    ...(item.section?.length && item.sectionCollapsed?.includes(true) ? { section_collapsed: [...item.sectionCollapsed] } : {}),
+    ...(item.visibleWhen.length > 0 ? { visible_when: [...item.visibleWhen] } : {})
+  }
+  if (item.type === 'text') return { ...place, type: 'text', text: item.text }
+  if (item.type === 'html') return { ...place, type: 'html', html: item.html }
+  if (item.type === 'relation') {
+    return {
+      ...place,
+      type: 'relation',
+      relation: item.relation,
+      buttons: [...item.buttons],
+      ...(item.manyToMany ? { many_to_many: item.manyToMany } : {}),
+      ...(item.showFirstFeature === false ? { show_first_feature: false as const } : {}),
+      ...(item.allowAddWithoutGeometry ? { allow_add_without_geometry: true as const } : {}),
+      ...(item.widget ? { widget: item.widget } : {}),
+      ...(item.formOnAdd ? { form_on_add: item.formOnAdd } : {}),
+      ...(item.linkFilter ? { link_filter: item.linkFilter } : {})
+    }
+  }
+  if (item.type === 'action') return { ...place, type: 'action', action: item.action }
+  return { ...place, type: 'spacer', ...(item.line ? { line: true as const } : {}) }
+}
+
 /**
  * An Open URL action as `quac:actions` stores it: a member the project leaves
  * blank is left off, `editable_only` is written only as `true`, and an icon
@@ -618,6 +694,7 @@ export function withDataType(column: TableColumn): TableColumn {
  */
 function actionToJson(action: LayerAction): CollectionAction {
   return {
+    ...(action.id ? { id: action.id } : {}),
     name: action.name,
     address: action.address,
     ...(action.shortName ? { short_name: action.shortName } : {}),
@@ -694,6 +771,17 @@ export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
  */
 export function readCatalogueVariables(catalog: StacCatalog): Record<string, string> {
   const value: unknown = catalog[QUAC_VARIABLES_FIELD]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
+}
+
+/**
+ * A Collection's `quac:variables`, each of its layer's variables' value by its
+ * name, in the Collection's order, read as `readCatalogueVariables` reads the
+ * Catalog's. Empty where the Collection holds none.
+ */
+export function readCollectionVariables(collection: StacCollection | null | undefined): Record<string, string> {
+  const value: unknown = collection?.[QUAC_VARIABLES_FIELD]
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => entry[0].startsWith(QUAC_VARIABLE_PREFIX) && typeof entry[1] === 'string'))
 }
@@ -946,7 +1034,10 @@ export function readCollectionFieldTypes(collection: StacCollection): Record<str
 /**
  * Each column's `quac:values` picklist, keyed by field name. A value is returned as
  * stored, string or number. An entry with no label, or with a value of any
- * other kind, is dropped, and a column left with no entries is absent.
+ * other kind, is dropped, and a column left with no entries is absent. An
+ * entry's `icon` is kept where it is an `https://` address, and its `group` and
+ * `description` where they are strings that are not blank: a reader's working
+ * copy filled from a Value Relation's lookup carries them, a catalogue never.
  */
 export function readCollectionFieldValues(collection: StacCollection): Record<string, TableColumnValue[]> {
   const picklists = nameRecord<TableColumnValue[]>()
@@ -957,11 +1048,17 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
     const entries: TableColumnValue[] = []
     for (const entry of declared) {
       if (!entry || typeof entry !== 'object') continue
-      const { value, label, icon } = entry as Record<string, unknown>
+      const { value, label, icon, group, description } = entry as Record<string, unknown>
       const isValue = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
       if (!isValue || typeof label !== 'string' || !label.trim()) continue
       const address = readHttpsAddress(icon)
-      entries.push(address ? { value, label, icon: address } : { value, label })
+      entries.push({
+        value,
+        label,
+        ...(address ? { icon: address } : {}),
+        ...(typeof group === 'string' && group.trim() ? { group } : {}),
+        ...(typeof description === 'string' && description.trim() ? { description } : {})
+      })
     }
     if (entries.length > 0) picklists[name] = entries
   }
@@ -973,7 +1070,9 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
  * counterpart of the write in `stacCatalogue.ts`. A column declaring none is
  * absent from the result. An entry missing its Collection id, `key` or `value`
  * is dropped, and an `order_by` that is not `value`, or `field` without an
- * `order_field`, reads as ordered by key.
+ * `order_field`, reads as ordered by key. A `display_group_name` without a
+ * `group`, a `columns` that is not a whole number above 1, and a `completer`
+ * other than `starts_with` or `contains` are dropped.
  */
 export function readCollectionFieldValueRelations(collection: StacCollection): Record<string, TableColumnValueRelation> {
   const relations = nameRecord<TableColumnValueRelation>()
@@ -990,6 +1089,8 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
     const filter = readTrimmedString(entry.filter)
     const orderField = readTrimmedString(entry.order_field)
     const orderBy = entry.order_by === 'value' ? 'value' : entry.order_by === 'field' && orderField ? 'field' : null
+    const group = readTrimmedString(entry.group)
+    const description = readTrimmedString(entry.description)
     relations[name] = {
       collection: lookup,
       key,
@@ -999,7 +1100,12 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
       ...(entry.allow_multi === true ? { allow_multi: true as const } : {}),
       ...(orderBy ? { order_by: orderBy } : {}),
       ...(orderBy === 'field' ? { order_field: orderField } : {}),
-      ...(entry.descending === true ? { descending: true as const } : {})
+      ...(entry.descending === true ? { descending: true as const } : {}),
+      ...(group ? { group } : {}),
+      ...(group && entry.display_group_name === true ? { display_group_name: true as const } : {}),
+      ...(description ? { description } : {}),
+      ...(typeof entry.columns === 'number' && Number.isInteger(entry.columns) && entry.columns > 1 ? { columns: entry.columns } : {}),
+      ...(entry.completer === 'starts_with' || entry.completer === 'contains' ? { completer: entry.completer } : {})
     }
   }
   return relations
@@ -1020,10 +1126,25 @@ export function readCollectionFieldRelationReferences(collection: StacCollection
     const relation = readTrimmedString(entry.relation)
     if (!relation || !declaredRelations.has(relation)) continue
     const filter = readTrimmedString(entry.filter)
+    const filterFields = Array.isArray(entry.filter_fields)
+      ? entry.filter_fields.map(readTrimmedString).filter((field): field is string => !!field)
+      : []
+    const orderExpression = readTrimmedString(entry.order_expression)
+    const fetchLimit = entry.fetch_limit
     references[name] = {
       relation,
       ...(entry.allow_null === true ? { allow_null: true as const } : {}),
-      ...(filter ? { filter } : {})
+      ...(filter ? { filter } : {}),
+      ...(filterFields.length > 0 ? { filter_fields: filterFields } : {}),
+      ...(filterFields.length > 0 && entry.chain_filters === true ? { chain_filters: true as const } : {}),
+      ...(orderExpression ? { order_expression: orderExpression } : {}),
+      ...(entry.descending === true ? { descending: true as const } : {}),
+      ...(entry.map_identification === true ? { map_identification: true as const } : {}),
+      ...(entry.show_form === true ? { show_form: true as const } : {}),
+      ...(entry.show_open_form_button === false ? { show_open_form_button: false as const } : {}),
+      ...(entry.allow_add_features === true ? { allow_add_features: true as const } : {}),
+      ...(entry.read_only === true ? { read_only: true as const } : {}),
+      ...(typeof fetchLimit === 'number' && Number.isInteger(fetchLimit) && fetchLimit > 0 ? { fetch_limit: fetchLimit } : {})
     }
   }
   return references
@@ -1063,6 +1184,42 @@ export function readCollectionAddedMessage(collection: StacCollection | null | u
 }
 
 /**
+ * A Collection's settings for a new or edited geometry
+ * (`quac:geometry_options`), or null where it gives none. A member of the
+ * wrong kind is not read: a `precision` that is not a number above 0, a
+ * `remove_duplicate_nodes` other than true, a check id that is not text or is
+ * blank, and an `allowed_gaps` without a `collection` or a numeric `buffer`.
+ * Null where no member is left.
+ */
+export function readCollectionGeometryOptions(collection: StacCollection | null | undefined): CollectionGeometryOptions | null {
+  const value: unknown = collection?.[QUAC_GEOMETRY_OPTIONS_FIELD]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const fields = value as Record<string, unknown>
+  const checks = Array.isArray(fields.checks) ? fields.checks.filter((id): id is string => typeof id === 'string' && id.trim() !== '') : []
+  const gaps = fields.allowed_gaps as Record<string, unknown> | null | undefined
+  const allowedGaps = gaps && typeof gaps === 'object' && typeof gaps.collection === 'string' && gaps.collection !== '' && typeof gaps.buffer === 'number' && Number.isFinite(gaps.buffer)
+    ? { collection: gaps.collection, buffer: gaps.buffer }
+    : null
+  const options: CollectionGeometryOptions = {
+    ...(typeof fields.precision === 'number' && Number.isFinite(fields.precision) && fields.precision > 0 ? { precision: fields.precision } : {}),
+    ...(fields.remove_duplicate_nodes === true ? { remove_duplicate_nodes: true as const } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
+    ...(allowedGaps ? { allowed_gaps: allowedGaps } : {})
+  }
+  return Object.keys(options).length > 0 ? options : null
+}
+
+/**
+ * Whether the source opens a Collection's form once a feature is added
+ * (`quac:form_on_add`): `hide` or `show`, or null where it leaves that to each
+ * user's own setting, or holds anything else.
+ */
+export function readCollectionFormOnAdd(collection: StacCollection | null | undefined): 'hide' | 'show' | null {
+  const value = collection?.[QUAC_FORM_ON_ADD_FIELD]
+  return value === 'hide' || value === 'show' ? value : null
+}
+
+/**
  * The template of a Collection's map tip (`quac:map_tip`), as the source wrote
  * it, or null where it gives none. It is HTML holding QGIS expressions between
  * `[%` and `%]`, which the application fills in for a feature and shows only as
@@ -1092,9 +1249,10 @@ export function readCollectionActions(collection: StacCollection | null | undefi
     const name = action?.name
     const address = action?.address
     if (typeof name !== 'string' || name.trim() === '' || typeof address !== 'string' || address.trim() === '') return []
-    const { short_name: shortName, icon, scopes, editable_only: editableOnly } = action!
+    const { id, short_name: shortName, icon, scopes, editable_only: editableOnly } = action!
     const nonBlank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
     return [{
+      ...(nonBlank(id) ? { id } : {}),
       name,
       address,
       ...(nonBlank(shortName) ? { short_name: shortName } : {}),
@@ -1179,6 +1337,14 @@ export function readCollectionPrivate(collection: StacCollection): boolean {
   return collection[QUAC_PRIVATE_FIELD] === true
 }
 
+/** An Attachment's external storage: a blank or missing `type` reads as none, and a blank address or expression as null. */
+function readAttachmentStorage(value: unknown): FieldAttachment['storage'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const storage = value as Record<string, unknown>
+  const type = readNonBlank(storage.type)
+  return type ? { type, url: readNonBlank(storage.url), urlExpression: readNonBlank(storage.url_expression) } : null
+}
+
 /** A side length in pixels: a whole number above 0, or null. */
 function readImageSide(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
@@ -1192,6 +1358,9 @@ function readImageSide(value: unknown): number | null {
  * An omitted `viewer`, `filter`, `default_root` or `naming` reads as null, an
  * omitted or unrecognised `relative_storage` as absolute, and a
  * `max_long_side` or `max_short_side` that is not a whole number above 0 as null.
+ * So do an omitted `storage`, `default_root_expression`, `viewer_expression`
+ * or `link`, and a `viewer_width` or `viewer_height` that is not a whole
+ * number above 0; `show_path` and `show_button` read as true unless false.
  */
 export function readCollectionFieldAttachments(collection: StacCollection): Record<string, FieldAttachment> {
   const attachments = nameRecord<FieldAttachment>()
@@ -1209,7 +1378,15 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
         : 'absolute',
       naming: readNonBlank(fields.naming),
       maxLongSide: readImageSide(fields.max_long_side),
-      maxShortSide: readImageSide(fields.max_short_side)
+      maxShortSide: readImageSide(fields.max_short_side),
+      storage: readAttachmentStorage(fields.storage),
+      defaultRootExpression: readNonBlank(fields.default_root_expression),
+      viewerExpression: readNonBlank(fields.viewer_expression),
+      link: fields.link === 'file_name' || fields.link === 'full_path' ? fields.link : null,
+      showPath: fields.show_path !== false,
+      showButton: fields.show_button !== false,
+      viewerWidth: readImageSide(fields.viewer_width),
+      viewerHeight: readImageSide(fields.viewer_height)
     }
   }
   return attachments
@@ -1225,7 +1402,10 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
  * Only `quac:editable: false` makes a field read-only, only
  * `quac:searchable: false` keeps it out of a search, and only
  * `quac:hidden: true`, `quac:reuse_last_value: true`, `quac:color: true` and
- * `quac:label_on_top: true` and `quac:multiline: true` set theirs. A `quac:icon` that is not an `https://` address is left out, as
+ * `quac:label_on_top: true`, `quac:multiline: true`, `quac:html: true` and
+ * `quac:calendar_popup: false` set theirs, and `quac:reuse_last_value: false`
+ * sets `reuseLastValueOff`. A blank `quac:display_format`,
+ * `quac:title_expression` or `quac:description_expression` is left out. A `quac:icon` that is not an `https://` address is left out, as
  * is a `quac:control` other than `buttons` or `dropdown`. A
  * `quac:no_data` is read without its surrounding spaces, and a blank
  * one is left out.
@@ -1248,6 +1428,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const constraintExpression = readConstraintExpression(constraints?.expression)
     const hidden = candidate['quac:hidden'] === true
     const reuseLastValue = candidate['quac:reuse_last_value'] === true
+    const reuseLastValueOff = candidate['quac:reuse_last_value'] === false
     const duplicatePolicy = candidate['quac:duplicate_policy'] === 'default' || candidate['quac:duplicate_policy'] === 'unset'
       ? candidate['quac:duplicate_policy']
       : null
@@ -1261,11 +1442,17 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const noData = readNonBlank(candidate['quac:no_data'])
     const labelOnTop = candidate['quac:label_on_top'] === true
     const multiline = candidate['quac:multiline'] === true
+    const html = candidate['quac:html'] === true
+    const displayFormat = readNonBlank(candidate['quac:display_format'])
+    const calendarPopup = candidate['quac:calendar_popup'] === false ? false as const : undefined
+    const aliasExpression = readNonBlank(candidate['quac:title_expression'])
+    const commentExpression = readNonBlank(candidate['quac:description_expression'])
+    const uniqueValues = readColumnUniqueValues(candidate['quac:unique_values'])
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline || reuseLastValueOff || html || displayFormat || calendarPopup === false || aliasExpression || commentExpression || uniqueValues) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1280,6 +1467,13 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(noData ? { noData } : {}),
         ...(labelOnTop ? { labelOnTop } : {}),
         ...(multiline ? { multiline } : {}),
+        ...(reuseLastValueOff ? { reuseLastValueOff } : {}),
+        ...(html ? { html } : {}),
+        ...(displayFormat ? { displayFormat } : {}),
+        ...(calendarPopup === false ? { calendarPopup } : {}),
+        ...(aliasExpression ? { aliasExpression } : {}),
+        ...(commentExpression ? { commentExpression } : {}),
+        ...(uniqueValues ? { uniqueValues } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
     }
@@ -1307,8 +1501,18 @@ export interface CollectionFormLayout extends LayerFormLayout {
  * and left out when it holds no title. Its `sectionCollapsed` has one entry
  * per title kept, true where `quac:form_section_collapsed` holds `true` at
  * the title's place, and is left out where none is.
+ * Its `showLabel` is false where its column says `quac:show_label: false`.
  * A column is unplaced only when it says `quac:in_form: false` and the
  * order does not list it.
+ *
+ * Its `items` are `quac:form_items`, in their order, read as a column's
+ * `visible_when`, `section` and `section_collapsed` are, with a blank `label`
+ * left out. An entry is left out where it is not an object, its `type` is not
+ * one this reader knows, its `text` or `html` is not text, or its `after` names
+ * no field in the order; a relation editor where its `relation` is blank or its
+ * `buttons` is not a list, whose names it keeps where they are QGIS's, in
+ * QGIS's order; and an action button whose `action` is the `id` of no entry
+ * of `quac:actions` this reader keeps. `items` is absent where none is kept.
  */
 export function readCollectionFormLayout(collection: StacCollection): CollectionFormLayout | null {
   const order = collection[QUAC_FORM_ORDER_FIELD]
@@ -1325,26 +1529,77 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     const chain = columns.get(name)?.['quac:visible_when']
     const visibleWhen = Array.isArray(chain) ? chain.flatMap((expression) => readNonBlank(expression) ?? []) : []
     const editableWhen = readNonBlank(columns.get(name)?.['quac:editable_when'])
-    const titles = columns.get(name)?.['quac:form_section']
-    const closed = columns.get(name)?.['quac:form_section_collapsed']
-    const section: string[] = []
-    const sectionCollapsed: boolean[] = []
-    for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
-      const title = readNonBlank(entry)
-      if (!title) continue
-      section.push(title)
-      sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
-    }
     fields.push({
       name,
       visibleWhen,
-      ...(section.length > 0 ? { section } : {}),
-      ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+      ...readSection(columns.get(name)?.['quac:form_section'], columns.get(name)?.['quac:form_section_collapsed']),
+      ...(columns.get(name)?.['quac:show_label'] === false ? { showLabel: false as const } : {}),
       ...(editableWhen ? { editableWhen } : {})
     })
   }
   const unplaced = Array.from(columns).filter(([name, column]) => column['quac:in_form'] === false && !placed.has(name)).map(([name]) => name)
-  return { fields, unplaced }
+  const actionIds = new Set(readCollectionActions(collection).flatMap((action) => action.id ?? []))
+  const items = readFormItems(collection[QUAC_FORM_ITEMS_FIELD], placed, actionIds)
+  return { fields, ...(items.length > 0 ? { items } : {}), unplaced }
+}
+
+/** A `quac:form_section` and `quac:form_section_collapsed` as `section` and `sectionCollapsed`, each left out where it holds nothing. */
+function readSection(titles: unknown, closed: unknown): Pick<FormLayoutField, 'section' | 'sectionCollapsed'> {
+  const section: string[] = []
+  const sectionCollapsed: boolean[] = []
+  for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
+    const title = readNonBlank(entry)
+    if (!title) continue
+    section.push(title)
+    sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
+  }
+  return { ...(section.length > 0 ? { section } : {}), ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}) }
+}
+
+/** The relation editor's buttons, in QGIS's order (`QgsRelationEditorWidget::Button`). */
+const RELATION_EDITOR_BUTTONS: readonly RelationEditorButton[] = ['Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature']
+
+/** `quac:form_items` as `readCollectionFormLayout` reads it, an action button kept only where `actionIds` holds its action. */
+function readFormItems(declared: unknown, placed: ReadonlySet<string>, actionIds: ReadonlySet<string>): FormLayoutItem[] {
+  if (!Array.isArray(declared)) return []
+  return declared.flatMap((entry): FormLayoutItem[] => {
+    const fields = readObject(entry)
+    if (!fields) return []
+    const after = fields.after === undefined ? null : readNonBlank(fields.after)
+    if (fields.after !== undefined && (!after || !placed.has(after))) return []
+    const label = readNonBlank(fields.label)
+    const visibleWhen = Array.isArray(fields.visible_when) ? fields.visible_when.flatMap((expression) => readNonBlank(expression) ?? []) : []
+    const place = {
+      ...(after ? { after } : {}),
+      ...(label ? { label } : {}),
+      visibleWhen,
+      ...readSection(fields.section, fields.section_collapsed)
+    }
+    if (fields.type === 'text' && typeof fields.text === 'string') return [{ type: 'text', ...place, text: fields.text }]
+    if (fields.type === 'html' && typeof fields.html === 'string') return [{ type: 'html', ...place, html: fields.html }]
+    if (fields.type === 'spacer') return [{ type: 'spacer', ...place, ...(fields.line === true ? { line: true as const } : {}) }]
+    const relation = readNonBlank(fields.relation)
+    if (fields.type === 'relation' && relation && Array.isArray(fields.buttons)) {
+      const manyToMany = readNonBlank(fields.many_to_many)
+      const widget = readNonBlank(fields.widget)
+      const linkFilter = typeof fields.link_filter === 'string' && fields.link_filter.trim() ? fields.link_filter : null
+      return [{
+        type: 'relation',
+        ...place,
+        relation,
+        buttons: RELATION_EDITOR_BUTTONS.filter((button) => (fields.buttons as unknown[]).includes(button)),
+        ...(manyToMany ? { manyToMany } : {}),
+        ...(fields.show_first_feature === false ? { showFirstFeature: false as const } : {}),
+        ...(fields.allow_add_without_geometry === true ? { allowAddWithoutGeometry: true as const } : {}),
+        ...(widget ? { widget } : {}),
+        ...(fields.form_on_add === 'hide' ? { formOnAdd: 'hide' as const } : {}),
+        ...(linkFilter ? { linkFilter } : {})
+      }]
+    }
+    const action = readNonBlank(fields.action)
+    if (fields.type === 'action' && action && actionIds.has(action)) return [{ type: 'action', ...place, action }]
+    return []
+  })
 }
 
 /** The `expression` of `quac:constraints`; one with no expression text, or a strength other than `enforced` or `warn`, is left out. */
@@ -1373,6 +1628,12 @@ function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
     showStoredValue: fields.show_stored === true,
     allowNull: fields.allow_null === true
   }
+}
+
+/** A `quac:unique_values`. Any object reads as the widget, `editable` only where it is `true`. */
+function readColumnUniqueValues(declared: unknown): FieldUniqueValues | null {
+  const fields = readObject(declared)
+  return fields ? { editable: fields.editable === true } : null
 }
 
 /** A `quac:range`; a member that is not a finite number, a suffix that is not text, or a style it does not name, is left out. */
@@ -1488,7 +1749,8 @@ function relationToJson(relation: CollectionRelation): Record<string, unknown> {
     id: relation.id,
     ...(relation.name ? { name: relation.name } : {}),
     parent_collection_id: relation.parentCollectionId,
-    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child }))
+    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child })),
+    ...(relation.strength === 'composition' ? { strength: 'composition' } : {})
   }
 }
 
@@ -1513,7 +1775,13 @@ export function readCollectionRelatedTo(collection: StacCollection): CollectionR
     const parentCollectionId = readTrimmedString(candidate.parent_collection_id)
     const fields = readRelationFields(candidate.fields)
     if (!id || !parentCollectionId || fields.length === 0) continue
-    relations.push({ id, name: readTrimmedString(candidate.name), parentCollectionId, fields })
+    relations.push({
+      id,
+      name: readTrimmedString(candidate.name),
+      parentCollectionId,
+      fields,
+      ...(candidate.strength === 'composition' ? { strength: 'composition' as const } : {})
+    })
   }
   return relations
 }
