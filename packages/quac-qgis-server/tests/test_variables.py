@@ -6,6 +6,7 @@ import json
 import unittest
 from html import escape
 
+from quac.access import LayerAnswer, apply_access
 from quac_server import generate_server_stac_catalogue
 from quac_server.generate.stac_catalogue import QUAC_VARIABLES_FIELD, generate_stac_catalogue
 from quac_server.parse.parse_qgs_xml import parse_qgs_xml
@@ -36,9 +37,11 @@ class QuacVariables(unittest.TestCase):
         self.assertNotIn(QUAC_VARIABLES_FIELD, _catalogue([]))
         self.assertNotIn(QUAC_VARIABLES_FIELD, _catalogue([('site_code', 'RP-04'), ('quac_logo', 'logo.svg')]))
 
-    def test_the_plugin_on_qgis_server_does_not_serve_them(self) -> None:
-        project = parse_qgs_xml(_project([('quac_site_name', 'Riverside Park')]))
-        self.assertNotIn(QUAC_VARIABLES_FIELD, generate_server_stac_catalogue(project, 'https://qgis.example.com/ows'))
+    def test_the_plugin_on_qgis_server_serves_them_leaving_out_the_same_ones(self) -> None:
+        project = parse_qgs_xml(_project([('quac_site_name', 'Riverside Park'), ('site_code', 'RP-04'), ('quac_logo', 'images/logo.svg')]))
+        served = generate_server_stac_catalogue(project, 'https://qgis.example.com/ows')
+        self.assertEqual(served[QUAC_VARIABLES_FIELD], {'quac_site_name': 'Riverside Park'})
+        self.assertNotIn('RP-04', json.dumps(served))
 
 
 def _layer_project(names: list[str], values: list[str]) -> str:
@@ -92,9 +95,25 @@ class LayerQuacVariables(unittest.TestCase):
         self.assertNotIn(QUAC_VARIABLES_FIELD, _layer_collection([], []))
         self.assertNotIn(QUAC_VARIABLES_FIELD, _layer_collection(['site_code', 'quac_icon'], ['RP-04', 'tabler:tree']))
 
-    def test_the_plugin_on_qgis_server_does_not_serve_them(self) -> None:
-        served = generate_server_stac_catalogue(parse_qgs_xml(_layer_project(['quac_survey_team'], ['North crew'])), 'https://qgis.example.com/ows')
+    def test_the_plugin_on_qgis_server_serves_them_leaving_out_the_same_ones(self) -> None:
+        served = generate_server_stac_catalogue(parse_qgs_xml(_layer_project(['quac_survey_team', 'site_code', 'quac_icon'], ['North crew', 'RP-04', 'tabler:tree'])), 'https://qgis.example.com/ows')
+        self.assertEqual(served['collections'][0][QUAC_VARIABLES_FIELD], {'quac_survey_team': 'North crew'})
+        self.assertNotIn('RP-04', json.dumps(served))
+
+    def test_the_plugin_on_qgis_server_serves_no_variable_of_a_layer_it_does_not_serve(self) -> None:
+        xml = _layer_project(['quac_survey_team'], ['North crew']).replace(
+            '</projectlayers>',
+            '</projectlayers><properties><WMSRestrictedLayers type="QStringList"><value>Trees</value></WMSRestrictedLayers></properties>',
+        )
+        served = generate_server_stac_catalogue(parse_qgs_xml(xml), 'https://qgis.example.com/ows')
+        self.assertEqual(served.get('collections', []), [])
         self.assertNotIn('North crew', json.dumps(served))
+
+    def test_a_person_who_may_not_read_the_layer_is_served_none_of_its_variables(self) -> None:
+        served = generate_server_stac_catalogue(parse_qgs_xml(_layer_project(['quac_survey_team'], ['North crew'])), 'https://qgis.example.com/ows')
+        theirs = apply_access(served, {'Trees': LayerAnswer(read=False)})
+        self.assertEqual(theirs.get('collections', []), [])
+        self.assertNotIn('North crew', json.dumps(theirs))
 
 
 if __name__ == '__main__':
