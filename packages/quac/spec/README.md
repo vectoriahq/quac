@@ -463,6 +463,14 @@ From a QGIS layer variable named `quac_added_message`, set in **Layer Properties
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"<h2>Thank you</h2><p>Your tree is on the map.</p>"`.
 
+#### `quac:form_on_add`
+
+Whether the source opens the layer's form once a feature is drawn: `hide` to add the feature without showing the form, filling each field with its default, or `show` to open the form every time. Absent, the source leaves it to each user's own setting, and an application does as it would without this field.
+
+From the QGIS layer's Attributes Form tab, the list that QGIS saves as `<featformsuppress>` (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-12-08), with its values in `Qgis::AttributeFormSuppression` (`src/core/qgis.h`): **Hide Form on Add Feature**, `1`, writes `hide`, and **Show Form on Add Feature**, `2`, writes `show`. QGIS's first choice, which follows the user's own setting for new features (`0`), writes nothing, as does an absent element or any other value. A Collection made from QGIS's per-shape layers takes its first layer's.
+
+Written by: QGIS project. Stable. Example: `"hide"`.
+
 ### How a layer is shown
 
 #### `quac:legend_image`

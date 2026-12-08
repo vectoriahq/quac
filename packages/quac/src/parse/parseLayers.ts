@@ -192,6 +192,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
+    formOnAdd: parseFormOnAdd(maplayer),
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
@@ -1467,6 +1468,34 @@ function readPreviewExpression(maplayer: Element): string | null {
 function parseDisplayExpression(maplayer: Element): string | null {
   const text = readPreviewExpression(maplayer)
   return text && !SINGLE_FIELD.test(text) ? text : null
+}
+
+/**
+ * QGIS's `Qgis::AttributeFormSuppression`, by its own order from zero
+ * (`src/core/qgis.h`, `qgis/QGIS@master`, read 2026-12-08): `Default` (0) leaves
+ * it to the user's own setting and reads as null, `On` (1) hides the form and
+ * `Off` (2) shows it.
+ */
+const FORM_ON_ADD: ('hide' | 'show' | null)[] = [null, 'hide', 'show']
+
+/**
+ * Reads whether QGIS opens the layer's form once a feature is added, from the
+ * `<featformsuppress>` QGIS writes beside `<editorlayout>`
+ * (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`,
+ * same commit), as `packages/quac/src/tests/fixtures/qgis/graffiti/graffiti.qgs`
+ * holds it:
+ *
+ *   <featformsuppress>0</featformsuppress>
+ *
+ * The control is the Attributes Form tab's **Hide Form on Add Feature** /
+ * **Show Form on Add Feature** list (`QgsAttributesFormProperties`,
+ * `src/gui/vector/qgsattributesformproperties.cpp`). Null where the element is
+ * absent, as QGIS reads that, or holds 0 or anything else.
+ */
+function parseFormOnAdd(maplayer: Element): 'hide' | 'show' | null {
+  const text = directChildText(maplayer, 'featformsuppress')
+  if (text === null || !/^\d+$/.test(text.trim())) return null
+  return FORM_ON_ADD[Number(text.trim())] ?? null
 }
 
 /**

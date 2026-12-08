@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionIcon, readCollectionMapTip } from './normalizedProject.ts'
+import { readCollectionAddedMessage, readCollectionFieldComments, readCollectionFieldEditRules, readCollectionFormOnAdd, readCollectionIcon, readCollectionMapTip } from './normalizedProject.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 
@@ -677,6 +677,31 @@ describe('quac:added_message', () => {
     const collection = { ...collectionFor(''), 'quac:added_message': 42 } as unknown as StacCollection
 
     expect(readCollectionAddedMessage(collection)).toBeNull()
+  })
+})
+
+describe('quac:form_on_add', () => {
+  const suppress = (value: string) => `<featformsuppress>${value}</featformsuppress>`
+
+  it('writes hide for Hide Form on Add Feature and show for Show Form on Add Feature, and reads each back', () => {
+    const hidden = collectionFor(suppress('1'))
+    const shown = collectionFor(suppress('2'))
+
+    expect(hidden['quac:form_on_add']).toBe('hide')
+    expect(shown['quac:form_on_add']).toBe('show')
+    expect(readCollectionFormOnAdd(hidden)).toBe('hide')
+    expect(readCollectionFormOnAdd(shown)).toBe('show')
+  })
+
+  it("writes nothing where the layer follows the user's own setting, has no element, or holds another value", () => {
+    for (const xml of [suppress('0'), '', suppress(''), suppress('3'), suppress('-1'), suppress('1.5'), suppress('hide')]) {
+      expect(collectionFor(xml)).not.toHaveProperty('quac:form_on_add')
+    }
+  })
+
+  it('reads null from a hand-written value it does not know', () => {
+    expect(readCollectionFormOnAdd({ ...collectionFor(''), 'quac:form_on_add': 'ask' } as StacCollection)).toBeNull()
+    expect(readCollectionFormOnAdd(collectionFor(''))).toBeNull()
   })
 })
 

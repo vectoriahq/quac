@@ -84,6 +84,13 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
 
 /**
+ * The key a Collection takes for whether the source opens its form once a
+ * feature is added: `hide` or `show`, absent where each user's own setting
+ * decides.
+ */
+export const QUAC_FORM_ON_ADD_FIELD = 'quac:form_on_add'
+
+/**
  * The key a Collection takes for the layer's Open URL actions: a list of
  * `{ name, address, short_name?, icon?, scopes?, editable_only? }`, each
  * address text holding QGIS expressions between `[%` and `%]`.
@@ -297,6 +304,8 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:form_on_add`: whether the source opens the form once a feature is added. */
+  formOnAdd?: 'hide' | 'show' | null
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
   /** Emitted as `quac:actions` where the source has an Open URL action. */
@@ -543,6 +552,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.formOnAdd) collection[QUAC_FORM_ON_ADD_FIELD] = layer.formOnAdd
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
@@ -1060,6 +1070,16 @@ export function readCollectionIcon(collection: StacCollection | null | undefined
 export function readCollectionAddedMessage(collection: StacCollection | null | undefined): string | null {
   const message = collection?.[QUAC_ADDED_MESSAGE_FIELD]
   return typeof message === 'string' && message.trim() !== '' ? message : null
+}
+
+/**
+ * Whether the source opens a Collection's form once a feature is added
+ * (`quac:form_on_add`): `hide` or `show`, or null where it leaves that to each
+ * user's own setting, or holds anything else.
+ */
+export function readCollectionFormOnAdd(collection: StacCollection | null | undefined): 'hide' | 'show' | null {
+  const value = collection?.[QUAC_FORM_ON_ADD_FIELD]
+  return value === 'hide' || value === 'show' ? value : null
 }
 
 /**

@@ -354,6 +354,10 @@
           "type": "string",
           "minLength": 1
         },
+        "quac:form_on_add": {
+          "description": "Whether the source opens the Collection's form once a feature is added: hide or show. Absent where each user's own setting decides. Written from a QGIS layer's Hide Form on Add Feature or Show Form on Add Feature, in the Attributes Form tab.",
+          "enum": ["hide", "show"]
+        },
         "quac:map_tip": {
           "description": "The template of the card shown for a feature on the map: HTML holding QGIS expressions between [% and %], which a reader fills in for the feature. Written from a QGIS vector layer's HTML Map Tip while Enable Map Tips is ticked.",
           "type": "string",
