@@ -231,13 +231,38 @@ class FormLayoutField:
     editable_when: Optional[str] = None
     section: list[str] = field(default_factory=list)
     section_collapsed: list[bool] = field(default_factory=list)
+    # False where the form shows the field without its label.
+    show_label: bool = True
+
+
+@dataclass
+class FormLayoutItem:
+    """
+    An item a Drag and Drop Designer form places besides fields and containers,
+    as `QgsProject.ts`'s `FormLayoutItem` holds it: `type` is `text`, `html` or
+    `spacer`; `after` the placed field before it, None where it comes before
+    every field; `label` the label QGIS shows for it, None where it shows none;
+    `visible_when`, `section` and `section_collapsed` as a field's; `text` a
+    text's or an HTML's content as written, and `line` whether a spacer draws a
+    horizontal line.
+    """
+
+    type: str
+    visible_when: list[str]
+    after: Optional[str] = None
+    label: Optional[str] = None
+    section: list[str] = field(default_factory=list)
+    section_collapsed: list[bool] = field(default_factory=list)
+    text: str = ''
+    line: bool = False
 
 
 @dataclass
 class LayerFormLayout:
-    """A layer's Drag and Drop Designer form: the fields it places, in its order."""
+    """A layer's Drag and Drop Designer form: the fields it places, in its order, and the items it places besides them."""
 
     fields: list[FormLayoutField]
+    items: list[FormLayoutItem] = field(default_factory=list)
 
 
 @dataclass

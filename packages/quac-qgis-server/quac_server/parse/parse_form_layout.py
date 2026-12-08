@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Optional
 from xml.etree.ElementTree import Element  # nosec B405
 
 from ..js_compat import is_finite, js_parse_int, js_trim
-from ..model.qgs_project import FormLayoutField, LayerFormLayout
+from ..model.qgs_project import FormLayoutField, FormLayoutItem, LayerFormLayout
 from .parse_data_defined_editable import parse_data_defined_editable
 from .xml_text import direct_child, text_content
 
@@ -37,6 +38,18 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     than zero. QGIS closes only a group box, so a tab's entry is False. It is
     empty where no entry is True.
 
+    A field whose `showLabel` reads as 0 (a value that is not a number reads as
+    0) has `show_label` False: QGIS shows it without its label.
+
+    Text, HTML and spacer elements are read as `items`, in the tree's order, in
+    the same walk: each with the placed field before it as `after`, and the
+    `visible_when`, `section` and `section_collapsed` a field in its place
+    would have. A text's or HTML's content is the element's text as QGIS reads
+    it, its expressions unfilled. Its `label` is its `name` where that is not
+    blank and its `showLabel` reads as non-zero or is absent. A spacer has no
+    label, and draws a line where its `drawLine` is a number other than zero.
+    Relation, action and QML elements are skipped.
+
     A placed field also carries its active data-defined Editable property as
     `editable_when` (`parse_data_defined_editable`). QGIS registers it only for
     a field in this form, so a field the tree does not place has none.
@@ -48,22 +61,33 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     if form is None or len(form) == 0:
         return None
 
-    fields: list[FormLayoutField] = []
-    _collect_fields(form, [], [], [], fields, set())
+    walk = _FormWalk()
+    _collect_fields(form, [], [], [], walk)
     editable = parse_data_defined_editable(maplayer)
-    for field in fields:
+    for field in walk.fields:
         field.editable_when = editable.get(field.name)
-    return LayerFormLayout(fields=fields)
+    return LayerFormLayout(fields=walk.fields, items=walk.items)
 
 
-def _collect_fields(parent: Element, visible_when: list[str], section: list[str], section_collapsed: list[bool], fields: list[FormLayoutField], placed: set[str]) -> None:
+class _FormWalk:
+    """What the walk of a form's tree has found so far, and the last field placed, which an item found next follows."""
+
+    def __init__(self) -> None:
+        self.fields: list[FormLayoutField] = []
+        self.items: list[FormLayoutItem] = []
+        self.placed: set[str] = set()
+        self.last_field: Optional[str] = None
+
+
+def _collect_fields(parent: Element, visible_when: list[str], section: list[str], section_collapsed: list[bool], walk: _FormWalk) -> None:
     for child in parent:
         if child.tag == 'attributeEditorField':
             name = js_trim(child.get('name') or '')
-            if not name or name in placed:
+            if not name or name in walk.placed:
                 continue
-            placed.add(name)
-            fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section, section_collapsed=section_collapsed if True in section_collapsed else []))
+            walk.placed.add(name)
+            walk.last_field = name
+            walk.fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section, section_collapsed=section_collapsed if True in section_collapsed else [], show_label=_shows_label(child)))
         elif child.tag == 'attributeEditorContainer':
             expression = js_trim(child.get('visibilityExpression') or '')
             enabled = js_parse_int(child.get('visibilityExpressionEnabled') or '')
@@ -71,9 +95,66 @@ def _collect_fields(parent: Element, visible_when: list[str], section: list[str]
             top_level = parent.tag == 'attributeEditorForm'
             title = _shown_title(child, top_level)
             if title:
-                _collect_fields(child, inside, [*section, title], [*section_collapsed, _starts_collapsed(child, top_level)], fields, placed)
+                _collect_fields(child, inside, [*section, title], [*section_collapsed, _starts_collapsed(child, top_level)], walk)
             else:
-                _collect_fields(child, inside, section, section_collapsed, fields, placed)
+                _collect_fields(child, inside, section, section_collapsed, walk)
+        else:
+            item = _read_item(child)
+            if item is not None:
+                item.after = walk.last_field
+                item.visible_when = visible_when
+                item.section = section
+                item.section_collapsed = section_collapsed if True in section_collapsed else []
+                walk.items.append(item)
+
+
+def _read_item(element: Element) -> Optional[FormLayoutItem]:
+    """A text, HTML or spacer element as an item, its place still to be set, or None for any other element."""
+    if element.tag == 'attributeEditorSpacerElement':
+        draw_line = js_parse_int(element.get('drawLine') or '')
+        return FormLayoutItem(type='spacer', visible_when=[], line=is_finite(draw_line) and draw_line != 0)
+    if element.tag not in ('attributeEditorTextElement', 'attributeEditorHtmlElement'):
+        return None
+    name = js_trim(element.get('name') or '')
+    return FormLayoutItem(
+        type='text' if element.tag == 'attributeEditorTextElement' else 'html',
+        visible_when=[],
+        label=name if name and _shows_label(element) else None,
+        text=_own_text(element),
+    )
+
+
+def _shows_label(element: Element) -> bool:
+    """Whether an element's `showLabel` leaves its label shown: absent, or a number other than zero."""
+    show_label = element.get('showLabel')
+    if show_label is None:
+        return True
+    shown = js_parse_int(show_label)
+    return is_finite(shown) and shown != 0
+
+
+_SPACING_ONLY = re.compile(r'[ \t\r\n]*')
+
+
+def _own_text(element: Element) -> str:
+    """
+    An element's text as QGIS reads it, `QDomElement::text`: the text of every
+    text node inside it, in order, without those that hold only white space,
+    which `QDomDocument::setContent` does not keep, such as the line breaks
+    QGIS writes around the `<labelStyle>` it saves before the text.
+    """
+    parts: list[str] = []
+
+    def walk(node: Element) -> None:
+        if node.text and not _SPACING_ONLY.fullmatch(node.text):
+            parts.append(node.text)
+        for child in node:
+            walk(child)
+            if child.tail and not _SPACING_ONLY.fullmatch(child.tail):
+                parts.append(child.tail)
+
+    walk(element)
+    return ''.join(parts)
 
 
 def _shown_title(container: Element, top_level: bool) -> Optional[str]:
@@ -86,11 +167,7 @@ def _shown_title(container: Element, top_level: bool) -> Optional[str]:
         return title if top_level else None
     if kind == 'Row':
         return None
-    show_label = container.get('showLabel')
-    if show_label is None:
-        return title
-    shown = js_parse_int(show_label)
-    return title if is_finite(shown) and shown != 0 else None
+    return title if _shows_label(container) else None
 
 
 def _starts_collapsed(container: Element, top_level: bool) -> bool:
