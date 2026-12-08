@@ -122,8 +122,8 @@ def layer_variables(**variables: str) -> str:
     return f'<customproperties><Option type="Map"><Option name="variableNames" type="StringList">{names}</Option><Option name="variableValues" type="StringList">{values}</Option></Option></customproperties>'
 
 
-def relation_xml(relation_id: str, name: str, parent: str, child: str, field: str = 'id') -> str:
-    return f'<relation id={quoteattr(relation_id)} name={quoteattr(name)} referencedLayer={quoteattr(parent)} referencingLayer={quoteattr(child)} strength="Association"><fieldRef referencedField={quoteattr(field)} referencingField={quoteattr(field)}/></relation>'
+def relation_xml(relation_id: str, name: str, parent: str, child: str, field: str = 'id', strength: str = 'Association') -> str:
+    return f'<relation id={quoteattr(relation_id)} name={quoteattr(name)} referencedLayer={quoteattr(parent)} referencingLayer={quoteattr(child)} strength={quoteattr(strength)}><fieldRef referencedField={quoteattr(field)} referencingField={quoteattr(field)}/></relation>'
 
 
 def form_parts(fields: dict[str, dict[str, str]]) -> str:
@@ -649,6 +649,12 @@ class ProjectSettings(unittest.TestCase):
         self.assertEqual(publication.dropped_relations, [publish.DroppedRelation('Parks', 'Trail parks', 'Trails')])
         self.assertNotIn('trails_3', beyond_left_out(publication))
         self.assertIn('Relations to a layer left out were left out too: Parks (Trail parks, to Trails).', publish.message(publication)[1])
+
+    def test_writes_a_compositions_strength_and_nothing_for_an_association(self) -> None:
+        for strength, written in (('Composition', {'strength': 'composition'}), ('1', {'strength': 'composition'}), ('Association', {}), ('composition', {})):
+            project = with_parts(parks_project(), f'<relations>{relation_xml("kind_parks", "Kind", "kinds_4", "parks_1", strength=strength)}</relations>')
+            _name, parks = collection(plan(project), 'parks_1')
+            self.assertEqual(parks['quac:related_to'], [{'id': 'kind_parks', 'name': 'Kind', 'parent_collection_id': 'kinds_4', 'fields': [{'parent': 'id', 'child': 'id'}], **written}], strength)
 
     def test_drops_the_field_where_every_relation_is_dropped(self) -> None:
         publication = plan(with_parts(parks_project(), f'<relations>{relation_xml("trail_parks", "", "trails_3", "parks_1")}</relations>'))

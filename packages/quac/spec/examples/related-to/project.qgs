@@ -11,7 +11,7 @@
     <layer-tree-layer id="inspections_1" name="Inspections" checked="Qt::Checked" expanded="1"/>
   </layer-tree-group>
   <relations>
-    <relation id="tree_inspections" name="Inspections" referencedLayer="trees_1" referencingLayer="inspections_1" strength="Association">
+    <relation id="tree_inspections" name="Inspections" referencedLayer="trees_1" referencingLayer="inspections_1" strength="Composition">
       <fieldRef referencedField="tree_id" referencingField="tree_id"/>
     </relation>
   </relations>

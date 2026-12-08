@@ -614,6 +614,10 @@
           "type": "string",
           "minLength": 1
         },
+        "strength": {
+          "description": "The records are part of their parent, so deleting the parent deletes them. Absent for an association. Written from a QGIS relation's Relationship strength set to Composition.",
+          "const": "composition"
+        },
         "fields": {
           "type": "array",
           "minItems": 1,

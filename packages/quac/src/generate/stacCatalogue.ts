@@ -471,12 +471,23 @@ function collectRelationsByChildLayerId(
       id: relation.id,
       name: relation.name,
       parentCollectionId: collectionIdOf(relation.parentLayerId),
-      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField }))
+      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField })),
+      ...(isComposition(relation.strength) ? { strength: 'composition' as const } : {})
     })
     byChildLayerId.set(childCollectionId, forChild)
   }
 
   return byChildLayerId
+}
+
+/**
+ * Whether a relation's `strength` makes it a Composition. QGIS reads the
+ * attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+ * number, `1`, and reads anything else as an association
+ * (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+ */
+function isComposition(strength: string | null): boolean {
+  return strength === 'Composition' || strength === '1'
 }
 
 /**

@@ -249,8 +249,19 @@ def _collect_relations_by_child_layer_id(
             name=relation.name,
             parent_collection_id=sibling_collection_id(siblings_by_id, relation.parent_layer_id),
             fields=[CollectionRelationField(parent=pair.parent_field, child=pair.child_field) for pair in relation.field_pairs],
+            strength='composition' if _is_composition(relation.strength) else None,
         ))
     return by_child_layer_id
+
+
+def _is_composition(strength: Optional[str]) -> bool:
+    """
+    Whether a relation's `strength` makes it a Composition. QGIS reads the
+    attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+    number, `1`, and reads anything else as an association
+    (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+    """
+    return strength in ('Composition', '1')
 
 
 def _walk_qgs_group(group: LayerGroup, layers_by_id: dict[str, LayerEntry], context: _LayerContext) -> list[NormalizedNode]:
