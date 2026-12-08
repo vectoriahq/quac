@@ -6,7 +6,17 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.14.0 (5 Dec 2026)
+changelog=0.15.0 (8 Dec 2026)
+    - A Value Relation's groups, descriptions, number of columns and completer are written to the catalogue.
+    - A Date/Time field's display format is written, QGIS's default included, with a Text Edit field's HTML setting, a field's data-defined alias and comment, and Reuse last value.
+    - Unique Values and Classification fields are written with their choices.
+    - A Relation Reference's filters, chained filters, order, map identification and other settings are written.
+    - A relation's Composition strength is written.
+    - Whether a layer's form opens once a feature is added is written, as is each layer's Digitizing tab.
+    - A layer's variables whose names start with quac_ are written on its layer. QGIS Server now serves them, and the project's, in its catalogue.
+    - The Drag and Drop Designer's Text, HTML and Spacer widgets, relation editors and action buttons are written in their places among the fields, with each field's Show label.
+    - An Attachment widget's external storage and display settings are written. Its authentication, and an address that may carry a password or key, are never written.
+    0.14.0 (5 Dec 2026)
     - The suggestions under Help others reuse this data show all their lines when opened, rather than being cut off when the window is tall.
     - Project, Write STAC is off for a project not saved as a file, with a tooltip saying to save it first. The QUAC page sits further from the list of pages.
     - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked. With the box ticked, the project's author is also written on the top-level catalogue.
@@ -82,7 +92,7 @@ changelog=0.14.0 (5 Dec 2026)
     - Nothing written names a layer the catalogue leaves out, and the warning says what was dropped.
     0.4.0 (25 Nov 2026)
     - The plugin is published as QUAC in place of QUAC Catalogue, which is deprecated. Remove QUAC Catalogue if you have it. Projects' settings are unchanged.
-version=0.14.0
+version=0.15.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria
