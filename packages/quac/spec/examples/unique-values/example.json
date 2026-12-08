@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:unique_values"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

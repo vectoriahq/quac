@@ -69,7 +69,8 @@
               "parent": "tree_id",
               "child": "tree_id"
             }
-          ]
+          ],
+          "strength": "composition"
         }
       ],
       "quac:qgis_server_wms_name": "Inspections",

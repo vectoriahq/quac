@@ -50,6 +50,15 @@ describe('quac:related_to on a generated Collection', () => {
     expect(collections.get(PARENT_ID)?.[QUAC_RELATED_TO_FIELD]).toBeUndefined()
   })
 
+  it('writes strength only where the relation is a Composition, saved as its key or its number', () => {
+    const strengthOf = (strength: string) => collectionsFrom(fixtureXml.replace('strength="Association"', `strength="${strength}"`))
+      .get(CHILD_ID)?.[QUAC_RELATED_TO_FIELD] as Array<Record<string, unknown>>
+    expect(strengthOf('Composition')[0].strength).toBe('composition')
+    expect(strengthOf('1')[0].strength).toBe('composition')
+    expect(strengthOf('Association')[0]).not.toHaveProperty('strength')
+    expect(strengthOf('composition')[0]).not.toHaveProperty('strength')
+  })
+
   it('drops a relation naming a layer the project does not hold', () => {
     const orphaned = collectionsFrom(fixtureXml.replace(`referencedLayer="${PARENT_ID}"`, 'referencedLayer="gone"'))
     expect(orphaned.get(CHILD_ID)?.[QUAC_RELATED_TO_FIELD]).toBeUndefined()
@@ -68,6 +77,20 @@ describe('readCollectionRelatedTo', () => {
         fields: [{ parent: 'tree_id', child: 'tree_id' }]
       }
     ])
+  })
+
+  it('reads a Composition, and nothing for any other strength', () => {
+    const relation = { id: 'r', parent_collection_id: 'parents', fields: [{ parent: 'id', child: 'parent_id' }] }
+    const [composition, association, other] = readCollectionRelatedTo(bareCollection({
+      [QUAC_RELATED_TO_FIELD]: [
+        { ...relation, strength: 'composition' },
+        relation,
+        { ...relation, strength: 'Composition' }
+      ]
+    }))
+    expect(composition.strength).toBe('composition')
+    expect(association).not.toHaveProperty('strength')
+    expect(other).not.toHaveProperty('strength')
   })
 
   it('reads nothing from a Collection declaring no relations', () => {

@@ -49,6 +49,7 @@
       "quac:filters": [{ "field": "status", "name": "Condition" }, { "field": "species" }],
       "quac:locks": { "add": { "expression": "\"status\" = 'surveyed'" }, "delete": true },
       "quac:added_message": "<h2>Thank you</h2><p>Your tree is on the map.</p>",
+      "quac:form_on_add": "show",
       "quac:map_tip": "<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>",
       "quac:actions": [{ "id": "{0b9b8a91-2547-4611-9851-8279358fbe6c}", "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
       "quac:form_order": ["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"],
@@ -84,7 +85,12 @@
             "allow_null": true,
             "order_by": "field",
             "order_field": "sort_order",
-            "descending": true
+            "descending": true,
+            "group": "family",
+            "display_group_name": true,
+            "description": "\"genus\" || ' ' || \"species\"",
+            "columns": 2,
+            "completer": "contains"
           }
         },
         {
@@ -131,6 +137,11 @@
           "name": "marker_colour",
           "type": "string",
           "quac:color": true
+        },
+        {
+          "name": "surveyor",
+          "type": "string",
+          "quac:unique_values": { "editable": true }
         },
         {
           "name": "heritage",
@@ -187,7 +198,8 @@
           "id": "tree_inspections",
           "name": "Inspections",
           "parent_collection_id": "trees",
-          "fields": [{ "parent": "tree_id", "child": "tree_id" }]
+          "fields": [{ "parent": "tree_id", "child": "tree_id" }],
+          "strength": "composition"
         }
       ],
       "table:columns": [

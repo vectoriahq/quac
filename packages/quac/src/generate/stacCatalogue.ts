@@ -503,12 +503,23 @@ function collectRelationsByChildLayerId(
       id: relation.id,
       name: relation.name,
       parentCollectionId: collectionIdOf(relation.parentLayerId),
-      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField }))
+      fields: relation.fieldPairs.map((pair) => ({ parent: pair.parentField, child: pair.childField })),
+      ...(isComposition(relation.strength) ? { strength: 'composition' as const } : {})
     })
     byChildLayerId.set(childCollectionId, forChild)
   }
 
   return byChildLayerId
+}
+
+/**
+ * Whether a relation's `strength` makes it a Composition. QGIS reads the
+ * attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+ * number, `1`, and reads anything else as an association
+ * (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+ */
+function isComposition(strength: string | null): boolean {
+  return strength === 'Composition' || strength === '1'
 }
 
 /**
@@ -582,7 +593,12 @@ function valueRelationToJson(collectionId: string, widget: FieldValueRelation): 
     ...(widget.allowMulti ? { allow_multi: true as const } : {}),
     ...(widget.orderBy !== 'key' ? { order_by: widget.orderBy } : {}),
     ...(widget.orderBy === 'field' && widget.orderField ? { order_field: widget.orderField } : {}),
-    ...(widget.descending ? { descending: true as const } : {})
+    ...(widget.descending ? { descending: true as const } : {}),
+    ...(widget.groupField ? { group: widget.groupField } : {}),
+    ...(widget.groupField && widget.displayGroupName ? { display_group_name: true as const } : {}),
+    ...(widget.descriptionExpression ? { description: widget.descriptionExpression } : {}),
+    ...(widget.columns > 1 ? { columns: widget.columns } : {}),
+    ...(widget.completer ? { completer: widget.completer } : {})
   }
 }
 
@@ -820,6 +836,7 @@ function qgsLayerToNormalized(
     legendImage: layer.legendImage,
     icon: layer.icon,
     addedMessage: layer.addedMessage,
+    formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
     actions: layer.actions,
     locks: combineLocks(layer.locks ?? {}, wfsTransactionLocks(layer.id, context.wfsTransactionLayers)),
@@ -1226,7 +1243,8 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  fills in once the WFS fetch resolves and the STAC
  *                  catalogue regenerates)
  * - **values**     a field's ValueMap picklist, when QGIS's edit widget
- *                  config declares one
+ *                  config declares one, or a Classification widget's
+ *                  categories from the active style
  * - **quac:value_relation**
  *                  the Collection a field's choices are read from, when
  *                  QGIS's Value Relation edit widget names one the project holds
@@ -1249,6 +1267,9 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  from QGIS's Not searchable in the Fields tab
  * - **quac:color**  that the field holds a colour, when QGIS's Color edit
  *                  widget declares one
+ * - **quac:unique_values**
+ *                  that the field's choices are the values the layer
+ *                  holds, when QGIS's Unique Values edit widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
  *   **quac:form_section** / **quac:form_section_collapsed** / **quac:show_label**
  *                  the expressions that decide whether the form shows the
@@ -1394,6 +1415,7 @@ function deriveTableColumns(
     if (editRule?.displayFormat) column['quac:display_format'] = editRule.displayFormat
     if (editRule?.calendarPopup === false) column['quac:calendar_popup'] = false
     if (editRule?.colour) column['quac:color'] = true
+    if (editRule?.uniqueValues) column['quac:unique_values'] = editRule.uniqueValues.editable ? { editable: true } : {}
     const icon = fieldIcons[name]
     if (icon) column['quac:icon'] = icon
     const control = fieldControls[name]

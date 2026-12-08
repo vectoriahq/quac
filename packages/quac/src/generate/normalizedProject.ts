@@ -7,7 +7,7 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, FormLayoutItem, LayerAction, RelationEditorButton, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FieldUniqueValues, FormLayoutField, FormLayoutItem, LayerAction, RelationEditorButton, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
 import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
@@ -82,6 +82,13 @@ export const QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
  * between `[%` and `%]`, which a reader fills in for a feature.
  */
 export const QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+
+/**
+ * The key a Collection takes for whether the source opens its form once a
+ * feature is added: `hide` or `show`, absent where each user's own setting
+ * decides.
+ */
+export const QUAC_FORM_ON_ADD_FIELD = 'quac:form_on_add'
 
 /**
  * The key a Collection takes for the layer's Open URL actions: a list of
@@ -169,6 +176,11 @@ export interface CollectionRelation {
   parentCollectionId: string
   /** The field pairs joining this Collection to the parent. Several make one composite key. */
   fields: CollectionRelationField[]
+  /**
+   * `composition` where the source makes this Collection's records part of
+   * their parent, so deleting the parent deletes them; absent for an association.
+   */
+  strength?: 'composition'
 }
 
 /** One field on each side of a relation's join. */
@@ -305,6 +317,8 @@ export interface NormalizedLayer {
   icon?: string | null
   /** Emitted as `quac:added_message`: the message shown once a feature is added, as the source wrote it. */
   addedMessage?: string | null
+  /** Emitted as `quac:form_on_add`: whether the source opens the form once a feature is added. */
+  formOnAdd?: 'hide' | 'show' | null
   /** Emitted as `quac:map_tip`: the template of the layer's map tip, as the source wrote it. */
   mapTip?: string | null
   /** Emitted as `quac:actions` where the source has an Open URL action. */
@@ -556,6 +570,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.legendImage) collection[QUAC_LEGEND_IMAGE_FIELD] = layer.legendImage
   if (layer.icon) collection[QUAC_ICON_FIELD] = layer.icon
   if (layer.addedMessage) collection[QUAC_ADDED_MESSAGE_FIELD] = layer.addedMessage
+  if (layer.formOnAdd) collection[QUAC_FORM_ON_ADD_FIELD] = layer.formOnAdd
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
@@ -991,7 +1006,10 @@ export function readCollectionFieldTypes(collection: StacCollection): Record<str
 /**
  * Each column's `quac:values` picklist, keyed by field name. A value is returned as
  * stored, string or number. An entry with no label, or with a value of any
- * other kind, is dropped, and a column left with no entries is absent.
+ * other kind, is dropped, and a column left with no entries is absent. An
+ * entry's `icon` is kept where it is an `https://` address, and its `group` and
+ * `description` where they are strings that are not blank: a reader's working
+ * copy filled from a Value Relation's lookup carries them, a catalogue never.
  */
 export function readCollectionFieldValues(collection: StacCollection): Record<string, TableColumnValue[]> {
   const picklists = nameRecord<TableColumnValue[]>()
@@ -1002,11 +1020,17 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
     const entries: TableColumnValue[] = []
     for (const entry of declared) {
       if (!entry || typeof entry !== 'object') continue
-      const { value, label, icon } = entry as Record<string, unknown>
+      const { value, label, icon, group, description } = entry as Record<string, unknown>
       const isValue = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
       if (!isValue || typeof label !== 'string' || !label.trim()) continue
       const address = readHttpsAddress(icon)
-      entries.push(address ? { value, label, icon: address } : { value, label })
+      entries.push({
+        value,
+        label,
+        ...(address ? { icon: address } : {}),
+        ...(typeof group === 'string' && group.trim() ? { group } : {}),
+        ...(typeof description === 'string' && description.trim() ? { description } : {})
+      })
     }
     if (entries.length > 0) picklists[name] = entries
   }
@@ -1018,7 +1042,9 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
  * counterpart of the write in `stacCatalogue.ts`. A column declaring none is
  * absent from the result. An entry missing its Collection id, `key` or `value`
  * is dropped, and an `order_by` that is not `value`, or `field` without an
- * `order_field`, reads as ordered by key.
+ * `order_field`, reads as ordered by key. A `display_group_name` without a
+ * `group`, a `columns` that is not a whole number above 1, and a `completer`
+ * other than `starts_with` or `contains` are dropped.
  */
 export function readCollectionFieldValueRelations(collection: StacCollection): Record<string, TableColumnValueRelation> {
   const relations = nameRecord<TableColumnValueRelation>()
@@ -1035,6 +1061,8 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
     const filter = readTrimmedString(entry.filter)
     const orderField = readTrimmedString(entry.order_field)
     const orderBy = entry.order_by === 'value' ? 'value' : entry.order_by === 'field' && orderField ? 'field' : null
+    const group = readTrimmedString(entry.group)
+    const description = readTrimmedString(entry.description)
     relations[name] = {
       collection: lookup,
       key,
@@ -1044,7 +1072,12 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
       ...(entry.allow_multi === true ? { allow_multi: true as const } : {}),
       ...(orderBy ? { order_by: orderBy } : {}),
       ...(orderBy === 'field' ? { order_field: orderField } : {}),
-      ...(entry.descending === true ? { descending: true as const } : {})
+      ...(entry.descending === true ? { descending: true as const } : {}),
+      ...(group ? { group } : {}),
+      ...(group && entry.display_group_name === true ? { display_group_name: true as const } : {}),
+      ...(description ? { description } : {}),
+      ...(typeof entry.columns === 'number' && Number.isInteger(entry.columns) && entry.columns > 1 ? { columns: entry.columns } : {}),
+      ...(entry.completer === 'starts_with' || entry.completer === 'contains' ? { completer: entry.completer } : {})
     }
   }
   return relations
@@ -1105,6 +1138,16 @@ export function readCollectionIcon(collection: StacCollection | null | undefined
 export function readCollectionAddedMessage(collection: StacCollection | null | undefined): string | null {
   const message = collection?.[QUAC_ADDED_MESSAGE_FIELD]
   return typeof message === 'string' && message.trim() !== '' ? message : null
+}
+
+/**
+ * Whether the source opens a Collection's form once a feature is added
+ * (`quac:form_on_add`): `hide` or `show`, or null where it leaves that to each
+ * user's own setting, or holds anything else.
+ */
+export function readCollectionFormOnAdd(collection: StacCollection | null | undefined): 'hide' | 'show' | null {
+  const value = collection?.[QUAC_FORM_ON_ADD_FIELD]
+  return value === 'hide' || value === 'show' ? value : null
 }
 
 /**
@@ -1316,11 +1359,12 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const calendarPopup = candidate['quac:calendar_popup'] === false ? false as const : undefined
     const aliasExpression = readNonBlank(candidate['quac:title_expression'])
     const commentExpression = readNonBlank(candidate['quac:description_expression'])
+    const uniqueValues = readColumnUniqueValues(candidate['quac:unique_values'])
     const defaultExpression = readDefaultExpression(candidate['quac:default'])
     const relation = relations[name]
     // A field storing several keys gets no list, so no rule about its blank choice.
     const valueRelation = relation && relation.allow_multi !== true ? { allowNull: relation.allow_null === true, relation } : null
-    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline || reuseLastValueOff || html || displayFormat || calendarPopup === false || aliasExpression || commentExpression) {
+    if (valueRelation || readOnly || defaultValue || defaultExpression || notNull || unique || constraintExpression || hidden || reuseLastValue || duplicatePolicy || checkbox || range || dateFormat || colour || notSearchable || icon || control || noData || labelOnTop || multiline || reuseLastValueOff || html || displayFormat || calendarPopup === false || aliasExpression || commentExpression || uniqueValues) {
       rules[name] = {
         readOnly, defaultValue, notNull, unique, hidden, reuseLastValue, duplicatePolicy,
         ...(constraintExpression ? { constraintExpression } : {}),
@@ -1341,6 +1385,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
         ...(calendarPopup === false ? { calendarPopup } : {}),
         ...(aliasExpression ? { aliasExpression } : {}),
         ...(commentExpression ? { commentExpression } : {}),
+        ...(uniqueValues ? { uniqueValues } : {}),
         ...(valueRelation ? { valueRelation } : {})
       }
     }
@@ -1497,6 +1542,12 @@ function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
   }
 }
 
+/** A `quac:unique_values`. Any object reads as the widget, `editable` only where it is `true`. */
+function readColumnUniqueValues(declared: unknown): FieldUniqueValues | null {
+  const fields = readObject(declared)
+  return fields ? { editable: fields.editable === true } : null
+}
+
 /** A `quac:range`; a member that is not a finite number, a suffix that is not text, or a style it does not name, is left out. */
 function readColumnRange(declared: unknown): FieldRange | null {
   const fields = readObject(declared)
@@ -1610,7 +1661,8 @@ function relationToJson(relation: CollectionRelation): Record<string, unknown> {
     id: relation.id,
     ...(relation.name ? { name: relation.name } : {}),
     parent_collection_id: relation.parentCollectionId,
-    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child }))
+    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child })),
+    ...(relation.strength === 'composition' ? { strength: 'composition' } : {})
   }
 }
 
@@ -1635,7 +1687,13 @@ export function readCollectionRelatedTo(collection: StacCollection): CollectionR
     const parentCollectionId = readTrimmedString(candidate.parent_collection_id)
     const fields = readRelationFields(candidate.fields)
     if (!id || !parentCollectionId || fields.length === 0) continue
-    relations.push({ id, name: readTrimmedString(candidate.name), parentCollectionId, fields })
+    relations.push({
+      id,
+      name: readTrimmedString(candidate.name),
+      parentCollectionId,
+      fields,
+      ...(candidate.strength === 'composition' ? { strength: 'composition' as const } : {})
+    })
   }
   return relations
 }

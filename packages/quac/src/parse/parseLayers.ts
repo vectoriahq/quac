@@ -4,7 +4,7 @@ import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
 import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin.ts'
 import { parseQfieldSyncAttachmentNaming, parseQfieldSyncLocks, parseQfieldSyncMaxImageSize } from './parseQfieldSync.ts'
-import { parseLayerStyles } from './parseStyle.ts'
+import { parseLayerStyles, readActiveStyleCategories } from './parseStyle.ts'
 import { readQgisExpression, unescapeStringLiteral } from './qgisExpression.ts'
 import { resolveFieldIconAddress } from '../model/fieldIconAddress.ts'
 import { devLog } from '../util/devLog.ts'
@@ -150,9 +150,10 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const fieldValueRelations = parseFieldValueRelations(maplayer)
   const fieldRelationReferences = parseFieldRelationReferences(maplayer)
   const fieldAttachments = parseFieldAttachments(maplayer, photoSettings.merginNaming[id] ?? nameRecord<string>(), photoSettings)
+  const fieldValueMaps = parseFieldValueMaps(maplayer)
 
   if (dataSource.kind === 'unsupported') note('source', null, dataSource.hint)
-  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments }, note)
+  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments, fieldValueMaps }, note)
 
   const layer: LayerEntry = {
     id,
@@ -184,7 +185,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     activeStyleIndex: activeIndex,
     resourceMetadata: parseLayerResourceMetadata(maplayer),
     attribution: parseLayerAttribution(maplayer),
-    fieldValueMaps: parseFieldValueMaps(maplayer),
+    fieldValueMaps,
     isPrivate: parsePrivate(maplayer),
     legendImage: parseLegendImage(maplayer),
     fieldValueRelations,
@@ -193,6 +194,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
+    formOnAdd: parseFormOnAdd(maplayer),
     mapTip: parseMapTip(maplayer),
     fieldIcons: parseFieldIcons(maplayer),
     fieldControls: parseFieldControls(maplayer),
@@ -229,16 +231,18 @@ type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string |
  * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, of which only
  * Multiline is carried. An empty type is a field with no widget set.
  */
-const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
+const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator', 'UniqueValues', 'Classification'])
 
 /**
  * Notes each field's widget the Collection does not carry: one of a type not
  * in `READ_WIDGET_TYPES`, and a Value Relation or Attachment widget its reader
- * above passed over.
+ * above passed over. A Classification widget whose active style lists no
+ * categories is noted too: QGIS shows it as an empty list, which the
+ * Collection does not carry.
  */
 function noteUnreadWidgets(
   maplayer: Element,
-  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment> },
+  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment>, fieldValueMaps: Record<string, FieldValueMapEntry[]> },
   note: NoteSink
 ): void {
   const seen = new Set<string>()
@@ -247,7 +251,8 @@ function noteUnreadWidgets(
     seen.add(name)
     const type = editWidget.getAttribute('type') ?? ''
     const passedOver = (type === 'ValueRelation' && !read.fieldValueRelations[name]) ||
-      (type === 'ExternalResource' && !read.fieldAttachments[name])
+      (type === 'ExternalResource' && !read.fieldAttachments[name]) ||
+      (type === 'Classification' && !read.fieldValueMaps[name])
     if (!READ_WIDGET_TYPES.has(type) || passedOver) note('widget', name, type)
   }
 }
@@ -426,7 +431,7 @@ function parseServerKeywords(maplayer: Element): string[] {
 const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
 
 /**
- * Reads every field's ValueMap edit widget into its picklist, keyed by field
+ * Reads every field's ValueMap or Classification edit widget into its picklist, keyed by field
  * name. QGIS 3.x writes a widget's config as a generic `<Option>` tree
  * (verified in this project's own fixtures, e.g.
  * a saved QGIS project's `TextEdit`/`CheckBox` field
@@ -458,13 +463,25 @@ const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
  * `QgsValueMapFieldFormatter::NULL_VALUE` (same file); it is read as an empty
  * string, the blank choice's label.
  *
- * A field with no ValueMap widget, or one with no entries, is absent from the
+ * A Classification widget's entries are the categories of the layer's active
+ * style (`readActiveStyleCategories`), which QGIS lists in the same kind of
+ * combo box.
+ *
+ * A field with neither widget, or one with no entries, is absent from the
  * returned map.
  */
 function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEntry[]> {
   const result = nameRecord<FieldValueMapEntry[]>()
+  let categories: FieldValueMapEntry[] | null | undefined
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
     if (result[name]) continue
+
+    // A Classification widget's choices are the active style's categories (`readActiveStyleCategories`).
+    if (editWidget?.getAttribute('type') === 'Classification') {
+      categories ??= readActiveStyleCategories(maplayer)
+      if (categories?.length) result[name] = categories.map((entry) => ({ ...entry }))
+      continue
+    }
 
     if (editWidget?.getAttribute('type') !== 'ValueMap') continue
 
@@ -511,11 +528,26 @@ function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEnt
  * `OrderByField` where it names a field, and the key otherwise
  * (`QgsValueRelationFieldFormatter::createCache`,
  * `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`, same commit).
- * `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and
- * `CompleterMatchFlags` are not read.
+ *
+ * The widget also names the lookup field the list is grouped by (`Group`),
+ * whether each group's name is shown (`DisplayGroupName`), an expression giving
+ * each entry's description (`Description`), the columns a list of several
+ * choices is laid out in (`NofColumns`, 1 to 10 in the dialog, read as at
+ * least 1 as `QgsValueRelationWidgetWrapper::columnCount` does) and whether it
+ * offers a completer (`UseCompleter`). The completer matches anywhere in an
+ * entry where `CompleterMatchFlags` holds `Qt::MatchContains` (1), and from its
+ * start otherwise, including where the key is absent, as
+ * `QgsValueRelationWidgetWrapper::initWidget` reads it
+ * (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`,
+ * `qgis/QGIS@f6e3683`, read 2026-12-08; the dialog writes 2,
+ * `Qt::MatchStartsWith`, when **Only match from the beginning of the string**
+ * is ticked).
  *
  * A field with no ValueRelation widget is absent from the returned map.
  */
+/** `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it. */
+const QT_MATCH_CONTAINS = 1
+
 function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueRelation> {
   const result = nameRecord<FieldValueRelation>()
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
@@ -542,7 +574,13 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
       allowMulti: readFlag(options, 'AllowMulti'),
       orderBy: readFlag(options, 'OrderByValue') ? 'value' : orderField ? 'field' : 'key',
       orderField: readFlag(options, 'OrderByValue') ? null : orderField,
-      descending: readFlag(options, 'OrderByDescending')
+      descending: readFlag(options, 'OrderByDescending'),
+      groupField: readTrimmedOption(options, 'Group'),
+      displayGroupName: readFlag(options, 'DisplayGroupName'),
+      descriptionExpression: readTrimmedOption(options, 'Description') ?? '',
+      columns: Math.max(1, readQtInt(options.get('NofColumns') ?? null)),
+      completer: !readFlag(options, 'UseCompleter') ? null
+        : (readQtInt(options.get('CompleterMatchFlags') ?? null) & QT_MATCH_CONTAINS) !== 0 ? 'contains' : 'starts_with'
     }
   }
   return result
@@ -764,6 +802,11 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     // `src/gui/editorwidgets/qgscolorwidgetfactory.cpp`, `qgis/QGIS@master`,
     // read 2026-10-25).
     if (widgetType === 'Color') ruleFor(name).colour = true
+    // A Unique Values widget lists the values the layer holds; with `Editable`
+    // it is a text box suggesting them (`QgsUniqueValuesWidgetWrapper`,
+    // `src/gui/editorwidgets/qgsuniquevaluewidgetwrapper.cpp`, `qgis/QGIS@master`,
+    // read 2026-12-08).
+    if (widgetType === 'UniqueValues') ruleFor(name).uniqueValues = { editable: readFlag(readOptionMap(directChild(field, 'editWidget')), 'Editable') }
     // A Text Edit widget is a box of several lines where `IsMultiline` is on
     // (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`,
     // `qgis/QGIS@master`, read 2026-12-04).
@@ -1497,6 +1540,34 @@ function readPreviewExpression(maplayer: Element): string | null {
 function parseDisplayExpression(maplayer: Element): string | null {
   const text = readPreviewExpression(maplayer)
   return text && !SINGLE_FIELD.test(text) ? text : null
+}
+
+/**
+ * QGIS's `Qgis::AttributeFormSuppression`, by its own order from zero
+ * (`src/core/qgis.h`, `qgis/QGIS@master`, read 2026-12-08): `Default` (0) leaves
+ * it to the user's own setting and reads as null, `On` (1) hides the form and
+ * `Off` (2) shows it.
+ */
+const FORM_ON_ADD: ('hide' | 'show' | null)[] = [null, 'hide', 'show']
+
+/**
+ * Reads whether QGIS opens the layer's form once a feature is added, from the
+ * `<featformsuppress>` QGIS writes beside `<editorlayout>`
+ * (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`,
+ * same commit), as `packages/quac/src/tests/fixtures/qgis/graffiti/graffiti.qgs`
+ * holds it:
+ *
+ *   <featformsuppress>0</featformsuppress>
+ *
+ * The control is the Attributes Form tab's **Hide Form on Add Feature** /
+ * **Show Form on Add Feature** list (`QgsAttributesFormProperties`,
+ * `src/gui/vector/qgsattributesformproperties.cpp`). Null where the element is
+ * absent, as QGIS reads that, or holds 0 or anything else.
+ */
+function parseFormOnAdd(maplayer: Element): 'hide' | 'show' | null {
+  const text = directChildText(maplayer, 'featformsuppress')
+  if (text === null || !/^\d+$/.test(text.trim())) return null
+  return FORM_ON_ADD[Number(text.trim())] ?? null
 }
 
 /**
