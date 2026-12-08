@@ -175,7 +175,8 @@
       "quac:default": {
         "kind": "now",
         "on_update": false
-      }
+      },
+      "quac:display_format": "d MMM yyyy"
     },
     {
       "name": "removal_reason",

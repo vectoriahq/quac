@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "quac:title_expression",
+    "quac:description_expression"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

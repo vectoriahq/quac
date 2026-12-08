@@ -754,8 +754,9 @@ def _derive_table_columns(
     Attributes Form settings as `quac:editable`, `quac:default`,
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
-    `quac:range`, `quac:date_format`, `quac:color`, `quac:label_on_top` and
-    `quac:multiline`,
+    `quac:range`, `quac:date_format`, `quac:display_format`,
+    `quac:calendar_popup`, `quac:color`, `quac:label_on_top`, `quac:multiline`,
+    `quac:html`, `quac:title_expression` and `quac:description_expression`,
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
@@ -811,6 +812,12 @@ def _derive_table_columns(
             column['quac:label_on_top'] = True
         if rule is not None and rule.multiline:
             column['quac:multiline'] = True
+        if rule is not None and rule.html:
+            column['quac:html'] = True
+        if rule is not None and rule.alias_expression:
+            column['quac:title_expression'] = rule.alias_expression
+        if rule is not None and rule.comment_expression:
+            column['quac:description_expression'] = rule.comment_expression
         if form_layout is not None:
             placed = placed_fields.get(name)
             if placed is None:
@@ -895,6 +902,8 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:searchable'] = False
     if rule.reuse_last_value:
         column['quac:reuse_last_value'] = True
+    elif rule.reuse_last_value_off:
+        column['quac:reuse_last_value'] = False
     if rule.duplicate_policy:
         column['quac:duplicate_policy'] = rule.duplicate_policy
     if rule.checkbox is not None:
@@ -912,6 +921,10 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:range'] = dict(rule.range)
     if rule.date_format:
         column['quac:date_format'] = rule.date_format
+    if rule.display_format:
+        column['quac:display_format'] = rule.display_format
+    if not rule.calendar_popup:
+        column['quac:calendar_popup'] = False
     if rule.colour:
         column['quac:color'] = True
 

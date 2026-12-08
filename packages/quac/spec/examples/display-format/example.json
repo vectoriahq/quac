@@ -1,0 +1,8 @@
+{
+  "fields": [
+    "quac:display_format",
+    "quac:calendar_popup"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}
