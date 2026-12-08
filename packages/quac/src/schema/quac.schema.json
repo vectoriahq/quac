@@ -397,6 +397,14 @@
             "$ref": "#/definitions/name"
           }
         },
+        "quac:form_items": {
+          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML and spacers. Each names the field in quac:form_order it follows, and has the section, section_collapsed and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/formItem"
+          }
+        },
         "quac:light_style": {
           "description": "For a layer drawn from style documents: the style drawn in a light theme, by its name.",
           "type": "string",
@@ -723,6 +731,10 @@
           "items": {
             "type": "boolean"
           }
+        },
+        "quac:show_label": {
+          "description": "The source's form shows the field without its label. Written from a placed field whose Show label is unticked in a Drag and Drop Designer form.",
+          "const": false
         },
         "quac:in_form": {
           "description": "The source's form layout does not place the field, so its form leaves the field out. Written from a Drag and Drop Designer form that does not list it.",
@@ -1254,6 +1266,77 @@
       "enum": [
         "enforced",
         "warn"
+      ]
+    },
+    "formItem": {
+      "description": "An item a Drag and Drop Designer form places besides fields and containers.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "description": "text: a Text Widget, html: an HTML Widget, spacer: a Spacer Widget.",
+          "enum": ["text", "html", "spacer"]
+        },
+        "after": {
+          "description": "The field in quac:form_order the item follows. Absent where it comes before every field.",
+          "$ref": "#/definitions/name"
+        },
+        "label": {
+          "description": "The label the form shows for the item: beside a text, above HTML. Absent where it shows none.",
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "description": "As a column's quac:form_section.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "section_collapsed": {
+          "description": "As a column's quac:form_section_collapsed.",
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "const": true
+          },
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "visible_when": {
+          "description": "As a column's quac:visible_when.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "text": {
+          "description": "A text's text, with QGIS expressions between [% and %], as QGIS wrote it.",
+          "type": "string"
+        },
+        "html": {
+          "description": "The HTML, with QGIS expressions in expression.evaluate(\"...\"), as QGIS wrote it.",
+          "type": "string"
+        },
+        "line": {
+          "description": "A spacer draws a horizontal line. Written only as true.",
+          "const": true
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": { "required": ["text"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "html" } } },
+          "then": { "required": ["html"] }
+        }
       ]
     },
     "name": {

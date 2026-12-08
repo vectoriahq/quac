@@ -25,6 +25,11 @@ export type {
   FieldDefaultValue,
   FieldEditRule,
   FormLayoutField,
+  FormLayoutHtmlItem,
+  FormLayoutItem,
+  FormLayoutItemPlace,
+  FormLayoutSpacerItem,
+  FormLayoutTextItem,
   LayerFormLayout,
   FieldFixedValue,
   FieldRange,
@@ -67,6 +72,8 @@ export type {
   TableColumnCheckbox,
   TableColumnComputed,
   CollectionAction,
+  CollectionFormItem,
+  CollectionFormItemPlace,
   TableColumnRange
 } from './model/Stac.ts'
 export { STAC_VERSION } from './model/Stac.ts'
@@ -151,6 +158,7 @@ export {
   QUAC_ACTIVE_COLLECTION_FIELD,
   QUAC_FILTERS_FIELD,
   QUAC_FORM_ORDER_FIELD,
+  QUAC_FORM_ITEMS_FIELD,
   QUAC_LOCKS_FIELD,
   QUAC_MUTUALLY_EXCLUSIVE_FIELD,
   QUAC_PRIVATE_FIELD,

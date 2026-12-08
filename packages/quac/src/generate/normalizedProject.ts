@@ -7,8 +7,8 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
-import type { CollectionAction, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, FormLayoutItem, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
  * Source-agnostic intermediate model + the single STAC generator that
@@ -113,6 +113,14 @@ export const QUAC_MEASUREMENT_FIELD = 'quac:measurement'
  * (`packages/quac/spec/README.md`). A Collection whose source has no such layout has no such field.
  */
 export const QUAC_FORM_ORDER_FIELD = 'quac:form_order'
+
+/**
+ * The key a Collection takes for the items its source's form layout places
+ * besides fields and containers, in the layout's order: a QGIS Drag and Drop
+ * Designer form's Text, HTML and Spacer Widgets (`packages/quac/spec/README.md`).
+ * Written only where the layout places one.
+ */
+export const QUAC_FORM_ITEMS_FIELD = 'quac:form_items'
 
 /**
  * The key a group Catalog takes when its source shows only one of its children
@@ -310,6 +318,11 @@ export interface NormalizedLayer {
    * Emitted as `quac:form_order`; absent for a source with no form layout.
    */
   formOrder?: string[]
+  /**
+   * The items the source's form layout places besides fields and containers,
+   * in its order. Emitted as `quac:form_items`; absent where it places none.
+   */
+  formItems?: FormLayoutItem[]
   /**
    * Source-declaring fields copied straight onto the Collection, such as
    * the `quac:wfs_*` keys the profile defines. Omitted keys simply don't appear on the
@@ -546,6 +559,7 @@ function buildCollection(layer: NormalizedLayer, defaultProviders: StacProvider[
   if (layer.mapTip) collection[QUAC_MAP_TIP_FIELD] = layer.mapTip
   if (layer.actions && layer.actions.length > 0) collection[QUAC_ACTIONS_FIELD] = layer.actions.map(actionToJson)
   if (layer.formOrder) collection[QUAC_FORM_ORDER_FIELD] = layer.formOrder
+  if (layer.formItems && layer.formItems.length > 0) collection[QUAC_FORM_ITEMS_FIELD] = layer.formItems.map(formItemToJson)
 
   // Source-declaring vendor fields (`quac:wfs_*`), copied verbatim so a consumer reads the source structurally rather than by
   // sniffing the asset href.
@@ -607,6 +621,21 @@ export function withDataType(column: TableColumn): TableColumn {
   const type = column.type
   if (!type || !Object.hasOwn(DATA_TYPE_BY_COLUMN_TYPE, type)) return column
   return { ...column, data_type: DATA_TYPE_BY_COLUMN_TYPE[type as TableColumnType] }
+}
+
+/** A form item as `quac:form_items` stores it, its place first and `visible_when` written only where it holds an expression. */
+function formItemToJson(item: FormLayoutItem): CollectionFormItem {
+  const place = {
+    type: item.type,
+    ...(item.after !== undefined ? { after: item.after } : {}),
+    ...(item.label !== undefined ? { label: item.label } : {}),
+    ...(item.section?.length ? { section: [...item.section] } : {}),
+    ...(item.section?.length && item.sectionCollapsed?.includes(true) ? { section_collapsed: [...item.sectionCollapsed] } : {}),
+    ...(item.visibleWhen.length > 0 ? { visible_when: [...item.visibleWhen] } : {})
+  }
+  if (item.type === 'text') return { ...place, type: 'text', text: item.text }
+  if (item.type === 'html') return { ...place, type: 'html', html: item.html }
+  return { ...place, type: 'spacer', ...(item.line ? { line: true as const } : {}) }
 }
 
 /**
@@ -1322,8 +1351,15 @@ export interface CollectionFormLayout extends LayerFormLayout {
  * and left out when it holds no title. Its `sectionCollapsed` has one entry
  * per title kept, true where `quac:form_section_collapsed` holds `true` at
  * the title's place, and is left out where none is.
+ * Its `showLabel` is false where its column says `quac:show_label: false`.
  * A column is unplaced only when it says `quac:in_form: false` and the
  * order does not list it.
+ *
+ * Its `items` are `quac:form_items`, in their order, read as a column's
+ * `visible_when`, `section` and `section_collapsed` are, with a blank `label`
+ * left out. An entry is left out where it is not an object, its `type` is not
+ * one this reader knows, its `text` or `html` is not text, or its `after` names
+ * no field in the order. `items` is absent where none is kept.
  */
 export function readCollectionFormLayout(collection: StacCollection): CollectionFormLayout | null {
   const order = collection[QUAC_FORM_ORDER_FIELD]
@@ -1340,26 +1376,53 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     const chain = columns.get(name)?.['quac:visible_when']
     const visibleWhen = Array.isArray(chain) ? chain.flatMap((expression) => readNonBlank(expression) ?? []) : []
     const editableWhen = readNonBlank(columns.get(name)?.['quac:editable_when'])
-    const titles = columns.get(name)?.['quac:form_section']
-    const closed = columns.get(name)?.['quac:form_section_collapsed']
-    const section: string[] = []
-    const sectionCollapsed: boolean[] = []
-    for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
-      const title = readNonBlank(entry)
-      if (!title) continue
-      section.push(title)
-      sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
-    }
     fields.push({
       name,
       visibleWhen,
-      ...(section.length > 0 ? { section } : {}),
-      ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+      ...readSection(columns.get(name)?.['quac:form_section'], columns.get(name)?.['quac:form_section_collapsed']),
+      ...(columns.get(name)?.['quac:show_label'] === false ? { showLabel: false as const } : {}),
       ...(editableWhen ? { editableWhen } : {})
     })
   }
   const unplaced = Array.from(columns).filter(([name, column]) => column['quac:in_form'] === false && !placed.has(name)).map(([name]) => name)
-  return { fields, unplaced }
+  const items = readFormItems(collection[QUAC_FORM_ITEMS_FIELD], placed)
+  return { fields, ...(items.length > 0 ? { items } : {}), unplaced }
+}
+
+/** A `quac:form_section` and `quac:form_section_collapsed` as `section` and `sectionCollapsed`, each left out where it holds nothing. */
+function readSection(titles: unknown, closed: unknown): Pick<FormLayoutField, 'section' | 'sectionCollapsed'> {
+  const section: string[] = []
+  const sectionCollapsed: boolean[] = []
+  for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
+    const title = readNonBlank(entry)
+    if (!title) continue
+    section.push(title)
+    sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
+  }
+  return { ...(section.length > 0 ? { section } : {}), ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}) }
+}
+
+/** `quac:form_items` as `readCollectionFormLayout` reads it. */
+function readFormItems(declared: unknown, placed: ReadonlySet<string>): FormLayoutItem[] {
+  if (!Array.isArray(declared)) return []
+  return declared.flatMap((entry): FormLayoutItem[] => {
+    const fields = readObject(entry)
+    if (!fields) return []
+    const after = fields.after === undefined ? null : readNonBlank(fields.after)
+    if (fields.after !== undefined && (!after || !placed.has(after))) return []
+    const label = readNonBlank(fields.label)
+    const visibleWhen = Array.isArray(fields.visible_when) ? fields.visible_when.flatMap((expression) => readNonBlank(expression) ?? []) : []
+    const place = {
+      ...(after ? { after } : {}),
+      ...(label ? { label } : {}),
+      visibleWhen,
+      ...readSection(fields.section, fields.section_collapsed)
+    }
+    if (fields.type === 'text' && typeof fields.text === 'string') return [{ type: 'text', ...place, text: fields.text }]
+    if (fields.type === 'html' && typeof fields.html === 'string') return [{ type: 'html', ...place, html: fields.html }]
+    if (fields.type === 'spacer') return [{ type: 'spacer', ...place, ...(fields.line === true ? { line: true as const } : {}) }]
+    return []
+  })
 }
 
 /** The `expression` of `quac:constraints`; one with no expression text, or a strength other than `enforced` or `warn`, is left out. */

@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_FORM_ITEMS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -362,6 +362,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   if (hidden.has(String(collection['quac:display_field']))) delete collection['quac:display_field']
   if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
   if (templateMentionsAny(collection[QUAC_MAP_TIP_FIELD], hidden)) delete collection[QUAC_MAP_TIP_FIELD]
+  serveFormItems(collection, hidden)
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
   serveActions(collection, hidden)
@@ -370,6 +371,43 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   serveColumns(collection, hidden, context, servedRelationParents(source, collection))
   serveStyleFields(collection, hidden)
   return collection
+}
+
+/**
+ * A Collection's `quac:form_items` without an item whose text, HTML or
+ * `visible_when` names a hidden field: a text's expressions between `[%` and
+ * `%]`, and an HTML's from its first `expression.evaluate` on, as far as QGIS's
+ * own pattern for them reaches (`QgsHtmlWidgetWrapper`,
+ * `src/gui/editorwidgets/qgshtmlwidgetwrapper.cpp`). An item that follows a
+ * hidden field follows the last field before it in `quac:form_order` that is
+ * not hidden, or comes before every field where there is none. Read before
+ * the form order loses its hidden fields.
+ */
+function serveFormItems(collection: StacCollection, hidden: Set<string>): void {
+  const items = collection[QUAC_FORM_ITEMS_FIELD]
+  if (!Array.isArray(items) || hidden.size === 0) return
+  const order = Array.isArray(collection['quac:form_order']) ? collection['quac:form_order'].map(String) : []
+  const kept = items.flatMap((source: Record<string, unknown> | null) => {
+    if (!source || typeof source !== 'object') return [source]
+    if (templateMentionsAny(source.text, hidden) || htmlMentionsAny(source.html, hidden)) return []
+    if (Array.isArray(source.visible_when) && source.visible_when.some((expression) => mentionsAny(expression, hidden))) return []
+    if (typeof source.after !== 'string' || !hidden.has(source.after)) return [source]
+    const item = { ...source }
+    const at = order.indexOf(source.after)
+    const before = order.slice(0, at === -1 ? 0 : at).filter((name) => !hidden.has(name)).at(-1)
+    if (before === undefined) delete item.after
+    else item.after = before
+    return [item]
+  })
+  if (kept.length > 0) collection[QUAC_FORM_ITEMS_FIELD] = kept
+  else delete collection[QUAC_FORM_ITEMS_FIELD]
+}
+
+/** Whether an HTML item's expressions name one of the fields: its text from the first `expression.evaluate` on. */
+function htmlMentionsAny(html: unknown, fields: ReadonlySet<string>): boolean {
+  if (typeof html !== 'string') return false
+  const start = html.indexOf('expression.evaluate')
+  return start !== -1 && mentionsAny(html.slice(start), fields)
 }
 
 function serveFormOrder(collection: StacCollection, hidden: Set<string>): void {

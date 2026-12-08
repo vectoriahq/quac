@@ -216,6 +216,8 @@ export interface TableColumn {
   'quac:form_section_collapsed'?: boolean[]
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
+  /** Written only as `false`: the source's form shows the placed column without its label. */
+  'quac:show_label'?: false
   /** Written only as `true`: the column holds a colour. */
   'quac:color'?: true
   /**
@@ -281,6 +283,28 @@ export interface CollectionAction {
   icon?: string
   scopes?: string[]
   editable_only?: true
+}
+
+/**
+ * One entry of a Collection's `quac:form_items`: an item its source's form
+ * places besides fields and containers, with the field in `quac:form_order` it
+ * follows (`after`, absent before every field), the label the form shows for it,
+ * and the `section`, `section_collapsed` and `visible_when` a column in its
+ * place would have.
+ */
+export type CollectionFormItem = CollectionFormItemPlace & (
+  | { type: 'text'; text: string }
+  | { type: 'html'; html: string }
+  | { type: 'spacer'; line?: true }
+)
+
+/** Where a `quac:form_items` entry is placed, and its label. */
+export interface CollectionFormItemPlace {
+  after?: string
+  label?: string
+  section?: string[]
+  section_collapsed?: boolean[]
+  visible_when?: string[]
 }
 
 /** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */
