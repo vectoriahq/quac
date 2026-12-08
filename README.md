@@ -147,6 +147,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
 | Editable, unticked | `quac:editable` | [column-editable](packages/quac/spec/examples/column-editable/) |
 | Reuse Last Entered Value | `quac:reuse_last_value` | [reuse-last-value](packages/quac/spec/examples/reuse-last-value/) |
+| Hide Form on Add Feature or Show Form on Add Feature | `quac:form_on_add` | [form-on-add](packages/quac/spec/examples/form-on-add/) |
 | Duplicate policy | `quac:duplicate_policy` | [duplicate-policy](packages/quac/spec/examples/duplicate-policy/) |
 | Drag and Drop Designer: the fields placed, in order | `quac:form_order` and `quac:in_form` | [form-order](packages/quac/spec/examples/form-order/) |
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |

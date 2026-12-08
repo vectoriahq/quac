@@ -271,6 +271,12 @@ describe('generateServerStacCatalogue', () => {
     expect(description('planted')).toBeUndefined()
   })
 
+  it('serves Hide Form on Add Feature as quac:form_on_add', () => {
+    const xml = project({ edit: (text) => text.replace(`<id>${TREES_ID}</id>`, `<id>${TREES_ID}</id><featformsuppress>1</featformsuppress>`) })
+    expect(byId(serve(xml)).get('Street trees')!['quac:form_on_add']).toBe('hide')
+    expect(byId(serve(project())).get('Street trees')!).not.toHaveProperty('quac:form_on_add')
+  })
+
   it("writes a field's comment and Label on top from the project, and nothing for a field hidden from WMS", () => {
     const settings = '<customComments><customComment field="species" value="Common name"/><customComment field="planted" value="Year planted"/></customComments>'
       + '<labelOnTop><field name="tree_id" labelOnTop="0"/><field name="species" labelOnTop="1"/><field name="planted" labelOnTop="1"/></labelOnTop>'
