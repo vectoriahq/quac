@@ -668,7 +668,7 @@ def _read_property(prop: Element) -> Optional[str]:
     return None
 
 
-# An address carrying a user name or password, such as `https://user:secret@files.example.test/`.
+# An address carrying a user name or password: a name, and a password after a colon, before an `@` ahead of its host.
 _USER_INFO = re.compile(r'[a-z][a-z0-9+.-]*://[^/\s\'"@]*@', re.IGNORECASE)
 
 
