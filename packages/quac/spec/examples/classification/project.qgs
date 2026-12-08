@@ -1,0 +1,42 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Classification widget" version="3.44.8-Solothurn">
+  <title>Classification widget</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="trees_1" name="Trees" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>trees_1</id>
+      <datasource>./trees_1.geojson</datasource>
+      <layername>Trees</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <map-layer-style-manager current="By priority">
+        <map-layer-style name="By priority"/>
+      </map-layer-style-manager>
+      <renderer-v2 type="categorizedSymbol" attr="priority" forceraster="0" symbollevels="0" enableorderby="0">
+        <categories>
+          <category uuid="{153e4c57-e6ed-4a52-a2b1-e2923794cec9}" label="Urgent (Offensive)" render="true" value="Urgent (Offensive)" type="string" symbol="0"/>
+          <category uuid="{c08426a7-46f6-4c72-a26b-679dd03b0bce}" label="High (Highly Visible)" render="true" value="High (Highly Visible)" type="string" symbol="1"/>
+          <category uuid="{2b1ab422-e16d-47c4-ac7b-76ab41ebe3f4}" label="Monitoring" render="true" value="Monitoring" type="string" symbol="2"/>
+          <category uuid="{a3ecb9b5-74f3-466c-94cb-b2d925e57203}" label="Routine" render="true" value="Routine" type="string" symbol="3"/>
+        </categories>
+        <symbols/>
+      </renderer-v2>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="tree_id"/>
+        <field configurationFlags="NoFlag" name="species"/>
+        <field configurationFlags="NoFlag" name="priority"><editWidget type="Classification"><config><Option/></config></editWidget></field>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

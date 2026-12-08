@@ -217,6 +217,13 @@ class AttachmentStorage:
 
 
 @dataclass
+class FieldUniqueValues:
+    """A Unique Values widget: `editable` is its Editable, a text box suggesting the layer's values rather than a list of them."""
+
+    editable: bool
+
+
+@dataclass
 class FieldAttachment:
     """
     A field's Attachment widget, which QGIS calls `ExternalResource`: what its
@@ -308,6 +315,7 @@ class FieldEditRule:
     # The data-defined Alias and Comment, each one QGIS expression.
     alias_expression: Optional[str] = None
     comment_expression: Optional[str] = None
+    unique_values: Optional[FieldUniqueValues] = None
 
 
 @dataclass

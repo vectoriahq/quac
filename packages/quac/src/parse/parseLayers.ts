@@ -4,7 +4,7 @@ import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
 import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin.ts'
 import { parseQfieldSyncAttachmentNaming, parseQfieldSyncLocks, parseQfieldSyncMaxImageSize } from './parseQfieldSync.ts'
-import { parseLayerStyles } from './parseStyle.ts'
+import { parseLayerStyles, readActiveStyleCategories } from './parseStyle.ts'
 import { readQgisExpression, unescapeStringLiteral } from './qgisExpression.ts'
 import { resolveFieldIconAddress } from '../model/fieldIconAddress.ts'
 import { devLog } from '../util/devLog.ts'
@@ -150,9 +150,10 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const fieldValueRelations = parseFieldValueRelations(maplayer)
   const fieldRelationReferences = parseFieldRelationReferences(maplayer)
   const fieldAttachments = parseFieldAttachments(maplayer, photoSettings.merginNaming[id] ?? nameRecord<string>(), photoSettings)
+  const fieldValueMaps = parseFieldValueMaps(maplayer)
 
   if (dataSource.kind === 'unsupported') note('source', null, dataSource.hint)
-  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments }, note)
+  noteUnreadWidgets(maplayer, { fieldValueRelations, fieldAttachments, fieldValueMaps }, note)
 
   const layer: LayerEntry = {
     id,
@@ -184,7 +185,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     activeStyleIndex: activeIndex,
     resourceMetadata: parseLayerResourceMetadata(maplayer),
     attribution: parseLayerAttribution(maplayer),
-    fieldValueMaps: parseFieldValueMaps(maplayer),
+    fieldValueMaps,
     isPrivate: parsePrivate(maplayer),
     legendImage: parseLegendImage(maplayer),
     fieldValueRelations,
@@ -229,16 +230,18 @@ type NoteSink = (reason: ProjectNoteReason, field: string | null, text: string |
  * in `<editWidget type>`. `TextEdit` is QGIS's plain text box, of which only
  * Multiline is carried. An empty type is a field with no widget set.
  */
-const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator'])
+const READ_WIDGET_TYPES = new Set(['', 'TextEdit', 'ValueMap', 'ValueRelation', 'RelationReference', 'ExternalResource', 'Hidden', 'Color', 'CheckBox', 'Range', 'DateTime', 'UuidGenerator', 'UniqueValues', 'Classification'])
 
 /**
  * Notes each field's widget the Collection does not carry: one of a type not
  * in `READ_WIDGET_TYPES`, and a Value Relation or Attachment widget its reader
- * above passed over.
+ * above passed over. A Classification widget whose active style lists no
+ * categories is noted too: QGIS shows it as an empty list, which the
+ * Collection does not carry.
  */
 function noteUnreadWidgets(
   maplayer: Element,
-  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment> },
+  read: { fieldValueRelations: Record<string, FieldValueRelation>, fieldAttachments: Record<string, FieldAttachment>, fieldValueMaps: Record<string, FieldValueMapEntry[]> },
   note: NoteSink
 ): void {
   const seen = new Set<string>()
@@ -247,7 +250,8 @@ function noteUnreadWidgets(
     seen.add(name)
     const type = editWidget.getAttribute('type') ?? ''
     const passedOver = (type === 'ValueRelation' && !read.fieldValueRelations[name]) ||
-      (type === 'ExternalResource' && !read.fieldAttachments[name])
+      (type === 'ExternalResource' && !read.fieldAttachments[name]) ||
+      (type === 'Classification' && !read.fieldValueMaps[name])
     if (!READ_WIDGET_TYPES.has(type) || passedOver) note('widget', name, type)
   }
 }
@@ -426,7 +430,7 @@ function parseServerKeywords(maplayer: Element): string[] {
 const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
 
 /**
- * Reads every field's ValueMap edit widget into its picklist, keyed by field
+ * Reads every field's ValueMap or Classification edit widget into its picklist, keyed by field
  * name. QGIS 3.x writes a widget's config as a generic `<Option>` tree
  * (verified in this project's own fixtures, e.g.
  * a saved QGIS project's `TextEdit`/`CheckBox` field
@@ -458,13 +462,25 @@ const VALUE_MAP_NULL_CODE = '{2839923C-8B7D-419E-B84B-CA2FE9B80EC7}'
  * `QgsValueMapFieldFormatter::NULL_VALUE` (same file); it is read as an empty
  * string, the blank choice's label.
  *
- * A field with no ValueMap widget, or one with no entries, is absent from the
+ * A Classification widget's entries are the categories of the layer's active
+ * style (`readActiveStyleCategories`), which QGIS lists in the same kind of
+ * combo box.
+ *
+ * A field with neither widget, or one with no entries, is absent from the
  * returned map.
  */
 function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEntry[]> {
   const result = nameRecord<FieldValueMapEntry[]>()
+  let categories: FieldValueMapEntry[] | null | undefined
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
     if (result[name]) continue
+
+    // A Classification widget's choices are the active style's categories (`readActiveStyleCategories`).
+    if (editWidget?.getAttribute('type') === 'Classification') {
+      categories ??= readActiveStyleCategories(maplayer)
+      if (categories?.length) result[name] = categories.map((entry) => ({ ...entry }))
+      continue
+    }
 
     if (editWidget?.getAttribute('type') !== 'ValueMap') continue
 
@@ -869,6 +885,11 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     // `src/gui/editorwidgets/qgscolorwidgetfactory.cpp`, `qgis/QGIS@master`,
     // read 2026-10-25).
     if (widgetType === 'Color') ruleFor(name).colour = true
+    // A Unique Values widget lists the values the layer holds; with `Editable`
+    // it is a text box suggesting them (`QgsUniqueValuesWidgetWrapper`,
+    // `src/gui/editorwidgets/qgsuniquevaluewidgetwrapper.cpp`, `qgis/QGIS@master`,
+    // read 2026-12-08).
+    if (widgetType === 'UniqueValues') ruleFor(name).uniqueValues = { editable: readFlag(readOptionMap(directChild(field, 'editWidget')), 'Editable') }
     // A Text Edit widget is a box of several lines where `IsMultiline` is on
     // (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`,
     // `qgis/QGIS@master`, read 2026-12-04).

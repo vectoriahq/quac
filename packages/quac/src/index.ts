@@ -20,6 +20,7 @@ export type {
   LayerAttribution,
   FieldAttachment,
   FieldCheckbox,
+  FieldUniqueValues,
   FieldConstraintExpression,
   FieldDefaultExpression,
   FieldDefaultValue,
@@ -65,6 +66,7 @@ export type {
   TableColumnServerService,
   TableColumnAttachment,
   TableColumnCheckbox,
+  TableColumnUniqueValues,
   TableColumnComputed,
   CollectionAction,
   TableColumnRange
