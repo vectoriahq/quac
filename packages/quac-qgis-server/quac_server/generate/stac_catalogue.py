@@ -250,8 +250,19 @@ def _collect_relations_by_child_layer_id(
             name=relation.name,
             parent_collection_id=sibling_collection_id(siblings_by_id, relation.parent_layer_id),
             fields=[CollectionRelationField(parent=pair.parent_field, child=pair.child_field) for pair in relation.field_pairs],
+            strength='composition' if _is_composition(relation.strength) else None,
         ))
     return by_child_layer_id
+
+
+def _is_composition(strength: Optional[str]) -> bool:
+    """
+    Whether a relation's `strength` makes it a Composition. QGIS reads the
+    attribute with `qgsEnumKeyToValue`, which takes the key `Composition` or its
+    number, `1`, and reads anything else as an association
+    (`QgsRelation::createFromXml`, `src/core/qgsrelation.cpp`).
+    """
+    return strength in ('Composition', '1')
 
 
 def _walk_qgs_group(group: LayerGroup, layers_by_id: dict[str, LayerEntry], context: _LayerContext) -> list[NormalizedNode]:
@@ -782,14 +793,14 @@ def _derive_table_columns(
     `deriveTableColumns` writes them with no data to read, so with no `type`
     but a virtual field's, which the project saves:
     each with its alias as `title`, its custom comment as `description`, its
-    Value Map's list as `quac:values`, its Value Relation as
+    Value Map's or Classification's list as `quac:values`, its Value Relation as
     `quac:value_relation`, its Attachment widget as `quac:attachment`, its
     Attributes Form settings as `quac:editable`, `quac:default`,
     `quac:constraints`, `quac:hidden`, `quac:searchable`,
     `quac:reuse_last_value`, `quac:duplicate_policy`, `quac:checkbox`,
     `quac:range`, `quac:date_format`, `quac:display_format`,
-    `quac:calendar_popup`, `quac:color`, `quac:label_on_top`, `quac:multiline`,
-    `quac:html`, `quac:title_expression` and `quac:description_expression`,
+    `quac:calendar_popup`, `quac:color`, `quac:unique_values`, `quac:label_on_top`,
+    `quac:multiline`, `quac:html`, `quac:title_expression` and `quac:description_expression`,
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
@@ -960,6 +971,8 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         column['quac:calendar_popup'] = False
     if rule.colour:
         column['quac:color'] = True
+    if rule.unique_values:
+        column['quac:unique_values'] = {'editable': True} if rule.unique_values.editable else {}
 
 
 def _constraint_expression_to_json(constraint: FieldConstraintExpression) -> dict[str, Any]:
