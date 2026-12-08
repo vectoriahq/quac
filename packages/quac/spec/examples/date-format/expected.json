@@ -18,7 +18,8 @@
       "table:columns": [
         {
           "name": "surveyed",
-          "quac:date_format": "dd/MM/yyyy"
+          "quac:date_format": "dd/MM/yyyy",
+          "quac:display_format": "d MMM yyyy"
         }
       ]
     }

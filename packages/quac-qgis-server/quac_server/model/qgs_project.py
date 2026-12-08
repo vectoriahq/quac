@@ -121,7 +121,8 @@ class FieldValueRelation:
     """
     A field's Value Relation widget, as far as `quac:value_relation` reads it:
     the lookup layer it names, by id and by name, the fields stored and shown,
-    and how the list is filtered and ordered.
+    how the list is filtered and ordered, grouped and described, laid out and
+    searched.
     """
 
     layer_id: str
@@ -135,6 +136,15 @@ class FieldValueRelation:
     order_by: str
     order_field: Optional[str]
     descending: bool
+    # The lookup field the list is grouped by (`Group`); None for none.
+    group_field: Optional[str] = None
+    display_group_name: bool = False
+    # The expression over each lookup record giving its description (`Description`); empty for none.
+    description_expression: str = ''
+    # The columns a list of several choices is laid out in (`NofColumns`), at least 1.
+    columns: int = 1
+    # How a completer matches typed text: `starts_with` or `contains`; None where the widget has none.
+    completer: Optional[str] = None
 
 
 @dataclass
@@ -281,13 +291,23 @@ class FieldEditRule:
     default_expression: Optional[FieldDefaultExpression] = None
     hidden: bool = False
     reuse_last_value: bool = False
+    # True where reuse is allowed but off until someone turns it on (`AllowedDefaultOff`).
+    reuse_last_value_off: bool = False
     checkbox: Optional[FieldCheckbox] = None
     range: Optional[dict[str, Any]] = None
     date_format: Optional[str] = None
+    # The pattern dates show in, None where it is QGIS's default.
+    display_format: Optional[str] = None
+    # False where the date box has no calendar.
+    calendar_popup: bool = True
     colour: bool = False
     not_searchable: bool = False
     label_on_top: bool = False
     multiline: bool = False
+    html: bool = False
+    # The data-defined Alias and Comment, each one QGIS expression.
+    alias_expression: Optional[str] = None
+    comment_expression: Optional[str] = None
 
 
 @dataclass

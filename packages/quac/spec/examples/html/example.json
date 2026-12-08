@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:html"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

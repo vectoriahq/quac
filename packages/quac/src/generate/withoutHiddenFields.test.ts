@@ -67,6 +67,34 @@ describe('withoutHiddenFields', () => {
     expect(performance.now() - started).toBeLessThan(1000)
   })
 
+  it('drops a Value Relation\'s group or description that uses a hidden lookup field, and keeps the list', () => {
+    const relation = {
+      collection: 'species',
+      key: 'code',
+      value: 'name',
+      group: 'family',
+      display_group_name: true,
+      description: '"genus" || \' \' || "epithet"',
+      columns: 2,
+      completer: 'contains'
+    }
+    const withList = { ...collection, 'table:columns': [{ name: 'species', 'quac:value_relation': relation }] } as unknown as StacCollection
+    const hiding = (fields: string[]) => (withoutHiddenFields(withList, 'submissions', {
+      hiddenOf: (id) => new Set(id === 'species' ? fields : []),
+      servedId: (id) => id
+    })['table:columns'] as unknown[] | undefined)?.[0]
+
+    expect(hiding([])).toEqual({ name: 'species', 'quac:value_relation': relation })
+    expect(hiding(['family'])).toEqual({
+      name: 'species',
+      'quac:value_relation': { collection: 'species', key: 'code', value: 'name', description: relation.description, columns: 2, completer: 'contains' }
+    })
+    expect(hiding(['epithet'])).toEqual({
+      name: 'species',
+      'quac:value_relation': { collection: 'species', key: 'code', value: 'name', group: 'family', display_group_name: true, columns: 2, completer: 'contains' }
+    })
+  })
+
   it('does not change the Collection it was given', () => {
     const copy = structuredClone(collection)
     withoutHiddenFields(collection, 'submissions', { hiddenOf: () => new Set(['email']), servedId: (id) => id })
