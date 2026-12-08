@@ -1568,7 +1568,23 @@ function attachmentToJson(attachment: FieldAttachment): TableColumnAttachment {
     relative_storage: attachment.relativeStorage,
     ...(attachment.naming ? { naming: attachment.naming } : {}),
     ...(attachment.maxLongSide ? { max_long_side: attachment.maxLongSide } : {}),
-    ...(attachment.maxShortSide ? { max_short_side: attachment.maxShortSide } : {})
+    ...(attachment.maxShortSide ? { max_short_side: attachment.maxShortSide } : {}),
+    ...(attachment.storage ? { storage: storageToJson(attachment.storage) } : {}),
+    ...(attachment.defaultRootExpression ? { default_root_expression: attachment.defaultRootExpression } : {}),
+    ...(attachment.viewerExpression ? { viewer_expression: attachment.viewerExpression } : {}),
+    ...(attachment.link ? { link: attachment.link } : {}),
+    ...(attachment.showPath === false ? { show_path: false as const } : {}),
+    ...(attachment.showButton === false ? { show_button: false as const } : {}),
+    ...(attachment.viewerWidth ? { viewer_width: attachment.viewerWidth } : {}),
+    ...(attachment.viewerHeight ? { viewer_height: attachment.viewerHeight } : {})
+  }
+}
+
+/** An Attachment widget's external storage as `quac:attachment` stores it: the address only where no expression gives it, as QGIS uses the expression where it has one. */
+function storageToJson(storage: NonNullable<FieldAttachment['storage']>): NonNullable<TableColumnAttachment['storage']> {
+  return {
+    type: storage.type,
+    ...(storage.urlExpression ? { url_expression: storage.urlExpression } : storage.url ? { url: storage.url } : {})
   }
 }
 

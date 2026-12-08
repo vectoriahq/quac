@@ -26,6 +26,7 @@ from ..js_compat import JS_SPACE, is_finite, js_number, js_parse_int, js_trim, w
 from ..model.field_icon_address import resolve_field_icon_address
 from ..model.qgs_project import (
     BoundingBox,
+    AttachmentStorage,
     FieldAttachment,
     FieldCheckbox,
     FieldUniqueValues,
@@ -667,6 +668,10 @@ def _parse_field_attachments(
             continue
         relative_storage = _js_index(_RELATIVE_STORAGE, options.get('RelativeStorage'))
         viewer = _js_index(_DOCUMENT_VIEWERS, options.get('DocumentViewer'))
+        storage_type = _read_trimmed_option(options, 'StorageType')
+        storage_url = _read_trimmed_option(options, 'StorageUrl')
+        storage_url_expression = _read_widget_property(edit_widget, 'storageUrl')
+        use_link = _read_flag(options, 'UseLink')
         result[name] = FieldAttachment(
             viewer=viewer,
             filter=_read_trimmed_option(options, 'FileWidgetFilter'),
@@ -677,8 +682,85 @@ def _parse_field_attachments(
             # Both apps shrink only a photo.
             max_long_side=sizes.max_long_side if viewer == 'image' else None,
             max_short_side=sizes.max_short_side if viewer == 'image' else None,
+            storage=AttachmentStorage(
+                type=storage_type,
+                url=storage_url if storage_url and not _may_carry_credential(storage_url) else None,
+                url_expression=storage_url_expression if storage_url_expression and not _may_carry_credential(storage_url_expression) else None,
+            ) if storage_type else None,
+            default_root_expression=_read_widget_property(edit_widget, 'propertyRootPath'),
+            viewer_expression=_read_widget_property(edit_widget, 'documentViewerContent'),
+            link=('full_path' if _read_flag(options, 'FullUrl') else 'file_name') if use_link else None,
+            show_path=_read_flag(options, 'FileWidget', True),
+            show_button=_read_flag(options, 'FileWidgetButton', True),
+            viewer_width=_read_viewer_size(options.get('DocumentViewerWidth')),
+            viewer_height=_read_viewer_size(options.get('DocumentViewerHeight')),
         )
     return result
+
+
+def _read_widget_property(edit_widget: Element, key: str) -> Optional[str]:
+    """
+    One of an edit widget's data-defined properties, from the `PropertyCollection` in its
+    config, as `QgsPropertyCollection::toVariant` writes it: an active expression (type 3) as
+    written, an active field (type 2) as its name in double quotes; None otherwise or where blank.
+    """
+    for config in edit_widget:
+        if config.tag != 'config':
+            continue
+        for wrapper in config:
+            if wrapper.tag != 'Option' or wrapper.get('type') != 'Map':
+                continue
+            for collection in wrapper:
+                if collection.tag != 'Option' or collection.get('name') != 'PropertyCollection':
+                    continue
+                for properties in collection:
+                    if properties.tag != 'Option' or properties.get('name') != 'properties':
+                        continue
+                    for prop in properties:
+                        if prop.tag == 'Option' and prop.get('name') == key:
+                            return _read_property(prop)
+    return None
+
+
+def _read_property(prop: Element) -> Optional[str]:
+    values: dict[str, str] = {}
+    for option in prop:
+        name = option.get('name')
+        if name and option.tag == 'Option':
+            values[name] = option.get('value') or ''
+    if js_trim(values.get('active', '')).lower() not in ('true', '1'):
+        return None
+    kind = re.match(r'[ \t\n\r]*([+-]?\d+)', values.get('type', ''))
+    kind_value = int(kind.group(1)) if kind and kind.group(1).isascii() else None
+    if kind_value == 2:
+        field_name = js_trim(values.get('field', ''))
+        return '"' + field_name.replace('"', '""') + '"' if field_name else None
+    if kind_value == 3:
+        return js_trim(values.get('expression', '')) or None
+    return None
+
+
+# An address with a user name, or a name and a password after a colon, before an `@` ahead of its host.
+_USER_INFO = re.compile(r'[a-z][a-z0-9+.-]*://[^/\s\'"@]*@', re.IGNORECASE)
+# An address with a query string, which can hold a signature, a token or a key.
+_QUERY = re.compile(r'[a-z][a-z0-9+.-]*://[^\s\'"?]*\?', re.IGNORECASE)
+
+
+def _may_carry_credential(text: str) -> bool:
+    """
+    Whether text holds an address that may carry a credential, which a catalogue never
+    writes: one with a user name or password before its host, or one with a query string.
+    Text holding several addresses, such as an expression, is tested at each.
+    """
+    return _USER_INFO.search(text) is not None or _QUERY.search(text) is not None
+
+
+def _read_viewer_size(value: Optional[str]) -> Optional[int]:
+    """The document viewer's width or height: a whole number above 0, or None for Auto."""
+    if value is None or not value.isascii() or re.fullmatch(r'\s*\+?\d+\s*', value) is None:
+        return None
+    size = int(value.strip())
+    return size if 0 < size <= 2 ** 53 - 1 else None
 
 
 # The default-value expressions read as `now`, compared with spaces removed and in lower case. `$now` is QGIS's older spelling of `now()`.

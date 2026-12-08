@@ -1302,6 +1302,14 @@ export function readCollectionPrivate(collection: StacCollection): boolean {
   return collection[QUAC_PRIVATE_FIELD] === true
 }
 
+/** An Attachment's external storage: a blank or missing `type` reads as none, and a blank address or expression as null. */
+function readAttachmentStorage(value: unknown): FieldAttachment['storage'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const storage = value as Record<string, unknown>
+  const type = readNonBlank(storage.type)
+  return type ? { type, url: readNonBlank(storage.url), urlExpression: readNonBlank(storage.url_expression) } : null
+}
+
 /** A side length in pixels: a whole number above 0, or null. */
 function readImageSide(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
@@ -1315,6 +1323,9 @@ function readImageSide(value: unknown): number | null {
  * An omitted `viewer`, `filter`, `default_root` or `naming` reads as null, an
  * omitted or unrecognised `relative_storage` as absolute, and a
  * `max_long_side` or `max_short_side` that is not a whole number above 0 as null.
+ * So do an omitted `storage`, `default_root_expression`, `viewer_expression`
+ * or `link`, and a `viewer_width` or `viewer_height` that is not a whole
+ * number above 0; `show_path` and `show_button` read as true unless false.
  */
 export function readCollectionFieldAttachments(collection: StacCollection): Record<string, FieldAttachment> {
   const attachments = nameRecord<FieldAttachment>()
@@ -1332,7 +1343,15 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
         : 'absolute',
       naming: readNonBlank(fields.naming),
       maxLongSide: readImageSide(fields.max_long_side),
-      maxShortSide: readImageSide(fields.max_short_side)
+      maxShortSide: readImageSide(fields.max_short_side),
+      storage: readAttachmentStorage(fields.storage),
+      defaultRootExpression: readNonBlank(fields.default_root_expression),
+      viewerExpression: readNonBlank(fields.viewer_expression),
+      link: fields.link === 'file_name' || fields.link === 'full_path' ? fields.link : null,
+      showPath: fields.show_path !== false,
+      showButton: fields.show_button !== false,
+      viewerWidth: readImageSide(fields.viewer_width),
+      viewerHeight: readImageSide(fields.viewer_height)
     }
   }
   return attachments

@@ -136,6 +136,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
 | Date/Time widget: Display Format and Calendar popup | `quac:display_format`, `quac:calendar_popup` | [display-format](packages/quac/spec/examples/display-format/) |
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |
+| Attachment widget: Storage type and Store URL, the hyperlink, the path and button shown, and the document viewer's size and data-defined Type | `quac:attachment` | [attachment-storage](packages/quac/spec/examples/attachment-storage/) |
 | Color widget | `quac:color` | [color](packages/quac/spec/examples/color/) |
 | Unique Values widget | `quac:unique_values` | [unique-values](packages/quac/spec/examples/unique-values/) |
 | Classification widget | `quac:values` | [classification](packages/quac/spec/examples/classification/) |

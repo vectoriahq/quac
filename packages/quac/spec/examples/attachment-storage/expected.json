@@ -1,0 +1,37 @@
+{
+  "type": "Catalog",
+  "id": "attachment-widget",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "trees_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Trees",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "photo",
+          "quac:attachment": {
+            "viewer": "image",
+            "relative_storage": "absolute",
+            "storage": {
+              "type": "WebDAV",
+              "url": "https://files.example.test/trees/"
+            },
+            "viewer_expression": "CASE WHEN \"species\" IS NULL THEN 'web' ELSE 'image' END",
+            "link": "file_name",
+            "show_button": false,
+            "viewer_height": 300
+          }
+        }
+      ]
+    }
+  ]
+}

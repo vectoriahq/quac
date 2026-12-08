@@ -649,6 +649,26 @@ export interface FieldAttachment {
   maxLongSide: number | null
   /** For an image: the shortest side, in pixels, a new photo is shrunk to (the Mergin Maps plugin). Null for none. */
   maxShortSide: number | null
+  /**
+   * The external storage a picked file is sent to (**Storage type** and
+   * **Store URL**): QGIS's id for the storage, such as `WebDAV`, the address
+   * as written and its data-defined expression. Null or absent where the
+   * widget keeps the file where it is picked. Its authentication is never read.
+   */
+  storage?: { type: string, url: string | null, urlExpression: string | null } | null
+  /** The data-defined expression beside **Default path**, as written. Null or absent where none is active. */
+  defaultRootExpression?: string | null
+  /** The data-defined expression beside the document viewer's **Type**, as written. Null or absent where none is active. */
+  viewerExpression?: string | null
+  /** **Use a hyperlink for document path (read-only)**, and with it **Display the full path**. Null or absent where the path is not a link. */
+  link?: 'file_name' | 'full_path' | null
+  /** **Display Resource Path**: false where the path is hidden. True where absent. */
+  showPath?: boolean
+  /** **Display button to open file dialog**: false where the button is hidden. True where absent. */
+  showButton?: boolean
+  /** The document viewer's **Width** and **Height**, in pixels. Null or absent for Auto. */
+  viewerWidth?: number | null
+  viewerHeight?: number | null
 }
 
 /** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order, and what it places besides them. */

@@ -641,11 +641,25 @@ function serveColumn(
     column['quac:editable'] = false
   }
 
-  // The folder an Attachment widget saves is a path on the author's machine.
+  // The folder an Attachment widget saves, or an expression giving it, is a path on the author's machine.
   const attachment = column['quac:attachment'] as Record<string, unknown> | undefined
-  if (attachment && 'default_root' in attachment) {
+  let attachmentLeftOut = false
+  if (attachment) {
     const served = { ...attachment }
     delete served.default_root
+    delete served.default_root_expression
+    // An expression naming a hidden field is dropped, as a default's or a constraint's is.
+    if (mentionsAny(served.viewer_expression, hidden)) {
+      delete served.viewer_expression
+      attachmentLeftOut = true
+    }
+    const storage = served.storage as Record<string, unknown> | undefined
+    if (storage && mentionsAny(storage.url_expression, hidden)) {
+      const rest = { ...storage }
+      delete rest.url_expression
+      served.storage = rest
+      attachmentLeftOut = true
+    }
     column['quac:attachment'] = served
   }
 
@@ -679,6 +693,8 @@ function serveColumn(
     else delete column['quac:constraints']
     leftOut.push({ rule: 'constraint', ...(constraintExpression?.strength ? { strength: constraintExpression.strength } : {}) })
   }
+
+  if (attachmentLeftOut) leftOut.push({ rule: 'widget', text: 'ExternalResource' })
 
   const relation = column['quac:value_relation'] as { collection: string; key: string; value: string; filter?: string; order_field?: string; group?: string; description?: string } | undefined
   if (relation) {
