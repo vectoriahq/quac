@@ -93,6 +93,7 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   regexp_substr: [2, 2],
   array_first: [1, 1],
   array_get: [2, 2],
+  array_contains: [2, 2],
   overlay_within: [1, 5],
   overlay_intersects: [1, 9],
   overlay_nearest: [1, 6],
@@ -500,7 +501,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  *
  * `overlay_within`, `overlay_intersects`, `overlay_nearest` and `aggregate` read another layer,
  * and are read only where the caller says `lookups`: the caller then answers
- * each `LayerLookup` before it evaluates (a default value). See
+ * each `LayerLookup` before it evaluates (a default value, a constraint). See
  * `areLookupsReadable` for the forms read.
  *
  * `current_value` is read only where the caller says `currentValue`: the
@@ -1117,25 +1118,29 @@ function findAddedIntervals(node: ExpressionNode): ExpressionNode[] {
   return [...own, ...childNodes(node).flatMap(findAddedIntervals)]
 }
 
+/** The calls that read the array an `overlay_` call gives. */
+const ARRAY_READERS = ['array_first', 'array_get', 'array_contains']
+
 /**
  * Whether an expression's reads of other layers are ones the caller can answer.
  * With `allowed` false, it holds none. Otherwise each `overlay_within`,
  * `overlay_intersects` or `overlay_nearest` gives an expression and is the array that
- * `array_first` or a whole-number `[index]` reads; each `aggregate` is a
+ * `array_first` or a whole-number `[index]` reads, or that `array_contains`
+ * searches; each `aggregate` is a
  * `count`, `min`, `max` or `concatenate` of the features its filter
  * `intersects($geometry, geometry(@parent))` keeps, with no `order_by`; the
  * layer is named in text; the target's expression and filter read only the
- * target's fields; and `array_first`, `array_get` and the calls of that filter
- * stand nowhere else.
+ * target's fields; and `array_first`, `array_get`, `array_contains` and the
+ * calls of that filter stand nowhere else.
  */
 function areLookupsReadable(root: ExpressionNode, allowed: boolean): boolean {
   const lookups = findCalls(root, ...LOOKUPS)
   if (lookups.length === 0) {
-    return findCalls(root, 'array_first', 'array_get', ...PARENT_GEOMETRY_CALLS).length === 0
+    return findCalls(root, ...ARRAY_READERS, ...PARENT_GEOMETRY_CALLS).length === 0
   }
   if (!allowed || !lookups.every(isReadableLookup)) return false
   const overlays: ExpressionNode[] = lookups.filter((call) => call.name !== 'aggregate')
-  const readers = findCalls(root, 'array_first', 'array_get')
+  const readers = findCalls(root, ...ARRAY_READERS)
   if (readers.length !== overlays.length) return false
   if (!readers.every((reader) => overlays.includes(reader.args[0]!))) return false
   if (readers.some((reader) => reader.name === 'array_get' && !isWholeNumber(reader.args[1]))) return false
@@ -1155,7 +1160,7 @@ function lookupArguments(call: ExpressionNode & { kind: 'call' }): Record<string
 
 /** An expression over the target's own fields: no read of another layer, form, shape or variable. */
 function readsTargetFieldsOnly(node: ExpressionNode): boolean {
-  return findCalls(node, ...LOOKUPS, ...KEY_LOOKUP_CALLS, ...PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
+  return findCalls(node, ...LOOKUPS, ...KEY_LOOKUP_CALLS, ...PARENT_GEOMETRY_CALLS, ...ARRAY_READERS, 'current_value', 'represent_value', ...AGGREGATES, ...Object.keys(GEOMETRY_VALUES)).length === 0
     && findVariables(node).length === 0
 }
 

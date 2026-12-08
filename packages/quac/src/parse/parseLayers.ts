@@ -711,7 +711,8 @@ const NOW_EXPRESSIONS = new Set(['now()', '$now', 'to_date(now())', 'to_datetime
  *
  * A default is kept as a `defaultValue` where `parseDefaultExpression` reads it,
  * as a `defaultExpression` where only `readQgisExpression` does, and otherwise
- * left out. A constraint expression follows the same rule. Either is read with
+ * left out. A constraint expression follows the same rule, and is read with its
+ * reads of another layer by geometry (`LayerLookup`). Either is read with
  * its reads of another layer by a key only where the caller says `keyLookups`
  * (`ParseOptions`). A field the
  * `<editable>` block does not list is editable. A field with none of these
@@ -803,7 +804,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     const written = constraintExpressions.get(name)
     const strength = constraintStrength(node.getAttribute('exp_strength'))
     if (constraints & 4 && written && strength) {
-      if (readQgisExpression(written.expression, { geometry: true, keyLookups })) {
+      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups })) {
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression

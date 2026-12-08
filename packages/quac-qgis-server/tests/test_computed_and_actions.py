@@ -7,6 +7,7 @@ parser reads and what the project file's catalogue writes, each the value
 
 from __future__ import annotations
 
+import re
 import unittest
 from typing import Any
 
@@ -228,6 +229,20 @@ class OpenUrlActions(unittest.TestCase):
                 action = collections_of(xml_of('actions').replace(f'icon="{OPEN_ICON}"', f'icon="{icon}"'))[0]['quac:actions'][0]
                 self.assertEqual(action.get('icon'), icon if written else None)
                 self.assertEqual(action['short_name'], 'Drawing')
+
+
+class OverlayConstraint(unittest.TestCase):
+    def test_is_kept_without_the_caller_asking_for_key_lookups(self) -> None:
+        xml = re.sub(
+            r'exp="[^"]*" desc="[^"]*"',
+            'exp="array_contains(overlay_intersects(\'Pits\', &quot;pit_no&quot;), &quot;up_pit_no&quot;)" desc="Not a pit the pipe meets"',
+            xml_of('key-lookup').replace('exp_strength="1"', 'exp_strength="2"'),
+            count=1,
+        )
+        self.assertEqual(column_of(collections_of(xml)[0], 'us_level'), {
+            'name': 'us_level',
+            'quac:constraints': {'expression': {'expression': 'array_contains(overlay_intersects(\'Pits\', "pit_no"), "up_pit_no")', 'description': 'Not a pit the pipe meets', 'strength': 'warn'}},
+        })
 
 
 class KeyLookups(unittest.TestCase):
