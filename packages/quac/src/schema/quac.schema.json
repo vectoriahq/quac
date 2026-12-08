@@ -367,6 +367,7 @@
             "type": "object",
             "required": ["name", "address"],
             "properties": {
+              "id": { "description": "The action's id as the source wrote it, which a quac:form_items action button names it by: QGIS's action UUID.", "type": "string", "minLength": 1 },
               "name": { "description": "The name the source shows for the action.", "type": "string", "minLength": 1 },
               "address": { "description": "The address the action opens, as the source wrote it: text holding QGIS expressions between [% and %], unfilled.", "type": "string", "minLength": 1 },
               "short_name": { "description": "The short name the source gives the action, as written: QGIS's Short Name, which it shows in place of the name where space is short.", "type": "string", "minLength": 1 },
@@ -398,7 +399,7 @@
           }
         },
         "quac:form_items": {
-          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML and spacers. Each names the field in quac:form_order it follows, and has the section, section_collapsed and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
+          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML, spacers, relation editors and action buttons. Each names the field in quac:form_order it follows, and has the section, section_collapsed and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -1274,15 +1275,15 @@
       "required": ["type"],
       "properties": {
         "type": {
-          "description": "text: a Text Widget, html: an HTML Widget, spacer: a Spacer Widget.",
-          "enum": ["text", "html", "spacer"]
+          "description": "text: a Text Widget, html: an HTML Widget, spacer: a Spacer Widget, relation: a relation editor, action: an action button.",
+          "enum": ["text", "html", "spacer", "relation", "action"]
         },
         "after": {
           "description": "The field in quac:form_order the item follows. Absent where it comes before every field.",
           "$ref": "#/definitions/name"
         },
         "label": {
-          "description": "The label the form shows for the item: beside a text, above HTML. Absent where it shows none.",
+          "description": "The label the form shows for the item: beside a text, above HTML and a relation editor. Absent where it shows none, and never for a spacer or an action button.",
           "type": "string",
           "minLength": 1
         },
@@ -1326,6 +1327,42 @@
         "line": {
           "description": "A spacer draws a horizontal line. Written only as true.",
           "const": true
+        },
+        "relation": {
+          "description": "A relation editor's relation: the id of an entry in the child Collection's quac:related_to.",
+          "type": "string",
+          "minLength": 1
+        },
+        "buttons": {
+          "description": "The buttons a relation editor shows, by QGIS's names, in QGIS's order.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["Link", "Unlink", "SaveChildEdits", "AddChildFeature", "DuplicateChildFeature", "DeleteChildFeature", "ZoomToChildFeature"]
+          }
+        },
+        "many_to_many": {
+          "description": "For a relation editor of a many-to-many link, the id of the second relation, from the linking table to the far layer, as QGIS wrote it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "show_first_feature": {
+          "description": "A relation editor opens on no child record rather than the first. Written only as false.",
+          "const": false
+        },
+        "allow_add_without_geometry": {
+          "description": "A relation editor lets a child record be added without a geometry. Written only as true.",
+          "const": true
+        },
+        "widget": {
+          "description": "The relation widget's type, where it is not QGIS's own relation_editor.",
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "description": "An action button's action: the id of an entry in the Collection's quac:actions.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -1336,6 +1373,14 @@
         {
           "if": { "properties": { "type": { "const": "html" } } },
           "then": { "required": ["html"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "relation" } } },
+          "then": { "required": ["relation", "buttons"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "action" } } },
+          "then": { "required": ["action"] }
         }
       ]
     },

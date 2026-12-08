@@ -50,12 +50,14 @@
       "quac:locks": { "add": { "expression": "\"status\" = 'surveyed'" }, "delete": true },
       "quac:added_message": "<h2>Thank you</h2><p>Your tree is on the map.</p>",
       "quac:map_tip": "<h3>[% \"species\" %]</h3><p>Planted [% format_date(\"planted\", 'd MMM yyyy') %]</p>",
-      "quac:actions": [{ "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
+      "quac:actions": [{ "id": "{0b9b8a91-2547-4611-9851-8279358fbe6c}", "name": "Open record", "address": "https://trees.example.test/records/[% \"tree_id\" %]" }],
       "quac:form_order": ["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"],
       "quac:form_items": [
         { "type": "text", "label": "Tree", "section": ["Tree"], "text": "Tree [% \"tree_id\" %]" },
         { "type": "spacer", "after": "photo", "section": ["Tree"], "line": true },
-        { "type": "html", "after": "photo", "label": "Why trees are removed", "section": ["Tree", "Removal"], "section_collapsed": [false, true], "visible_when": ["\"status\" <> 'Healthy'"], "html": "<p>See the removal policy.</p>" }
+        { "type": "html", "after": "photo", "label": "Why trees are removed", "section": ["Tree", "Removal"], "section_collapsed": [false, true], "visible_when": ["\"status\" <> 'Healthy'"], "html": "<p>See the removal policy.</p>" },
+        { "type": "action", "after": "removal_reason", "section": ["Tree"], "action": "{0b9b8a91-2547-4611-9851-8279358fbe6c}" },
+        { "type": "relation", "after": "removal_reason", "label": "Inspections", "relation": "tree_inspections", "buttons": ["AddChildFeature", "ZoomToChildFeature"], "many_to_many": "inspection_inspectors", "show_first_feature": false, "allow_add_without_geometry": true, "widget": "custom_list" }
       ],
       "quac:primary_key": ["fid"],
       "quac:layer_crs": "EPSG:28355",

@@ -168,8 +168,8 @@ class ComputedRulesLeftOut(unittest.TestCase):
 class OpenUrlActions(unittest.TestCase):
     def test_are_read_from_the_project_every_other_type_left_out(self) -> None:
         self.assertEqual(parse_qgs_xml(xml_of('actions')).layers[0].actions, [
-            LayerAction(name='Open drawing', address=OPEN_DRAWING, short_name='Drawing', icon=OPEN_ICON, scopes=('Canvas', 'Feature')),
-            LayerAction(name='Report a fault', address=REPORT_FAULT, icon=FAULT_ICON, scopes=('Canvas', 'Field', 'Feature'), editable_only=True),
+            LayerAction(name='Open drawing', address=OPEN_DRAWING, short_name='Drawing', icon=OPEN_ICON, scopes=('Canvas', 'Feature'), id='{0b9b8a91-2547-4611-9851-8279358fbe6c}'),
+            LayerAction(name='Report a fault', address=REPORT_FAULT, icon=FAULT_ICON, scopes=('Canvas', 'Field', 'Feature'), editable_only=True, id='{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}'),
         ])
         self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].actions, [])
 
@@ -208,8 +208,8 @@ class OpenUrlActions(unittest.TestCase):
 
     def test_are_written_on_the_collection(self) -> None:
         self.assertEqual(collections_of(xml_of('actions'))[0]['quac:actions'], [
-            {'name': 'Open drawing', 'address': OPEN_DRAWING, 'short_name': 'Drawing', 'icon': OPEN_ICON, 'scopes': ['Canvas', 'Feature']},
-            {'name': 'Report a fault', 'address': REPORT_FAULT, 'icon': FAULT_ICON, 'scopes': ['Canvas', 'Field', 'Feature'], 'editable_only': True},
+            {'id': '{0b9b8a91-2547-4611-9851-8279358fbe6c}', 'name': 'Open drawing', 'address': OPEN_DRAWING, 'short_name': 'Drawing', 'icon': OPEN_ICON, 'scopes': ['Canvas', 'Feature']},
+            {'id': '{5d0c2f7e-8a41-4b6e-9f3a-2c7d1e9b4a60}', 'name': 'Report a fault', 'address': REPORT_FAULT, 'icon': FAULT_ICON, 'scopes': ['Canvas', 'Field', 'Feature'], 'editable_only': True},
         ])
         self.assertNotIn('quac:actions', collections_of(xml_of('computed'))[0])
 

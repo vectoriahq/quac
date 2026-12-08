@@ -1,0 +1,7 @@
+# `quac:form_items`: a relation editor and an action button
+
+**The QGIS setting:** a **Drag and Drop Designer** form for Trees placing `tree_id`, an action button for the Open URL action Open record, and the relation editor of the relation Inspections, which joins each inspection to its tree. In the relation editor's settings only the **Add child feature**, **Delete child feature** and **Zoom to child feature** buttons are ticked, **Show first feature** is off and **Allow adding geometryless features** is on.
+
+**What the project file holds:** an `<attributeEditorAction ActionUUID="{0b9b8a91-…}">` naming the `<actionsetting id="{0b9b8a91-…}">`, and an `<attributeEditorRelation relation="tree_inspections">` whose `<editor_configuration>` saves `buttons` as `AddChildFeature|DeleteChildFeature|ZoomToChildFeature`, `show_first_feature` as false and `allow_add_child_feature_with_no_geometry` as true. Both are written from `QgsAttributeEditorElement::toDomElement` and each element's `saveConfiguration` in QGIS's `src/core/editform/`, without the `<labelStyle>` QGIS also writes.
+
+**What the catalogue says:** Trees' `quac:actions` entry carries its `id`, and `quac:form_items` lists the action button, naming that `id`, then the relation editor, both after `tree_id`. The relation editor names `tree_inspections`, the id in Inspections' `quac:related_to`, with its label, the relation's name, as the element names none, and its three buttons, `show_first_feature: false` and `allow_add_without_geometry: true`. QGIS shows no label for an action button.

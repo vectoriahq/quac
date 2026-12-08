@@ -244,7 +244,8 @@ class FormLayoutItem:
     every field; `label` the label QGIS shows for it, None where it shows none;
     `visible_when`, `section` and `section_collapsed` as a field's; `text` a
     text's or an HTML's content as written, and `line` whether a spacer draws a
-    horizontal line.
+    horizontal line. `type` is also `relation` for a relation editor and
+    `action` for an action button.
     """
 
     type: str
@@ -255,6 +256,17 @@ class FormLayoutItem:
     section_collapsed: list[bool] = field(default_factory=list)
     text: str = ''
     line: bool = False
+    # A relation editor's relation id, buttons left on by QGIS's names, second relation of a many-to-many link,
+    # whether it opens on the first child record, whether a child can be added without a geometry, its widget type
+    # where not `relation_editor`, and whether its label is the relation's name. An action button's action id.
+    relation: str = ''
+    buttons: list[str] = field(default_factory=list)
+    many_to_many: Optional[str] = None
+    show_first_feature: bool = True
+    allow_add_without_geometry: bool = False
+    widget: Optional[str] = None
+    label_from_relation: bool = False
+    action: str = ''
 
 
 @dataclass
@@ -394,6 +406,8 @@ class LayerAction:
     icon: Optional[str] = None
     scopes: tuple[str, ...] = ()
     editable_only: bool = False
+    # The action's `<actionsetting id>` as written, which a form's action button names it by; None where blank.
+    id: Optional[str] = None
 
 
 @dataclass

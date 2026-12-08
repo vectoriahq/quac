@@ -28,6 +28,14 @@ def _text(name: str, show_label: str, text: str) -> str:
     return f'<attributeEditorTextElement name="{name}" showLabel="{show_label}">\n{_LABEL_STYLE}{text}</attributeEditorTextElement>'
 
 
+_ALL = ('Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature')
+
+
+def _relation(attributes: str, config: str = '') -> str:
+    saved = f'<editor_configuration type="Map">{config}</editor_configuration>' if config else ''
+    return f'<attributeEditorField name="asset_id"/><attributeEditorRelation name="r" showLabel="1" {attributes}>{saved}</attributeEditorRelation>'
+
+
 class FormItems(unittest.TestCase):
     def test_items_follow_the_field_before_them_with_its_place(self) -> None:
         layout = parse_form_layout(fromstring(_layer(  # nosec B314
@@ -45,6 +53,7 @@ class FormItems(unittest.TestCase):
             {'type': 'text', 'text': 'Check it.'},
             {'type': 'html', 'after': 'asset_id', 'label': 'How', 'section': ['Repair'], 'section_collapsed': [True], 'visible_when': ['"condition" = \'P\''], 'html': '<p>Fix</p>'},
             {'type': 'spacer', 'after': 'asset_id', 'section': ['Repair'], 'section_collapsed': [True], 'visible_when': ['"condition" = \'P\''], 'line': True},
+            {'type': 'relation', 'after': 'asset_id', 'relation': 'r1', 'buttons': list(_ALL)},
         ])
 
     def test_labels_and_text_as_qgis_reads_them(self) -> None:
@@ -58,6 +67,45 @@ class FormItems(unittest.TestCase):
         assert layout is not None
         self.assertEqual([field.show_label for field in layout.fields], [False, True])
         self.assertEqual([(item.label, item.text) for item in layout.items], [('Shown', '  Two\n lines  '), (None, 'c'), (None, 'd')])
+
+
+class RelationEditors(unittest.TestCase):
+    """The relation editor cases `formLayout.test.ts` checks, before the catalogue keeps the relations it carries."""
+
+    def _item(self, tree: str) -> dict:
+        layout = parse_form_layout(fromstring(_layer(tree)))  # nosec B314
+        assert layout is not None
+        return _form_item_to_json(layout.items[0])
+
+    def test_buttons_as_qgis_reads_its_flags(self) -> None:
+        def buttons(value: str) -> list:
+            return self._item(_relation('relation="r1"', f'<Option type="QString" value="{value}" name="buttons"/>'))['buttons']
+        self.assertEqual(buttons(''), list(_ALL))
+        self.assertEqual(buttons('0'), [])
+        self.assertEqual(buttons('AllButtons'), list(_ALL))
+        self.assertEqual(buttons('ZoomToChildFeature|Link'), ['Link', 'ZoomToChildFeature'])
+        self.assertEqual(buttons('Link|Bogus'), list(_ALL))
+        self.assertEqual(buttons('6'), ['Link', 'Unlink'])
+        self.assertEqual(buttons('1'), list(_ALL))
+
+    def test_buttons_qgis_317_and_older_saved(self) -> None:
+        self.assertEqual(self._item(_relation('relation="r1" buttons="Link|Unlink"'))['buttons'], ['Link', 'Unlink'])
+        self.assertEqual(self._item(_relation('relation="r1" showUnlinkButton="1" showLinkButton="0"'))['buttons'], list(_ALL[1:]))
+        self.assertEqual(self._item(_relation('relation="r1" showSaveChildEditsButton="no"'))['buttons'], [button for button in _ALL if button != 'SaveChildEdits'])
+
+    def test_settings(self) -> None:
+        config = '<Option type="bool" value="true" name="allow_add_child_feature_with_no_geometry"/><Option type="QString" value="AddChildFeature" name="buttons"/><Option type="bool" value="false" name="show_first_feature"/>'
+        self.assertEqual(self._item(_relation('relation="r1" nmRelationId="r2" label="Visits" relationWidgetTypeId="custom_list"', config)), {
+            'type': 'relation', 'after': 'asset_id', 'label': 'Visits', 'relation': 'r1', 'buttons': ['AddChildFeature'],
+            'many_to_many': 'r2', 'show_first_feature': False, 'allow_add_without_geometry': True, 'widget': 'custom_list',
+        })
+
+    def test_blank_or_none_relation_and_blank_action_are_skipped(self) -> None:
+        layout = parse_form_layout(fromstring(_layer(  # nosec B314
+            _relation('relation=""') + _relation('relation="[None]"') + '<attributeEditorAction name="" ActionUUID=" "/>'
+        )))
+        assert layout is not None
+        self.assertEqual(layout.items, [])
 
 
 if __name__ == '__main__':

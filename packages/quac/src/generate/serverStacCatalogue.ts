@@ -5,7 +5,7 @@ import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
 import { mapQtTypeToStacTableType } from './wmsStacCatalogue.ts'
 import { declareQuacExtension, QUAC_SCHEMA_URL } from '../model/quacExtension.ts'
 import { PROJECTION_EXTENSION } from '../model/stacProjection.ts'
-import { catalogueFolder } from '../model/stacTreeWalk.ts'
+import { catalogueFolder, collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '../model/stacWms.ts'
 import { readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
 
@@ -83,9 +83,21 @@ export function generateServerStacCatalogue(project: QgsProject, options: Server
   }
   walkIds(catalogue)
 
+  // A relation is served where its child and parent are, and joins on no field either hides, as `serveRelations` keeps it.
+  const servedRelationIds = new Set<string>()
+  for (const collection of collectCatalogueCollections(catalogue)) {
+    if (!servedIds.has(collection.id) || !Array.isArray(collection['quac:related_to'])) continue
+    const childHidden = hiddenFieldsOf(layersById.get(collection.id))
+    for (const relation of collection['quac:related_to'] as Array<{ id: string; parent_collection_id: string; fields: Array<{ parent: string; child: string }> }>) {
+      const parentHidden = hiddenFieldsOf(layersById.get(relation.parent_collection_id))
+      if (servedIds.has(relation.parent_collection_id) && !relation.fields.some((pair) => childHidden.has(pair.child) || parentHidden.has(pair.parent))) servedRelationIds.add(relation.id)
+    }
+  }
+
   const context: ServeContext = {
     layersById,
     servedIds,
+    servedRelationIds,
     wfsPublished,
     serverAddress: options.serverAddress,
     wmsHref,
@@ -199,6 +211,8 @@ interface ServeContext {
   layersById: Map<string, LayerEntry>
   /** The project's layer id of each served Collection, mapped to its WMS name. */
   servedIds: Map<string, string>
+  /** The ids of the relations the served catalogue keeps. */
+  servedRelationIds: Set<string>
   wfsPublished: Set<string>
   serverAddress: string
   wmsHref: string
@@ -311,6 +325,7 @@ function serveCollection(source: StacCollection, context: ServeContext): StacCol
   const shown = withoutHiddenFields(collection, layerId, {
     hiddenOf: (id) => hiddenFieldsOf(context.layersById.get(id)),
     servedId: (id) => context.servedIds.get(id) ?? null,
+    relationServed: (id) => context.servedRelationIds.has(id),
     layerIdOf: (layer) => (context.layersById.has(layer) ? layer : [...context.layersById.values()].find((entry) => entry.name === layer)?.id ?? null)
   })
   serveFieldTypes(shown, context.fieldTypes[layerId] ?? {}, context.layersById.get(layerId)?.fieldComments ?? {})
@@ -331,6 +346,12 @@ export interface HiddenFieldContext {
    * in (`KeyLookup`). Without it no such layer is found.
    */
   layerIdOf?: (layer: string) => string | null
+  /**
+   * Whether the served catalogue keeps the relation with this id, in its
+   * child's `quac:related_to`: a form's relation editor goes with it. Without
+   * it every relation editor is kept.
+   */
+  relationServed?: (relationId: string) => boolean
 }
 
 /**
@@ -348,7 +369,7 @@ export interface HiddenFieldContext {
  * by a key goes where that layer is not found or not served, or hides the key
  * field or the field read. A computed column loses an expression that uses a
  * hidden field and stays, and an Open URL action whose address uses one is
- * dropped. A column's default, constraint expression, Value Relation or
+ * dropped. A form item goes as `serveFormItems` says. A column's default, constraint expression, Value Relation or
  * Relation Reference dropped so is added to its `quac:rules_left_out`, and a
  * rule already there loses an expression that names a hidden field. A served
  * catalogue lists no `computed` rule, because the server gives every virtual
@@ -362,10 +383,10 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   if (hidden.has(String(collection['quac:display_field']))) delete collection['quac:display_field']
   if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
   if (templateMentionsAny(collection[QUAC_MAP_TIP_FIELD], hidden)) delete collection[QUAC_MAP_TIP_FIELD]
-  serveFormItems(collection, hidden)
+  serveActions(collection, hidden)
+  serveFormItems(collection, hidden, context)
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
-  serveActions(collection, hidden)
   serveRelations(collection, hidden, context)
   serveLocks(collection, hidden)
   serveColumns(collection, hidden, context, servedRelationParents(source, collection))
@@ -380,15 +401,20 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
  * own pattern for them reaches (`QgsHtmlWidgetWrapper`,
  * `src/gui/editorwidgets/qgshtmlwidgetwrapper.cpp`). An item that follows a
  * hidden field follows the last field before it in `quac:form_order` that is
- * not hidden, or comes before every field where there is none. Read before
- * the form order loses its hidden fields.
+ * not hidden, or comes before every field where there is none. An action
+ * button goes with its action, so it is read after `quac:actions`, and a
+ * relation editor with its relation (`relationServed`). Read before the form
+ * order loses its hidden fields.
  */
-function serveFormItems(collection: StacCollection, hidden: Set<string>): void {
+function serveFormItems(collection: StacCollection, hidden: Set<string>, context: HiddenFieldContext): void {
   const items = collection[QUAC_FORM_ITEMS_FIELD]
-  if (!Array.isArray(items) || hidden.size === 0) return
+  if (!Array.isArray(items)) return
   const order = Array.isArray(collection['quac:form_order']) ? collection['quac:form_order'].map(String) : []
+  const actionIds = new Set((Array.isArray(collection[QUAC_ACTIONS_FIELD]) ? collection[QUAC_ACTIONS_FIELD] : []).map((action: { id?: unknown } | null) => action?.id))
   const kept = items.flatMap((source: Record<string, unknown> | null) => {
     if (!source || typeof source !== 'object') return [source]
+    if (source.type === 'action' && !actionIds.has(source.action)) return []
+    if (source.type === 'relation' && context.relationServed && !context.relationServed(String(source.relation))) return []
     if (templateMentionsAny(source.text, hidden) || htmlMentionsAny(source.html, hidden)) return []
     if (Array.isArray(source.visible_when) && source.visible_when.some((expression) => mentionsAny(expression, hidden))) return []
     if (typeof source.after !== 'string' || !hidden.has(source.after)) return [source]

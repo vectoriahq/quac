@@ -409,6 +409,19 @@ def _form_item_to_json(item: FormLayoutItem) -> dict[str, Any]:
         written['text'] = item.text
     elif item.type == 'html':
         written['html'] = item.text
+    elif item.type == 'relation':
+        written['relation'] = item.relation
+        written['buttons'] = list(item.buttons)
+        if item.many_to_many:
+            written['many_to_many'] = item.many_to_many
+        if not item.show_first_feature:
+            written['show_first_feature'] = False
+        if item.allow_add_without_geometry:
+            written['allow_add_without_geometry'] = True
+        if item.widget:
+            written['widget'] = item.widget
+    elif item.type == 'action':
+        written['action'] = item.action
     elif item.line:
         written['line'] = True
     return written
@@ -421,7 +434,8 @@ def _action_to_json(action: LayerAction) -> dict[str, Any]:
     that is a path on the computer that saved the project (`is_computer_path`)
     is left off, as a print layout's path is.
     """
-    entry: dict[str, Any] = {'name': action.name, 'address': action.address}
+    entry: dict[str, Any] = {'id': action.id} if action.id else {}
+    entry.update({'name': action.name, 'address': action.address})
     if action.short_name:
         entry['short_name'] = action.short_name
     if action.icon and not is_computer_path(action.icon):

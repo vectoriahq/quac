@@ -48,7 +48,9 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     it, its expressions unfilled. Its `label` is its `name` where that is not
     blank and its `showLabel` reads as non-zero or is absent. A spacer has no
     label, and draws a line where its `drawLine` is a number other than zero.
-    Relation, action and QML elements are skipped.
+    A relation editor is read as a `relation` item (`_read_relation_item`), and
+    an action button as an `action` item naming its `ActionUUID` as written,
+    skipped where that is blank. QML elements are skipped.
 
     A placed field also carries its active data-defined Editable property as
     `editable_when` (`parse_data_defined_editable`). QGIS registers it only for
@@ -113,6 +115,11 @@ def _read_item(element: Element) -> Optional[FormLayoutItem]:
     if element.tag == 'attributeEditorSpacerElement':
         draw_line = js_parse_int(element.get('drawLine') or '')
         return FormLayoutItem(type='spacer', visible_when=[], line=is_finite(draw_line) and draw_line != 0)
+    if element.tag == 'attributeEditorRelation':
+        return _read_relation_item(element)
+    if element.tag == 'attributeEditorAction':
+        action = js_trim(element.get('ActionUUID') or '')
+        return FormLayoutItem(type='action', visible_when=[], action=action) if action else None
     if element.tag not in ('attributeEditorTextElement', 'attributeEditorHtmlElement'):
         return None
     name = js_trim(element.get('name') or '')
@@ -131,6 +138,99 @@ def _shows_label(element: Element) -> bool:
         return True
     shown = js_parse_int(show_label)
     return is_finite(shown) and shown != 0
+
+
+# `QgsRelationEditorWidget::Button`'s names, in its order.
+_RELATION_EDITOR_BUTTONS = ('Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature')
+_OLD_BUTTON_ATTRIBUTES = {'Link': 'showLinkButton', 'Unlink': 'showUnlinkButton', 'SaveChildEdits': 'showSaveChildEditsButton'}
+_QT_INT = re.compile(r'[+-]?[0-9]+')
+
+
+def _read_relation_item(element: Element) -> Optional[FormLayoutItem]:
+    """
+    A relation editor as an item, as `readRelationItem` reads it, or None where
+    its `relation` is blank or `[None]`. The buttons are `buttons` in
+    `<editor_configuration>`, else the element's own `buttons`, else every
+    button but those whose `showLinkButton`, `showUnlinkButton` or
+    `showSaveChildEditsButton` reads as 0, an absent one reading as 1.
+    """
+    relation = js_trim(element.get('relation') or '')
+    if not relation or relation == '[None]':
+        return None
+    config = _read_editor_configuration(element)
+    if 'buttons' in config:
+        buttons = _relation_editor_buttons(config['buttons'][1])
+    elif element.get('buttons') is not None:
+        buttons = _relation_editor_buttons(element.get('buttons') or '')
+    else:
+        buttons = [button for button in _RELATION_EDITOR_BUTTONS if button not in _OLD_BUTTON_ATTRIBUTES or _read_qt_int(element.get(_OLD_BUTTON_ATTRIBUTES[button], '1')) != 0]
+    show_first = config.get('show_first_feature')
+    allow_no_geometry = config.get('allow_add_child_feature_with_no_geometry')
+    many_to_many = js_trim(element.get('nmRelationId') or '')
+    widget = js_trim(element.get('relationWidgetTypeId') or '')
+    label = js_trim(element.get('label') or '')
+    shown = _shows_label(element)
+    return FormLayoutItem(
+        type='relation',
+        visible_when=[],
+        label=label if shown and label else None,
+        relation=relation,
+        buttons=buttons,
+        many_to_many=many_to_many or None,
+        show_first_feature=show_first is None or _variant_to_bool(show_first),
+        allow_add_without_geometry=allow_no_geometry is not None and _variant_to_bool(allow_no_geometry),
+        widget=widget if widget and widget != 'relation_editor' else None,
+        label_from_relation=shown and not label,
+    )
+
+
+def _read_editor_configuration(element: Element) -> dict[str, tuple[str, str]]:
+    """The members of a relation editor's `<editor_configuration type="Map">`, by name, each its `type` and `value`."""
+    config: dict[str, tuple[str, str]] = {}
+    saved = direct_child(element, 'editor_configuration')
+    if saved is None or saved.get('type') != 'Map':
+        return config
+    for option in saved:
+        name = option.get('name')
+        value = option.get('value')
+        if option.tag == 'Option' and name and value is not None:
+            config[name] = (option.get('type') or '', value)
+    return config
+
+
+def _variant_to_bool(option: tuple[str, str]) -> bool:
+    """A saved option as `QVariant::toBool` reads it, as `variantToBool` does."""
+    kind, value = option
+    if kind == 'bool':
+        return value == 'true'
+    if kind in ('int', 'uint', 'qlonglong', 'qulonglong'):
+        return _read_qt_int(value) != 0
+    return value.lower() not in ('', '0', 'false')
+
+
+def _relation_editor_buttons(keys: str) -> list[str]:
+    """The relation editor buttons a `buttons` value leaves on, as `relationEditorButtons` reads it."""
+    if keys == '':
+        return list(_RELATION_EDITOR_BUTTONS)
+    if keys == '0':
+        return []
+    names = [js_trim(key) for key in keys.split('|')]
+    if all(name == 'AllButtons' or name in _RELATION_EDITOR_BUTTONS for name in names):
+        return list(_RELATION_EDITOR_BUTTONS) if 'AllButtons' in names else [button for button in _RELATION_EDITOR_BUTTONS if button in names]
+    if _QT_INT.fullmatch(js_trim(keys)):
+        bits = _read_qt_int(keys)
+        if bits > 0 and bits & ~0xfe == 0:
+            return [button for index, button in enumerate(_RELATION_EDITOR_BUTTONS) if bits & (2 << index)]
+    return list(_RELATION_EDITOR_BUTTONS)
+
+
+def _read_qt_int(value: str) -> int:
+    """A whole number as Qt's `QString::toInt` reads one, 0 where it reads none."""
+    text = js_trim(value)
+    if not _QT_INT.fullmatch(text):
+        return 0
+    number = int(text)
+    return number if abs(number) <= 2147483647 else 0
 
 
 _SPACING_ONLY = re.compile(r'[ \t\r\n]*')

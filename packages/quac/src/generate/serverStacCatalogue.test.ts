@@ -8,6 +8,7 @@ import { QUAC_SCHEMA_URL } from '../model/quacExtension.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import fixtureXml from '../tests/fixtures/qgis/related-datasets/street-trees.qgs?raw'
+import relationEditorXml from '../../spec/examples/form-relation-editor/project.qgs?raw'
 import serverAddresses from '../tests/fixtures/server-addresses.json'
 
 import type { StacCatalog, StacCollection, TableColumn } from '../model/Stac.ts'
@@ -361,5 +362,20 @@ describe('generateServerStacCatalogue', () => {
 
   it.each(serverAddresses.cases)('names $address in a WMS link as $wms', ({ address, wms }) => {
     expect(serverWmsEndpoint(address)).toBe(wms)
+  })
+})
+
+describe('a served form\'s relation editor', () => {
+  const itemTypes = (xml: string) => (byId(serve(xml)).get('Trees')?.['quac:form_items'] as Array<{ type: string }> | undefined)?.map((item) => item.type)
+  const hideInChild = (flags: string) => {
+    const at = relationEditorXml.lastIndexOf('<field configurationFlags="NoFlag" name="tree_id"/>')
+    return relationEditorXml.slice(0, at) + `<field configurationFlags="${flags}" name="tree_id"/>` + relationEditorXml.slice(at + '<field configurationFlags="NoFlag" name="tree_id"/>'.length)
+  }
+
+  it('stays with its relation, and goes where the relation joins on a field the child hides or the child is not served', () => {
+    expect(itemTypes(relationEditorXml)).toEqual(['action', 'relation'])
+    expect(itemTypes(hideInChild('HideFromWfs'))).toEqual(['action'])
+    const restricted = relationEditorXml.replace('</qgis>', '<properties><WMSRestrictedLayers type="QStringList"><value>Inspections</value></WMSRestrictedLayers></properties></qgis>')
+    expect(itemTypes(restricted)).toEqual(['action'])
   })
 })

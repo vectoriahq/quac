@@ -7,7 +7,7 @@ import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { readNonBlank } from '../util/nonBlankText.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
-import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, FormLayoutItem, LayerAction, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
+import type { EditLock, LayerLocks, PrintLayoutTemplate, LockedEdit, FieldAttachment, FieldCheckbox, FieldConstraintExpression, FieldDefaultExpression, FieldDefaultValue, FieldEditRule, FieldFixedValue, FieldRange, FormLayoutField, FormLayoutItem, LayerAction, RelationEditorButton, LayerFormLayout, LayerScaleRange, ProjectMeasurement } from '../model/QgsProject.ts'
 import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, StacCollection, StacExtent, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnDataType, TableColumnRuleLeftOut, TableColumnType, TableColumnRelationReference, TableColumnValue, TableColumnValueRelation } from '../model/Stac.ts'
 
 /**
@@ -635,6 +635,19 @@ function formItemToJson(item: FormLayoutItem): CollectionFormItem {
   }
   if (item.type === 'text') return { ...place, type: 'text', text: item.text }
   if (item.type === 'html') return { ...place, type: 'html', html: item.html }
+  if (item.type === 'relation') {
+    return {
+      ...place,
+      type: 'relation',
+      relation: item.relation,
+      buttons: [...item.buttons],
+      ...(item.manyToMany ? { many_to_many: item.manyToMany } : {}),
+      ...(item.showFirstFeature === false ? { show_first_feature: false as const } : {}),
+      ...(item.allowAddWithoutGeometry ? { allow_add_without_geometry: true as const } : {}),
+      ...(item.widget ? { widget: item.widget } : {})
+    }
+  }
+  if (item.type === 'action') return { ...place, type: 'action', action: item.action }
   return { ...place, type: 'spacer', ...(item.line ? { line: true as const } : {}) }
 }
 
@@ -647,6 +660,7 @@ function formItemToJson(item: FormLayoutItem): CollectionFormItem {
  */
 function actionToJson(action: LayerAction): CollectionAction {
   return {
+    ...(action.id ? { id: action.id } : {}),
     name: action.name,
     address: action.address,
     ...(action.shortName ? { short_name: action.shortName } : {}),
@@ -1121,9 +1135,10 @@ export function readCollectionActions(collection: StacCollection | null | undefi
     const name = action?.name
     const address = action?.address
     if (typeof name !== 'string' || name.trim() === '' || typeof address !== 'string' || address.trim() === '') return []
-    const { short_name: shortName, icon, scopes, editable_only: editableOnly } = action!
+    const { id, short_name: shortName, icon, scopes, editable_only: editableOnly } = action!
     const nonBlank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
     return [{
+      ...(nonBlank(id) ? { id } : {}),
       name,
       address,
       ...(nonBlank(shortName) ? { short_name: shortName } : {}),
@@ -1359,7 +1374,10 @@ export interface CollectionFormLayout extends LayerFormLayout {
  * `visible_when`, `section` and `section_collapsed` are, with a blank `label`
  * left out. An entry is left out where it is not an object, its `type` is not
  * one this reader knows, its `text` or `html` is not text, or its `after` names
- * no field in the order. `items` is absent where none is kept.
+ * no field in the order; a relation editor where its `relation` is blank or its
+ * `buttons` is not a list, whose names it keeps where they are QGIS's, in
+ * QGIS's order; and an action button whose `action` is the `id` of no entry
+ * of `quac:actions` this reader keeps. `items` is absent where none is kept.
  */
 export function readCollectionFormLayout(collection: StacCollection): CollectionFormLayout | null {
   const order = collection[QUAC_FORM_ORDER_FIELD]
@@ -1385,7 +1403,8 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     })
   }
   const unplaced = Array.from(columns).filter(([name, column]) => column['quac:in_form'] === false && !placed.has(name)).map(([name]) => name)
-  const items = readFormItems(collection[QUAC_FORM_ITEMS_FIELD], placed)
+  const actionIds = new Set(readCollectionActions(collection).flatMap((action) => action.id ?? []))
+  const items = readFormItems(collection[QUAC_FORM_ITEMS_FIELD], placed, actionIds)
   return { fields, ...(items.length > 0 ? { items } : {}), unplaced }
 }
 
@@ -1402,8 +1421,11 @@ function readSection(titles: unknown, closed: unknown): Pick<FormLayoutField, 's
   return { ...(section.length > 0 ? { section } : {}), ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}) }
 }
 
-/** `quac:form_items` as `readCollectionFormLayout` reads it. */
-function readFormItems(declared: unknown, placed: ReadonlySet<string>): FormLayoutItem[] {
+/** The relation editor's buttons, in QGIS's order (`QgsRelationEditorWidget::Button`). */
+const RELATION_EDITOR_BUTTONS: readonly RelationEditorButton[] = ['Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature']
+
+/** `quac:form_items` as `readCollectionFormLayout` reads it, an action button kept only where `actionIds` holds its action. */
+function readFormItems(declared: unknown, placed: ReadonlySet<string>, actionIds: ReadonlySet<string>): FormLayoutItem[] {
   if (!Array.isArray(declared)) return []
   return declared.flatMap((entry): FormLayoutItem[] => {
     const fields = readObject(entry)
@@ -1421,6 +1443,23 @@ function readFormItems(declared: unknown, placed: ReadonlySet<string>): FormLayo
     if (fields.type === 'text' && typeof fields.text === 'string') return [{ type: 'text', ...place, text: fields.text }]
     if (fields.type === 'html' && typeof fields.html === 'string') return [{ type: 'html', ...place, html: fields.html }]
     if (fields.type === 'spacer') return [{ type: 'spacer', ...place, ...(fields.line === true ? { line: true as const } : {}) }]
+    const relation = readNonBlank(fields.relation)
+    if (fields.type === 'relation' && relation && Array.isArray(fields.buttons)) {
+      const manyToMany = readNonBlank(fields.many_to_many)
+      const widget = readNonBlank(fields.widget)
+      return [{
+        type: 'relation',
+        ...place,
+        relation,
+        buttons: RELATION_EDITOR_BUTTONS.filter((button) => (fields.buttons as unknown[]).includes(button)),
+        ...(manyToMany ? { manyToMany } : {}),
+        ...(fields.show_first_feature === false ? { showFirstFeature: false as const } : {}),
+        ...(fields.allow_add_without_geometry === true ? { allowAddWithoutGeometry: true as const } : {}),
+        ...(widget ? { widget } : {})
+      }]
+    }
+    const action = readNonBlank(fields.action)
+    if (fields.type === 'action' && action && actionIds.has(action)) return [{ type: 'action', ...place, action }]
     return []
   })
 }

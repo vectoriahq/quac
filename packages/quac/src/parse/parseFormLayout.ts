@@ -1,6 +1,6 @@
 import { parseDataDefinedEditable } from './parseDataDefinedEditable.ts'
 
-import type { FormLayoutItem, FormLayoutItemPlace, LayerFormLayout } from '../model/QgsProject.ts'
+import type { FormLayoutItem, FormLayoutItemPlace, FormLayoutRelationItem, LayerFormLayout, RelationEditorButton } from '../model/QgsProject.ts'
 
 /**
  * Reads a layer's Drag and Drop Designer form: the fields its `<attributeEditorForm>`
@@ -54,9 +54,13 @@ import type { FormLayoutItem, FormLayoutItemPlace, LayerFormLayout } from '../mo
  * and draws a line where its `drawLine` is a number other than zero
  * (`QgsAttributeEditorSpacerElement::loadConfiguration`).
  *
- * Relation, action and QML elements are skipped, as are collapsed
- * expressions, columns and label styles. A field placed twice keeps its
- * first place.
+ * A relation editor is read as a `relation` item (`readRelationItem`), and an
+ * action button as an `action` item naming its `ActionUUID` as written, the
+ * one attribute `QgsAttributeEditorAction::loadConfiguration` reads; one with
+ * a blank `ActionUUID` is skipped. QGIS shows no label for an action button.
+ *
+ * QML elements are skipped, as are collapsed expressions, columns and label
+ * styles. A field placed twice keeps its first place.
  *
  * A placed field also carries its active data-defined Editable property as
  * `editableWhen` (`parseDataDefinedEditable`). QGIS registers it only for a field
@@ -131,11 +135,138 @@ function readItem(element: Element, place: FormLayoutItemPlace): FormLayoutItem 
     const drawLine = Number.parseInt(element.getAttribute('drawLine') ?? '', 10)
     return { type: 'spacer', ...place, ...(Number.isFinite(drawLine) && drawLine !== 0 ? { line: true as const } : {}) }
   }
+  if (element.tagName === 'attributeEditorRelation') return readRelationItem(element, place)
+  if (element.tagName === 'attributeEditorAction') {
+    const action = element.getAttribute('ActionUUID')?.trim()
+    return action ? { type: 'action', ...place, action } : null
+  }
   if (element.tagName !== 'attributeEditorTextElement' && element.tagName !== 'attributeEditorHtmlElement') return null
   const name = element.getAttribute('name')?.trim()
   const labelled = name && showsLabel(element) ? { label: name } : {}
   const text = ownText(element)
   return element.tagName === 'attributeEditorTextElement' ? { type: 'text', ...place, ...labelled, text } : { type: 'html', ...place, ...labelled, html: text }
+}
+
+/** `QgsRelationEditorWidget::Button`'s names, in its order. */
+const RELATION_EDITOR_BUTTONS: readonly RelationEditorButton[] = ['Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature']
+
+/**
+ * A relation editor as an item, as `QgsAttributeEditorRelation::loadConfiguration`
+ * (`src/core/editform/qgsattributeeditorrelation.cpp`) and
+ * `QgsRelationEditorWidget::setConfig` (`src/gui/qgsrelationeditorwidget.cpp`,
+ * both `qgis/QGIS@master`, read 2026-12-08) read it, or null where its
+ * `relation` is blank or `[None]`, QGIS's own value for none.
+ *
+ * The buttons are `buttons` in `<editor_configuration>`, read by
+ * `relationEditorButtons`. Where the configuration has no `buttons`, they are
+ * the element's own `buttons`, read the same way, which QGIS 3.16 and 3.17
+ * wrote; without that either, every button but those whose `showLinkButton`,
+ * `showUnlinkButton` or `showSaveChildEditsButton` reads as 0, as QGIS 3.14
+ * and older wrote them, an absent one reading as 1.
+ *
+ * `showFirstFeature` is false where the configuration's `show_first_feature`
+ * reads as false, and `allowAddWithoutGeometry` true where its
+ * `allow_add_child_feature_with_no_geometry` reads as true; absent, QGIS takes
+ * true and false. `manyToMany` is `nmRelationId` where not blank, and
+ * `widget` is `relationWidgetTypeId` where neither blank nor `relation_editor`.
+ * Its `label` is the element's `label` where not blank and its label is
+ * shown; where the label is shown and the element names none,
+ * `labelFromRelation` says QGIS shows the relation's name
+ * (`QgsAttributeForm::createWidgetFromDef`).
+ */
+function readRelationItem(element: Element, place: FormLayoutItemPlace): FormLayoutRelationItem | null {
+  const relation = element.getAttribute('relation')?.trim()
+  if (!relation || relation === '[None]') return null
+  const config = readEditorConfiguration(element)
+  const buttons = config.has('buttons')
+    ? relationEditorButtons(config.get('buttons')!.value)
+    : element.hasAttribute('buttons')
+      ? relationEditorButtons(element.getAttribute('buttons')!)
+      : RELATION_EDITOR_BUTTONS.filter((button) => {
+        const attribute = button === 'Link' ? 'showLinkButton' : button === 'Unlink' ? 'showUnlinkButton' : button === 'SaveChildEdits' ? 'showSaveChildEditsButton' : null
+        return attribute === null || readQtInt(element.getAttribute(attribute) ?? '1') !== 0
+      })
+  const showFirst = config.get('show_first_feature')
+  const allowNoGeometry = config.get('allow_add_child_feature_with_no_geometry')
+  const manyToMany = element.getAttribute('nmRelationId')?.trim()
+  const widget = element.getAttribute('relationWidgetTypeId')?.trim()
+  const label = element.getAttribute('label')?.trim()
+  const shown = showsLabel(element)
+  return {
+    type: 'relation',
+    ...place,
+    ...(shown && label ? { label } : {}),
+    relation,
+    buttons,
+    ...(manyToMany ? { manyToMany } : {}),
+    ...(showFirst && !variantToBool(showFirst) ? { showFirstFeature: false as const } : {}),
+    ...(allowNoGeometry && variantToBool(allowNoGeometry) ? { allowAddWithoutGeometry: true as const } : {}),
+    ...(widget && widget !== 'relation_editor' ? { widget } : {}),
+    ...(shown && !label ? { labelFromRelation: true as const } : {})
+  }
+}
+
+/** A saved option's type and value. */
+interface SavedOption {
+  type: string
+  value: string
+}
+
+/**
+ * The members of a relation editor's `<editor_configuration type="Map">`, as
+ * `QgsXmlUtils::writeVariant` saves a map: an `<Option>` with a `name`, a
+ * `type` and a `value` each.
+ */
+function readEditorConfiguration(element: Element): Map<string, SavedOption> {
+  const config = new Map<string, SavedOption>()
+  const saved = Array.from(element.children).find((child) => child.tagName === 'editor_configuration')
+  if (saved?.getAttribute('type') !== 'Map') return config
+  for (const option of Array.from(saved.children)) {
+    const name = option.getAttribute('name')
+    const value = option.getAttribute('value')
+    if (option.tagName === 'Option' && name && value !== null) config.set(name, { type: option.getAttribute('type') ?? '', value })
+  }
+  return config
+}
+
+/**
+ * A saved option as `QVariant::toBool` reads it: a `bool` is true where its
+ * value is `true` (`QgsXmlUtils::readVariant`), and text is false where it is
+ * empty, `0` or `false` in any case.
+ */
+function variantToBool(option: SavedOption): boolean {
+  if (option.type === 'bool') return option.value === 'true'
+  if (option.type === 'int' || option.type === 'uint' || option.type === 'qlonglong' || option.type === 'qulonglong') return readQtInt(option.value) !== 0
+  return !['', '0', 'false'].includes(option.value.toLowerCase())
+}
+
+/**
+ * The relation editor buttons a `buttons` value leaves on, as
+ * `qgsFlagKeysToValue` reads it with every button as its default
+ * (`src/core/qgis.h`): empty is every button and `0` none; otherwise names
+ * joined by `|`, each a button or `AllButtons`, or else a whole number whose
+ * bits are all buttons. Any other value is every button.
+ */
+function relationEditorButtons(keys: string): RelationEditorButton[] {
+  if (keys === '') return [...RELATION_EDITOR_BUTTONS]
+  if (keys === '0') return []
+  const names = keys.split('|').map((key) => key.trim())
+  if (names.every((name) => name === 'AllButtons' || (RELATION_EDITOR_BUTTONS as readonly string[]).includes(name))) {
+    return names.includes('AllButtons') ? [...RELATION_EDITOR_BUTTONS] : RELATION_EDITOR_BUTTONS.filter((button) => names.includes(button))
+  }
+  if (/^\s*[+-]?\d+\s*$/.test(keys)) {
+    const bits = readQtInt(keys)
+    if (bits > 0 && (bits & ~0xfe) === 0) return RELATION_EDITOR_BUTTONS.filter((_, index) => (bits & (2 << index)) !== 0)
+  }
+  return [...RELATION_EDITOR_BUTTONS]
+}
+
+/** A whole number as Qt's `QString::toInt` reads one, 0 where it reads none. */
+function readQtInt(value: string): number {
+  const text = value.trim()
+  if (!/^[+-]?\d+$/.test(text)) return 0
+  const number = Number(text)
+  return Number.isSafeInteger(number) && Math.abs(number) <= 2147483647 ? number : 0
 }
 
 /** Whether an element's `showLabel` leaves its label shown: absent, or a number other than zero. */
