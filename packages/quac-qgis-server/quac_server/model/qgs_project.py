@@ -446,6 +446,8 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
+    form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.

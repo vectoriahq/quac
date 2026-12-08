@@ -147,6 +147,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
         field_comments=_parse_field_comments(maplayer),
         icon=_parse_layer_icon(maplayer),
         added_message=_parse_added_message(maplayer),
+        form_on_add=_parse_form_on_add(maplayer),
         map_tip=_parse_map_tip(maplayer),
         virtual_fields=virtual_fields,
         actions=_parse_actions(maplayer),
@@ -1359,6 +1360,22 @@ def _parse_display_expression(maplayer: Element) -> Optional[str]:
     """The layer's Display Name, as written, where it is an expression other than a single field in double quotes."""
     text = direct_child_text(maplayer, 'previewExpression')
     return text if text and not _SINGLE_FIELD.match(text) else None
+
+
+# QGIS's `Qgis::AttributeFormSuppression`, by its own order from zero: `Default` (0) reads as None, `On` (1) hides the form, `Off` (2) shows it.
+_FORM_ON_ADD: tuple[Optional[str], ...] = (None, 'hide', 'show')
+
+
+def _parse_form_on_add(maplayer: Element) -> Optional[str]:
+    """`<featformsuppress>`: 'hide' for 1 (Hide Form on Add Feature), 'show' for 2 (Show Form on Add Feature); None for 0, an absent element or anything else."""
+    text = direct_child_text(maplayer, 'featformsuppress')
+    if text is None:
+        return None
+    text = js_trim(text)
+    if not text.isascii() or not text.isdigit():
+        return None
+    index = int(text)
+    return _FORM_ON_ADD[index] if index < len(_FORM_ON_ADD) else None
 
 
 def _parse_queryable(maplayer: Element) -> bool:
