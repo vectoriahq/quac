@@ -938,20 +938,15 @@ function readWidgetOptions(
       if (format && format !== 'yyyy-MM-dd' && !readFlag(options, 'field_iso_format', false)) ruleFor(name).dateFormat = format
       // The pattern QGIS shows the value in (`QgsDateTimeFieldFormatter::representValue`
       // and `QgsDateTimeEditWrapper::initWidget`, `qgis/QGIS@master`, read
-      // 2026-12-08). Its defaults, one per field type, write nothing.
+      // 2026-12-08), QGIS's default for the field's type included, as Vectoria
+      // decided on 2026-12-08.
       const displayFormat = options.get('display_format')?.trim()
-      if (displayFormat && !DEFAULT_DISPLAY_FORMATS.has(displayFormat)) ruleFor(name).displayFormat = displayFormat
+      if (displayFormat) ruleFor(name).displayFormat = displayFormat
       if (!readFlag(options, 'calendar_popup', true)) ruleFor(name).calendarPopup = false
       if (!readFlag(options, 'allow_null', true)) allowNullOff.add(name)
     }
   }
 }
-
-/**
- * QGIS's default display patterns for a date, a date and time, and a time
- * (`QgsDateTimeFieldFormatter`, `src/core/fieldformatter/qgsdatetimefieldformatter.cpp`).
- */
-const DEFAULT_DISPLAY_FORMATS = new Set(['yyyy-MM-dd', 'yyyy-MM-dd HH:mm:ss', 'HH:mm:ss'])
 
 /** A constraint's strength: 1, or absent, is hard; 2 is soft; 0 or anything else is not set. */
 function constraintStrength(strength: string | null): 'enforced' | 'warn' | null {

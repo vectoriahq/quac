@@ -695,7 +695,7 @@
           "minLength": 1
         },
         "quac:display_format": {
-          "description": "The QGIS date pattern the source shows the field's dates in, such as dd MMM yyyy. Written from a QGIS Date/Time widget's Display Format, only where it is not QGIS's default for a date, a date and time, or a time.",
+          "description": "The QGIS date pattern the source shows the field's dates in, such as dd MMM yyyy. Written from a QGIS Date/Time widget's Display Format, QGIS's default for the field's type included.",
           "type": "string",
           "minLength": 1
         },

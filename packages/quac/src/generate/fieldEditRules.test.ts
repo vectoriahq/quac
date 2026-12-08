@@ -798,7 +798,7 @@ describe('how a field shows', () => {
     return `<field name="${name}" configurationFlags="NoFlag"><editWidget type="${type}"><config><Option type="Map">${entries}</Option></config></editWidget></field>`
   }
 
-  it('writes a Date/Time widget\'s display format and an unticked Calendar popup, and leaves the defaults out', () => {
+  it('writes a Date/Time widget\'s display format, QGIS\'s default included, and an unticked Calendar popup', () => {
     const fields = '<fieldConfiguration>'
       + editWidget('notes', 'DateTime', { display_format: ['QString', 'd MMM yyyy'], calendar_popup: ['bool', 'false'] })
       + editWidget('last_edited', 'DateTime', { display_format: ['QString', 'yyyy-MM-dd HH:mm:ss'], calendar_popup: ['bool', 'true'] })
@@ -806,7 +806,7 @@ describe('how a field shows', () => {
     const collection = collectionFor('', fields)
 
     expect(column(collection, 'notes')).toMatchObject({ 'quac:display_format': 'd MMM yyyy', 'quac:calendar_popup': false })
-    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:display_format')
+    expect(column(collection, 'last_edited')?.['quac:display_format']).toBe('yyyy-MM-dd HH:mm:ss')
     expect(column(collection, 'last_edited')).not.toHaveProperty('quac:calendar_popup')
     expect(readCollectionFieldEditRules(collection).notes).toMatchObject({ displayFormat: 'd MMM yyyy', calendarPopup: false })
   })
