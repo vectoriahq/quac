@@ -624,7 +624,8 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
     `_parse_default_expression` reads it, as a `default_expression` where only
     `read_qgis_expression` does, and otherwise added to `left_out`; a
     constraint expression is kept only where `read_qgis_expression` reads it,
-    and otherwise added to `left_out` with its strength. Either is read with
+    with its reads of another layer by geometry, and otherwise added to
+    `left_out` with its strength. Either is read with
     its reads of another layer by a key only where `key_lookups` is given. A field the
     `<editable>` block does not list is editable. A field with none of these
     settings is absent.
@@ -701,7 +702,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
         written = constraint_expressions.get(name)
         strength = _constraint_strength(node.get('exp_strength'))
         if mask & 4 and written and strength:
-            if read_qgis_expression(written[0], geometry=True, key_lookups=key_lookups):
+            if read_qgis_expression(written[0], geometry=True, lookups=True, key_lookups=key_lookups):
                 rule_for(name).constraint_expression = FieldConstraintExpression(expression=written[0], strength=strength, description=written[1] or None)
             else:
                 left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='constraint', text=written[0], strength=strength))

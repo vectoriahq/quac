@@ -317,6 +317,20 @@ describe('a layer\'s Open URL actions', () => {
   })
 })
 
+describe('a constraint that reads another layer by geometry', () => {
+  const OVERLAY_CONSTRAINT = 'array_contains(overlay_intersects(\'Pits\', "pit_no"), "up_pit_no")'
+  const overlayXml = keyLookupXml
+    .replace('exp_strength="1"', 'exp_strength="2"')
+    .replace(/exp="[^"]*" desc="[^"]*"/, 'exp="array_contains(overlay_intersects(\'Pits\', &quot;pit_no&quot;), &quot;up_pit_no&quot;)" desc="Not a pit the pipe meets"')
+
+  it('is kept without the caller asking for key lookups, as a default that does so is', () => {
+    const [pipes] = collectionsOf(overlayXml)
+    expect(columnOf(pipes!, 'us_level')['quac:constraints']).toEqual({ expression: { expression: OVERLAY_CONSTRAINT, description: 'Not a pit the pipe meets', strength: 'warn' } })
+    expect(columnOf(pipes!, 'us_level')['quac:rules_left_out']).toBeUndefined()
+    expect(parseQgsXml(overlayXml).notes).toEqual([])
+  })
+})
+
 describe('a constraint or default that reads another layer by a key', () => {
   const asDefault = keyLookupXml.replace('<constraints>', '<defaults><default field="us_level" expression="attribute(get_feature(\'Pits\', \'pit_no\', &quot;up_pit_no&quot;), \'floor_level\')" applyOnUpdate="0"/></defaults><constraints>')
 

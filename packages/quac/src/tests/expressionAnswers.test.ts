@@ -333,7 +333,8 @@ describe('qgisExpression', () => {
     lookups: { lookups: true },
     keyLookups: { keyLookups: true },
     scales: { scales: true },
-    constraintsWithKeyLookups: { geometry: true, keyLookups: true },
+    constraints: { geometry: true, lookups: true },
+    constraintsWithKeyLookups: { geometry: true, lookups: true, keyLookups: true },
     defaultsWithKeyLookups: { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
@@ -436,6 +437,7 @@ describe('qgisExpression', () => {
     "array_first(overlay_within('zones', \"name\")) || array_first(overlay_within('zones', \"name\"))", "array_get(overlay_within('zones', \"name\"), \"n\")",
     "array_first(overlay_within('zones', NULL))", "array_first(overlay_within('zones', expression:=\"name\", layer:='z'))",
     "array_first(overlay_within('zones', \"name\", nonsense:=1))", "array_first(\"list\")", "array_first(overlay_within('zones', maximum(\"n\")))",
+    "array_contains(overlay_intersects('Suburbs', \"suburb_name\"), \"suburb\")", "array_contains(\"list\", \"suburb\")", "array_contains(overlay_intersects('Suburbs', \"suburb_name\"))",
     // keyLookups.test.ts
     "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')", "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')",
     "attribute(get_feature(layer:='Pits', attribute:='pit_no', value:=\"up_pit_no\"), 'floor_level')", "attribute(get_feature(' Pits ', 'pit_no', upper(\"up_pit_no\") || '-A'), 'floor_level')",

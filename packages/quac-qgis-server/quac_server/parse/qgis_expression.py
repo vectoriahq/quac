@@ -85,6 +85,7 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'regexp_substr': (2, 2),
     'array_first': (1, 1),
     'array_get': (2, 2),
+    'array_contains': (2, 2),
     'overlay_within': (1, 5),
     'overlay_intersects': (1, 9),
     'overlay_nearest': (1, 6),
@@ -977,6 +978,10 @@ def _find_added_intervals(node: ExpressionNode) -> list[ExpressionNode]:
     return found
 
 
+# The calls that read the array an `overlay_` call gives.
+ARRAY_READERS = ('array_first', 'array_get', 'array_contains')
+
+
 def _are_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:
     """
     Whether an expression's reads of other layers are ones the caller can
@@ -985,11 +990,11 @@ def _are_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:
     """
     found = _find_calls(root, *LOOKUPS)
     if not found:
-        return not _find_calls(root, 'array_first', 'array_get', *PARENT_GEOMETRY_CALLS)
+        return not _find_calls(root, *ARRAY_READERS, *PARENT_GEOMETRY_CALLS)
     if not allowed or not all(_is_readable_lookup(call) for call in found):
         return False
     overlays = [call for call in found if call['name'] != 'aggregate']
-    readers = _find_calls(root, 'array_first', 'array_get')
+    readers = _find_calls(root, *ARRAY_READERS)
     if len(readers) != len(overlays):
         return False
     if not all(any(reader['args'][0] is overlay for overlay in overlays) for reader in readers):
@@ -1016,7 +1021,7 @@ def _lookup_arguments(call: ExpressionNode) -> dict[str, ExpressionNode]:
 
 def _reads_target_fields_only(node: ExpressionNode) -> bool:
     """An expression over the target's own fields: no read of another layer, form, shape or variable."""
-    return (not _find_calls(node, *LOOKUPS, *KEY_LOOKUP_CALLS, *PARENT_GEOMETRY_CALLS, 'array_first', 'array_get', 'current_value', 'represent_value', *AGGREGATES, *GEOMETRY_VALUES)
+    return (not _find_calls(node, *LOOKUPS, *KEY_LOOKUP_CALLS, *PARENT_GEOMETRY_CALLS, *ARRAY_READERS, 'current_value', 'represent_value', *AGGREGATES, *GEOMETRY_VALUES)
             and not _find_variables(node))
 
 

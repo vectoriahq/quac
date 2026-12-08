@@ -92,3 +92,22 @@ describe('reads of more than one layer', () => {
     expect(readLayerLookups(node!).map((lookup) => lookup.predicate)).toEqual(['within', 'intersects', 'nearest'])
   })
 })
+
+describe('array_contains of a read of another layer', () => {
+  const rule = "array_contains(overlay_intersects('Suburbs', \"suburb_name\"), \"suburb\")"
+
+  it('is read as a lookup of every feature, searched for a value', () => {
+    expect(lookupOf(rule)).toMatchObject({ layer: 'Suburbs', predicate: 'intersects', limit: null })
+    const node = read(rule)!
+    expect(expressionToGeoStylerFunction(node)).toMatchObject({
+      name: 'custom',
+      fnName: 'array_contains',
+      args: [{ name: 'custom', fnName: LAYER_LOOKUP }, { name: 'property', args: ['suburb'] }]
+    })
+  })
+
+  it('is unread where the caller does not say lookups, or where it searches anything but a read of another layer', () => {
+    expect(read(rule, false)).toBeNull()
+    expect(read("array_contains(\"list\", \"suburb\")")).toBeNull()
+  })
+})
