@@ -161,6 +161,11 @@ export interface CollectionRelation {
   parentCollectionId: string
   /** The field pairs joining this Collection to the parent. Several make one composite key. */
   fields: CollectionRelationField[]
+  /**
+   * `composition` where the source makes this Collection's records part of
+   * their parent, so deleting the parent deletes them; absent for an association.
+   */
+  strength?: 'composition'
 }
 
 /** One field on each side of a relation's join. */
@@ -1521,7 +1526,8 @@ function relationToJson(relation: CollectionRelation): Record<string, unknown> {
     id: relation.id,
     ...(relation.name ? { name: relation.name } : {}),
     parent_collection_id: relation.parentCollectionId,
-    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child }))
+    fields: relation.fields.map((field) => ({ parent: field.parent, child: field.child })),
+    ...(relation.strength === 'composition' ? { strength: 'composition' } : {})
   }
 }
 
@@ -1546,7 +1552,13 @@ export function readCollectionRelatedTo(collection: StacCollection): CollectionR
     const parentCollectionId = readTrimmedString(candidate.parent_collection_id)
     const fields = readRelationFields(candidate.fields)
     if (!id || !parentCollectionId || fields.length === 0) continue
-    relations.push({ id, name: readTrimmedString(candidate.name), parentCollectionId, fields })
+    relations.push({
+      id,
+      name: readTrimmedString(candidate.name),
+      parentCollectionId,
+      fields,
+      ...(candidate.strength === 'composition' ? { strength: 'composition' as const } : {})
+    })
   }
   return relations
 }

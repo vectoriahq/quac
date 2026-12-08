@@ -403,10 +403,11 @@ The relations this Collection is the child side of: an array, because one set of
 | `name` | the relation's display name; absent when the source declares none |
 | `parent_collection_id` | the id of the Collection holding the parent records |
 | `fields` | the field pairs joining the two, in source order: an array of `{ parent, child }`, where several pairs make one composite key |
+| `strength` | `composition` where the records are part of their parent, so deleting a parent deletes its records with it; absent for an association, where they are not |
 
 `parent` and `child` rather than QGIS's `referenced` and `referencing`, because the field does not belong to one kind of source. The relation is written on the child rather than kept as a list for the whole catalogue, so it travels with the Collection. A Collection carrying it is a set of records reached through a parent feature; whether it is also a map layer is decided by `quac:private`. A related Collection can itself be a parent, so a chain has no fixed depth.
 
-From a QGIS project's **Relations**.
+From a QGIS project's **Relations**. `strength` is the relation's **Relationship strength**, which QGIS saves as the `<relation>` element's `strength` attribute: `Composition`, or its number `1`, writes `composition`, and `Association`, any other value or none writes nothing (`QgsRelation::createFromXml` and `writeXml`, `src/core/qgsrelation.cpp`). Where it is `composition`, QGIS deletes a parent's records when the parent is deleted, and theirs in turn where their own relations are compositions (`QgsVectorLayer::deleteFeatureCascade`), and copies them when the parent is duplicated (`QgsVectorLayerUtils::duplicateFeature`). QGIS Server's WFS-T delete removes the parent only. A relation is written on its child Collection, so a catalogue that leaves out a Collection, or a person's catalogue that leaves out one they may not see, leaves its relations out with it, and `serverStacCatalogue` also drops a relation whose parent or join fields are not served: a reader following a composition reaches only Collections the catalogue holds. The catalogue the QUAC plugin serves from QGIS Server carries no `quac:related_to`.
 
 Written by: QGIS project. Stable. Example: `[{"id": "tree_inspections", "name": "Inspections", "parent_collection_id": "trees", "fields": [{"parent": "tree_id", "child": "tree_id"}]}]`.
 
