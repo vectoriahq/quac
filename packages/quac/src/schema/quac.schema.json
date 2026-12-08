@@ -1138,6 +1138,53 @@
         "filter": {
           "type": "string",
           "description": "A QGIS expression narrowing the parent's features."
+        },
+        "filter_fields": {
+          "type": "array",
+          "description": "The parent's fields offered as filters, in order: a value picked for each narrows the parent's features.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "chain_filters": {
+          "const": true,
+          "description": "Each filter narrows the values the next one offers. Written only beside filter_fields."
+        },
+        "order_expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A field name or QGIS expression the parent's features are listed by."
+        },
+        "descending": {
+          "const": true,
+          "description": "The parent's features are listed in descending order."
+        },
+        "map_identification": {
+          "const": true,
+          "description": "The parent can be picked by identifying it on the map."
+        },
+        "show_form": {
+          "const": true,
+          "description": "The parent's form shows embedded under the field."
+        },
+        "show_open_form_button": {
+          "const": false,
+          "description": "No button opens the parent's form."
+        },
+        "allow_add_features": {
+          "const": true,
+          "description": "A button adds a new parent feature."
+        },
+        "read_only": {
+          "const": true,
+          "description": "The parent shows in a read-only line rather than a list."
+        },
+        "fetch_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most parent features the list loads."
         }
       },
       "additionalProperties": false

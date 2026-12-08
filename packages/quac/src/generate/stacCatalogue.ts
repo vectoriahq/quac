@@ -33,7 +33,7 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
 import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
@@ -541,13 +541,34 @@ function collectRelationReferencesByLayerId(
       references[field] = {
         relation: relation.id,
         ...(allowNull ? { allow_null: true as const } : {}),
-        ...(widget.filterExpression ? { filter: widget.filterExpression } : {})
+        ...(widget.filterExpression ? { filter: widget.filterExpression } : {}),
+        ...relationReferenceSettingsToJson(widget)
       }
     }
     if (Object.keys(references).length > 0) byLayerId.set(layer.id, references)
   }
 
   return byLayerId
+}
+
+/**
+ * A Relation Reference widget's settings besides its relation, blank and
+ * filter, as `quac:relation_reference` stores them: a member at QGIS's default
+ * is left off.
+ */
+function relationReferenceSettingsToJson(widget: FieldRelationReference): Omit<TableColumnRelationReference, 'relation' | 'allow_null' | 'filter'> {
+  return {
+    ...(widget.filterFields.length > 0 ? { filter_fields: [...widget.filterFields] } : {}),
+    ...(widget.filterFields.length > 0 && widget.chainFilters ? { chain_filters: true as const } : {}),
+    ...(widget.orderExpression ? { order_expression: widget.orderExpression } : {}),
+    ...(widget.orderDescending ? { descending: true as const } : {}),
+    ...(widget.mapIdentification ? { map_identification: true as const } : {}),
+    ...(widget.showForm ? { show_form: true as const } : {}),
+    ...(widget.showOpenFormButton ? {} : { show_open_form_button: false as const }),
+    ...(widget.allowAddFeatures ? { allow_add_features: true as const } : {}),
+    ...(widget.readOnly ? { read_only: true as const } : {}),
+    ...(widget.fetchLimit !== null ? { fetch_limit: widget.fetchLimit } : {})
+  }
 }
 
 /** A Value Relation widget as `quac:value_relation` stores it: a member at its default is left off. */

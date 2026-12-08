@@ -353,6 +353,26 @@ export interface TableColumnRelationReference {
   allow_null?: true
   /** A QGIS expression narrowing the parent's features. */
   filter?: string
+  /** The parent's fields offered as filters, in order: a value picked for each narrows the parent's features. */
+  filter_fields?: string[]
+  /** Written only as `true`, beside `filter_fields`: each filter narrows the values the next one offers. */
+  chain_filters?: true
+  /** A field name or QGIS expression the parent's features are listed by. */
+  order_expression?: string
+  /** Written only as `true`: the list is in descending order. */
+  descending?: true
+  /** Written only as `true`: the parent can be picked by identifying it on the map. */
+  map_identification?: true
+  /** Written only as `true`: the parent's form shows embedded under the field. */
+  show_form?: true
+  /** Written only as `false`: no button opens the parent's form. */
+  show_open_form_button?: false
+  /** Written only as `true`: a button adds a new parent feature. */
+  allow_add_features?: true
+  /** Written only as `true`: the parent shows in a read-only line rather than a list. */
+  read_only?: true
+  /** The most parent features the list loads. */
+  fetch_limit?: number
 }
 
 /**

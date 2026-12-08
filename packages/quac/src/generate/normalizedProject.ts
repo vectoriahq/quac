@@ -1053,10 +1053,25 @@ export function readCollectionFieldRelationReferences(collection: StacCollection
     const relation = readTrimmedString(entry.relation)
     if (!relation || !declaredRelations.has(relation)) continue
     const filter = readTrimmedString(entry.filter)
+    const filterFields = Array.isArray(entry.filter_fields)
+      ? entry.filter_fields.map(readTrimmedString).filter((field): field is string => !!field)
+      : []
+    const orderExpression = readTrimmedString(entry.order_expression)
+    const fetchLimit = entry.fetch_limit
     references[name] = {
       relation,
       ...(entry.allow_null === true ? { allow_null: true as const } : {}),
-      ...(filter ? { filter } : {})
+      ...(filter ? { filter } : {}),
+      ...(filterFields.length > 0 ? { filter_fields: filterFields } : {}),
+      ...(filterFields.length > 0 && entry.chain_filters === true ? { chain_filters: true as const } : {}),
+      ...(orderExpression ? { order_expression: orderExpression } : {}),
+      ...(entry.descending === true ? { descending: true as const } : {}),
+      ...(entry.map_identification === true ? { map_identification: true as const } : {}),
+      ...(entry.show_form === true ? { show_form: true as const } : {}),
+      ...(entry.show_open_form_button === false ? { show_open_form_button: false as const } : {}),
+      ...(entry.allow_add_features === true ? { allow_add_features: true as const } : {}),
+      ...(entry.read_only === true ? { read_only: true as const } : {}),
+      ...(typeof fetchLimit === 'number' && Number.isInteger(fetchLimit) && fetchLimit > 0 ? { fetch_limit: fetchLimit } : {})
     }
   }
   return references
