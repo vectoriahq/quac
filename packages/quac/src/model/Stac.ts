@@ -312,6 +312,16 @@ export interface TableColumnValueRelation {
   order_field?: string
   /** Written only as `true`: the order is reversed. */
   descending?: true
+  /** The lookup field the list is grouped by. */
+  group?: string
+  /** Written only as `true`, and only with `group`: each group's name is shown above its entries. */
+  display_group_name?: true
+  /** A QGIS expression over each lookup record, shown as that entry's description. */
+  description?: string
+  /** Written only above 1: the number of columns a list of several choices is laid out in. */
+  columns?: number
+  /** Written only where the list offers a completer: whether typed text matches the start of an entry or anywhere in it. */
+  completer?: 'starts_with' | 'contains'
 }
 
 /**
@@ -407,6 +417,18 @@ export interface TableColumnValue {
    * built from (`withValueRelationLists`); a catalogue never carries it.
    */
   icon?: string
+  /**
+   * The value's group, from the lookup field a Value Relation's `group` names.
+   * Filled only on a reader's working copy of a Collection; a catalogue never
+   * carries it.
+   */
+  group?: string
+  /**
+   * The value's description, from a Value Relation's `description` expression
+   * over its lookup record. Filled only on a reader's working copy of a
+   * Collection; a catalogue never carries it.
+   */
+  description?: string
 }
 
 /** A column whose value is a path to a file. An absent member means the source declared nothing. */

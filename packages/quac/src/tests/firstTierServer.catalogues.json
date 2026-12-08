@@ -2331,7 +2331,11 @@
               "collection": "Species",
               "key": "code",
               "value": "common_name",
-              "order_by": "value"
+              "order_by": "value",
+              "group": "family",
+              "display_group_name": true,
+              "description": "\"genus\"",
+              "completer": "contains"
             }
           }
         ]

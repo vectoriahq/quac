@@ -550,7 +550,12 @@ function valueRelationToJson(collectionId: string, widget: FieldValueRelation): 
     ...(widget.allowMulti ? { allow_multi: true as const } : {}),
     ...(widget.orderBy !== 'key' ? { order_by: widget.orderBy } : {}),
     ...(widget.orderBy === 'field' && widget.orderField ? { order_field: widget.orderField } : {}),
-    ...(widget.descending ? { descending: true as const } : {})
+    ...(widget.descending ? { descending: true as const } : {}),
+    ...(widget.groupField ? { group: widget.groupField } : {}),
+    ...(widget.groupField && widget.displayGroupName ? { display_group_name: true as const } : {}),
+    ...(widget.descriptionExpression ? { description: widget.descriptionExpression } : {}),
+    ...(widget.columns > 1 ? { columns: widget.columns } : {}),
+    ...(widget.completer ? { completer: widget.completer } : {})
   }
 }
 
