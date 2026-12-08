@@ -382,8 +382,8 @@ export interface HiddenFieldContext {
  * served is dropped, and one to a served layer names it by its served id. A
  * Value Relation's `group` naming a hidden lookup field, or its `description`
  * mentioning one, is dropped from it, as the list still works without it. A
- * Relation Reference goes with its relation, or where its filter uses a
- * hidden field. A default or constraint expression that reads another layer
+ * Relation Reference goes with its relation, or where its filter, a filter
+ * field or its order uses a hidden field. A default or constraint expression that reads another layer
  * by a key goes where that layer is not found or not served, or hides the key
  * field or the field read. A computed column loses an expression that uses a
  * hidden field and stays, and an Open URL action whose address uses one is
@@ -701,11 +701,15 @@ function serveColumn(
     }
   }
 
-  const reference = column['quac:relation_reference'] as { relation: string; filter?: string } | undefined
+  const reference = column['quac:relation_reference'] as { relation: string; filter?: string; filter_fields?: string[]; order_expression?: string } | undefined
   if (reference) {
     const parentId = servedRelations.get(reference.relation)
     const parentHidden = parentId === undefined ? new Set<string>() : context.hiddenOf(parentId)
-    if (parentId === undefined || mentionsAny(reference.filter, parentHidden) || mentionsAny(reference.filter, hidden)) {
+    const usesHidden = mentionsAny(reference.filter, parentHidden)
+      || mentionsAny(reference.filter, hidden)
+      || (reference.filter_fields ?? []).some((field) => parentHidden.has(field))
+      || mentionsAny(reference.order_expression, parentHidden)
+    if (parentId === undefined || usesHidden) {
       delete column['quac:relation_reference']
       leftOut.push({ rule: 'widget', text: 'RelationReference' })
     }

@@ -205,7 +205,7 @@
       "table:columns": [
         {
           "name": "tree_id",
-          "quac:relation_reference": { "relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020" }
+          "quac:relation_reference": { "relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020", "filter_fields": ["district", "species"], "chain_filters": true, "order_expression": "\"planted\"", "descending": true, "map_identification": true, "show_form": true, "show_open_form_button": false, "allow_add_features": true, "read_only": true, "fetch_limit": 100 }
         }
       ]
     },

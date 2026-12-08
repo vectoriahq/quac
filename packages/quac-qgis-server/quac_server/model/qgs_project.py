@@ -152,13 +152,24 @@ class FieldRelationReference:
     """
     A field's Relation Reference widget, as far as `quac:relation_reference`
     reads it: the relation it names (empty where it names none), whether it
-    offers a blank (None where the widget does not say), and the expression
-    narrowing the parent's features.
+    offers a blank (None where the widget does not say), the expression
+    narrowing the parent's features, and the widget's other settings, as the
+    JavaScript's `FieldRelationReference` holds them.
     """
 
     relation_id: str
     allow_null: Optional[bool]
     filter_expression: str
+    filter_fields: list[str] = field(default_factory=list)
+    chain_filters: bool = False
+    order_expression: str = ''
+    order_descending: bool = False
+    map_identification: bool = False
+    show_form: bool = False
+    show_open_form_button: bool = True
+    allow_add_features: bool = False
+    read_only: bool = False
+    fetch_limit: Optional[int] = None
 
 
 # A fixed default, typed as QGIS's expression parser reads the literal: text, a number, true or false, or None for NULL.

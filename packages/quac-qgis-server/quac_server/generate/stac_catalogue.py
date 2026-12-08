@@ -29,6 +29,7 @@ from ..model.qgs_project import (
     FieldDefaultValue,
     FieldEditRule,
     FieldFixedValue,
+    FieldRelationReference,
     FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
@@ -715,6 +716,37 @@ def _collect_value_relations_by_layer_id(
     return by_layer_id
 
 
+def _relation_reference_settings_to_json(widget: FieldRelationReference) -> dict[str, Any]:
+    """
+    A Relation Reference widget's settings besides its relation, blank and
+    filter, as `quac:relation_reference` stores them, as the JavaScript's
+    `relationReferenceSettingsToJson` gives them: a member at QGIS's default
+    is left off.
+    """
+    settings: dict[str, Any] = {}
+    if widget.filter_fields:
+        settings['filter_fields'] = list(widget.filter_fields)
+        if widget.chain_filters:
+            settings['chain_filters'] = True
+    if widget.order_expression:
+        settings['order_expression'] = widget.order_expression
+    if widget.order_descending:
+        settings['descending'] = True
+    if widget.map_identification:
+        settings['map_identification'] = True
+    if widget.show_form:
+        settings['show_form'] = True
+    if not widget.show_open_form_button:
+        settings['show_open_form_button'] = False
+    if widget.allow_add_features:
+        settings['allow_add_features'] = True
+    if widget.read_only:
+        settings['read_only'] = True
+    if widget.fetch_limit is not None:
+        settings['fetch_limit'] = widget.fetch_limit
+    return settings
+
+
 def _collect_relation_references_by_layer_id(
     layers: list[LayerEntry],
     relations: list[QgsRelation],
@@ -742,6 +774,7 @@ def _collect_relation_references_by_layer_id(
                 reference['allow_null'] = True
             if widget.filter_expression:
                 reference['filter'] = widget.filter_expression
+            reference.update(_relation_reference_settings_to_json(widget))
             references[field] = reference
         if references:
             by_layer_id[layer.id] = references
