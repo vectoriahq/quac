@@ -38,6 +38,8 @@ QUAC_ICON_FIELD = 'quac:icon'
 QUAC_ADDED_MESSAGE_FIELD = 'quac:added_message'
 
 QUAC_MAP_TIP_FIELD = 'quac:map_tip'
+# The source's settings for a new or edited geometry: `{precision?, remove_duplicate_nodes?, checks?, allowed_gaps?}`.
+QUAC_GEOMETRY_OPTIONS_FIELD = 'quac:geometry_options'
 # The field holding the source's variables whose names start with `quac_`, by name: the project's on the top-level Catalog, the layer's on a Collection.
 QUAC_VARIABLES_FIELD = 'quac:variables'
 # Whether the source opens the form once a feature is added: 'hide' or 'show'.
@@ -132,6 +134,8 @@ class NormalizedLayer:
     legend_image: Optional[str] = None
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The source's settings for a new or edited geometry, written as `quac:geometry_options`.
+    geometry_options: Optional[dict[str, Any]] = None
     # The layer's own `quac_` variables, by name, written as `quac:variables` where it holds one.
     variables: dict[str, str] = field(default_factory=dict)
     # Whether the source opens the form once a feature is added, written as `quac:form_on_add`.
@@ -343,6 +347,8 @@ def _build_collection(layer: NormalizedLayer, default_providers: list[dict[str, 
         collection[QUAC_ICON_FIELD] = layer.icon
     if layer.added_message:
         collection[QUAC_ADDED_MESSAGE_FIELD] = layer.added_message
+    if layer.geometry_options:
+        collection[QUAC_GEOMETRY_OPTIONS_FIELD] = layer.geometry_options
     if layer.variables:
         collection[QUAC_VARIABLES_FIELD] = dict(layer.variables)
     if layer.form_on_add:

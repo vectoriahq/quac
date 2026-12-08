@@ -174,6 +174,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Symbology tab: a Categorized style | `quac:categorised_field` | [categorised-field](packages/quac/spec/examples/categorised-field/) |
 | Symbology tab: Opacity | `quac:opacity` | [opacity](packages/quac/spec/examples/opacity/) |
 | Rendering tab: Scale Dependent Visibility | `quac:min_scale` and `quac:max_scale` | [scale-range](packages/quac/spec/examples/scale-range/) |
+| Digitizing tab: Geometry precision, Remove duplicate nodes, Geometry checks and Topology checks, with the Gap check's Allowed Gaps | `quac:geometry_options` | [geometry-options](packages/quac/spec/examples/geometry-options/) |
 | Legend tab: Legend placeholder image | `quac:legend_image` | [legend-image](packages/quac/spec/examples/legend-image/) |
 | Metadata tab: Access ▸ Licenses, as text that is no SPDX identifier or web address | `quac:license_text` | [license-text](packages/quac/spec/examples/license-text/) |
 | Source tab: Provider Feature Filter | `quac:feature_filter` | [feature-filter](packages/quac/spec/examples/feature-filter/) |

@@ -16,6 +16,7 @@ export type {
   LayerStyle,
   LayerResourceMetadata,
   LayerScaleRange,
+  LayerGeometryOptions,
   LayerContact,
   LayerAttribution,
   FieldAttachment,
@@ -80,6 +81,7 @@ export type {
   CollectionFormItem,
   CollectionFormItemPlace,
   CollectionFormRelationItem,
+  CollectionGeometryOptions,
   TableColumnRange
 } from './model/Stac.ts'
 export { STAC_VERSION } from './model/Stac.ts'
@@ -204,6 +206,7 @@ export {
   readCollectionOpacity,
   readCollectionIcon,
   readCollectionAddedMessage,
+  readCollectionGeometryOptions,
   readCollectionVariables,
   readCollectionFormOnAdd,
   readCollectionMapTip,

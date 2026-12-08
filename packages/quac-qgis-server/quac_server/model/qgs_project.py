@@ -49,6 +49,26 @@ class BoundingBox:
 
 
 @dataclass
+class LayerAllowedGaps:
+    """The Gap check's Allowed Gaps: the id of the layer whose features mark the gaps allowed, and the buffer around them, in map units."""
+
+    layer_id: str
+    buffer: float
+
+
+@dataclass
+class LayerGeometryOptions:
+    """A layer's Digitizing tab, from `<geometryOptions>`; None where every setting is QGIS's default."""
+
+    # Geometry precision, in map units; None where it is 0.
+    precision: Optional[float]
+    remove_duplicate_nodes: bool
+    # The ids of the Geometry checks and Topology checks ticked, in the order QGIS saved them.
+    checks: list[str]
+    allowed_gaps: Optional[LayerAllowedGaps]
+
+
+@dataclass
 class LayerScaleRange:
     """The scales the layer is drawn between; None on a side with no limit."""
 
@@ -510,6 +530,8 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # The layer's Digitizing tab, where any of it is away from QGIS's defaults.
+    geometry_options: Optional[LayerGeometryOptions] = None
     # The layer's variables whose names start with `quac_`, by name in the layer's order, other than those QUAC reads for a setting of its own.
     variables: dict[str, str] = field(default_factory=dict)
     # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.

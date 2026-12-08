@@ -1,4 +1,4 @@
-import { readCustomPropertyList } from './customProperties.ts'
+import { isTrueValue, readCustomPropertyList } from './customProperties.ts'
 import { parseDataDefinedFieldProperties } from './parseDataDefinedEditable.ts'
 import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
@@ -31,6 +31,7 @@ import type {
   MetadataLink,
   LayerEntry,
   LayerResourceMetadata,
+  LayerGeometryOptions,
   LayerScaleRange,
   ProjectNote,
   ProjectNoteReason,
@@ -194,6 +195,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
+    geometryOptions: parseGeometryOptions(maplayer),
     variables: parseLayerVariables(maplayer),
     formOnAdd: parseFormOnAdd(maplayer),
     mapTip: parseMapTip(maplayer),
@@ -1694,6 +1696,95 @@ function readPreviewExpression(maplayer: Element): string | null {
 function parseDisplayExpression(maplayer: Element): string | null {
   const text = readPreviewExpression(maplayer)
   return text && !SINGLE_FIELD.test(text) ? text : null
+}
+
+/** The id of QGIS's Gap check, the one check whose configuration the Digitizing tab sets. */
+const GAP_CHECK = 'QgsGeometryGapCheck'
+
+/**
+ * Reads the layer's Digitizing tab, from the `<geometryOptions>` QGIS writes
+ * under `<maplayer>` (`QgsGeometryOptions::writeXml`,
+ * `src/core/qgsgeometryoptions.cpp`, `qgis/QGIS@master`, read 2026-12-08), its
+ * lists written by `QgsXmlUtils::writeVariant` (`src/core/qgsxmlutils.cpp`):
+ *
+ *   <geometryOptions removeDuplicateNodes="1" geometryPrecision="0.01">
+ *     <activeChecks type="StringList">
+ *       <Option type="QString" value="QgsIsValidCheck"/>
+ *       <Option type="QString" value="QgsGeometryGapCheck"/>
+ *     </activeChecks>
+ *     <checkConfiguration type="Map">
+ *       <Option type="Map" name="QgsGeometryGapCheck">
+ *         <Option type="double" value="0.5" name="allowedGapsBuffer"/>
+ *         <Option type="bool" value="true" name="allowedGapsEnabled"/>
+ *         <Option type="QString" value="allowed_gaps_1" name="allowedGapsLayer"/>
+ *       </Option>
+ *     </checkConfiguration>
+ *   </geometryOptions>
+ *
+ * Every layer QGIS saves holds the block, with `<activeChecks/>` and
+ * `<checkConfiguration/>` empty and both attributes `0` where nothing is set,
+ * as `packages/quac/src/tests/fixtures/qgis/graffiti/graffiti.qgs` holds it.
+ * The controls are **Geometry precision**, **Remove duplicate nodes**,
+ * **Geometry checks** and **Topology checks**, and the Gap check's **Allowed
+ * Gaps** (`src/ui/qgsvectorlayerdigitizingproperties.ui` and
+ * `src/app/qgsvectorlayerdigitizingproperties.cpp`). The Gap check's Allowed
+ * Gaps is the only check configuration that page sets, and the only one read.
+ *
+ * Read as `QgsGeometryOptions::readXml` reads it: a precision that is not a
+ * number is 0, and only `removeDuplicateNodes="1"` removes them. A precision
+ * below 0 is read as none. A check id is read once, and a blank one not at all.
+ * Null where the block is absent or every setting is QGIS's default.
+ */
+function parseGeometryOptions(maplayer: Element): LayerGeometryOptions | null {
+  const block = directChild(maplayer, 'geometryOptions')
+  if (!block) return null
+  const precisionValue = readDecimal(block.getAttribute('geometryPrecision'))
+  const precision = precisionValue > 0 ? precisionValue : null
+  const duplicates = (block.getAttribute('removeDuplicateNodes') ?? '').trim()
+  const removeDuplicateNodes = /^[+]?\d+$/.test(duplicates) && Number(duplicates) === 1
+
+  const checksBlock = directChild(block, 'activeChecks')
+  const checksType = checksBlock?.getAttribute('type')
+  const checks: string[] = []
+  if (checksBlock && (checksType === 'StringList' || checksType === 'List')) {
+    for (const option of Array.from(checksBlock.children)) {
+      const id = option.tagName === 'Option' ? (option.getAttribute('value') ?? '').trim() : ''
+      if (id && !checks.includes(id)) checks.push(id)
+    }
+  }
+
+  const allowedGaps = checks.includes(GAP_CHECK) ? readAllowedGaps(block) : null
+  if (precision === null && !removeDuplicateNodes && checks.length === 0) return null
+  return { precision, removeDuplicateNodes, checks, allowedGaps }
+}
+
+/**
+ * The Gap check's Allowed Gaps, from `<checkConfiguration>`, as the Gap check
+ * reads it (`QgsGeometryGapCheck::prepare`,
+ * `src/analysis/vector/geometry_checker/qgsgeometrygapcheck.cpp`): only where
+ * `allowedGapsEnabled` is true and `allowedGapsLayer` names a layer, with
+ * `allowedGapsBuffer` as a number, 0 where it is not one.
+ */
+function readAllowedGaps(block: Element): { layerId: string, buffer: number } | null {
+  const configuration = directChild(block, 'checkConfiguration')
+  if (configuration?.getAttribute('type') !== 'Map') return null
+  const gap = Array.from(configuration.children).find((option) => option.tagName === 'Option' && option.getAttribute('name') === GAP_CHECK && option.getAttribute('type') === 'Map')
+  if (!gap) return null
+  const option = (name: string) => Array.from(gap.children).find((entry) => entry.tagName === 'Option' && entry.getAttribute('name') === name) ?? null
+  const enabled = option('allowedGapsEnabled')
+  const enabledValue = enabled?.getAttribute('value') ?? null
+  if (!(enabled?.getAttribute('type') === 'bool' ? enabledValue === 'true' : isTrueValue(enabledValue))) return null
+  const layerId = (option('allowedGapsLayer')?.getAttribute('value') ?? '').trim()
+  if (!layerId) return null
+  return { layerId, buffer: readDecimal(option('allowedGapsBuffer')?.getAttribute('value') ?? null) }
+}
+
+/** A decimal number as Qt's `QString::toDouble` reads one QGIS wrote, surrounding spaces allowed; 0 where it is not one. */
+function readDecimal(text: string | null): number {
+  const trimmed = (text ?? '').trim()
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed)) return 0
+  const value = Number(trimmed)
+  return Number.isFinite(value) ? value : 0
 }
 
 /**

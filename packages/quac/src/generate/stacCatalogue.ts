@@ -33,8 +33,8 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, FormLayoutItem, LayerAction, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
-import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, FormLayoutItem, LayerAction, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing, LayerGeometryOptions } from '../model/QgsProject.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation, CollectionGeometryOptions } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 /**
@@ -256,7 +256,8 @@ function qgsProjectToNormalized(
     wmsPublishing: project.wmsPublishing ?? null,
     filtersByCollectionId: collectFiltersByCollectionId(project.merginFilters ?? [], layersById, collectionIdOf),
     projectKeywords: project.metadata.keywords ?? [],
-    projectContacts: project.metadata.contacts ?? []
+    projectContacts: project.metadata.contacts ?? [],
+    collectionIdOfLayer: (layerId) => (layersById.has(layerId) ? collectionIdOf(layerId) : null)
   }
   const nodes = walkQgsGroup(project.layerTree, layersById, context)
 
@@ -428,6 +429,8 @@ interface LayerContext {
   projectKeywords: readonly string[]
   /** The project's own contacts, which a layer with none of its own takes. */
   projectContacts: readonly LayerContact[]
+  /** The id of the Collection a project layer is written as, or null where the project has no such layer. */
+  collectionIdOfLayer: (layerId: string) => string | null
 }
 
 /**
@@ -857,6 +860,7 @@ function qgsLayerToNormalized(
     legendImage: layer.legendImage,
     icon: layer.icon,
     addedMessage: layer.addedMessage,
+    geometryOptions: geometryOptionsToJson(layer.geometryOptions ?? null, context),
     variables: layer.variables,
     formOnAdd: layer.formOnAdd,
     mapTip: layer.mapTip,
@@ -867,6 +871,24 @@ function qgsLayerToNormalized(
     ...(links.length > 0 ? { links } : {}),
     ...(webMapLink ? { extensions: [WEB_MAP_LINKS_EXTENSION] } : {})
   }
+}
+
+/**
+ * A layer's Digitizing tab as `quac:geometry_options` stores it, each member
+ * only where it is away from QGIS's default. The Allowed Gaps layer is named
+ * by its Collection's id, and left out with its buffer where the project has
+ * no such layer. Undefined where nothing is left to write.
+ */
+function geometryOptionsToJson(options: LayerGeometryOptions | null, context: LayerContext): CollectionGeometryOptions | undefined {
+  if (!options) return undefined
+  const allowedGapsCollection = options.allowedGaps ? context.collectionIdOfLayer(options.allowedGaps.layerId) : null
+  const json: CollectionGeometryOptions = {
+    ...(options.precision !== null ? { precision: options.precision } : {}),
+    ...(options.removeDuplicateNodes ? { remove_duplicate_nodes: true as const } : {}),
+    ...(options.checks.length > 0 ? { checks: [...options.checks] } : {}),
+    ...(options.allowedGaps && allowedGapsCollection !== null ? { allowed_gaps: { collection: allowedGapsCollection, buffer: options.allowedGaps.buffer } } : {})
+  }
+  return Object.keys(json).length > 0 ? json : undefined
 }
 
 /** The title of the `related` link to the QGIS project a layer's Collection was written from. */

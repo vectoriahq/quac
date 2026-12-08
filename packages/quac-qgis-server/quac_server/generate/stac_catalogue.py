@@ -37,6 +37,7 @@ from ..model.qgs_project import (
     LayerAction,
     LayerContact,
     LayerEntry,
+    LayerGeometryOptions,
     LayerFormLayout,
     LayerGroup,
     LayerTreeNode,
@@ -146,6 +147,11 @@ class _LayerContext:
         # The project's own keywords and contacts, which a layer with none of its own takes.
         self.project_keywords = project.metadata.keywords
         self.project_contacts = project.metadata.contacts
+        self._layers_by_id = layers_by_id
+
+    def collection_id_of_layer(self, layer_id: str) -> Optional[str]:
+        """The id of the Collection a project layer is written as, or None where the project has no such layer."""
+        return sibling_collection_id(self.siblings_by_id, layer_id) if layer_id in self._layers_by_id else None
 
 
 def _qgs_project_to_normalized(project: QgsProject, layer_wgs84_extents: dict[str, BoundingBox], initial_view: Optional[BoundingBox]) -> NormalizedProject:
@@ -495,6 +501,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         legend_image=layer.legend_image,
         icon=layer.icon,
         added_message=layer.added_message,
+        geometry_options=_geometry_options_to_json(layer.geometry_options, context),
         variables=layer.variables,
         form_on_add=layer.form_on_add,
         map_tip=layer.map_tip,
@@ -509,6 +516,28 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         keywords=list(metadata.keywords or context.project_keywords),
         providers=_build_layer_providers(layer, context.project_contacts),
     )
+
+
+def _geometry_options_to_json(options: Optional[LayerGeometryOptions], context: _LayerContext) -> Optional[dict[str, Any]]:
+    """
+    A layer's Digitizing tab as `quac:geometry_options` stores it, each member only away from
+    QGIS's default; the Allowed Gaps layer named by its Collection's id, and left out where the
+    project has no such layer. None where nothing is left to write.
+    """
+    if options is None:
+        return None
+    json: dict[str, Any] = {}
+    if options.precision is not None:
+        json['precision'] = options.precision
+    if options.remove_duplicate_nodes:
+        json['remove_duplicate_nodes'] = True
+    if options.checks:
+        json['checks'] = list(options.checks)
+    if options.allowed_gaps is not None:
+        collection = context.collection_id_of_layer(options.allowed_gaps.layer_id)
+        if collection is not None:
+            json['allowed_gaps'] = {'collection': collection, 'buffer': options.allowed_gaps.buffer}
+    return json or None
 
 
 def _build_layer_providers(layer: LayerEntry, project_contacts: list[LayerContact]) -> list[dict[str, Any]]:
