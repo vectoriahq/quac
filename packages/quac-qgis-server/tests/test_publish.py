@@ -1931,5 +1931,22 @@ class KeyLookups(unittest.TestCase):
         self.assertEqual(publication.dropped_for_hidden_fields, [publish.DroppedForHiddenField('Pipes', 'the constraint of field us_level')])
 
 
+class ChoicesWithoutHiddenExtras(unittest.TestCase):
+    RELATION = {'collection': 'kinds', 'key': 'code', 'value': 'name', 'group': 'family', 'display_group_name': True, 'description': '"notes"', 'completer': 'contains'}
+
+    def test_keeps_a_group_and_description_using_no_field_a_copy_leaves_out(self) -> None:
+        self.assertEqual(publish._choices_without_hidden_extras(self.RELATION, {'other'}), self.RELATION)
+
+    def test_drops_a_group_or_description_using_a_field_a_copy_leaves_out(self) -> None:
+        self.assertEqual(
+            publish._choices_without_hidden_extras(self.RELATION, {'family'}),
+            {'collection': 'kinds', 'key': 'code', 'value': 'name', 'description': '"notes"', 'completer': 'contains'},
+        )
+        self.assertEqual(
+            publish._choices_without_hidden_extras(self.RELATION, {'notes'}),
+            {'collection': 'kinds', 'key': 'code', 'value': 'name', 'group': 'family', 'display_group_name': True, 'completer': 'contains'},
+        )
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -333,7 +333,9 @@ def _serve_column(source: dict[str, Any], hidden: set[str], context: _ServeConte
     The column as served. A Value Relation names its lookup by the lookup's
     WMS name, and is dropped where QGIS Server does not serve the lookup, or
     where it uses a field the project hides, of the lookup's or, in its filter,
-    of this layer's.
+    of this layer's. Its `group` naming a hidden lookup field, or its
+    `description` mentioning one, is dropped from it, as the list still works
+    without it.
     """
     column = _declared(source, 'column')
     relation = column.get('quac:value_relation')
@@ -348,7 +350,13 @@ def _serve_column(source: dict[str, Any], hidden: set[str], context: _ServeConte
         if not lookup_id or uses_hidden:
             del column['quac:value_relation']
         else:
-            column['quac:value_relation'] = {**relation, 'collection': lookup_id}
+            served = {**relation, 'collection': lookup_id}
+            if served.get('group') in lookup_hidden:
+                served.pop('group', None)
+                served.pop('display_group_name', None)
+            if _mentions_any(served.get('description'), lookup_hidden):
+                del served['description']
+            column['quac:value_relation'] = served
     return column
 
 

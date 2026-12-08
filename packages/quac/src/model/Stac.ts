@@ -172,8 +172,12 @@ export interface TableColumn {
   'quac:hidden'?: true
   /** Written only as `false`: a search of the layer's features skips the column. */
   'quac:searchable'?: false
-  /** Written only as `true`: a new feature is offered the value last entered in the column. */
-  'quac:reuse_last_value'?: true
+  /**
+   * Whether a new feature is offered the value last entered in the column:
+   * `true` where it is, `false` where it may be but is not until someone turns
+   * it on. Absent where it is not offered.
+   */
+  'quac:reuse_last_value'?: boolean
   /**
    * Written only when the column does not pass its value on to a duplicate of
    * a feature: `default` takes the column's default value, or stays blank where
@@ -189,6 +193,10 @@ export interface TableColumn {
    * ISO 8601: a QGIS date pattern such as `dd/MM/yyyy`.
    */
   'quac:date_format'?: string
+  /** The QGIS date pattern the source shows the column's dates in, QGIS's default included. */
+  'quac:display_format'?: string
+  /** Written only as `false`: the source's form gives the column's date box no calendar. */
+  'quac:calendar_popup'?: false
   /**
    * The QGIS expressions that decide whether the source's form shows the
    * column, outermost container first. Written only for a column inside
@@ -232,6 +240,12 @@ export interface TableColumn {
   'quac:label_on_top'?: true
   /** Written only as `true`: the source's form gives the column a text box of several lines. */
   'quac:multiline'?: true
+  /** Written only as `true`: the source's form shows and stores the column's text as HTML. */
+  'quac:html'?: true
+  /** A QGIS expression whose text, where it gives any, is the column's label in the source's form for a feature. */
+  'quac:title_expression'?: string
+  /** A QGIS expression whose text, where it gives any, is the column's comment in the source's form for a feature. */
+  'quac:description_expression'?: string
   /**
    * Declares that the source works the column's value out for each feature and
    * never stores it: a reader shows it and never writes it. `expression` is
@@ -312,6 +326,16 @@ export interface TableColumnValueRelation {
   order_field?: string
   /** Written only as `true`: the order is reversed. */
   descending?: true
+  /** The lookup field the list is grouped by. */
+  group?: string
+  /** Written only as `true`, and only with `group`: each group's name is shown above its entries. */
+  display_group_name?: true
+  /** A QGIS expression over each lookup record, shown as that entry's description. */
+  description?: string
+  /** Written only above 1: the number of columns a list of several choices is laid out in. */
+  columns?: number
+  /** Written only where the list offers a completer: whether typed text matches the start of an entry or anywhere in it. */
+  completer?: 'starts_with' | 'contains'
 }
 
 /**
@@ -407,6 +431,18 @@ export interface TableColumnValue {
    * built from (`withValueRelationLists`); a catalogue never carries it.
    */
   icon?: string
+  /**
+   * The value's group, from the lookup field a Value Relation's `group` names.
+   * Filled only on a reader's working copy of a Collection; a catalogue never
+   * carries it.
+   */
+  group?: string
+  /**
+   * The value's description, from a Value Relation's `description` expression
+   * over its lookup record. Filled only on a reader's working copy of a
+   * Collection; a catalogue never carries it.
+   */
+  description?: string
 }
 
 /** A column whose value is a path to a file. An absent member means the source declared nothing. */

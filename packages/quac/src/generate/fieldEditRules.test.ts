@@ -520,15 +520,20 @@ describe('quac:searchable', () => {
 })
 
 describe('quac:reuse_last_value', () => {
-  it('reads AllowedDefaultOn and leaves out the other policies', () => {
+  it('reads AllowedDefaultOn as true, AllowedDefaultOff as false and leaves out NotAllowed', () => {
     const collection = collectionFor('<reuseLastValuePolicy>'
       + '<field name="notes" reuseLastValuePolicy="AllowedDefaultOn"/>'
       + '<field name="last_edited" reuseLastValuePolicy="AllowedDefaultOff"/>'
+      + '<field name="status" reuseLastValuePolicy="NotAllowed"/>'
       + '</reuseLastValuePolicy>')
 
     expect(column(collection, 'notes')?.['quac:reuse_last_value']).toBe(true)
-    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:reuse_last_value')
-    expect(readCollectionFieldEditRules(collection)).toEqual({ notes: { ...NO_RULE, reuseLastValue: true } })
+    expect(column(collection, 'last_edited')?.['quac:reuse_last_value']).toBe(false)
+    expect(column(collection, 'status')?.['quac:reuse_last_value']).toBeUndefined()
+    expect(readCollectionFieldEditRules(collection)).toEqual({
+      notes: { ...NO_RULE, reuseLastValue: true },
+      last_edited: { ...NO_RULE, reuseLastValueOff: true }
+    })
   })
 
   it('reads the older reuseLastValue block', () => {
@@ -784,5 +789,68 @@ describe('a field comment as the column description', () => {
       + '</qgis></map-layer-style></map-layer-style-manager>')
 
     expect(readCollectionFieldComments(collection)).toEqual({})
+  })
+})
+
+describe('how a field shows', () => {
+  function editWidget(name: string, type: string, options: Record<string, [string, string]>): string {
+    const entries = Object.entries(options).map(([key, [type, value]]) => `<Option type="${type}" value="${value}" name="${key}"/>`).join('')
+    return `<field name="${name}" configurationFlags="NoFlag"><editWidget type="${type}"><config><Option type="Map">${entries}</Option></config></editWidget></field>`
+  }
+
+  it('writes a Date/Time widget\'s display format, QGIS\'s default included, and an unticked Calendar popup', () => {
+    const fields = '<fieldConfiguration>'
+      + editWidget('notes', 'DateTime', { display_format: ['QString', 'd MMM yyyy'], calendar_popup: ['bool', 'false'] })
+      + editWidget('last_edited', 'DateTime', { display_format: ['QString', 'yyyy-MM-dd HH:mm:ss'], calendar_popup: ['bool', 'true'] })
+      + '</fieldConfiguration>'
+    const collection = collectionFor('', fields)
+
+    expect(column(collection, 'notes')).toMatchObject({ 'quac:display_format': 'd MMM yyyy', 'quac:calendar_popup': false })
+    expect(column(collection, 'last_edited')?.['quac:display_format']).toBe('yyyy-MM-dd HH:mm:ss')
+    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:calendar_popup')
+    expect(readCollectionFieldEditRules(collection).notes).toMatchObject({ displayFormat: 'd MMM yyyy', calendarPopup: false })
+  })
+
+  it('writes quac:html only where a Text Edit widget has Multiline and HTML both on', () => {
+    const fields = '<fieldConfiguration>'
+      + editWidget('notes', 'TextEdit', { IsMultiline: ['bool', 'true'], UseHtml: ['bool', 'true'] })
+      + editWidget('last_edited', 'TextEdit', { IsMultiline: ['bool', 'false'], UseHtml: ['bool', 'true'] })
+      + '</fieldConfiguration>'
+    const collection = collectionFor('', fields)
+
+    expect(column(collection, 'notes')).toMatchObject({ 'quac:multiline': true, 'quac:html': true })
+    expect(column(collection, 'last_edited')).not.toHaveProperty('quac:html')
+    expect(readCollectionFieldEditRules(collection).notes).toMatchObject({ multiline: true, html: true })
+  })
+
+  function property(name: string, type: number, key: string, value: string, active = 'true'): string {
+    return `<Option type="Map" name="${name}"><Option type="bool" value="${active}" name="active"/><Option type="QString" value="${value}" name="${key}"/><Option type="int" value="${type}" name="type"/></Option>`
+  }
+
+  function dataDefined(field: string, properties: string): string {
+    return `<dataDefinedFieldProperties><field name="${field}"><Option type="Map"><Option type="QString" value="" name="name"/><Option type="Map" name="properties">${properties}</Option><Option type="QString" value="collection" name="type"/></Option></field></dataDefinedFieldProperties>`
+  }
+
+  it('writes the data-defined Alias and Comment of a field in a generated form', () => {
+    const collection = collectionFor(dataDefined('notes',
+      property('dataDefinedAlias', 3, 'expression', '&quot;last_edited&quot; || \' notes\'')
+      + property('dataDefinedCustomComment', 2, 'field', 'last_edited')))
+
+    expect(column(collection, 'notes')).toMatchObject({
+      'quac:title_expression': '"last_edited" || \' notes\'',
+      'quac:description_expression': '"last_edited"'
+    })
+    expect(readCollectionFieldEditRules(collection).notes).toMatchObject({ aliasExpression: '"last_edited" || \' notes\'', commentExpression: '"last_edited"' })
+  })
+
+  it('reads a static Alias as its text in single quotes, and leaves out a blank or inactive one', () => {
+    const quoted = collectionFor(dataDefined('notes', property('dataDefinedAlias', 1, 'val', 'Site\'s notes')))
+    expect(column(quoted, 'notes')?.['quac:title_expression']).toBe("'Site''s notes'")
+
+    const blank = collectionFor(dataDefined('notes', property('dataDefinedAlias', 1, 'val', ' ')))
+    expect(column(blank, 'notes')).not.toHaveProperty('quac:title_expression')
+
+    const inactive = collectionFor(dataDefined('notes', property('dataDefinedCustomComment', 3, 'expression', '1', 'false')))
+    expect(column(inactive, 'notes')).not.toHaveProperty('quac:description_expression')
   })
 })

@@ -676,9 +676,9 @@ Written by: QGIS project. Stable. Example: `false`.
 
 ### `quac:reuse_last_value`
 
-Written only as `true`: a new feature is offered the value last entered in the field. From **Reuse last entered value**, in either form QGIS reads: the newer `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn">`, or the older `<reuseLastValue><field name reuseLastValue="1">`, the newer winning where both name a field (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`). `AllowedDefaultOff` is left out.
+Whether a new feature is offered the value last entered in the field. `true`: it is, and a reader that lets a person turn the offer off for a field starts it on. `false`: the offer may be turned on but starts off, so a reader with no way to turn it on offers nothing. Absent: it is not offered. From the field's reuse policy on the Attributes Form tab, in either form QGIS reads: the newer `<reuseLastValuePolicy><field name reuseLastValuePolicy>`, `AllowedDefaultOn` writing `true` and `AllowedDefaultOff` writing `false`, or the older `<reuseLastValue><field name reuseLastValue="1">`, which writes `true`; the newer wins where both name a field (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`, read 2026-12-08). QGIS's own form, while it adds a feature, shows a button beside each field with either policy that turns the offer on and off, starting as the policy says (`QgsAttributeFormEditorWidget`, `src/gui/qgsattributeformeditorwidget.cpp`). A reader that only checks for `true` reads `false` as not offered.
 
-Written by: QGIS project. Stable. Example: `true`.
+Written by: QGIS project. Stable. Examples: `true`, `false`.
 
 ### `quac:duplicate_policy`
 
@@ -703,6 +703,18 @@ Written by: QGIS project, ArcGIS. Stable. Example: `{"min": 0, "max": 80, "step"
 The QGIS date pattern a text field stores its dates in, as a **Date/Time** widget's `field_format` writes it. Written only where it is not ISO 8601: left out where `field_iso_format` is on or the format is `yyyy-MM-dd`. A date or date-time column ignores it.
 
 Written by: QGIS project. Stable. Example: `"dd/MM/yyyy"`.
+
+### `quac:display_format`
+
+The QGIS date pattern the source shows the field's dates in, wherever it shows one: its attribute table, its identify results and its form (`QgsDateTimeFieldFormatter::representValue`, `src/core/fieldformatter/qgsdatetimefieldformatter.cpp`, and `QgsDateTimeEditWrapper::initWidget`, `src/gui/editorwidgets/qgsdatetimeeditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). From a **Date/Time** widget's **Display Format** (`display_format`), written whenever the widget saves one, QGIS's default patterns included: `yyyy-MM-dd` for a date, `yyyy-MM-dd HH:mm:ss` for a date and time and `HH:mm:ss` for a time. QGIS's Date/Time dialog saves the pattern it shows, so a field whose **Display Format** was left at **Default** carries the default for its type. Vectoria decided on 2026-12-08 that a reader shows a field's dates in this pattern wherever it shows them, the default included. A widget that saves no pattern writes nothing. QGIS shows a date and time in its default pattern followed by the time zone's abbreviation, such as `2026-03-05 09:30:00 (AEDT)` (`QgsDateTimeFieldFormatter::representValue`). The pattern is Qt's, as `quac:date_format`'s is.
+
+Written by: QGIS project. Experimental. Examples: `"d MMM yyyy"`, `"yyyy-MM-dd"`.
+
+### `quac:calendar_popup`
+
+Written only as `false`: the source's form gives the field's date box no calendar to pick from, so a date is typed. From a **Date/Time** widget's **Calendar popup** (`calendar_popup`) left unticked; QGIS's default is a calendar (`QgsDateTimeEditWrapper::initWidget`).
+
+Written by: QGIS project. Experimental. Example: `false`.
 
 ### `quac:color`
 
@@ -786,9 +798,23 @@ Written by: QGIS project. Stable. Example: `true`.
 
 ### `quac:multiline`
 
-Written only as `true`: the form gives the field a text box of several lines, so a reader shows it taller than one line even while it is empty. From **Multiline** on a **Text Edit** widget (`<editWidget type="TextEdit">` with `IsMultiline`), `true` or `1` setting it (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-04). The widget's **HTML** option (`UseHtml`) is not read.
+Written only as `true`: the form gives the field a text box of several lines, so a reader shows it taller than one line even while it is empty. From **Multiline** on a **Text Edit** widget (`<editWidget type="TextEdit">` with `IsMultiline`), `true` or `1` setting it (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-04). The widget's **HTML** option is `quac:html`.
 
 Written by: QGIS project. Experimental. Example: `true`.
+
+### `quac:html`
+
+Written only as `true`: the source's form shows the field's text as HTML and stores it as HTML, in a rich text box. From a **Text Edit** widget with both **Multiline** and **HTML** ticked (`IsMultiline` and `UseHtml`): QGIS gives a Multiline field with HTML a rich text box, which saves its content as an HTML document, and gives a field with HTML but not Multiline a one-line box of plain text, so HTML alone writes nothing (`QgsTextEditWrapper::createWidget` and `QgsTextEditWrapper::value`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). The value is HTML as a person or another application wrote it, so a reader removes anything in it that could run code before showing it. `quac:multiline: true` is written beside it.
+
+Written by: QGIS project. Experimental. Example: `true`.
+
+### `quac:title_expression` and `quac:description_expression`
+
+QGIS expressions whose text is the field's label and its comment in the source's form for the feature it shows: a reader works each out from the feature's values and shows its text in place of the column's `title` or `description`. Where an expression gives no text, or cannot be worked out, the form keeps the `title` or `description` (`QgsAttributeForm::updateLabels`, `src/gui/qgsattributeform.cpp`, `qgis/QGIS@master`, read 2026-12-08). QGIS shows the comment where its form shows a field's comment, beside the field's label.
+
+From the field's active data-defined **Alias** and **Comment** properties (the **Data defined override** buttons beside **Alias** and **Comment** on the Attributes Form tab, `<dataDefinedFieldProperties><field name><Option … name="dataDefinedAlias">` and `name="dataDefinedCustomComment"`), read as `quac:editable_when` reads the Editable one, except that a static property is its text in single quotes, and a blank one writes nothing. QGIS works them out for every field its form shows, whether a Drag and Drop Designer layout places it or the form is generated (`QgsAttributeForm::init` and `createWidgetFromDef`), so a column carries them whatever `quac:in_form` says. The Comment property is new in QGIS 4.2.
+
+Written by: QGIS project. Experimental. Examples: `"if(\"last_inspected\" IS NULL, 'Condition', 'Condition at last inspection')"`, `"'Inspected ' || to_string(\"last_inspected\")"`.
 
 ### `quac:computed`
 
@@ -810,18 +836,24 @@ Written by: QGIS project, ArcGIS. Stable. Example: `[{"value": "Healthy", "label
 
 ### `quac:value_relation`
 
-The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending? }`.
+The field's choices are the records of another Collection of the same catalogue: `{ collection, key, value, filter?, allow_null?, allow_multi?, order_by?, order_field?, descending?, group?, display_group_name?, description?, columns?, completer? }`.
 
 - `collection` is that Collection's id, so a reader needs nothing from the source to follow it; `key` is its field the column stores and `value` the field shown for it.
 - `filter` is the QGIS expression narrowing the list, as the project wrote it.
 - `allow_null` and `allow_multi` are written only as `true`: the list offers a blank choice, and the column stores several keys.
 - `order_by` is `value` where the list is ordered by its shown value and `field` where it is ordered by another field, named in `order_field`; absent, the list is ordered by its key. `descending` is written only as `true`.
+- `group` is the lookup field the list is grouped by, and `display_group_name`, written only as `true` and only with `group`, shows each group's name above its entries.
+- `description` is a QGIS expression over each lookup record, shown as that entry's description, as the project wrote it.
+- `columns` is the number of columns a list of several choices is laid out in, written only above 1.
+- `completer` is written only where the list offers a completer: `starts_with` where typed text matches the start of a shown value, and `contains` where it matches anywhere in it.
 
-A column whose `key`, `value` or `collection` is blank is read as having no value relation.
+A column whose `key`, `value` or `collection` is blank is read as having no value relation. A `display_group_name` without a `group`, a `columns` that is not a whole number above 1, and a `completer` that is neither value are read as absent.
 
-From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and `CompleterMatchFlags` are not read.
+A reader that fills a column's `quac:values` from the lookup for its own use may give each entry the record's `group` and `description` beside its `label`; a catalogue's `quac:values` never carries them.
 
-Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true}`.
+From a **Value Relation** widget (`<editWidget type="ValueRelation">`). `Layer` and `LayerName` find the lookup: the layer whose id is `Layer`, and where none has it the first layer named `LayerName`, as QGIS finds it (`QgsVectorLayerRef::resolveByIdOrNameOnly`, called from `QgsValueRelationFieldFormatter::resolveLayer`, `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`). A widget whose lookup is in no layer of the project writes nothing. `OrderByValue` wins over `OrderByField`, which wins over the key, as `createCache` sorts. `Group` is the **Group column**, `DisplayGroupName` **Display group name**, `Description` **Description** and `NofColumns` **Number of columns** (1 to 10 in the dialog; a value below 1 reads as 1, as `QgsValueRelationWidgetWrapper::columnCount` reads it). `UseCompleter` is **Use completer**; its match is `contains` where `CompleterMatchFlags` holds `Qt::MatchContains` (1), which the dialog writes with **Only match from the beginning of the string** unticked, and `starts_with` otherwise, including a project without the key, as `QgsValueRelationWidgetWrapper` reads it (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`). On a QGIS Server catalogue, a `group` naming a field the lookup hides, or a `description` mentioning one, is dropped and the rest of the value relation kept.
+
+Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "code", "value": "common_name", "filter": "\"in_use\" = 1", "allow_null": true, "order_by": "field", "order_field": "sort_order", "descending": true, "group": "family", "display_group_name": true, "description": "\"genus\"", "completer": "contains"}`.
 
 ### `quac:relation_reference`
 
