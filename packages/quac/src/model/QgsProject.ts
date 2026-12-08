@@ -778,7 +778,8 @@ export interface FieldEditRule {
   dateFormat?: string | null
   /**
    * The QGIS date pattern the source shows the field's dates in, such as
-   * `dd MMM yyyy`. Null or absent where it shows them in its default pattern.
+   * `dd MMM yyyy` or QGIS's default `yyyy-MM-dd`. Null or absent where the
+   * source names none.
    */
   displayFormat?: string | null
   /** False where the source's form gives the field's date box no calendar. Absent where it does. */

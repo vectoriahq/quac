@@ -714,9 +714,9 @@ Written by: QGIS project. Stable. Example: `"dd/MM/yyyy"`.
 
 ### `quac:display_format`
 
-The QGIS date pattern the source shows the field's dates in, wherever it shows one: its attribute table, its identify results and its form (`QgsDateTimeFieldFormatter::representValue`, `src/core/fieldformatter/qgsdatetimefieldformatter.cpp`, and `QgsDateTimeEditWrapper::initWidget`, `src/gui/editorwidgets/qgsdatetimeeditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). From a **Date/Time** widget's **Display Format** (`display_format`). Written only where it is not one of QGIS's default patterns, `yyyy-MM-dd` for a date, `yyyy-MM-dd HH:mm:ss` for a date and time and `HH:mm:ss` for a time, so a reader shows a field without it in its own way. The pattern is Qt's, as `quac:date_format`'s is.
+The QGIS date pattern the source shows the field's dates in, wherever it shows one: its attribute table, its identify results and its form (`QgsDateTimeFieldFormatter::representValue`, `src/core/fieldformatter/qgsdatetimefieldformatter.cpp`, and `QgsDateTimeEditWrapper::initWidget`, `src/gui/editorwidgets/qgsdatetimeeditwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-08). From a **Date/Time** widget's **Display Format** (`display_format`), written whenever the widget saves one, QGIS's default patterns included: `yyyy-MM-dd` for a date, `yyyy-MM-dd HH:mm:ss` for a date and time and `HH:mm:ss` for a time. QGIS's Date/Time dialog saves the pattern it shows, so a field whose **Display Format** was left at **Default** carries the default for its type. Vectoria decided on 2026-12-08 that a reader shows a field's dates in this pattern wherever it shows them, the default included. A widget that saves no pattern writes nothing. QGIS shows a date and time in its default pattern followed by the time zone's abbreviation, such as `2026-03-05 09:30:00 (AEDT)` (`QgsDateTimeFieldFormatter::representValue`). The pattern is Qt's, as `quac:date_format`'s is.
 
-Written by: QGIS project. Experimental. Example: `"d MMM yyyy"`.
+Written by: QGIS project. Experimental. Examples: `"d MMM yyyy"`, `"yyyy-MM-dd"`.
 
 ### `quac:calendar_popup`
 
@@ -746,9 +746,9 @@ Written by: QGIS project. Stable. Example: `["Site", "Access"]`.
 
 Which of the group boxes in the field's `quac:form_section` start closed when the form opens: a list of `true` and `false`, one entry per title, in the titles' order. Written only where at least one entry is `true`, so a field without it has every container around it open. A reader that lets a person open and close a section starts each one as its entry says.
 
-From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read.
+From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read. Vectoria marked this field stable on 2026-12-08, as QGIS acts on a group box's **Collapsed**.
 
-Written by: QGIS project. Experimental. Example: `[false, true]`.
+Written by: QGIS project. Stable. Example: `[false, true]`.
 
 ### `quac:in_form`
 

@@ -816,18 +816,14 @@ def _read_widget_options(
     date_format = js_trim(options['field_format']) if 'field_format' in options else ''
     if date_format and date_format != 'yyyy-MM-dd' and not _read_flag(options, 'field_iso_format', False):
         rule_for(name).date_format = date_format
-    # The pattern QGIS shows the value in; its defaults, one per field type, write nothing.
+    # The pattern QGIS shows the value in, QGIS's default for the field's type included, as Vectoria decided on 2026-12-08.
     display_format = js_trim(options['display_format']) if 'display_format' in options else ''
-    if display_format and display_format not in _DEFAULT_DISPLAY_FORMATS:
+    if display_format:
         rule_for(name).display_format = display_format
     if not _read_flag(options, 'calendar_popup', True):
         rule_for(name).calendar_popup = False
     if not _read_flag(options, 'allow_null', True):
         allow_null_off.add(name)
-
-
-# QGIS's default display patterns for a date, a date and time, and a time.
-_DEFAULT_DISPLAY_FORMATS = frozenset(('yyyy-MM-dd', 'yyyy-MM-dd HH:mm:ss', 'HH:mm:ss'))
 
 
 def _constraint_strength(strength: Optional[str]) -> Optional[str]:

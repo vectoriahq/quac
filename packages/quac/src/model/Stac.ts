@@ -193,7 +193,7 @@ export interface TableColumn {
    * ISO 8601: a QGIS date pattern such as `dd/MM/yyyy`.
    */
   'quac:date_format'?: string
-  /** The QGIS date pattern the source shows the column's dates in, written only where it is not the default. */
+  /** The QGIS date pattern the source shows the column's dates in, QGIS's default included. */
   'quac:display_format'?: string
   /** Written only as `false`: the source's form gives the column's date box no calendar. */
   'quac:calendar_popup'?: false

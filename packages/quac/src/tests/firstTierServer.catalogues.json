@@ -772,6 +772,10 @@
             "name": "surveyed",
             "quac:display_format": "d MMM yyyy",
             "quac:calendar_popup": false
+          },
+          {
+            "name": "planted",
+            "quac:display_format": "yyyy-MM-dd"
           }
         ]
       }
