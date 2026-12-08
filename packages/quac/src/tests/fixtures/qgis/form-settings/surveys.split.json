@@ -111,6 +111,30 @@
           "quac:editable": true,
           "quac:identifiable": true,
           "quac:opacity": 1,
+          "quac:related_to": [
+            {
+              "id": "kinds_sites",
+              "name": "Sites of this kind",
+              "parent_collection_id": "site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22",
+              "fields": [
+                {
+                  "parent": "code",
+                  "child": "kind"
+                }
+              ]
+            }
+          ],
+          "quac:actions": [
+            {
+              "id": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}",
+              "name": "Open the site's page",
+              "address": "https://surveys.example.test/sites/[% \"code\" %]",
+              "short_name": "Site page",
+              "scopes": [
+                "Form"
+              ]
+            }
+          ],
           "quac:form_order": [
             "code",
             "surveyor",
@@ -167,6 +191,11 @@
                 "aggregate('Site kinds', 'count', \"code\") > 0"
               ],
               "line": true
+            },
+            {
+              "type": "action",
+              "after": "closed",
+              "action": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}"
             }
           ],
           "quac:measurement": {
@@ -531,6 +560,36 @@
           "quac:identifiable": true,
           "quac:opacity": 1,
           "quac:form_order": [],
+          "quac:form_items": [
+            {
+              "type": "relation",
+              "label": "Sites of this kind",
+              "relation": "kinds_sites",
+              "buttons": [
+                "Unlink",
+                "SaveChildEdits",
+                "AddChildFeature",
+                "DuplicateChildFeature",
+                "DeleteChildFeature",
+                "ZoomToChildFeature"
+              ]
+            },
+            {
+              "type": "relation",
+              "label": "Sites to visit",
+              "relation": "kinds_sites",
+              "buttons": [
+                "Link",
+                "Unlink",
+                "SaveChildEdits",
+                "AddChildFeature",
+                "DuplicateChildFeature",
+                "DeleteChildFeature",
+                "ZoomToChildFeature"
+              ],
+              "form_on_add": "hide"
+            }
+          ],
           "quac:measurement": {
             "area_unit": "ha",
             "distance_unit": "km"
@@ -675,6 +734,30 @@
           "quac:editable": true,
           "quac:identifiable": true,
           "quac:opacity": 1,
+          "quac:related_to": [
+            {
+              "id": "kinds_sites",
+              "name": "Sites of this kind",
+              "parent_collection_id": "site_kinds_8f4a1c27_3e6d_4b92_9c05_7a1e3d5b2c22",
+              "fields": [
+                {
+                  "parent": "code",
+                  "child": "kind"
+                }
+              ]
+            }
+          ],
+          "quac:actions": [
+            {
+              "id": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}",
+              "name": "Open the site's page",
+              "address": "https://surveys.example.test/sites/[% \"code\" %]",
+              "short_name": "Site page",
+              "scopes": [
+                "Form"
+              ]
+            }
+          ],
           "quac:form_order": [
             "code",
             "surveyor",
@@ -731,6 +814,11 @@
                 "aggregate('Site kinds', 'count', \"code\") > 0"
               ],
               "line": true
+            },
+            {
+              "type": "action",
+              "after": "closed",
+              "action": "{3f6a2b1c-9d4e-4c8a-b7f2-1e5d9a0c6b34}"
             }
           ],
           "quac:measurement": {
@@ -1095,6 +1183,36 @@
           "quac:identifiable": true,
           "quac:opacity": 1,
           "quac:form_order": [],
+          "quac:form_items": [
+            {
+              "type": "relation",
+              "label": "Sites of this kind",
+              "relation": "kinds_sites",
+              "buttons": [
+                "Unlink",
+                "SaveChildEdits",
+                "AddChildFeature",
+                "DuplicateChildFeature",
+                "DeleteChildFeature",
+                "ZoomToChildFeature"
+              ]
+            },
+            {
+              "type": "relation",
+              "label": "Sites to visit",
+              "relation": "kinds_sites",
+              "buttons": [
+                "Link",
+                "Unlink",
+                "SaveChildEdits",
+                "AddChildFeature",
+                "DuplicateChildFeature",
+                "DeleteChildFeature",
+                "ZoomToChildFeature"
+              ],
+              "form_on_add": "hide"
+            }
+          ],
           "quac:measurement": {
             "area_unit": "ha",
             "distance_unit": "km"

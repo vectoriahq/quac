@@ -29,6 +29,9 @@ export type {
   FormLayoutHtmlItem,
   FormLayoutItem,
   FormLayoutItemPlace,
+  FormLayoutActionItem,
+  FormLayoutRelationItem,
+  RelationEditorButton,
   FormLayoutSpacerItem,
   FormLayoutTextItem,
   LayerFormLayout,
@@ -76,6 +79,7 @@ export type {
   CollectionAction,
   CollectionFormItem,
   CollectionFormItemPlace,
+  CollectionFormRelationItem,
   TableColumnRange
 } from './model/Stac.ts'
 export { STAC_VERSION } from './model/Stac.ts'

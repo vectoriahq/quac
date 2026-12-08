@@ -33,6 +33,8 @@ from ..model.qgs_project import (
     FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
+    FormLayoutItem,
+    LayerAction,
     LayerContact,
     LayerEntry,
     LayerFormLayout,
@@ -137,6 +139,8 @@ class _LayerContext:
         self.value_relations_by_layer_id = _collect_value_relations_by_layer_id(project.layers, siblings_by_id)
         self.relation_references_by_layer_id = _collect_relation_references_by_layer_id(project.layers, project.relations, layers_by_id)
         self.relations_by_child_layer_id = _collect_relations_by_child_layer_id(project.relations, layers_by_id, siblings_by_id)
+        # The relations the catalogue carries, by id: those whose two layers the project holds.
+        self.carried_relations = {relation.id: relation for relation in project.relations if is_relation_in_project(relation, layers_by_id)}
         # The filters the project sets up, by the id of the Collection each goes onto.
         self.filters_by_collection_id = _collect_filters_by_collection_id(project.mergin_filters, layers_by_id, siblings_by_id)
         # The project's own keywords and contacts, which a layer with none of its own takes.
@@ -227,6 +231,39 @@ def _collect_filters_by_collection_id(
             continue
         by_collection_id.setdefault(sibling_collection_id(siblings_by_id, preset.layer_id), []).append(CollectionFilter(field=preset.field, name=preset.name))
     return by_collection_id
+
+
+def _carried_form_items(items: list[FormLayoutItem], actions: list[LayerAction], relations: dict[str, QgsRelation]) -> list[FormLayoutItem]:
+    """
+    A layer's form items as the catalogue carries them, as `carriedFormItems`
+    does: a relation editor where the catalogue carries its relation, labelled
+    with the relation's name where QGIS shows that, and an action button where
+    the layer's `quac:actions` carries its action, naming the action's `id` as
+    written, the UUIDs compared with their braces and case set aside.
+    """
+    carried: list[FormLayoutItem] = []
+    for item in items:
+        if item.type == 'relation':
+            relation = relations.get(item.relation)
+            if relation is None:
+                continue
+            label = relation.name if item.label_from_relation and relation.name else item.label
+            carried.append(replace(item, label=label, label_from_relation=False))
+        elif item.type == 'action':
+            action = next((entry for entry in actions if entry.id is not None and _uuid_key(entry.id) == _uuid_key(item.action)), None)
+            if action is not None and action.id is not None:
+                carried.append(replace(item, action=action.id))
+        else:
+            carried.append(item)
+    return carried
+
+
+def _uuid_key(text: str) -> str:
+    """A UUID's text as `QUuid` reads it, with its braces and case set aside."""
+    key = js_trim(text)
+    if len(key) >= 2 and key.startswith('{') and key.endswith('}'):
+        key = key[1:-1]
+    return key.lower()
 
 
 def _collect_relations_by_child_layer_id(
@@ -442,7 +479,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.virtual_fields,
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
-        form_items=list(layer.form_layout.items) if layer.form_layout is not None else [],
+        form_items=_carried_form_items(layer.form_layout.items, layer.actions, context.carried_relations) if layer.form_layout is not None else [],
         license=license_value,
         license_text=license_text,
         temporal_interval=metadata.temporal_interval,

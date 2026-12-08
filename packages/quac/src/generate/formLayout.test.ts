@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { readCollectionFormLayout } from './normalizedProject.ts'
+import { QUAC_FORM_ITEMS_FIELD, readCollectionFormLayout } from './normalizedProject.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import { readQgisExpression } from '../parse/qgisExpression.ts'
@@ -456,5 +456,130 @@ describe('readCollectionFormLayout, for form items and labels', () => {
 
   it('has no items where the Collection lists none', () => {
     expect(readCollectionFormLayout(collectionFor('tablayout', fieldXml('asset_id')))).not.toHaveProperty('items')
+  })
+})
+
+/**
+ * A relation editor and an action button, as `QgsAttributeEditorRelation::saveConfiguration`
+ * and `QgsAttributeEditorAction::saveConfiguration` write them (`src/core/editform/`,
+ * `qgis/QGIS@master`, read 2026-12-08), and a relation editor as QGIS 3.14 and
+ * older wrote it, as `tests/testdata/relations.qgs` in `qgis/QGIS@master` holds one.
+ */
+describe('quac:form_items, relation editors and action buttons', () => {
+  const RELATION = '<relations><relation strength="Association" referencingLayer="inspections_1" referencedLayer="assets_1" name="Inspections" id="asset_inspections"><fieldRef referencingField="asset_id" referencedField="asset_id"/></relation></relations>'
+  const INSPECTIONS = '<maplayer type="vector" geometry="No geometry"><id>inspections_1</id><layername>Inspections</layername><datasource>./inspections.geojson</datasource><provider>ogr</provider>'
+    + '<fieldConfiguration><field name="asset_id" configurationFlags="NoFlag"/></fieldConfiguration></maplayer>'
+  const ACTIONS = '<attributeactions>'
+    + '<actionsetting action="https://assets.example.test/[% &quot;asset_id&quot; %]" capture="0" icon="" id="{0b9b8a91-2547-4611-9851-8279358fbe6c}" isEnabledOnlyWhenEditable="0" name="Open asset" notificationMessage="" shortTitle="" type="5"><actionScope id="Form"/></actionsetting>'
+    + '<actionsetting action="print(1)" capture="0" icon="" id="{8c1d7e2a-4b5f-4a69-9e03-6f2b8d1c7a55}" isEnabledOnlyWhenEditable="0" name="Python" notificationMessage="" shortTitle="" type="1"/>'
+    + '</attributeactions>'
+
+  function relationXml(attributes: string, config: string | null): string {
+    return `<attributeEditorRelation name="asset_inspections" showLabel="1" ${attributes}>${config === null ? '' : `<editor_configuration type="Map">${config}</editor_configuration>`}</attributeEditorRelation>`
+  }
+
+  function buttonsOption(value: string): string {
+    return `<Option type="QString" value="${value}" name="buttons"/>`
+  }
+
+  function catalogueFor(tree: string) {
+    const project = parseQgsXml(
+      '<?xml version="1.0" encoding="UTF-8"?><qgis version="3.44.8-Solothurn" projectname="Form">'
+      + '<projectCrs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></projectCrs>'
+      + '<layer-tree-group><layer-tree-layer id="assets_1" checked="Qt::Checked" name="Assets"/><layer-tree-layer id="inspections_1" checked="Qt::Checked" name="Inspections"/></layer-tree-group>'
+      + RELATION
+      + '<projectlayers><maplayer type="vector" geometry="Point"><id>assets_1</id><layername>Assets</layername><datasource>./assets.geojson</datasource><provider>ogr</provider>'
+      + '<srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>'
+      + layerXml('tablayout', fieldXml('asset_id') + tree) + ACTIONS
+      + '</maplayer>' + INSPECTIONS + '</projectlayers></qgis>'
+    )
+    return generateStacCatalogue(project)
+  }
+
+  const itemsOf = (tree: string) => catalogueFor(tree).collections![0]![QUAC_FORM_ITEMS_FIELD] as Array<Record<string, unknown>> | undefined
+  const buttonsOf = (tree: string) => itemsOf(tree)?.[0]?.buttons
+  const ALL = ['Link', 'Unlink', 'SaveChildEdits', 'AddChildFeature', 'DuplicateChildFeature', 'DeleteChildFeature', 'ZoomToChildFeature']
+
+  it('writes a relation editor with its relation\'s id, its buttons and its settings', () => {
+    const config = '<Option type="bool" value="true" name="allow_add_child_feature_with_no_geometry"/>' + buttonsOption('AddChildFeature|ZoomToChildFeature') + '<Option type="bool" value="false" name="show_first_feature"/>'
+    expect(itemsOf(relationXml('relation="asset_inspections" forceSuppressFormPopup="0" nmRelationId="inspection_inspectors" label="Visits" relationWidgetTypeId="custom_list"', config))).toEqual([{
+      type: 'relation',
+      after: 'asset_id',
+      label: 'Visits',
+      relation: 'asset_inspections',
+      buttons: ['AddChildFeature', 'ZoomToChildFeature'],
+      many_to_many: 'inspection_inspectors',
+      show_first_feature: false,
+      allow_add_without_geometry: true,
+      widget: 'custom_list'
+    }])
+  })
+
+  it('writes Force hide form on add feature as form_on_add, and the filter expression as written', () => {
+    const filter = (value: string) => `<Option type="QString" value="${value}" name="filter_expression"/>`
+    const item = (attributes: string, config: string) => itemsOf(relationXml(`relation="asset_inspections" ${attributes}`, config))?.[0]
+    expect(item('forceSuppressFormPopup="1"', filter('&quot;done&quot; = 0 '))).toMatchObject({ form_on_add: 'hide', link_filter: '"done" = 0 ' })
+    expect(item('forceSuppressFormPopup="2"', filter(''))).toMatchObject({ form_on_add: 'hide' })
+    for (const [attributes, config] of [['forceSuppressFormPopup="0"', filter('  ')], ['forceSuppressFormPopup="yes"', ''], ['', '']]) {
+      expect(item(attributes!, config!)).not.toHaveProperty('form_on_add')
+      expect(item(attributes!, config!)).not.toHaveProperty('link_filter')
+    }
+  })
+
+  it('labels a relation editor with the relation\'s name where it names none, and with nothing where its label is hidden', () => {
+    expect(itemsOf(relationXml('relation="asset_inspections" label="" relationWidgetTypeId="relation_editor"', null))).toEqual([{ type: 'relation', after: 'asset_id', label: 'Inspections', relation: 'asset_inspections', buttons: ALL }])
+    expect(itemsOf(relationXml('relation="asset_inspections" label="Visits"', null).replace('showLabel="1"', 'showLabel="0"'))?.[0]).not.toHaveProperty('label')
+  })
+
+  it('reads the buttons as QGIS reads its flags', () => {
+    const withButtons = (value: string) => buttonsOf(relationXml('relation="asset_inspections"', buttonsOption(value)))
+    expect(withButtons('')).toEqual(ALL)
+    expect(withButtons('0')).toEqual([])
+    expect(withButtons('AllButtons')).toEqual(ALL)
+    expect(withButtons('ZoomToChildFeature|Link')).toEqual(['Link', 'ZoomToChildFeature'])
+    expect(withButtons('Link|Bogus')).toEqual(ALL)
+    expect(withButtons('6')).toEqual(['Link', 'Unlink'])
+    expect(withButtons('1')).toEqual(ALL)
+  })
+
+  it('reads the buttons QGIS 3.17 and older saved on the element', () => {
+    expect(buttonsOf(relationXml('relation="asset_inspections" buttons="Link|Unlink"', null))).toEqual(['Link', 'Unlink'])
+    expect(buttonsOf('<attributeEditorRelation showLabel="1" relation="asset_inspections" showUnlinkButton="1" name="asset_inspections" showLinkButton="0"/>')).toEqual(ALL.filter((button) => button !== 'Link'))
+    expect(buttonsOf('<attributeEditorRelation showLabel="1" relation="asset_inspections" showSaveChildEditsButton="no" name="asset_inspections"/>')).toEqual(ALL.filter((button) => button !== 'SaveChildEdits'))
+    // A configuration that names its buttons wins over the old attributes.
+    expect(buttonsOf(relationXml('relation="asset_inspections" showLinkButton="0"', buttonsOption('Link')))).toEqual(['Link'])
+  })
+
+  it('leaves out a relation editor whose relation is blank, [None] or not carried', () => {
+    expect(itemsOf(relationXml('relation=""', null) + relationXml('relation="[None]"', null) + relationXml('relation="other"', null))).toBeUndefined()
+  })
+
+  it('writes an action button naming the action\'s id as written, and leaves out one whose action is not carried', () => {
+    const button = (uuid: string) => `<attributeEditorAction name="${uuid}" showLabel="1" horizontalStretch="0" verticalStretch="0" ActionUUID="${uuid}"/>`
+    const collection = catalogueFor(button('{0B9B8A91-2547-4611-9851-8279358FBE6C}') + button('{8c1d7e2a-4b5f-4a69-9e03-6f2b8d1c7a55}') + button(''))
+      .collections![0]!
+
+    expect(collection[QUAC_FORM_ITEMS_FIELD]).toEqual([{ type: 'action', after: 'asset_id', action: '{0b9b8a91-2547-4611-9851-8279358fbe6c}' }])
+    expect(readCollectionFormLayout(collection)?.items).toEqual([{ type: 'action', after: 'asset_id', visibleWhen: [], action: '{0b9b8a91-2547-4611-9851-8279358fbe6c}' }])
+  })
+
+  it('reads a relation editor back, and an action button only where quac:actions holds its action', () => {
+    const collection = {
+      'quac:form_order': ['a'],
+      'quac:actions': [{ id: 'x', name: 'Open', address: 'https://example.test/' }],
+      'quac:form_items': [
+        { type: 'relation', relation: 'r1', buttons: ['ZoomToChildFeature', 'Bogus', 'Link'], many_to_many: ' ', show_first_feature: false, allow_add_without_geometry: 'yes', widget: 'w', form_on_add: 'hide', link_filter: '"a" = 1' },
+        { type: 'relation', relation: 'r3', buttons: [], form_on_add: 'show', link_filter: ' ' },
+        { type: 'relation', relation: 'r2' },
+        { type: 'action', action: 'x' },
+        { type: 'action', action: 'y' }
+      ]
+    } as unknown as StacCollection
+
+    expect(readCollectionFormLayout(collection)?.items).toEqual([
+      { type: 'relation', visibleWhen: [], relation: 'r1', buttons: ['Link', 'ZoomToChildFeature'], showFirstFeature: false, widget: 'w', formOnAdd: 'hide', linkFilter: '"a" = 1' },
+      { type: 'relation', visibleWhen: [], relation: 'r3', buttons: [] },
+      { type: 'action', visibleWhen: [], action: 'x' }
+    ])
   })
 })
