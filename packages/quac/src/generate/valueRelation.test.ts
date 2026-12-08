@@ -2,7 +2,7 @@ import '../tests/xmlParser.ts'
 
 import { describe, expect, it } from 'vitest'
 
-import { QUAC_PRIVATE_FIELD, readCollectionFieldValueRelations, readCollectionPrivate } from './normalizedProject.ts'
+import { QUAC_PRIVATE_FIELD, readCollectionFieldValueRelations, readCollectionFieldValues, readCollectionPrivate } from './normalizedProject.ts'
 import { generateStacCatalogue } from './stacCatalogue.ts'
 import { STAC_VERSION } from '../model/Stac.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
@@ -371,6 +371,29 @@ describe('readCollectionFieldValueRelations', () => {
     expect(read({ order_by: 'size' })).toEqual({ collection: 'lookup', key: 'k', value: 'v' })
     expect(read({ order_by: 'field' })).toEqual({ collection: 'lookup', key: 'k', value: 'v' })
     expect(read({ order_by: 'field', order_field: 'rank' })).toMatchObject({ order_by: 'field', order_field: 'rank' })
+  })
+})
+
+describe('readCollectionFieldValues on a working copy filled from a Value Relation', () => {
+  it('keeps each entry\'s group and description where they are strings that are not blank', () => {
+    const collection = bareCollection({
+      'table:columns': [{
+        name: 'species',
+        'quac:values': [
+          { value: 'AC', label: 'Acacia', group: 'Fabaceae', description: 'Acacia melanoxylon', icon: 'https://example.test/ac.svg' },
+          { value: 'EU', label: 'Eucalyptus', group: ' ', description: 3 },
+          { value: 'BA', label: 'Banksia', group: 7, description: '' }
+        ]
+      }]
+    })
+
+    expect(readCollectionFieldValues(collection)).toEqual({
+      species: [
+        { value: 'AC', label: 'Acacia', icon: 'https://example.test/ac.svg', group: 'Fabaceae', description: 'Acacia melanoxylon' },
+        { value: 'EU', label: 'Eucalyptus' },
+        { value: 'BA', label: 'Banksia' }
+      ]
+    })
   })
 })
 

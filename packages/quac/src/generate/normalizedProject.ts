@@ -946,7 +946,10 @@ export function readCollectionFieldTypes(collection: StacCollection): Record<str
 /**
  * Each column's `quac:values` picklist, keyed by field name. A value is returned as
  * stored, string or number. An entry with no label, or with a value of any
- * other kind, is dropped, and a column left with no entries is absent.
+ * other kind, is dropped, and a column left with no entries is absent. An
+ * entry's `icon` is kept where it is an `https://` address, and its `group` and
+ * `description` where they are strings that are not blank: a reader's working
+ * copy filled from a Value Relation's lookup carries them, a catalogue never.
  */
 export function readCollectionFieldValues(collection: StacCollection): Record<string, TableColumnValue[]> {
   const picklists = nameRecord<TableColumnValue[]>()
@@ -957,11 +960,17 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
     const entries: TableColumnValue[] = []
     for (const entry of declared) {
       if (!entry || typeof entry !== 'object') continue
-      const { value, label, icon } = entry as Record<string, unknown>
+      const { value, label, icon, group, description } = entry as Record<string, unknown>
       const isValue = typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
       if (!isValue || typeof label !== 'string' || !label.trim()) continue
       const address = readHttpsAddress(icon)
-      entries.push(address ? { value, label, icon: address } : { value, label })
+      entries.push({
+        value,
+        label,
+        ...(address ? { icon: address } : {}),
+        ...(typeof group === 'string' && group.trim() ? { group } : {}),
+        ...(typeof description === 'string' && description.trim() ? { description } : {})
+      })
     }
     if (entries.length > 0) picklists[name] = entries
   }
