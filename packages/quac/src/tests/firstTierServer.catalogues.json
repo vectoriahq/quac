@@ -1024,6 +1024,85 @@
       }
     ]
   },
+  "form-items": {
+    "type": "Catalog",
+    "id": "form-items",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:form_order": [
+          "status",
+          "removal_reason"
+        ],
+        "quac:form_items": [
+          {
+            "type": "text",
+            "label": "Tree",
+            "section": [
+              "Tree"
+            ],
+            "text": "Tree [% \"status\" %]"
+          },
+          {
+            "type": "spacer",
+            "after": "status",
+            "section": [
+              "Tree"
+            ],
+            "line": true
+          },
+          {
+            "type": "html",
+            "after": "status",
+            "label": "Before you remove a tree",
+            "section": [
+              "Tree",
+              "Removal"
+            ],
+            "visible_when": [
+              "\"status\" = 'Removed'"
+            ],
+            "html": "<p>Read the <b>removal policy</b> first.</p>"
+          }
+        ],
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "status",
+            "quac:form_section": [
+              "Tree"
+            ]
+          },
+          {
+            "name": "removal_reason",
+            "quac:visible_when": [
+              "\"status\" = 'Removed'"
+            ],
+            "quac:form_section": [
+              "Tree",
+              "Removal"
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "form-on-add": {
     "type": "Catalog",
     "id": "form-on-add",
@@ -2260,7 +2339,13 @@
             "name": "tree_id",
             "quac:relation_reference": {
               "relation": "tree_inspections",
-              "filter": "\"planted\" < 2020"
+              "filter": "\"planted\" < 2020",
+              "filter_fields": [
+                "species"
+              ],
+              "order_expression": "\"planted\"",
+              "descending": true,
+              "map_identification": true
             }
           }
         ]
@@ -2494,6 +2579,42 @@
   "shape-styles": {
     "type": "Catalog",
     "id": "annotations"
+  },
+  "show-label": {
+    "type": "Catalog",
+    "id": "show-label",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:form_order": [
+          "species",
+          "notes"
+        ],
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "notes",
+            "quac:show_label": false
+          }
+        ]
+      }
+    ]
   },
   "unique-values": {
     "type": "Catalog",

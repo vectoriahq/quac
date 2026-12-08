@@ -32,6 +32,7 @@ QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacsp
 **Forms**
 - field order
 - the titles of its tabs and group boxes
+- text, HTML and spacers placed among the fields, and fields shown without a label
 - fields shown only while a condition holds, such as "Cause of damage" once "Damaged" is ticked
 
 **Sources**
@@ -152,6 +153,8 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Drag and Drop Designer: a container's visibility expression | `quac:visible_when` | [visible-when](packages/quac/spec/examples/visible-when/) |
 | Drag and Drop Designer: the titles of the tabs and group boxes | `quac:form_section` | [form-section](packages/quac/spec/examples/form-section/) |
 | Drag and Drop Designer: a group box's Collapsed | `quac:form_section_collapsed` | [form-section-collapsed](packages/quac/spec/examples/form-section-collapsed/) |
+| Drag and Drop Designer: Text, HTML and Spacer Widgets | `quac:form_items` | [form-items](packages/quac/spec/examples/form-items/) |
+| Drag and Drop Designer: a field's Show label | `quac:show_label` | [show-label](packages/quac/spec/examples/show-label/) |
 | Drag and Drop Designer: a field's data-defined Editable | `quac:editable_when` | [editable-when](packages/quac/spec/examples/editable-when/) |
 | A field's data-defined Alias and Comment | `quac:title_expression`, `quac:description_expression` | [data-defined-alias](packages/quac/spec/examples/data-defined-alias/) |
 

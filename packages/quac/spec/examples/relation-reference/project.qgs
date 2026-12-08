@@ -50,9 +50,15 @@
               <Option type="Map">
                 <Option type="QString" value="tree_inspections" name="Relation"/>
                 <Option type="bool" value="false" name="AllowNULL"/>
-                <Option type="bool" value="false" name="MapIdentification"/>
+                <Option type="bool" value="true" name="MapIdentification"/>
                 <Option type="bool" value="false" name="ShowForm"/>
                 <Option type="QString" value="&quot;planted&quot; &lt; 2020" name="FilterExpression"/>
+                <Option type="StringList" name="FilterFields">
+                  <Option type="QString" value="species"/>
+                </Option>
+                <Option type="bool" value="false" name="ChainFilters"/>
+                <Option type="QString" value="&quot;planted&quot;" name="OrderExpression"/>
+                <Option type="bool" value="true" name="OrderDescending"/>
               </Option>
             </config>
           </editWidget>

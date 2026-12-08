@@ -13,6 +13,7 @@ the layer's other metadata.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
@@ -21,7 +22,7 @@ from xml.etree.ElementTree import Element  # nosec B405
 import base64
 import binascii
 
-from ..js_compat import JS_SPACE, is_finite, js_number, js_trim, whole
+from ..js_compat import JS_SPACE, is_finite, js_number, js_parse_int, js_trim, whole
 from ..model.field_icon_address import resolve_field_icon_address
 from ..model.qgs_project import (
     BoundingBox,
@@ -511,8 +512,9 @@ def _parse_field_relation_references(maplayer: Element) -> dict[str, FieldRelati
     """
     Each field's Relation Reference widget, keyed by field name, from the
     layer's own `<fieldConfiguration><field><editWidget type="RelationReference">`:
-    `Relation`, `AllowNULL`, None where the widget does not set it, and
-    `FilterExpression`. Every such widget is read; the catalogue finds its
+    `Relation`, `AllowNULL`, None where the widget does not set it,
+    `FilterExpression`, and the widget's other settings as the JavaScript's
+    `parseFieldRelationReferences` reads them. Every such widget is read; the catalogue finds its
     relation and its blank. Where `<field>`s share a name, the first that
     gives a widget decides it.
     """
@@ -528,12 +530,44 @@ def _parse_field_relation_references(maplayer: Element) -> dict[str, FieldRelati
         if edit_widget is None or edit_widget.get('type') != 'RelationReference':
             continue
         options = _read_option_map(edit_widget)
+        filter_fields = [field for field in (js_trim(entry) for entry in _read_option_string_list(edit_widget, 'FilterFields')) if field]
+        fetch_limit = js_parse_int(options.get('FetchLimitNumber')) if _read_flag(options, 'FetchLimitActive') else math.nan
         result[name] = FieldRelationReference(
             relation_id=_read_trimmed_option(options, 'Relation') or '',
             allow_null=_read_flag(options, 'AllowNULL') if 'AllowNULL' in options else None,
             filter_expression=_read_trimmed_option(options, 'FilterExpression') or '',
+            filter_fields=filter_fields,
+            chain_filters=bool(filter_fields) and _read_flag(options, 'ChainFilters'),
+            order_expression=_read_trimmed_option(options, 'OrderExpression') or '',
+            order_descending=_read_flag(options, 'OrderDescending'),
+            map_identification=_read_flag(options, 'MapIdentification'),
+            show_form=_read_flag(options, 'ShowForm'),
+            show_open_form_button=_read_flag(options, 'ShowOpenFormButton', True),
+            allow_add_features=_read_flag(options, 'AllowAddFeatures'),
+            read_only=_read_flag(options, 'ReadOnly'),
+            fetch_limit=whole(float(fetch_limit)) if is_finite(fetch_limit) and fetch_limit > 0 else None,
         )
     return result
+
+
+def _read_option_string_list(edit_widget: Element, key: str) -> list[str]:
+    """
+    The entries of a widget option saved as a string list (`<Option name="…"
+    type="StringList">` holding an `<Option value="…">` per entry), as the
+    JavaScript's `readOptionStringList` reads them. Empty where the option is
+    absent or holds none.
+    """
+    for config in edit_widget:
+        if config.tag != 'config':
+            continue
+        for wrapper in config:
+            if wrapper.tag != 'Option' or wrapper.get('type') != 'Map':
+                continue
+            for option in wrapper:
+                if option.tag != 'Option' or option.get('name') != key or option.get('type') != 'StringList':
+                    continue
+                return [entry.get('value') or '' for entry in option if entry.tag == 'Option']
+    return []
 
 
 def _read_option_map(edit_widget: Element) -> dict[str, str]:

@@ -33,8 +33,8 @@ import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
 import type { CollectionFilter, CollectionRelation, LogoLeftOut, LogoLeftOutReason, NormalizedLayer, NormalizedNode, NormalizedProject, QgisServerNames } from './normalizedProject.ts'
-import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGeometryOptions, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing } from '../model/QgsProject.ts'
-import type { CollectionGeometryOptions, StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation } from '../model/Stac.ts'
+import type { BoundingBox, EditLock, FieldAttachment, FieldConstraintExpression, FieldControl, FieldDefaultValue, FieldEditRule, FieldRelationReference, FieldRuleLeftOut, FieldValueMapEntry, FieldValueRelation, FileDataSource, LayerContact, LayerEntry, LayerFormLayout, LayerGroup, LayerLocks, LayerStyle, LayerTreeNode, LockedEdit, PresetFilter, ProjectMeasurement, QgsProject, QgsRelation, ServerHiddenFields, VirtualField, WfsTransactionLayers, WmsPublishing, LayerGeometryOptions } from '../model/QgsProject.ts'
+import type { StacAsset, StacCatalog, StacCollection, StacLink, StacProvider, TableColumn, TableColumnAttachment, TableColumnConstraints, TableColumnDefault, TableColumnRuleLeftOut, TableColumnRelationReference, TableColumnServerService, TableColumnType, TableColumnValueRelation, CollectionGeometryOptions } from '../model/Stac.ts'
 import type { FeatureCollection } from 'geojson'
 
 /**
@@ -544,13 +544,34 @@ function collectRelationReferencesByLayerId(
       references[field] = {
         relation: relation.id,
         ...(allowNull ? { allow_null: true as const } : {}),
-        ...(widget.filterExpression ? { filter: widget.filterExpression } : {})
+        ...(widget.filterExpression ? { filter: widget.filterExpression } : {}),
+        ...relationReferenceSettingsToJson(widget)
       }
     }
     if (Object.keys(references).length > 0) byLayerId.set(layer.id, references)
   }
 
   return byLayerId
+}
+
+/**
+ * A Relation Reference widget's settings besides its relation, blank and
+ * filter, as `quac:relation_reference` stores them: a member at QGIS's default
+ * is left off.
+ */
+function relationReferenceSettingsToJson(widget: FieldRelationReference): Omit<TableColumnRelationReference, 'relation' | 'allow_null' | 'filter'> {
+  return {
+    ...(widget.filterFields.length > 0 ? { filter_fields: [...widget.filterFields] } : {}),
+    ...(widget.filterFields.length > 0 && widget.chainFilters ? { chain_filters: true as const } : {}),
+    ...(widget.orderExpression ? { order_expression: widget.orderExpression } : {}),
+    ...(widget.orderDescending ? { descending: true as const } : {}),
+    ...(widget.mapIdentification ? { map_identification: true as const } : {}),
+    ...(widget.showForm ? { show_form: true as const } : {}),
+    ...(widget.showOpenFormButton ? {} : { show_open_form_button: false as const }),
+    ...(widget.allowAddFeatures ? { allow_add_features: true as const } : {}),
+    ...(widget.readOnly ? { read_only: true as const } : {}),
+    ...(widget.fetchLimit !== null ? { fetch_limit: widget.fetchLimit } : {})
+  }
 }
 
 /** A Value Relation widget as `quac:value_relation` stores it: a member at its default is left off. */
@@ -785,6 +806,7 @@ function qgsLayerToNormalized(
       layer.virtualFields
     ),
     formOrder: layer.formLayout?.fields.map((field) => field.name),
+    formItems: layer.formLayout?.items,
     assets: buildLayerAssets(layer, context, geometryFilter, styleParts),
     keywords: keywords.length > 0 ? [...keywords] : undefined,
     license: license.license,
@@ -1260,13 +1282,13 @@ function unionExtent(layers: LayerEntry[], layerWgs84Extents: Map<string, Boundi
  *                  that the field's choices are the values the layer
  *                  holds, when QGIS's Unique Values edit widget declares one
  * - **quac:visible_when** / **quac:in_form** / **quac:editable_when** /
- *   **quac:form_section** / **quac:form_section_collapsed**
+ *   **quac:form_section** / **quac:form_section_collapsed** / **quac:show_label**
  *                  the expressions that decide whether the form shows the
  *                  field, that the form layout does not place it, the
  *                  expression that locks it while false, the titles of
- *                  the tabs and group boxes around it, and which of those
- *                  group boxes start closed, from QGIS's Drag and Drop
- *                  Designer
+ *                  the tabs and group boxes around it, which of those
+ *                  group boxes start closed, and that the form shows it
+ *                  without its label, from QGIS's Drag and Drop Designer
  * - **quac:icon**   the address of the icon drawn beside the field's name,
  *                  from the layer's `quac_icon_<field>` variable
  * - **quac:control** the control the edit form draws the field's choices
@@ -1423,6 +1445,7 @@ function deriveTableColumns(
       if (placed?.section?.length) column['quac:form_section'] = [...placed.section]
       if (placed?.section?.length && placed.sectionCollapsed?.includes(true)) column['quac:form_section_collapsed'] = [...placed.sectionCollapsed]
       if (placed?.editableWhen) column['quac:editable_when'] = placed.editableWhen
+      if (placed?.showLabel === false) column['quac:show_label'] = false
     }
     const hiddenFrom: TableColumnServerService[] = []
     if (serverHiddenFields?.wms.includes(name)) hiddenFrom.push('wms')

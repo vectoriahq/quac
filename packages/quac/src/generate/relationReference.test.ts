@@ -26,8 +26,52 @@ function withWidgetOptions(options: string): string {
 describe('a Relation Reference widget', () => {
   it('names its relation, its filter, and no blank where the widget allows none', () => {
     expect(readCollectionFieldRelationReferences(inspectionsOf(projectXml))).toEqual({
-      tree_id: { relation: 'tree_inspections', filter: '"planted" < 2020' }
+      tree_id: {
+        relation: 'tree_inspections',
+        filter: '"planted" < 2020',
+        filter_fields: ['species'],
+        order_expression: '"planted"',
+        descending: true,
+        map_identification: true
+      }
     })
+  })
+
+  it('carries the settings QGIS saves off their defaults, and none at them', () => {
+    // The widget's whole option map replaced, so none of the example's own settings stays.
+    const settings = (options: string) => readCollectionFieldRelationReferences(inspectionsOf(projectXml.replace(
+      /(<editWidget type="RelationReference">\s*<config>\s*<Option type="Map">)[\s\S]*?(<\/Option>\s*<\/config>)/,
+      `$1<Option type="QString" value="tree_inspections" name="Relation"/>${options}$2`
+    ))).tree_id
+    const changed = settings(`
+      <Option type="StringList" name="FilterFields"><Option type="QString" value="district"/><Option type="QString" value="species"/></Option>
+      <Option type="bool" value="true" name="ChainFilters"/>
+      <Option type="bool" value="true" name="ShowForm"/>
+      <Option type="bool" value="false" name="ShowOpenFormButton"/>
+      <Option type="bool" value="true" name="AllowAddFeatures"/>
+      <Option type="bool" value="true" name="ReadOnly"/>
+      <Option type="bool" value="true" name="FetchLimitActive"/>
+      <Option type="int" value="50" name="FetchLimitNumber"/>`)
+    expect(changed).toMatchObject({
+      filter_fields: ['district', 'species'],
+      chain_filters: true,
+      show_form: true,
+      show_open_form_button: false,
+      allow_add_features: true,
+      read_only: true,
+      fetch_limit: 50
+    })
+
+    const atDefaults = settings(`
+      <Option name="FilterFields"/>
+      <Option type="bool" value="true" name="ChainFilters"/>
+      <Option type="bool" value="true" name="ShowOpenFormButton"/>
+      <Option type="bool" value="false" name="FetchLimitActive"/>
+      <Option type="int" value="50" name="FetchLimitNumber"/>
+      <Option type="QString" value="" name="OrderExpression"/>`)
+    for (const member of ['filter_fields', 'chain_filters', 'order_expression', 'descending', 'show_form', 'show_open_form_button', 'allow_add_features', 'read_only', 'fetch_limit']) {
+      expect(atDefaults).not.toHaveProperty(member)
+    }
   })
 
   it('takes the first relation joining the field where the widget names none or one the project lacks', () => {
@@ -67,6 +111,24 @@ describe('readCollectionFieldRelationReferences', () => {
     } as unknown as StacCollection
     expect(readCollectionFieldRelationReferences(collection)).toEqual({ parent_id: { relation: 'kept' } })
   })
+
+  it('reads each setting of the right kind, and leaves off one of the wrong kind', () => {
+    const read = (reference: Record<string, unknown>) => readCollectionFieldRelationReferences({
+      'quac:related_to': [{ id: 'kept', name: 'Kept', parent_collection_id: 'parents', fields: [{ parent: 'id', child: 'parent_id' }] }],
+      'table:columns': [{ name: 'parent_id', 'quac:relation_reference': { relation: 'kept', ...reference } }]
+    } as unknown as StacCollection).parent_id
+    expect(read({
+      filter_fields: ['district', ' '], chain_filters: true, order_expression: '"planted"', descending: true,
+      map_identification: true, show_form: true, show_open_form_button: false, allow_add_features: true, read_only: true, fetch_limit: 20
+    })).toEqual({
+      relation: 'kept', filter_fields: ['district'], chain_filters: true, order_expression: '"planted"', descending: true,
+      map_identification: true, show_form: true, show_open_form_button: false, allow_add_features: true, read_only: true, fetch_limit: 20
+    })
+    expect(read({
+      filter_fields: 'district', chain_filters: true, order_expression: 3, descending: 'yes',
+      map_identification: 1, show_open_form_button: true, fetch_limit: 2.5
+    })).toEqual({ relation: 'kept' })
+  })
 })
 
 describe('a Relation Reference in what QGIS Server serves', () => {
@@ -81,6 +143,21 @@ describe('a Relation Reference in what QGIS Server serves', () => {
 
   it('keeps it where its relation is served and its filter uses no hidden field', () => {
     expect(serve(() => new Set(), (id) => id)['quac:relation_reference']).toEqual({ relation: 'rel', filter: '"secret" = 1' })
+  })
+
+  it('leaves it out as a widget where a filter field or its order uses a hidden field of the parent', () => {
+    for (const setting of [{ filter_fields: ['secret'] }, { order_expression: '"secret"' }]) {
+      const withSetting = {
+        ...source,
+        'table:columns': [{ name: 'parent_id', 'quac:relation_reference': { relation: 'rel', ...setting } }]
+      } as unknown as StacCollection
+      const column = (withoutHiddenFields(withSetting, 'children', {
+        hiddenOf: (id) => new Set(id === 'parents' ? ['secret'] : []),
+        servedId: (id) => id
+      })['table:columns'] as TableColumn[])[0]!
+      expect(column['quac:relation_reference']).toBeUndefined()
+      expect(column['quac:rules_left_out']).toEqual([{ rule: 'widget', text: 'RelationReference' }])
+    }
   })
 
   it('leaves it out as a widget where its relation is not served, or its filter uses a hidden field of the parent', () => {
