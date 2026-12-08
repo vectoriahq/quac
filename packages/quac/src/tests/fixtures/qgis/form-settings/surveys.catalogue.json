@@ -189,6 +189,7 @@
           "quac:constraints": {
             "not_null": "enforced"
           },
+          "quac:reuse_last_value": false,
           "quac:range": {
             "min": 0,
             "max": 10,
@@ -207,6 +208,7 @@
             "not_null": "enforced"
           },
           "quac:date_format": "dd.MM.yyyy",
+          "quac:display_format": "dd.MM.yyyy",
           "quac:form_section": [
             "Site"
           ]

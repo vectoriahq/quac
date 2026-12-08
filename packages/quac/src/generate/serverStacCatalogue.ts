@@ -343,6 +343,8 @@ export interface HiddenFieldContext {
  * while such an expression holds becomes read-only, so that hiding a field
  * never unlocks an edit. A relation or Value Relation to a layer that is not
  * served is dropped, and one to a served layer names it by its served id. A
+ * Value Relation's `group` naming a hidden lookup field, or its `description`
+ * mentioning one, is dropped from it, as the list still works without it. A
  * Relation Reference goes with its relation, or where its filter uses a
  * hidden field. A default or constraint expression that reads another layer
  * by a key goes where that layer is not found or not served, or hides the key
@@ -582,7 +584,7 @@ function serveColumn(
     leftOut.push({ rule: 'constraint', ...(constraintExpression?.strength ? { strength: constraintExpression.strength } : {}) })
   }
 
-  const relation = column['quac:value_relation'] as { collection: string; key: string; value: string; filter?: string; order_field?: string } | undefined
+  const relation = column['quac:value_relation'] as { collection: string; key: string; value: string; filter?: string; order_field?: string; group?: string; description?: string } | undefined
   if (relation) {
     const lookupId = context.servedId(relation.collection)
     const lookupHidden = context.hiddenOf(relation.collection)
@@ -592,7 +594,15 @@ function serveColumn(
     if (!lookupId || usesHidden) {
       delete column['quac:value_relation']
       leftOut.push({ rule: 'value_relation' })
-    } else column['quac:value_relation'] = { ...relation, collection: lookupId }
+    } else {
+      const served: Record<string, unknown> = { ...relation, collection: lookupId }
+      if (relation.group !== undefined && lookupHidden.has(relation.group)) {
+        delete served.group
+        delete served.display_group_name
+      }
+      if (mentionsAny(relation.description, lookupHidden)) delete served.description
+      column['quac:value_relation'] = served
+    }
   }
 
   const reference = column['quac:relation_reference'] as { relation: string; filter?: string } | undefined

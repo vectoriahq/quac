@@ -112,6 +112,18 @@ describe('quac.schema.json', () => {
       'a value relation ordered by a field it does not name',
       { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:value_relation': { collection: 'b', key: 'k', value: 'v', order_by: 'field' } }] }
     ],
+    [
+      'a value relation showing group names with no group',
+      { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:value_relation': { collection: 'b', key: 'k', value: 'v', display_group_name: true } }] }
+    ],
+    [
+      'a value relation laid out in one column',
+      { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:value_relation': { collection: 'b', key: 'k', value: 'v', columns: 1 } }] }
+    ],
+    [
+      'a value relation with a completer of an unknown match',
+      { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:value_relation': { collection: 'b', key: 'k', value: 'v', completer: 'fuzzy' } }] }
+    ],
     ['a relation with no join fields', { type: 'Collection', 'quac:related_to': [{ id: 'r', parent_collection_id: 'p', fields: [] }] }],
     ['an attachment with no relative storage', { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:attachment': { viewer: 'image' } }] }],
     ['a constraint of an unknown strength', { type: 'Collection', 'table:columns': [{ name: 'a', 'quac:constraints': { not_null: 'always' } }] }],

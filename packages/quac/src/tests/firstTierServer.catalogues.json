@@ -615,6 +615,39 @@
       }
     ]
   },
+  "data-defined-alias": {
+    "type": "Catalog",
+    "id": "data-defined-alias",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "condition",
+            "quac:title_expression": "if(\"last_inspected\" IS NULL, 'Condition', 'Condition at last inspection')",
+            "quac:description_expression": "'Inspected ' || to_string(\"last_inspected\")"
+          }
+        ]
+      }
+    ]
+  },
   "date-format": {
     "type": "Catalog",
     "id": "date-format",
@@ -641,7 +674,8 @@
         "table:columns": [
           {
             "name": "surveyed",
-            "quac:date_format": "dd/MM/yyyy"
+            "quac:date_format": "dd/MM/yyyy",
+            "quac:display_format": "d MMM yyyy"
           }
         ]
       }
@@ -752,6 +786,43 @@
           {
             "rel": "wms",
             "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
+  "display-format": {
+    "type": "Catalog",
+    "id": "display-format",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "surveyed",
+            "quac:display_format": "d MMM yyyy",
+            "quac:calendar_popup": false
+          },
+          {
+            "name": "planted",
+            "quac:display_format": "yyyy-MM-dd"
           }
         ]
       }
@@ -1162,6 +1233,39 @@
           {
             "name": "tree_id",
             "quac:hidden": true
+          }
+        ]
+      }
+    ]
+  },
+  "html": {
+    "type": "Catalog",
+    "id": "html",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Trees",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Trees",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "notes",
+            "quac:multiline": true,
+            "quac:html": true
           }
         ]
       }
@@ -2418,7 +2522,11 @@
               "collection": "Species",
               "key": "code",
               "value": "common_name",
-              "order_by": "value"
+              "order_by": "value",
+              "group": "family",
+              "display_group_name": true,
+              "description": "\"genus\"",
+              "completer": "contains"
             }
           }
         ]

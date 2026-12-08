@@ -1,4 +1,5 @@
 import { readCustomPropertyList } from './customProperties.ts'
+import { parseDataDefinedFieldProperties } from './parseDataDefinedEditable.ts'
 import { parseDataSource } from './parseDataSource.ts'
 import { parseFormLayout } from './parseFormLayout.ts'
 import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin.ts'
@@ -526,11 +527,26 @@ function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEnt
  * `OrderByField` where it names a field, and the key otherwise
  * (`QgsValueRelationFieldFormatter::createCache`,
  * `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`, same commit).
- * `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and
- * `CompleterMatchFlags` are not read.
+ *
+ * The widget also names the lookup field the list is grouped by (`Group`),
+ * whether each group's name is shown (`DisplayGroupName`), an expression giving
+ * each entry's description (`Description`), the columns a list of several
+ * choices is laid out in (`NofColumns`, 1 to 10 in the dialog, read as at
+ * least 1 as `QgsValueRelationWidgetWrapper::columnCount` does) and whether it
+ * offers a completer (`UseCompleter`). The completer matches anywhere in an
+ * entry where `CompleterMatchFlags` holds `Qt::MatchContains` (1), and from its
+ * start otherwise, including where the key is absent, as
+ * `QgsValueRelationWidgetWrapper::initWidget` reads it
+ * (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`,
+ * `qgis/QGIS@f6e3683`, read 2026-12-08; the dialog writes 2,
+ * `Qt::MatchStartsWith`, when **Only match from the beginning of the string**
+ * is ticked).
  *
  * A field with no ValueRelation widget is absent from the returned map.
  */
+/** `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it. */
+const QT_MATCH_CONTAINS = 1
+
 function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueRelation> {
   const result = nameRecord<FieldValueRelation>()
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
@@ -557,7 +573,13 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
       allowMulti: readFlag(options, 'AllowMulti'),
       orderBy: readFlag(options, 'OrderByValue') ? 'value' : orderField ? 'field' : 'key',
       orderField: readFlag(options, 'OrderByValue') ? null : orderField,
-      descending: readFlag(options, 'OrderByDescending')
+      descending: readFlag(options, 'OrderByDescending'),
+      groupField: readTrimmedOption(options, 'Group'),
+      displayGroupName: readFlag(options, 'DisplayGroupName'),
+      descriptionExpression: readTrimmedOption(options, 'Description') ?? '',
+      columns: Math.max(1, readQtInt(options.get('NofColumns') ?? null)),
+      completer: !readFlag(options, 'UseCompleter') ? null
+        : (readQtInt(options.get('CompleterMatchFlags') ?? null) & QT_MATCH_CONTAINS) !== 0 ? 'contains' : 'starts_with'
     }
   }
   return result
@@ -787,7 +809,15 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     // A Text Edit widget is a box of several lines where `IsMultiline` is on
     // (`QgsTextEditWrapper::createWidget`, `src/gui/editorwidgets/qgstexteditwrapper.cpp`,
     // `qgis/QGIS@master`, read 2026-12-04).
-    if (widgetType === 'TextEdit' && readFlag(readOptionMap(directChild(field, 'editWidget')), 'IsMultiline')) ruleFor(name).multiline = true
+    // It is a rich text box, which shows and stores HTML, where `UseHtml` is on
+    // as well; `UseHtml` alone changes nothing.
+    if (widgetType === 'TextEdit') {
+      const options = readOptionMap(directChild(field, 'editWidget'))
+      if (readFlag(options, 'IsMultiline')) {
+        ruleFor(name).multiline = true
+        if (readFlag(options, 'UseHtml')) ruleFor(name).html = true
+      }
+    }
     if (widgetType === 'CheckBox' || widgetType === 'Range' || widgetType === 'DateTime') {
       readWidgetOptions(field, name, widgetType, ruleFor, allowNullOff)
     }
@@ -855,7 +885,17 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
   }
 
   for (const [name, reuse] of parseReuseLastValue(maplayer)) {
-    if (reuse) ruleFor(name).reuseLastValue = true
+    if (reuse === 'on') ruleFor(name).reuseLastValue = true
+    if (reuse === 'off') ruleFor(name).reuseLastValueOff = true
+  }
+
+  // QGIS works the Alias and Comment out for every field of the form, whether
+  // a Drag and Drop Designer layout places it or the form is generated
+  // (`QgsAttributeForm::init` and `createWidgetFromDef`, `src/gui/qgsattributeform.cpp`,
+  // `qgis/QGIS@master`, read 2026-12-08).
+  for (const [name, properties] of parseDataDefinedFieldProperties(maplayer)) {
+    if (properties.alias) ruleFor(name).aliasExpression = properties.alias
+    if (properties.comment) ruleFor(name).commentExpression = properties.comment
   }
 
   // QGIS reads the flag as a number, any non-zero one setting it
@@ -938,6 +978,13 @@ function readWidgetOptions(
       // application already reads, so they write nothing.
       const format = options.get('field_format')?.trim()
       if (format && format !== 'yyyy-MM-dd' && !readFlag(options, 'field_iso_format', false)) ruleFor(name).dateFormat = format
+      // The pattern QGIS shows the value in (`QgsDateTimeFieldFormatter::representValue`
+      // and `QgsDateTimeEditWrapper::initWidget`, `qgis/QGIS@master`, read
+      // 2026-12-08), QGIS's default for the field's type included, as Vectoria
+      // decided on 2026-12-08.
+      const displayFormat = options.get('display_format')?.trim()
+      if (displayFormat) ruleFor(name).displayFormat = displayFormat
+      if (!readFlag(options, 'calendar_popup', true)) ruleFor(name).calendarPopup = false
       if (!readFlag(options, 'allow_null', true)) allowNullOff.add(name)
     }
   }
@@ -953,26 +1000,27 @@ function constraintStrength(strength: string | null): 'enforced' | 'warn' | null
 }
 
 /**
- * Which fields offer a new feature the value last entered, from either of
- * QGIS's two forms. An older project writes
- * `<reuseLastValue><field name reuseLastValue="1"/></reuseLastValue>`; QGIS now
- * writes `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn"/></reuseLastValuePolicy>`,
- * and reads the older block first so the newer one wins
- * (`QgsEditFormConfig::readXml`, `src/core/editform/qgseditformconfig.cpp`,
- * `qgis/QGIS@master`, read 2026-10-23). `AllowedDefaultOff` reads as not
- * reused: it is off until someone ticks it in QGIS's own form, which a
- * reading application's form may have no tick for.
+ * Each field's reuse policy for a new feature's value, from either of QGIS's
+ * two forms: `on` where the value last entered is offered, `off` where it may
+ * be but is not until someone turns it on, `none` where it is not. An older
+ * project writes `<reuseLastValue><field name reuseLastValue="1"/></reuseLastValue>`,
+ * any non-zero number reading as `on` and zero as `none`; QGIS now writes
+ * `<reuseLastValuePolicy><field name reuseLastValuePolicy="AllowedDefaultOn"/></reuseLastValuePolicy>`,
+ * with `AllowedDefaultOff` as `off` and any other key as `none`, and reads the
+ * older block first so the newer one wins (`QgsEditFormConfig::readXml`,
+ * `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-12-08).
  */
-function parseReuseLastValue(maplayer: Element): Map<string, boolean> {
-  const reuse = new Map<string, boolean>()
+function parseReuseLastValue(maplayer: Element): Map<string, 'on' | 'off' | 'none'> {
+  const reuse = new Map<string, 'on' | 'off' | 'none'>()
   for (const node of directChild(maplayer, 'reuseLastValue')?.querySelectorAll(':scope > field') ?? []) {
     const name = node.getAttribute('name')
     const flag = Number(node.getAttribute('reuseLastValue'))
-    if (name) reuse.set(name, Number.isInteger(flag) && flag !== 0)
+    if (name) reuse.set(name, Number.isInteger(flag) && flag !== 0 ? 'on' : 'none')
   }
   for (const node of directChild(maplayer, 'reuseLastValuePolicy')?.querySelectorAll(':scope > field') ?? []) {
     const name = node.getAttribute('name')
-    if (name) reuse.set(name, node.getAttribute('reuseLastValuePolicy') === 'AllowedDefaultOn')
+    const policy = node.getAttribute('reuseLastValuePolicy')
+    if (name) reuse.set(name, policy === 'AllowedDefaultOn' ? 'on' : policy === 'AllowedDefaultOff' ? 'off' : 'none')
   }
   return reuse
 }
