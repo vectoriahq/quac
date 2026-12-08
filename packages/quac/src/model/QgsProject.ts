@@ -568,9 +568,9 @@ export interface FieldValueRelation {
 /**
  * A field's Relation Reference edit widget, as far as QUAC reads it: the
  * relation whose parent features it offers, whether it offers a blank, and
- * the expression narrowing the parent features. Its map identification,
- * filter fields, embedded form, add-feature button and fetch limit are not
- * read.
+ * the expression narrowing the parent features, and the widget's other
+ * settings: its filter fields, order, map identification, embedded form,
+ * buttons, read-only line and fetch limit.
  */
 export interface FieldRelationReference {
   /** The relation's id (`Relation`); empty when the widget names none. */
@@ -579,6 +579,26 @@ export interface FieldRelationReference {
   allowNull: boolean | null
   /** The QGIS expression narrowing the parent features (`FilterExpression`); empty for none. */
   filterExpression: string
+  /** The parent's fields offered as filters, in order (`FilterFields`); empty for none. */
+  filterFields: string[]
+  /** Whether each filter narrows the choices of the next (`ChainFilters`). */
+  chainFilters: boolean
+  /** The field or expression the parent features are ordered by (`OrderExpression`); empty for none. */
+  orderExpression: string
+  /** Whether the order is descending (`OrderDescending`). */
+  orderDescending: boolean
+  /** Whether the parent can be picked on the map (`MapIdentification`). */
+  mapIdentification: boolean
+  /** Whether the parent's form shows embedded under the field (`ShowForm`). */
+  showForm: boolean
+  /** Whether a button opens the parent's form (`ShowOpenFormButton`). */
+  showOpenFormButton: boolean
+  /** Whether a button adds a new parent feature (`AllowAddFeatures`). */
+  allowAddFeatures: boolean
+  /** Whether the parent shows in a read-only line rather than a list (`ReadOnly`). */
+  readOnly: boolean
+  /** The most parent features the list loads (`FetchLimitNumber`, where `FetchLimitActive` is on); null for no limit set. */
+  fetchLimit: number | null
 }
 
 /**

@@ -2021,7 +2021,13 @@
             "name": "tree_id",
             "quac:relation_reference": {
               "relation": "tree_inspections",
-              "filter": "\"planted\" < 2020"
+              "filter": "\"planted\" < 2020",
+              "filter_fields": [
+                "species"
+              ],
+              "order_expression": "\"planted\"",
+              "descending": true,
+              "map_identification": true
             }
           }
         ]

@@ -560,9 +560,28 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
  *         <Option type="QString" value="trees_inspections" name="Relation"/>
  *         <Option type="bool" value="false" name="AllowNULL"/>
  *         <Option type="QString" value="" name="FilterExpression"/>
+ *         <Option type="StringList" name="FilterFields">
+ *           <Option type="QString" value="district"/>
+ *         </Option>
+ *         <Option type="bool" value="true" name="ChainFilters"/>
+ *         <Option type="QString" value="&quot;planted&quot;" name="OrderExpression"/>
+ *         <Option type="bool" value="false" name="OrderDescending"/>
+ *         <Option type="bool" value="true" name="MapIdentification"/>
+ *         <Option type="bool" value="true" name="FetchLimitActive"/>
+ *         <Option type="int" value="100" name="FetchLimitNumber"/>
  *       </Option>
  *     </config>
  *   </editWidget>
+ *
+ * `FilterFields` is a string list, written as `QgsXmlUtils::writeVariant`
+ * writes one (`src/core/qgsxmlutils.cpp`, `qgis/QGIS@master`, read
+ * 2026-12-08): an `<Option type="QString">` per field, and no `type` where
+ * the list is empty. QGIS's wrapper reads `ChainFilters` only beside
+ * `FilterFields`, takes `ShowOpenFormButton` as on where it is unset, and
+ * limits the list to `FetchLimitNumber` only where `FetchLimitActive` is on
+ * (`QgsRelationReferenceWidgetWrapper::initWidget`, same commit). Where
+ * `FetchLimitActive` is unset QGIS uses its own setting, which a project does
+ * not hold, so no limit is read.
  *
  * Every Relation Reference widget is read, as QGIS falls back to the first
  * relation joining the field where `Relation` names none or one the project
@@ -580,10 +599,22 @@ function parseFieldRelationReferences(maplayer: Element): Record<string, FieldRe
     if (editWidget?.getAttribute('type') !== 'RelationReference') continue
 
     const options = readOptionMap(editWidget)
+    const filterFields = readOptionStringList(editWidget, 'FilterFields').map((field) => field.trim()).filter(Boolean)
+    const fetchLimit = readFlag(options, 'FetchLimitActive') ? Number.parseInt(options.get('FetchLimitNumber') ?? '', 10) : Number.NaN
     result[name] = {
       relationId: readTrimmedOption(options, 'Relation') ?? '',
       allowNull: options.has('AllowNULL') ? readFlag(options, 'AllowNULL') : null,
-      filterExpression: readTrimmedOption(options, 'FilterExpression') ?? ''
+      filterExpression: readTrimmedOption(options, 'FilterExpression') ?? '',
+      filterFields,
+      chainFilters: filterFields.length > 0 && readFlag(options, 'ChainFilters'),
+      orderExpression: readTrimmedOption(options, 'OrderExpression') ?? '',
+      orderDescending: readFlag(options, 'OrderDescending'),
+      mapIdentification: readFlag(options, 'MapIdentification'),
+      showForm: readFlag(options, 'ShowForm'),
+      showOpenFormButton: readFlag(options, 'ShowOpenFormButton', true),
+      allowAddFeatures: readFlag(options, 'AllowAddFeatures'),
+      readOnly: readFlag(options, 'ReadOnly'),
+      fetchLimit: Number.isInteger(fetchLimit) && fetchLimit > 0 ? fetchLimit : null
     }
   }
   return result
@@ -1601,6 +1632,21 @@ function readOptionMap(editWidget: Element | null): Map<string, string> {
     if (key && value !== null) options.set(key, value)
   }
   return options
+}
+
+/**
+ * The entries of a widget option saved as a string list
+ * (`<Option name="…" type="StringList">` holding an `<Option value="…">` per
+ * entry). Empty where the option is absent or holds none.
+ */
+function readOptionStringList(editWidget: Element | null, key: string): string[] {
+  for (const option of editWidget?.querySelectorAll(':scope > config > Option[type="Map"] > Option') ?? []) {
+    if (option.getAttribute('name') !== key || option.getAttribute('type') !== 'StringList') continue
+    return Array.from(option.children)
+      .filter((entry) => entry.tagName === 'Option')
+      .map((entry) => entry.getAttribute('value') ?? '')
+  }
+  return []
 }
 
 /** A Boolean widget option: `true` or `1` is on, any other value off, and an absent key `fallback`. */
