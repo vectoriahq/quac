@@ -7,91 +7,20 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
 changelog=0.15.0 (8 Dec 2026)
-    - A Value Relation's groups, descriptions, number of columns and completer are written to the catalogue.
-    - A Date/Time field's display format is written, QGIS's default included, with a Text Edit field's HTML setting, a field's data-defined alias and comment, and Reuse last value.
-    - Unique Values and Classification fields are written with their choices.
-    - A Relation Reference's filters, chained filters, order, map identification and other settings are written.
-    - A relation's Composition strength is written.
-    - Whether a layer's form opens once a feature is added is written, as is each layer's Digitizing tab.
-    - A layer's variables whose names start with quac_ are written on its layer. QGIS Server now serves them, and the project's, in its catalogue.
-    - The Drag and Drop Designer's Text, HTML and Spacer widgets, relation editors and action buttons are written in their places among the fields, with each field's Show label.
-    - An Attachment widget's external storage and display settings are written. Its authentication, and an address that may carry a password or key, are never written.
+    - Forms reach apps as you laid them out: text, pictures, spacers, related records and action buttons sit in their places among the fields.
+    - More of each field's setup comes across: Value Relation groups and descriptions, Unique Values and Classification choices, Relation Reference filters, Date/Time display formats and Reuse last value.
+    - Each layer carries its Digitizing settings, whether its form opens after a feature is added, and its own quac_ variables, which QGIS Server now serves too.
+    - Attachment fields carry their external storage settings. Passwords and keys are never written.
     0.14.0 (5 Dec 2026)
-    - The suggestions under Help others reuse this data show all their lines when opened, rather than being cut off when the window is tall.
-    - Project, Write STAC is off for a project not saved as a file, with a tooltip saying to save it first. The QUAC page sits further from the list of pages.
-    - The QUAC page has a tick box, Name the project's author as the producer of its layers, off by default. QGIS fills in a project's author from the computer's account name, so a catalogue now names the author only where the box is ticked. After this update, an export's catalogue, README.md and AGENTS.md files stop naming the author until it is ticked. With the box ticked, the project's author is also written on the top-level catalogue.
-    - Help others reuse this data says when no contact names who made the data, with both ways to name one: a contact on the Metadata tab, or the tick box. An export where a layer has no producer is not marked a Portolan catalogue.
-    - The QUAC page has a tick box, Keep rules that read another layer by a key, off by default. Ticked, an export and an upload keep the default values and constraints that look up a feature of another layer, for apps that can read them. The plugin's web page explains these rules.
-    - A virtual field is written to the catalogue as a computed field, with its expression, length and precision. An export lists one whose expression an app cannot work out among the rules it left out.
-    - An Open URL action is written to the catalogue, with its short name, its icon, where QGIS offers it and whether it is offered only while editing. An icon kept as a path on a computer is left out.
-    - Project variables whose names start with quac_ are written to the catalogue, apart from the logo variables.
-    - An export gives each copied vector layer the time span of its date column: the field its Temporal settings name, or else its one date column.
-    - The catalogue QGIS Server serves describes each layer from its Abstract and Keyword list under Layer Properties, QGIS Server, and the catalogue from the abstract under Project Properties, QGIS Server, as GetCapabilities does. A served layer no longer takes the project's keywords and gives no licence. A server that filled in only the Metadata tabs serves stock descriptions until the QGIS Server tabs are filled in. An export still reads the Metadata tabs.
-    - The catalogue QGIS Server serves carries each field's Label on top setting.
-    - A map tip is left out of a catalogue where one of its expressions uses a field the catalogue hides.
+    - You choose whether a catalogue names the project's author, with a new tick box on the QUAC page. After this update, catalogues stop naming the author until you tick it.
+    - Help others reuse this data lists what a Portolan catalogue still needs, and where in QGIS to fill it in.
+    - Virtual fields, Open URL actions and quac_ project variables now reach apps.
+    - QGIS Server describes each layer from its QGIS Server tab, as GetCapabilities does.
     0.13.0 (4 Dec 2026)
-    - An export is laid out as a Portolan catalogue. For street-trees.qgz, the folder street-trees.stac holds catalog.json and a folder for each layer with its copies, its style and a thumbnail of the layer. A QGIS group is a catalogue in a folder of its own.
-    - After this update, the first export moves to that layout. It copies every layer again and removes the earlier export's files from the folder. The catalogue's address changes from street-trees.stac.json to street-trees.stac/catalog.json, so change any link to it. Its first upload removes the earlier export's files from the bucket, where the earlier export was uploaded to the same bucket and folder.
-    - Beside each catalogue and layer, an export writes a README.md for people and an AGENTS.md for AI agents. They say what the data holds, its fields, its licence and where it came from, and how a table of related records joins its parent.
-    - An export with GeoParquet ticked and no PMTiles copy says it is a Portolan catalogue, once the project's metadata gives what Portolan asks for, and the QUAC page then shows Portolan catalogue. What the metadata still lacks is listed in a box headed Help others reuse this data, each item saying where in QGIS to fill it in.
-    - A layer's licence is written from its Metadata in Layer Properties, and its contacts and keywords from there, or else from the project's metadata. A licence that is neither a standard identifier, such as CC-BY-4.0, nor a web address is written with its own words.
-    - Each copy names its own coordinate system, apart from the layer's. A table with no geometry has no coordinate system, and takes its parent layer's area in place of the whole world.
-    - A table with no geometry is copied as FlatGeobuf too, where it got no copy before.
-    - A layer links its QGIS project file with rel related, in place of via. An app that finds the project file by its link needs to look for related.
-    - The control a Range widget sets a number with, a spin box, a slider or a dial, is written to the catalogue.
-    - A default value can use the first or last point of a line, through start_point and end_point.
-    - A layer variable named quac_no_data_ and a field's name gives the value that stands for no data in that field, such as -9999.
-    - A text field set to Multiline, and which of a form's group boxes start collapsed, are written to the catalogue.
-    - Upload to an S3 bucket after each export is a box that opens when ticked.
-    - An export's style files give their size and checksum in the catalogue, and a style that has not changed is left as it is.
-    - With writing on save on, saving a .qgz writes the catalogue of that save, not of the save before it.
-    0.12.0 (2 Dec 2026)
-    - Open in STAC Browser first checks that the viewer can read the catalogue, and where it may not, the QUAC page says why and what to do, such as setting the bucket's CORS rule.
-    - After this update, updating the plugin alone no longer copies every layer again on the next export. The first export with this version copies each layer once more.
-    - A field with a Relation Reference widget is written with the relation it picks from, whether it may be left blank, and its filter.
-    - A layer's Display Name that is an expression, not one field, is written to the catalogue.
-    - The titles of a form's tabs and group boxes are written on the fields inside them.
-    - A table of related records with no geometry is exported as GeoParquet in the order of its parent features, in smaller row groups, so an app can read only the records of the features in view. The next export copies such tables again.
-    0.11.0 (30 Nov 2026)
-    - Each field QGIS Server hides from WMS or WFS says so in the catalogue, so an app that serves the layer itself can leave its values out too.
-    - Each field rule QUAC could not read, such as a widget, a default or a constraint expression, or a Value Relation to a layer not in the catalogue, is listed on its field, so an app knows the catalogue does not carry it.
-    - A logo the project variables name but the catalogue does not link is listed with why, such as a file that could not be read, without the value itself.
-    0.10.0 (30 Nov 2026)
-    - The catalogue lists the layers it leaves out, with why each was left out, so an app can name them.
-    - The project colour labelled Brand, under Project Properties, Colors, is written as the catalogue's brand colour.
-    - The logo the project variables quac_logo and quac_logo_dark name is copied into the catalogue's folder and linked from the catalogue, so a folder holding only the catalogue still has it.
-    - A file QGIS splits into a layer per geometry type lists every type, and each type is drawn with its own layer's style.
-    0.9.0 (30 Nov 2026)
-    - Open in STAC Browser opens the catalogue in STAC Browser, and its menu copies the catalogue's address for any other viewer. It needs the new Web address under Where, the folder's address on the web, such as the S3 bucket an export is uploaded to, and the bucket or server must allow reads from other websites (CORS). Writing, exporting and uploading work without it.
-    - The QUAC page is redesigned. It says what the plugin does, and a status line says whether the catalogue is written on each save or when you ask, and when it last changed, with an Open folder button. Each way of publishing says when to choose it, and only the chosen way's settings show. How to publish and Where sit in boxes, as on QGIS's own pages.
-    - Project, Write STAC catalogue now is renamed Project, Write STAC.
-    - A layer's attachment field carries the photo naming QFieldSync or the Mergin Maps plugin sets for a new file, and their photo size limits.
-    - The first export after updating copies every layer again, because the plugin's version is part of what made each copy. A copy the same as before is left as it is.
-    0.8.1 (28 Nov 2026)
-    - Holds everything 0.8.0 added, which plugins.qgis.org did not make available.
-    - Passes plugins.qgis.org's security scan and its Qt 6 check. Nothing changes for a user.
-    - The first export after updating copies every layer again.
-    0.8.0 (28 Nov 2026)
-    - An export can be uploaded to an S3 bucket, or an S3-compatible store such as Cloudflare R2 or MinIO: Project Properties, QUAC, Upload to an S3 bucket after each export. Only the files that changed go up, the root last, and files the catalogue no longer names are removed. The credentials are an AWS S3 configuration from QGIS's Authentication Manager. The Write QUAC catalogue algorithm takes the same settings.
-    - A scheduled export that uploads needs QGIS's master password, given through QGIS_AUTH_PASSWORD_FILE. Making the bucket publicly readable, and readable from other websites, is done outside the plugin; the documentation says how.
-    - A copied vector layer gives how many features its copy holds, its filter applied, as table:row_count.
-    - A field default that uses now() as a date, such as now() + make_interval(days:=14), is written as an expression default, where it was left out before.
-    0.7.0 (27 Nov 2026)
-    - A project can export a copy of every layer instead of linking its data: Project Properties, QUAC, Export a copy of every layer. Each layer's data is copied into the catalogue's data folder, read-only, wherever it is kept, with the layer's filter applied and the fields QGIS Server excludes left out.
-    - A vector layer is copied in the formats ticked: GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV as a table for spreadsheets, and PMTiles for viewing on a web map. PMTiles are written by tippecanoe where it is installed, and by GDAL otherwise.
-    - A raster layer is copied as a cloud-optimised GeoTIFF, with overviews and band statistics.
-    - A layer whose data has not changed since the last export is not copied again, so a sync uploads nothing for it.
-    0.6.0 (25 Nov 2026)
-    - A field's length and precision, whether its data source fills it, and a layer's primary key, from QGIS Desktop and QGIS Server.
-    - A column's comment from its data, such as a PostgreSQL column comment, where the project saves none of its own.
-    - A file layer's data gives its file's size and when it last changed.
-    - A WFS layer that signs in is left out, and the warning names it. It was written as an open WFS layer before.
-    0.5.0 (25 Nov 2026)
-    - QGIS Desktop writes every setting QUAC carries for a project: the view the map opens on, the active layer, related layers, Mergin Maps filters, private layers, legend images, icons, colours, messages, and every field and form setting.
-    - Print layouts are written, from QGIS Desktop and QGIS Server.
-    - Nothing written names a layer the catalogue leaves out, and the warning says what was dropped.
-    0.4.0 (25 Nov 2026)
-    - The plugin is published as QUAC in place of QUAC Catalogue, which is deprecated. Remove QUAC Catalogue if you have it. Projects' settings are unchanged.
+    - Exports are laid out as a Portolan catalogue, with a README for people and an AGENTS.md for AI agents beside each layer.
+    - After this update, the first export copies every layer again, and the catalogue's address becomes name.stac/catalog.json. Update any links to it.
+    - Each layer's licence, contacts and keywords come from its Metadata tab.
+    Earlier versions: https://github.com/vectoriahq/quac/releases
 version=0.15.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
