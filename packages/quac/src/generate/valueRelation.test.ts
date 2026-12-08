@@ -100,9 +100,55 @@ describe('a Value Relation widget in a QGIS project', () => {
         allowMulti: true,
         orderBy: 'key',
         orderField: null,
-        descending: true
+        descending: true,
+        groupField: null,
+        displayGroupName: false,
+        descriptionExpression: '',
+        columns: 1,
+        completer: null
       }
     })
+  })
+
+  it('reads the group, its name, the description, the columns and the completer', () => {
+    const project = parseQgsXml(withWidget({
+      Group: ['QString', 'inspector'],
+      DisplayGroupName: ['bool', 'true'],
+      Description: ['QString', '&quot;inspected&quot; || \' by \' || &quot;inspector&quot;'],
+      AllowMulti: ['bool', 'true'],
+      NofColumns: ['int', '3'],
+      UseCompleter: ['bool', 'true'],
+      CompleterMatchFlags: ['int', '2']
+    }))
+
+    expect(project.layers.find((layer) => layer.id === TREES_ID)?.fieldValueRelations.species).toMatchObject({
+      groupField: 'inspector',
+      displayGroupName: true,
+      descriptionExpression: '"inspected" || \' by \' || "inspector"',
+      columns: 3,
+      completer: 'starts_with'
+    })
+  })
+
+  it('reads the completer\'s match as QGIS\'s widget does', () => {
+    const completer = (options: Record<string, [string, string]>) =>
+      parseQgsXml(withWidget(options)).layers.find((layer) => layer.id === TREES_ID)?.fieldValueRelations.species?.completer
+
+    expect(completer({ UseCompleter: ['bool', 'true'], CompleterMatchFlags: ['int', '1'] })).toBe('contains')
+    expect(completer({ UseCompleter: ['bool', 'true'], CompleterMatchFlags: ['int', '2'] })).toBe('starts_with')
+    expect(completer({ UseCompleter: ['bool', 'false'], CompleterMatchFlags: ['int', '2'] })).toBeNull()
+
+    const withoutFlags = withWidget({ UseCompleter: ['bool', 'true'] }).replace('<Option type="int" value="1" name="CompleterMatchFlags"/>', '')
+    expect(parseQgsXml(withoutFlags).layers.find((layer) => layer.id === TREES_ID)?.fieldValueRelations.species?.completer).toBe('starts_with')
+  })
+
+  it('reads a column count below 1, or none, as 1', () => {
+    const columns = (value: string) =>
+      parseQgsXml(withWidget({ NofColumns: ['int', value] })).layers.find((layer) => layer.id === TREES_ID)?.fieldValueRelations.species?.columns
+
+    expect(columns('0')).toBe(1)
+    expect(columns('-2')).toBe(1)
+    expect(columns('')).toBe(1)
   })
 
   it('reads no widget from a field with another widget, or one missing its key or value field', () => {
@@ -170,6 +216,36 @@ describe('quac:value_relation on a generated column', () => {
     })
   })
 
+  it('writes the group, its name, the description, the columns and the completer where they are set', () => {
+    const column = speciesColumn(collectionsFrom(withWidget({
+      Group: ['QString', 'inspector'],
+      DisplayGroupName: ['bool', 'true'],
+      Description: ['QString', '&quot;inspected&quot;'],
+      AllowMulti: ['bool', 'true'],
+      NofColumns: ['int', '2'],
+      UseCompleter: ['bool', 'true'],
+      CompleterMatchFlags: ['int', '1']
+    })).get(TREES_ID))
+
+    expect(column?.['quac:value_relation']).toEqual({
+      collection: INSPECTIONS_ID,
+      key: 'inspection_id',
+      value: 'condition',
+      allow_multi: true,
+      group: 'inspector',
+      display_group_name: true,
+      description: '"inspected"',
+      columns: 2,
+      completer: 'contains'
+    })
+  })
+
+  it('writes Display group name only with a group', () => {
+    const column = speciesColumn(collectionsFrom(withWidget({ DisplayGroupName: ['bool', 'true'] })).get(TREES_ID))
+
+    expect(column?.['quac:value_relation']).not.toHaveProperty('display_group_name')
+  })
+
   it('writes order_by value for a list ordered by its shown value', () => {
     const column = speciesColumn(collectionsFrom(withWidget({ OrderByKey: ['bool', 'false'], OrderByValue: ['bool', 'true'] })).get(TREES_ID))
 
@@ -228,6 +304,43 @@ describe('readCollectionFieldValueRelations', () => {
         descending: true
       }
     })
+  })
+
+  it('reads back the group, its name, the description, the columns and the completer', () => {
+    const collection = collectionsFrom(withWidget({
+      Group: ['QString', 'inspector'],
+      DisplayGroupName: ['bool', 'true'],
+      Description: ['QString', '&quot;inspected&quot;'],
+      NofColumns: ['int', '4'],
+      UseCompleter: ['bool', 'true'],
+      CompleterMatchFlags: ['int', '2']
+    })).get(TREES_ID)!
+
+    expect(readCollectionFieldValueRelations(collection).species).toEqual({
+      collection: INSPECTIONS_ID,
+      key: 'inspection_id',
+      value: 'condition',
+      group: 'inspector',
+      display_group_name: true,
+      description: '"inspected"',
+      columns: 4,
+      completer: 'starts_with'
+    })
+  })
+
+  it('drops a group name without a group, a column count that is not a whole number above 1, and a completer it does not know', () => {
+    const read = (extra: Record<string, unknown>) => readCollectionFieldValueRelations(bareCollection({
+      'table:columns': [{ name: 'species', 'quac:value_relation': { collection: 'lookup', key: 'k', value: 'v', ...extra } }]
+    })).species
+    const bare = { collection: 'lookup', key: 'k', value: 'v' }
+
+    expect(read({ display_group_name: true })).toEqual(bare)
+    expect(read({ group: ' ', display_group_name: true })).toEqual(bare)
+    expect(read({ columns: 1 })).toEqual(bare)
+    expect(read({ columns: 2.5 })).toEqual(bare)
+    expect(read({ columns: '3' })).toEqual(bare)
+    expect(read({ completer: 'fuzzy' })).toEqual(bare)
+    expect(read({ completer: 'contains' })).toEqual({ ...bare, completer: 'contains' })
   })
 
   it('reads nothing from a Collection with no column declaring one', () => {

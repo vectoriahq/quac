@@ -510,11 +510,26 @@ function parseFieldValueMaps(maplayer: Element): Record<string, FieldValueMapEnt
  * `OrderByField` where it names a field, and the key otherwise
  * (`QgsValueRelationFieldFormatter::createCache`,
  * `src/core/fieldformatter/qgsvaluerelationfieldformatter.cpp`, same commit).
- * `Group`, `DisplayGroupName`, `Description`, `NofColumns`, `UseCompleter` and
- * `CompleterMatchFlags` are not read.
+ *
+ * The widget also names the lookup field the list is grouped by (`Group`),
+ * whether each group's name is shown (`DisplayGroupName`), an expression giving
+ * each entry's description (`Description`), the columns a list of several
+ * choices is laid out in (`NofColumns`, 1 to 10 in the dialog, read as at
+ * least 1 as `QgsValueRelationWidgetWrapper::columnCount` does) and whether it
+ * offers a completer (`UseCompleter`). The completer matches anywhere in an
+ * entry where `CompleterMatchFlags` holds `Qt::MatchContains` (1), and from its
+ * start otherwise, including where the key is absent, as
+ * `QgsValueRelationWidgetWrapper::initWidget` reads it
+ * (`src/gui/editorwidgets/qgsvaluerelationwidgetwrapper.cpp`,
+ * `qgis/QGIS@f6e3683`, read 2026-12-08; the dialog writes 2,
+ * `Qt::MatchStartsWith`, when **Only match from the beginning of the string**
+ * is ticked).
  *
  * A field with no ValueRelation widget is absent from the returned map.
  */
+/** `Qt::MatchContains`, as a Value Relation's `CompleterMatchFlags` saves it. */
+const QT_MATCH_CONTAINS = 1
+
 function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueRelation> {
   const result = nameRecord<FieldValueRelation>()
   for (const [name, editWidget] of layerEditWidgets(maplayer)) {
@@ -541,7 +556,13 @@ function parseFieldValueRelations(maplayer: Element): Record<string, FieldValueR
       allowMulti: readFlag(options, 'AllowMulti'),
       orderBy: readFlag(options, 'OrderByValue') ? 'value' : orderField ? 'field' : 'key',
       orderField: readFlag(options, 'OrderByValue') ? null : orderField,
-      descending: readFlag(options, 'OrderByDescending')
+      descending: readFlag(options, 'OrderByDescending'),
+      groupField: readTrimmedOption(options, 'Group'),
+      displayGroupName: readFlag(options, 'DisplayGroupName'),
+      descriptionExpression: readTrimmedOption(options, 'Description') ?? '',
+      columns: Math.max(1, readQtInt(options.get('NofColumns') ?? null)),
+      completer: !readFlag(options, 'UseCompleter') ? null
+        : (readQtInt(options.get('CompleterMatchFlags') ?? null) & QT_MATCH_CONTAINS) !== 0 ? 'contains' : 'starts_with'
     }
   }
   return result

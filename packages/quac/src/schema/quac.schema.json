@@ -1152,7 +1152,38 @@
         "descending": {
           "const": true,
           "description": "The order is reversed."
+        },
+        "group": {
+          "description": "The field of the lookup Collection the list is grouped by.",
+          "type": "string",
+          "minLength": 1
+        },
+        "display_group_name": {
+          "const": true,
+          "description": "With group: each group's name is shown above its entries."
+        },
+        "description": {
+          "description": "A QGIS expression over each lookup record, shown as that entry's description.",
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "description": "The number of columns a list of several choices is laid out in. Absent, it is one.",
+          "type": "integer",
+          "minimum": 2
+        },
+        "completer": {
+          "enum": [
+            "starts_with",
+            "contains"
+          ],
+          "description": "The list offers a completer, matching typed text against the start of each shown value (starts_with) or anywhere in it (contains). Absent, it offers none."
         }
+      },
+      "dependencies": {
+        "display_group_name": [
+          "group"
+        ]
       },
       "if": {
         "properties": {

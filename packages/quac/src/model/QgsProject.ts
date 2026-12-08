@@ -539,8 +539,7 @@ export interface FieldValueMapEntry {
 /**
  * A field's Value Relation edit widget, as far as QUAC reads it: the
  * lookup layer it names, the fields stored and shown, and how the list is
- * filtered and ordered. The widget's group, description, column count and
- * completer settings are not read.
+ * filtered and ordered, grouped and described, laid out and searched.
  */
 export interface FieldValueRelation {
   /** The lookup layer's id (`Layer`); empty when the widget names none. */
@@ -563,6 +562,16 @@ export interface FieldValueRelation {
   orderField: string | null
   /** Whether the order is reversed (`OrderByDescending`). */
   descending: boolean
+  /** The lookup field the list is grouped by (`Group`); null for none. */
+  groupField: string | null
+  /** Whether each group's name is shown above its entries (`DisplayGroupName`). */
+  displayGroupName: boolean
+  /** The QGIS expression over each lookup record giving its description (`Description`); empty for none. */
+  descriptionExpression: string
+  /** The number of columns a list of several choices is laid out in (`NofColumns`), at least 1. */
+  columns: number
+  /** How a completer matches typed text (`UseCompleter`, `CompleterMatchFlags`); null where the widget has none. */
+  completer: 'starts_with' | 'contains' | null
 }
 
 /**

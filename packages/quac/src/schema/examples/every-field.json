@@ -76,7 +76,12 @@
             "allow_null": true,
             "order_by": "field",
             "order_field": "sort_order",
-            "descending": true
+            "descending": true,
+            "group": "family",
+            "display_group_name": true,
+            "description": "\"genus\" || ' ' || \"species\"",
+            "columns": 2,
+            "completer": "contains"
           }
         },
         {

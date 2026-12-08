@@ -973,7 +973,9 @@ export function readCollectionFieldValues(collection: StacCollection): Record<st
  * counterpart of the write in `stacCatalogue.ts`. A column declaring none is
  * absent from the result. An entry missing its Collection id, `key` or `value`
  * is dropped, and an `order_by` that is not `value`, or `field` without an
- * `order_field`, reads as ordered by key.
+ * `order_field`, reads as ordered by key. A `display_group_name` without a
+ * `group`, a `columns` that is not a whole number above 1, and a `completer`
+ * other than `starts_with` or `contains` are dropped.
  */
 export function readCollectionFieldValueRelations(collection: StacCollection): Record<string, TableColumnValueRelation> {
   const relations = nameRecord<TableColumnValueRelation>()
@@ -990,6 +992,8 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
     const filter = readTrimmedString(entry.filter)
     const orderField = readTrimmedString(entry.order_field)
     const orderBy = entry.order_by === 'value' ? 'value' : entry.order_by === 'field' && orderField ? 'field' : null
+    const group = readTrimmedString(entry.group)
+    const description = readTrimmedString(entry.description)
     relations[name] = {
       collection: lookup,
       key,
@@ -999,7 +1003,12 @@ export function readCollectionFieldValueRelations(collection: StacCollection): R
       ...(entry.allow_multi === true ? { allow_multi: true as const } : {}),
       ...(orderBy ? { order_by: orderBy } : {}),
       ...(orderBy === 'field' ? { order_field: orderField } : {}),
-      ...(entry.descending === true ? { descending: true as const } : {})
+      ...(entry.descending === true ? { descending: true as const } : {}),
+      ...(group ? { group } : {}),
+      ...(group && entry.display_group_name === true ? { display_group_name: true as const } : {}),
+      ...(description ? { description } : {}),
+      ...(typeof entry.columns === 'number' && Number.isInteger(entry.columns) && entry.columns > 1 ? { columns: entry.columns } : {}),
+      ...(entry.completer === 'starts_with' || entry.completer === 'contains' ? { completer: entry.completer } : {})
     }
   }
   return relations
