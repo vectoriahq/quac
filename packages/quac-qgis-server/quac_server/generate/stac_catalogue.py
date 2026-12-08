@@ -29,6 +29,7 @@ from ..model.qgs_project import (
     FieldDefaultValue,
     FieldEditRule,
     FieldFixedValue,
+    FieldRelationReference,
     FieldRuleLeftOut,
     FieldValueMapEntry,
     FieldValueRelation,
@@ -442,6 +443,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
             layer.virtual_fields,
         ),
         form_order=[field.name for field in layer.form_layout.fields] if layer.form_layout is not None else None,
+        form_items=list(layer.form_layout.items) if layer.form_layout is not None else [],
         license=license_value,
         license_text=license_text,
         temporal_interval=metadata.temporal_interval,
@@ -457,6 +459,7 @@ def _qgs_layer_to_normalized(layer: LayerEntry, context: _LayerContext, geometry
         legend_image=layer.legend_image,
         icon=layer.icon,
         added_message=layer.added_message,
+        form_on_add=layer.form_on_add,
         map_tip=layer.map_tip,
         actions=layer.actions,
         locks=_combine_locks(layer.locks, _wfs_transaction_locks(layer.id, context.wfs_transaction_layers)),
@@ -676,6 +679,37 @@ def _collect_value_relations_by_layer_id(
     return by_layer_id
 
 
+def _relation_reference_settings_to_json(widget: FieldRelationReference) -> dict[str, Any]:
+    """
+    A Relation Reference widget's settings besides its relation, blank and
+    filter, as `quac:relation_reference` stores them, as the JavaScript's
+    `relationReferenceSettingsToJson` gives them: a member at QGIS's default
+    is left off.
+    """
+    settings: dict[str, Any] = {}
+    if widget.filter_fields:
+        settings['filter_fields'] = list(widget.filter_fields)
+        if widget.chain_filters:
+            settings['chain_filters'] = True
+    if widget.order_expression:
+        settings['order_expression'] = widget.order_expression
+    if widget.order_descending:
+        settings['descending'] = True
+    if widget.map_identification:
+        settings['map_identification'] = True
+    if widget.show_form:
+        settings['show_form'] = True
+    if not widget.show_open_form_button:
+        settings['show_open_form_button'] = False
+    if widget.allow_add_features:
+        settings['allow_add_features'] = True
+    if widget.read_only:
+        settings['read_only'] = True
+    if widget.fetch_limit is not None:
+        settings['fetch_limit'] = widget.fetch_limit
+    return settings
+
+
 def _collect_relation_references_by_layer_id(
     layers: list[LayerEntry],
     relations: list[QgsRelation],
@@ -703,6 +737,7 @@ def _collect_relation_references_by_layer_id(
                 reference['allow_null'] = True
             if widget.filter_expression:
                 reference['filter'] = widget.filter_expression
+            reference.update(_relation_reference_settings_to_json(widget))
             references[field] = reference
         if references:
             by_layer_id[layer.id] = references
@@ -771,7 +806,7 @@ def _derive_table_columns(
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
-    `quac:form_section_collapsed` and `quac:editable_when`, then the
+    `quac:form_section_collapsed`, `quac:editable_when` and `quac:show_label`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
     rules the Collection leaves out as `quac:rules_left_out`. A virtual field
     is `quac:editable` false and carries its expression as `quac:computed`.
@@ -841,6 +876,8 @@ def _derive_table_columns(
                 column['quac:form_section_collapsed'] = list(placed.section_collapsed)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
+            if placed is not None and not placed.show_label:
+                column['quac:show_label'] = False
         hidden_from = [service for service, names in (('wms', server_hidden_fields.wms), ('wfs', server_hidden_fields.wfs)) if name in names] if server_hidden_fields is not None else []
         if hidden_from:
             column['quac:qgis_server_hidden'] = hidden_from

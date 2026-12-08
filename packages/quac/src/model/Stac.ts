@@ -218,6 +218,8 @@ export interface TableColumn {
   'quac:form_section_collapsed'?: boolean[]
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
+  /** Written only as `false`: the source's form shows the placed column without its label. */
+  'quac:show_label'?: false
   /** Written only as `true`: the column holds a colour. */
   'quac:color'?: true
   /**
@@ -283,6 +285,28 @@ export interface CollectionAction {
   icon?: string
   scopes?: string[]
   editable_only?: true
+}
+
+/**
+ * One entry of a Collection's `quac:form_items`: an item its source's form
+ * places besides fields and containers, with the field in `quac:form_order` it
+ * follows (`after`, absent before every field), the label the form shows for it,
+ * and the `section`, `section_collapsed` and `visible_when` a column in its
+ * place would have.
+ */
+export type CollectionFormItem = CollectionFormItemPlace & (
+  | { type: 'text'; text: string }
+  | { type: 'html'; html: string }
+  | { type: 'spacer'; line?: true }
+)
+
+/** Where a `quac:form_items` entry is placed, and its label. */
+export interface CollectionFormItemPlace {
+  after?: string
+  label?: string
+  section?: string[]
+  section_collapsed?: boolean[]
+  visible_when?: string[]
 }
 
 /** A QGIS Server service that can hide a column (`quac:qgis_server_hidden`). */
@@ -353,6 +377,26 @@ export interface TableColumnRelationReference {
   allow_null?: true
   /** A QGIS expression narrowing the parent's features. */
   filter?: string
+  /** The parent's fields offered as filters, in order: a value picked for each narrows the parent's features. */
+  filter_fields?: string[]
+  /** Written only as `true`, beside `filter_fields`: each filter narrows the values the next one offers. */
+  chain_filters?: true
+  /** A field name or QGIS expression the parent's features are listed by. */
+  order_expression?: string
+  /** Written only as `true`: the list is in descending order. */
+  descending?: true
+  /** Written only as `true`: the parent can be picked by identifying it on the map. */
+  map_identification?: true
+  /** Written only as `true`: the parent's form shows embedded under the field. */
+  show_form?: true
+  /** Written only as `false`: no button opens the parent's form. */
+  show_open_form_button?: false
+  /** Written only as `true`: a button adds a new parent feature. */
+  allow_add_features?: true
+  /** Written only as `true`: the parent shows in a read-only line rather than a list. */
+  read_only?: true
+  /** The most parent features the list loads. */
+  fetch_limit?: number
 }
 
 /**

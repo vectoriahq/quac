@@ -101,3 +101,38 @@ describe('withoutHiddenFields', () => {
     expect(collection).toEqual(copy)
   })
 })
+
+describe('withoutHiddenFields, for quac:form_items', () => {
+  const context = { hiddenOf: (id: string) => new Set(id === 'submissions' ? ['email'] : []), servedId: (id: string) => id }
+  const itemsFor = (items: unknown[], order = ['comment', 'email', 'park_id']) =>
+    withoutHiddenFields({ ...collection, 'quac:form_order': order, 'quac:form_items': items } as unknown as StacCollection, 'submissions', context)
+
+  it('drops an item whose text, HTML or visible_when names a hidden field', () => {
+    const shown = itemsFor([
+      { type: 'text', text: 'From [% "email" %]' },
+      { type: 'text', text: 'Your email is kept private. [% "comment" %]' },
+      { type: 'html', html: '<p>email</p><script>document.write(expression.evaluate("\\"email\\""))</script>' },
+      { type: 'html', html: '<p>Write to the email on file.</p>' },
+      { type: 'spacer', visible_when: ['"email" IS NOT NULL'] },
+      { type: 'spacer', line: true, visible_when: ['"comment" IS NOT NULL'] }
+    ])
+
+    expect(shown['quac:form_items']).toEqual([
+      { type: 'text', text: 'Your email is kept private. [% "comment" %]' },
+      { type: 'html', html: '<p>Write to the email on file.</p>' },
+      { type: 'spacer', line: true, visible_when: ['"comment" IS NOT NULL'] }
+    ])
+  })
+
+  it('moves an item after a hidden field to the last field before it that is kept, or before every field', () => {
+    expect(itemsFor([{ type: 'spacer', after: 'email' }, { type: 'spacer', after: 'park_id' }])['quac:form_items'])
+      .toEqual([{ type: 'spacer', after: 'comment' }, { type: 'spacer', after: 'park_id' }])
+    expect(itemsFor([{ type: 'spacer', after: 'email' }], ['email', 'comment'])['quac:form_items']).toEqual([{ type: 'spacer' }])
+  })
+
+  it('drops the field where no item is kept, and leaves the items alone where no field is hidden', () => {
+    expect(itemsFor([{ type: 'text', text: '[% "email" %]' }])).not.toHaveProperty('quac:form_items')
+    const items = [{ type: 'text', after: 'email', text: '[% "email" %]' }]
+    expect(withoutHiddenFields({ ...collection, 'quac:form_items': items } as unknown as StacCollection, 'submissions', { hiddenOf: () => new Set(), servedId: (id) => id })['quac:form_items']).toEqual(items)
+  })
+})

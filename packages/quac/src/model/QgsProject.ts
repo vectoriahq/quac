@@ -380,6 +380,13 @@ export interface LayerEntry {
    */
   addedMessage?: string | null
   /**
+   * Whether QGIS opens the layer's form once a feature is added, from
+   * `<featformsuppress>`: `hide` for 1 (**Hide Form on Add Feature**), `show`
+   * for 2 (**Show Form on Add Feature**). Null or absent for 0, where each
+   * user's own QGIS setting decides.
+   */
+  formOnAdd?: 'hide' | 'show' | null
+  /**
    * The layer's HTML map tip, from `<mapTip>`, as written and unfilled. Null
    * or absent where Enable Map Tips is off or the template is blank.
    */
@@ -577,9 +584,9 @@ export interface FieldValueRelation {
 /**
  * A field's Relation Reference edit widget, as far as QUAC reads it: the
  * relation whose parent features it offers, whether it offers a blank, and
- * the expression narrowing the parent features. Its map identification,
- * filter fields, embedded form, add-feature button and fetch limit are not
- * read.
+ * the expression narrowing the parent features, and the widget's other
+ * settings: its filter fields, order, map identification, embedded form,
+ * buttons, read-only line and fetch limit.
  */
 export interface FieldRelationReference {
   /** The relation's id (`Relation`); empty when the widget names none. */
@@ -588,6 +595,26 @@ export interface FieldRelationReference {
   allowNull: boolean | null
   /** The QGIS expression narrowing the parent features (`FilterExpression`); empty for none. */
   filterExpression: string
+  /** The parent's fields offered as filters, in order (`FilterFields`); empty for none. */
+  filterFields: string[]
+  /** Whether each filter narrows the choices of the next (`ChainFilters`). */
+  chainFilters: boolean
+  /** The field or expression the parent features are ordered by (`OrderExpression`); empty for none. */
+  orderExpression: string
+  /** Whether the order is descending (`OrderDescending`). */
+  orderDescending: boolean
+  /** Whether the parent can be picked on the map (`MapIdentification`). */
+  mapIdentification: boolean
+  /** Whether the parent's form shows embedded under the field (`ShowForm`). */
+  showForm: boolean
+  /** Whether a button opens the parent's form (`ShowOpenFormButton`). */
+  showOpenFormButton: boolean
+  /** Whether a button adds a new parent feature (`AllowAddFeatures`). */
+  allowAddFeatures: boolean
+  /** Whether the parent shows in a read-only line rather than a list (`ReadOnly`). */
+  readOnly: boolean
+  /** The most parent features the list loads (`FetchLimitNumber`, where `FetchLimitActive` is on); null for no limit set. */
+  fetchLimit: number | null
 }
 
 /**
@@ -637,10 +664,50 @@ export interface FieldAttachment {
   viewerHeight?: number | null
 }
 
-/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order. */
+/** A layer's Drag and Drop Designer form, as far as QUAC reads it: which fields it places, in its order, and what it places besides them. */
 export interface LayerFormLayout {
   fields: FormLayoutField[]
+  /** The form's items other than fields and containers, in the form's order. Absent where it has none. */
+  items?: FormLayoutItem[]
 }
+
+/** Where the form places an item other than a field, and the label it shows for it. */
+export interface FormLayoutItemPlace {
+  /**
+   * The placed field the item follows: the last field before it in the form's
+   * order. Absent where it comes before every field.
+   */
+  after?: string
+  /** The label QGIS shows for the item. Absent where it shows none. */
+  label?: string
+  /** As a field's `visibleWhen`: the expressions of the containers around the item. */
+  visibleWhen: string[]
+  /** As a field's `section`. */
+  section?: string[]
+  /** As a field's `sectionCollapsed`. */
+  sectionCollapsed?: boolean[]
+}
+
+/** A Text Widget: text with expressions between `[%` and `%]`, as QGIS wrote it. */
+export interface FormLayoutTextItem extends FormLayoutItemPlace {
+  type: 'text'
+  text: string
+}
+
+/** An HTML Widget: HTML with expressions in `expression.evaluate("…")`, as QGIS wrote it. */
+export interface FormLayoutHtmlItem extends FormLayoutItemPlace {
+  type: 'html'
+  html: string
+}
+
+/** A Spacer Widget, with `line` true where it draws a horizontal line. */
+export interface FormLayoutSpacerItem extends FormLayoutItemPlace {
+  type: 'spacer'
+  line?: true
+}
+
+/** An item a form places besides its fields and containers. */
+export type FormLayoutItem = FormLayoutTextItem | FormLayoutHtmlItem | FormLayoutSpacerItem
 
 /** A field the form places. */
 export interface FormLayoutField {
@@ -661,6 +728,8 @@ export interface FormLayoutField {
    * order. Absent where none does.
    */
   sectionCollapsed?: boolean[]
+  /** False where the form shows the field without its label. Absent where it shows it. */
+  showLabel?: false
   /**
    * The QGIS expression behind the field's data-defined Editable property:
    * the field is locked while it comes out false. A field-type property is the

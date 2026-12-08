@@ -1,4 +1,4 @@
-import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
+import { buildStacExtent, QUAC_ACTIONS_FIELD, QUAC_FORM_ITEMS_FIELD, QUAC_COMPUTED_FIELD, QUAC_DISPLAY_EXPRESSION_FIELD, QUAC_LOGO_LEFT_OUT_FIELD, QUAC_MAP_TIP_FIELD, unionBboxes, withDataType, withFieldSize } from './normalizedProject.ts'
 import { serverLayerTree, wmsPublishedLayerIds } from './serverLayerTree.ts'
 import { generateStacCatalogue, QUAC_CATEGORISED_FIELD } from './stacCatalogue.ts'
 import { wfsGetFeatureAsset } from './wfsStacCatalogue.ts'
@@ -345,8 +345,8 @@ export interface HiddenFieldContext {
  * served is dropped, and one to a served layer names it by its served id. A
  * Value Relation's `group` naming a hidden lookup field, or its `description`
  * mentioning one, is dropped from it, as the list still works without it. A
- * Relation Reference goes with its relation, or where its filter uses a
- * hidden field. A default or constraint expression that reads another layer
+ * Relation Reference goes with its relation, or where its filter, a filter
+ * field or its order uses a hidden field. A default or constraint expression that reads another layer
  * by a key goes where that layer is not found or not served, or hides the key
  * field or the field read. A computed column loses an expression that uses a
  * hidden field and stays, and an Open URL action whose address uses one is
@@ -364,6 +364,7 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   if (hidden.has(String(collection['quac:display_field']))) delete collection['quac:display_field']
   if (mentionsAny(collection[QUAC_DISPLAY_EXPRESSION_FIELD], hidden)) delete collection[QUAC_DISPLAY_EXPRESSION_FIELD]
   if (templateMentionsAny(collection[QUAC_MAP_TIP_FIELD], hidden)) delete collection[QUAC_MAP_TIP_FIELD]
+  serveFormItems(collection, hidden)
   serveFormOrder(collection, hidden)
   serveFilters(collection, hidden)
   serveActions(collection, hidden)
@@ -372,6 +373,43 @@ export function withoutHiddenFields(source: StacCollection, layerId: string, con
   serveColumns(collection, hidden, context, servedRelationParents(source, collection))
   serveStyleFields(collection, hidden)
   return collection
+}
+
+/**
+ * A Collection's `quac:form_items` without an item whose text, HTML or
+ * `visible_when` names a hidden field: a text's expressions between `[%` and
+ * `%]`, and an HTML's from its first `expression.evaluate` on, as far as QGIS's
+ * own pattern for them reaches (`QgsHtmlWidgetWrapper`,
+ * `src/gui/editorwidgets/qgshtmlwidgetwrapper.cpp`). An item that follows a
+ * hidden field follows the last field before it in `quac:form_order` that is
+ * not hidden, or comes before every field where there is none. Read before
+ * the form order loses its hidden fields.
+ */
+function serveFormItems(collection: StacCollection, hidden: Set<string>): void {
+  const items = collection[QUAC_FORM_ITEMS_FIELD]
+  if (!Array.isArray(items) || hidden.size === 0) return
+  const order = Array.isArray(collection['quac:form_order']) ? collection['quac:form_order'].map(String) : []
+  const kept = items.flatMap((source: Record<string, unknown> | null) => {
+    if (!source || typeof source !== 'object') return [source]
+    if (templateMentionsAny(source.text, hidden) || htmlMentionsAny(source.html, hidden)) return []
+    if (Array.isArray(source.visible_when) && source.visible_when.some((expression) => mentionsAny(expression, hidden))) return []
+    if (typeof source.after !== 'string' || !hidden.has(source.after)) return [source]
+    const item = { ...source }
+    const at = order.indexOf(source.after)
+    const before = order.slice(0, at === -1 ? 0 : at).filter((name) => !hidden.has(name)).at(-1)
+    if (before === undefined) delete item.after
+    else item.after = before
+    return [item]
+  })
+  if (kept.length > 0) collection[QUAC_FORM_ITEMS_FIELD] = kept
+  else delete collection[QUAC_FORM_ITEMS_FIELD]
+}
+
+/** Whether an HTML item's expressions name one of the fields: its text from the first `expression.evaluate` on. */
+function htmlMentionsAny(html: unknown, fields: ReadonlySet<string>): boolean {
+  if (typeof html !== 'string') return false
+  const start = html.indexOf('expression.evaluate')
+  return start !== -1 && mentionsAny(html.slice(start), fields)
 }
 
 function serveFormOrder(collection: StacCollection, hidden: Set<string>): void {
@@ -621,11 +659,15 @@ function serveColumn(
     }
   }
 
-  const reference = column['quac:relation_reference'] as { relation: string; filter?: string } | undefined
+  const reference = column['quac:relation_reference'] as { relation: string; filter?: string; filter_fields?: string[]; order_expression?: string } | undefined
   if (reference) {
     const parentId = servedRelations.get(reference.relation)
     const parentHidden = parentId === undefined ? new Set<string>() : context.hiddenOf(parentId)
-    if (parentId === undefined || mentionsAny(reference.filter, parentHidden) || mentionsAny(reference.filter, hidden)) {
+    const usesHidden = mentionsAny(reference.filter, parentHidden)
+      || mentionsAny(reference.filter, hidden)
+      || (reference.filter_fields ?? []).some((field) => parentHidden.has(field))
+      || mentionsAny(reference.order_expression, parentHidden)
+    if (parentId === undefined || usesHidden) {
       delete column['quac:relation_reference']
       leftOut.push({ rule: 'widget', text: 'RelationReference' })
     }

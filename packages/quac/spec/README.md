@@ -452,9 +452,27 @@ Written by: QGIS project. Stable. Example: `{"area_unit": "ha", "distance_unit":
 
 The names of the fields the source's form layout places, in the layout's order. A column not listed is left out of the form and carries `quac:in_form: false`. Absent, the form places every field.
 
-From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute their visibility expressions, in `quac:visible_when`, and the titles the form shows, in `quac:form_section`. Relation, action, text, HTML, QML and spacer elements, columns and label styles are not read.
+From QGIS's **Drag and Drop Designer** (`<editorlayout>tablayout</editorlayout>` and the `<attributeEditorForm>` tree under it). QGIS saves the tree under every layer but builds the form from it only for `tablayout`, so under `generatedlayout` or `uifilelayout` the tree is not read; nor is a `tablayout` tree with no elements, where QGIS places every field itself (`QgsEditFormConfig::readXml` and `setFields`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-10-24). Each `<attributeEditorField>` places the field it names; a field placed twice keeps its first place. Containers (tabs, group boxes and rows, nested to any depth) are walked through and contribute their visibility expressions, in `quac:visible_when`, and the titles the form shows, in `quac:form_section`. Text, HTML and spacer elements are read in the same walk, into `quac:form_items`. Relation, action and QML elements, columns and label styles are not read.
 
 Written by: QGIS project. Stable. Example: `["tree_id", "species", "status", "label", "heritage", "photo", "removal_reason"]`.
+
+#### `quac:form_items`
+
+The items the source's form layout places besides fields and containers, in the layout's order, so a reader can show them among the fields as the form does. Each is an object:
+
+- `type`: `text`, `html` or `spacer`.
+- `after`: the field in `quac:form_order` the item follows, the last one placed before it. Absent where it comes before every field. Several items after one field keep their order in the list.
+- `label`: the label the form shows for the item, beside a text and above HTML. Absent where it shows none, and never on a spacer.
+- `section`, `section_collapsed` and `visible_when`: what a column in the item's place would carry as `quac:form_section`, `quac:form_section_collapsed` and `quac:visible_when`, read in the same way. A reader shows the item while every `visible_when` expression is true.
+- For `text`, `text`: the text, with QGIS expressions between `[%` and `%]`, as QGIS wrote it. A reader fills each expression for the feature, as QGIS does (`QgsExpression::replaceExpressionText`), or shows the text without them.
+- For `html`, `html`: the HTML, with QGIS expressions in `expression.evaluate("…")`, as QGIS wrote it. A producer checks none of it, so a reader shows only the markup it can show safely and never runs a script it holds.
+- For `spacer`, `line`: written only as `true`, where the spacer draws a horizontal line.
+
+From QGIS's **Drag and Drop Designer**, the **Text Widget**, **HTML Widget** and **Spacer Widget** under **Other Widgets**: `<attributeEditorTextElement>`, `<attributeEditorHtmlElement>` and `<attributeEditorSpacerElement>` in the `<attributeEditorForm>` tree, read only where `quac:form_order` is. A text's or HTML's content is the element's text (`QgsAttributeEditorTextElement::loadConfiguration` and `QgsAttributeEditorHtmlElement::loadConfiguration`, `src/core/editform/`, `qgis/QGIS@master`, read 2026-12-08), without the white space QGIS writes around the `<labelStyle>` it saves before it, which QGIS does not read back. Its `label` is its `name` where the name is not blank and its **Show label** is on (`showLabel` absent or a number other than zero); QGIS shows a text's label beside it and an HTML's above it, and no label for a spacer (`QgsAttributeForm::createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-08). A spacer's `line` is its **Draw horizontal line**, `drawLine` read as a number other than zero (`QgsAttributeEditorSpacerElement::loadConfiguration`). Label styles and stretch are not read. Written only where the layout places one such item.
+
+A catalogue QGIS Server serves leaves out an item whose text's expressions, whose HTML from its first `expression.evaluate` on, or whose `visible_when` names a field QGIS Server hides (`quac:qgis_server_hidden`), and an item that follows such a field follows the last field before it in `quac:form_order` that is not hidden, or comes before every field.
+
+Written by: QGIS project. Stable. Example: `[{"type": "text", "label": "Tree", "section": ["Tree"], "text": "Tree [% \"tree_id\" %]"}, {"type": "spacer", "after": "photo", "section": ["Tree"], "line": true}]`.
 
 #### `quac:added_message`
 
@@ -463,6 +481,14 @@ The message an application shows once a feature is added to the layer, in place 
 From a QGIS layer variable named `quac_added_message`, set in **Layer Properties › Variables** and held in the same lists as `quac:icon`'s. A blank value writes nothing. QGIS shows no such message. A Collection made from QGIS's per-shape layers takes its first layer's.
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"<h2>Thank you</h2><p>Your tree is on the map.</p>"`.
+
+#### `quac:form_on_add`
+
+Whether the source opens the layer's form once a feature is drawn: `hide` to add the feature without showing the form, filling each field with its default, or `show` to open the form every time. Absent, the source leaves it to each user's own setting, and an application does as it would without this field.
+
+From the QGIS layer's Attributes Form tab, the list that QGIS saves as `<featformsuppress>` (`QgsEditFormConfig::writeXml`, `src/core/editform/qgseditformconfig.cpp`, `qgis/QGIS@master`, read 2026-12-08), with its values in `Qgis::AttributeFormSuppression` (`src/core/qgis.h`): **Hide Form on Add Feature**, `1`, writes `hide`, and **Show Form on Add Feature**, `2`, writes `show`. QGIS's first choice, which follows the user's own setting for new features (`0`), writes nothing, as does an absent element or any other value. A Collection made from QGIS's per-shape layers takes its first layer's.
+
+Written by: QGIS project. Stable. Example: `"hide"`.
 
 ### How a layer is shown
 
@@ -728,13 +754,19 @@ Written by: QGIS project. Stable. Example: `["Site", "Access"]`.
 
 Which of the group boxes in the field's `quac:form_section` start closed when the form opens: a list of `true` and `false`, one entry per title, in the titles' order. Written only where at least one entry is `true`, so a field without it has every container around it open. A reader that lets a person open and close a section starts each one as its entry says.
 
-From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read.
+From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read. Vectoria marked this field stable on 2026-12-08, as QGIS acts on a group box's **Collapsed**.
 
-Written by: QGIS project. Experimental. Example: `[false, true]`.
+Written by: QGIS project. Stable. Example: `[false, true]`.
 
 ### `quac:in_form`
 
 Written only as `false`: the source's form layout does not place the field. Present on every column a Drag and Drop Designer layout leaves out, beside the Collection's `quac:form_order`.
+
+Written by: QGIS project. Stable. Example: `false`.
+
+### `quac:show_label`
+
+Written only as `false`: the source's form shows the field without its label, so a reader shows its value with no name beside or above it. From a placed field's **Show label** in the Drag and Drop Designer (`<attributeEditorField showLabel="0">`): QGIS reads `showLabel` as a number, a value that is not one as zero, and shows the label where it is absent (`QgsAttributeEditorElement::create`, `src/core/editform/qgsattributeeditorelement.cpp`, and `createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, `qgis/QGIS@master`, read 2026-12-08). Written only for a field the layout places, beside the Collection's `quac:form_order`.
 
 Written by: QGIS project. Stable. Example: `false`.
 
@@ -849,17 +881,24 @@ Written by: QGIS project. Stable. Example: `{"collection": "species", "key": "co
 
 ### `quac:relation_reference`
 
-The field is filled by picking one of the parent's features under a relation this Collection declares: `{ relation, allow_null?, filter? }`.
+The field is filled by picking one of the parent's features under a relation this Collection declares: `{ relation, allow_null?, filter?, filter_fields?, chain_filters?, order_expression?, descending?, map_identification?, show_form?, show_open_form_button?, allow_add_features?, read_only?, fetch_limit? }`.
 
 - `relation` is the `id` of one of this Collection's `quac:related_to` entries. The picked feature's values of that relation's `parent` fields fill its `child` fields, and a reader shows each feature by the parent Collection's `quac:display_field`.
 - `allow_null` is written only as `true`: the field may be left without a parent.
 - `filter` is the QGIS expression narrowing the parent's features, as the project wrote it.
+- `filter_fields` lists the parent's fields offered as filters, in order. A value picked for each narrows the parent's features to those holding it, together with `filter`.
+- `chain_filters` is written only as `true`, and only beside `filter_fields`: each filter offers only the values found with the values picked in the filters before it.
+- `order_expression` is the field name or QGIS expression the parent's features are listed by, and `descending`, written only as `true`, reverses that order.
+- `map_identification` is written only as `true`: the parent can be picked by identifying it on the map.
+- `show_form`, `allow_add_features` and `read_only` are written only as `true`: the parent's form shows embedded under the field, a button adds a new parent feature, and the parent shows in a read-only line rather than a list.
+- `show_open_form_button` is written only as `false`: no button opens the parent's form.
+- `fetch_limit` is the most parent features the list loads.
 
 A column whose `relation` is blank, or names no relation in the Collection's `quac:related_to`, is read as having no relation reference.
 
-From a **Relation Reference** widget (`<editWidget type="RelationReference">`). `Relation` names the relation. Where it names none, or one that does not join this field to a parent the project holds, the first relation that does is used, as QGIS falls back to the first relation referencing the field (`QgsRelationReferenceWidgetWrapper::initWidget`, `src/gui/editorwidgets/qgsrelationreferencewidgetwrapper.cpp`). A widget with no such relation writes nothing, and is listed in `quac:rules_left_out` as a `widget`. Where `AllowNULL` is not set, a blank is allowed unless a field the relation joins has a Not null constraint, as QGIS decides (`QgsRelation::referencingFieldsAllowNull`, `src/core/qgsrelation.cpp`). `MapIdentification`, `FilterFields`, `ChainFilters`, `ShowForm`, `ShowOpenFormButton`, `AllowAddFeatures`, `ReadOnly` and the fetch limit are not read.
+From a **Relation Reference** widget (`<editWidget type="RelationReference">`). `Relation` names the relation. Where it names none, or one that does not join this field to a parent the project holds, the first relation that does is used, as QGIS falls back to the first relation referencing the field (`QgsRelationReferenceWidgetWrapper::initWidget`, `src/gui/editorwidgets/qgsrelationreferencewidgetwrapper.cpp`). A widget with no such relation writes nothing, and is listed in `quac:rules_left_out` as a `widget`. Where `AllowNULL` is not set, a blank is allowed unless a field the relation joins has a Not null constraint, as QGIS decides (`QgsRelation::referencingFieldsAllowNull`, `src/core/qgsrelation.cpp`). `FilterFields` gives `filter_fields`, and is written only where the widget's **Filters** group is on; `ChainFilters` is read only beside it, as QGIS reads it. `OrderExpression` and `OrderDescending` give `order_expression` and `descending`; `MapIdentification`, `ShowForm`, `ShowOpenFormButton`, `AllowAddFeatures` and `ReadOnly` give the members of the same names. `FetchLimitNumber` gives `fetch_limit` only where `FetchLimitActive` is on; where `FetchLimitActive` is unset, QGIS uses a setting of its own that the project does not hold, and no limit is written.
 
-Written by: QGIS project. Stable. Example: `{"relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020"}`.
+Written by: QGIS project. Stable. Example: `{"relation": "tree_inspections", "allow_null": true, "filter": "\"planted\" < 2020", "filter_fields": ["district"], "order_expression": "\"planted\"", "map_identification": true}`.
 
 ### `quac:attachment`
 
@@ -910,6 +949,6 @@ The field's rules the catalogue leaves out, in the order the source was read, so
 
 `text` is written as the source wrote it, and left off where there is none or where it names a field a QGIS Server catalogue hides. A rule listed here is not also written in its own field: the column has no `quac:default`, constraint expression or `quac:value_relation` for it. A `computed` rule is the exception: the column keeps its `quac:computed`, with the expression where the catalogue carries it, so a reader still knows the field is worked out and never stored, and knows on load that it cannot work the value out itself. A reader that checks new features from the catalogue alone treats an enforced `constraint`, a `value_relation` or a `widget` as a rule it cannot check, and so does `validateNewFeature`. A `warn` constraint refuses nothing, a `default` changes what a field is filled with, not what it accepts, and a `computed` field is filled by no new feature.
 
-From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or a Relation Reference with no relation joining its field to a parent the project holds, or an Attachment that picks a folder or several files, or a Classification whose active style lists no categories; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; each virtual field whose expression `readQgisExpression(expression, { geometry: true })` cannot read, such as one with an aggregate, a variable or a read of another layer; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions, apart from a virtual field's, which the catalogue still carries. The catalogue `generateServerStacCatalogue` gives for QGIS Server lists no `computed` rule, because the server gives the values. It also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served, and, as a `widget`, a Relation Reference it drops with its relation or because its filter uses a hidden field, and an Attachment whose `viewer_expression` or `url_expression` it drops because it uses a hidden field.
+From the QGIS project producer's reading of the Attributes Form: each widget whose `<editWidget type>` is not one it reads, or a Value Relation lacking its key or value field, or a Relation Reference with no relation joining its field to a parent the project holds, or an Attachment that picks a folder or several files, or a Classification whose active style lists no categories; each `<default expression>` and `<constraintExpressions>` entry that `readQgisExpression` cannot read; each virtual field whose expression `readQgisExpression(expression, { geometry: true })` cannot read, such as one with an aggregate, a variable or a read of another layer; and each Value Relation whose lookup is not in the project or is under **Exclude layers**. The producer's `notes` give the same widgets and expressions, apart from a virtual field's, which the catalogue still carries. The catalogue `generateServerStacCatalogue` gives for QGIS Server lists no `computed` rule, because the server gives the values. It also lists here a default, a constraint expression or a Value Relation it drops because it uses a hidden field or a layer that is not served, and, as a `widget`, a Relation Reference it drops with its relation or because its filter, a filter field or its order uses a hidden field, and an Attachment whose `viewer_expression` or `url_expression` it drops because it uses a hidden field.
 
 Written by: QGIS project, the QUAC plugin for QGIS. Experimental. Example: `[{ "rule": "constraint", "text": "array_length(string_to_array(\"species\", ',')) < 3", "strength": "enforced" }]`.

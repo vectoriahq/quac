@@ -43,6 +43,7 @@ COLLECTION_FIELDS = (
     'quac:legend_image',
     'quac:icon',
     'quac:added_message',
+    'quac:form_on_add',
     'quac:max_zoom',
     'quac:wfs_endpoint',
     'quac:wfs_type_name',

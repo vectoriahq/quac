@@ -152,13 +152,24 @@ class FieldRelationReference:
     """
     A field's Relation Reference widget, as far as `quac:relation_reference`
     reads it: the relation it names (empty where it names none), whether it
-    offers a blank (None where the widget does not say), and the expression
-    narrowing the parent's features.
+    offers a blank (None where the widget does not say), the expression
+    narrowing the parent's features, and the widget's other settings, as the
+    JavaScript's `FieldRelationReference` holds them.
     """
 
     relation_id: str
     allow_null: Optional[bool]
     filter_expression: str
+    filter_fields: list[str] = field(default_factory=list)
+    chain_filters: bool = False
+    order_expression: str = ''
+    order_descending: bool = False
+    map_identification: bool = False
+    show_form: bool = False
+    show_open_form_button: bool = True
+    allow_add_features: bool = False
+    read_only: bool = False
+    fetch_limit: Optional[int] = None
 
 
 # A fixed default, typed as QGIS's expression parser reads the literal: text, a number, true or false, or None for NULL.
@@ -270,13 +281,38 @@ class FormLayoutField:
     editable_when: Optional[str] = None
     section: list[str] = field(default_factory=list)
     section_collapsed: list[bool] = field(default_factory=list)
+    # False where the form shows the field without its label.
+    show_label: bool = True
+
+
+@dataclass
+class FormLayoutItem:
+    """
+    An item a Drag and Drop Designer form places besides fields and containers,
+    as `QgsProject.ts`'s `FormLayoutItem` holds it: `type` is `text`, `html` or
+    `spacer`; `after` the placed field before it, None where it comes before
+    every field; `label` the label QGIS shows for it, None where it shows none;
+    `visible_when`, `section` and `section_collapsed` as a field's; `text` a
+    text's or an HTML's content as written, and `line` whether a spacer draws a
+    horizontal line.
+    """
+
+    type: str
+    visible_when: list[str]
+    after: Optional[str] = None
+    label: Optional[str] = None
+    section: list[str] = field(default_factory=list)
+    section_collapsed: list[bool] = field(default_factory=list)
+    text: str = ''
+    line: bool = False
 
 
 @dataclass
 class LayerFormLayout:
-    """A layer's Drag and Drop Designer form: the fields it places, in its order."""
+    """A layer's Drag and Drop Designer form: the fields it places, in its order, and the items it places besides them."""
 
     fields: list[FormLayoutField]
+    items: list[FormLayoutItem] = field(default_factory=list)
 
 
 @dataclass
@@ -457,6 +493,8 @@ class LayerEntry:
     # The address of the icon the layer's `quac_icon` variable names, and its `quac_added_message`.
     icon: Optional[str] = None
     added_message: Optional[str] = None
+    # Whether QGIS opens the form once a feature is added, from `<featformsuppress>`: 'hide' for 1, 'show' for 2, None for 0.
+    form_on_add: Optional[str] = None
     # The layer's HTML map tip, from `<mapTip>`, as written and unfilled; None where Enable Map Tips is off or it is blank.
     map_tip: Optional[str] = None
     # The layer's virtual fields, from `<expressionfields>`, and its Open URL actions, from `<attributeactions>`, each in the project's order.
