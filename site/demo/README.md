@@ -9,6 +9,7 @@ A small made-up project, published on the site at `https://vectoriahq.github.io/
 - `catalogue.json` is the catalogue `generateCatalogueFiles` writes for the project: one document, with its Collections inline.
 - `styles/<Collection>/<style>.qml` are the layers' styles, as QGIS style documents, which `generateCatalogueFiles` writes beside `catalogue.json`. Each Collection's style asset names its file.
 - `catalog.json` and `collections/<id>.json` are the same catalogue with each Collection in a file of its own, linked by `rel: "child"`, for a STAC client that follows links. The one document's `child` links name these files.
+- `form/index.html` is a page that reads `catalogue.json` in the browser and builds the Street trees layer's edit form from it with the package's readers, loaded from a CDN, beside a map of the trees drawn with the layer's default style. It has no build step and is published at `https://vectoriahq.github.io/quac/demo/form/`.
 
 The Street trees layer shows what QUAC carries for a form:
 
