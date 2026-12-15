@@ -241,7 +241,7 @@ The [field reference](packages/quac/spec/README.md) gives each field's full shap
 
 ## Try it
 
-The site publishes [a small made-up catalogue](https://vectoriahq.github.io/quac/demo/catalog.json) of street trees, their species and their inspections, from the QGIS project beside it. A STAC client can open it from that address. Its [README](site/demo/README.md) lists what each field of the trees layer shows.
+The site publishes [a small made-up catalogue](https://vectoriahq.github.io/quac/demo/catalog.json) of street trees, their species and their inspections, from the QGIS project beside it. A STAC client can open it from that address. Its [README](site/demo/README.md) lists what each field of the trees layer shows, and [the trees layer's form](https://vectoriahq.github.io/quac/demo/form/) is built from those fields in the browser with the package's readers.
 
 ## What QUAC leaves out
 

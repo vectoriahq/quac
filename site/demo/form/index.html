@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The street trees form · QUAC</title>
+<meta name="description" content="A form built in the browser from the demo catalogue's QUAC fields.">
+<link rel="icon" href="../../quac-mark.svg" type="image/svg+xml">
+<style>
+  :root {
+    --page: #fbf8f3;
+    --text: #2b2118;
+    --muted: #6b5a4a;
+    --link: #8a5528;
+    --rule: #e6ddd0;
+    --card: #f4eee5;
+    --field: #fffdf9;
+    --warn: #8a5a00;
+    --warn-bg: #fdf1d6;
+    --error: #a3271f;
+    --error-bg: #fbe3df;
+    --ok: #2f6b34;
+    --map: #eef1e8;
+    --map-grid: #dfe4d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1d1915;
+      --text: #f1ebe3;
+      --muted: #b9a996;
+      --link: #f18d36;
+      --rule: #3a3129;
+      --card: #28221c;
+      --field: #1f1b17;
+      --warn: #f2c66d;
+      --warn-bg: #3a2f16;
+      --error: #f19a8f;
+      --error-bg: #3d1f1b;
+      --ok: #9ad19f;
+      --map: #232821;
+      --map-grid: #30372d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 66rem; margin: 0 auto; padding: 3rem 1rem 4rem; }
+  .intro { max-width: 40rem; }
+  header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+  header img { width: 56px; height: 56px; flex: none; }
+  header a { color: var(--muted); font-size: 0.95rem; }
+  h1 { font-size: 2rem; line-height: 1.15; margin: 0; letter-spacing: 0.01em; }
+  h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+  p { margin: 0 0 1rem; }
+  a { color: var(--link); text-underline-offset: 0.15em; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .demo { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; margin: 2rem 0; }
+  @media (max-width: 52rem) { .demo { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; }
+  .panel > p { font-size: 0.95rem; color: var(--muted); }
+  #map { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--map); }
+  #map .tree { cursor: pointer; }
+  #map .tree:focus { outline: none; }
+  #map .tree:focus-visible .ring, #map .tree.chosen .ring { stroke: var(--text); }
+  #map .tree text { font: 15px system-ui, sans-serif; fill: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0.75rem 0 0; font-size: 0.9rem; }
+  .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+  button { font: inherit; font-size: 0.95rem; padding: 0.35rem 0.9rem; border-radius: 6px; border: 1px solid var(--rule); background: var(--field); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--link); border-color: var(--link); color: var(--page); font-weight: 600; }
+  form h2 { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+  form h2 span { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+  .field { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0.15rem 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--rule); }
+  .field.on-top { grid-template-columns: minmax(0, 1fr); }
+  .field[hidden] { display: none; }
+  .field > label, .field > .label { font-weight: 600; padding-top: 0.3rem; line-height: 1.3; }
+  .field.on-top > label { padding-top: 0; }
+  .control { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .control input[type=text], .control input[type=number], .control input[type=date], .control select, .control textarea {
+    font: inherit; font-size: 0.95rem; color: var(--text); background: var(--field);
+    border: 1px solid var(--rule); border-radius: 6px; padding: 0.3rem 0.5rem; min-width: 0;
+  }
+  .control input[type=text], .control select, .control textarea { flex: 1; }
+  .control input[type=number] { width: 7rem; }
+  .control textarea { width: 100%; min-height: 3.5rem; resize: vertical; }
+  .control input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0.35rem 0; accent-color: var(--link); }
+  .shown { color: var(--muted); font-size: 0.9rem; }
+  .why, .hint, .messages { grid-column: 2; font-size: 0.82rem; }
+  .field.on-top .why, .field.on-top .hint, .field.on-top .messages { grid-column: 1; }
+  .messages { display: grid; gap: 0.2rem; }
+  .messages:empty { display: none; }
+  .why { color: var(--muted); }
+  .why code { font-size: 0.95em; }
+  .hint { color: var(--muted); font-style: italic; }
+  .message { border-radius: 4px; padding: 0.15rem 0.5rem; }
+  .message.warn { color: var(--warn); background: var(--warn-bg); }
+  .message.error { color: var(--error); background: var(--error-bg); }
+  fieldset { border: 1px solid var(--rule); border-radius: 6px; margin: 0.5rem 0 0; padding: 0 0.75rem 0.25rem; }
+  fieldset[hidden] { display: none; }
+  legend { font-weight: 600; padding: 0 0.35rem; font-size: 0.95rem; }
+  fieldset .field:first-of-type { border-top: 0; }
+  #saved:empty { display: none; }
+  #saved { margin: 0.75rem 0 0; font-size: 0.92rem; }
+  #saved.ok { color: var(--ok); }
+  #saved.refused { color: var(--error); }
+  .below { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  @media (max-width: 52rem) { .below { grid-template-columns: minmax(0, 1fr); } }
+  pre { margin: 0; font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  ul.checks { margin: 0; padding-left: 1.2rem; font-size: 0.92rem; }
+  ul.checks li { margin: 0.3rem 0; }
+  #failure { color: var(--error); }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../../quac-mark.svg" alt="">
+    <div>
+      <h1>The street trees form</h1>
+      <a href="../../">QUAC</a>
+    </div>
+  </header>
+
+  <div class="intro">
+    <p>This page reads the demo catalogue, <a href="../catalogue.json"><code>demo/catalogue.json</code></a>, in your browser and builds the Street trees layer's edit form from its <code>quac:</code> fields with the readers in <a href="https://www.npmjs.com/package/@vectoriahq/quac"><code>@vectoriahq/quac</code></a>. Nothing on it is written for this layer: the list of species, the height's limits and warning, the field shown only for a dead tree and the date's format all come from the catalogue, as the QGIS project set them up.</p>
+    <p>Pick a tree on the map to edit it, or start a new one. The data is made up, and nothing you save leaves this page.</p>
+  </div>
+
+  <p id="failure" hidden></p>
+
+  <div class="demo">
+    <section class="panel">
+      <h2>Street trees</h2>
+      <p>The trees from the layer's data asset, drawn with the symbols of its default style, categorised by condition.</p>
+      <svg id="map" role="group" aria-label="Map of the street trees"></svg>
+      <ul class="legend" id="legend"></ul>
+      <div class="actions">
+        <button type="button" id="new-tree">New tree</button>
+      </div>
+    </section>
+
+    <form class="panel" id="form" novalidate>
+      <h2><span id="form-title">New tree</span><span id="form-layer"></span></h2>
+      <div id="fields"></div>
+      <div class="actions">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" id="reset">Undo changes</button>
+      </div>
+      <p id="saved" role="status"></p>
+    </form>
+  </div>
+
+  <div class="below">
+    <section class="panel">
+      <h2>What the form would save</h2>
+      <p>The record as the layer stores it: the species' code, not its name, and <code>Y</code> or <code>N</code> for heritage.</p>
+      <pre id="record"></pre>
+    </section>
+    <section class="panel">
+      <h2>Who checks what</h2>
+      <p><code>validateNewFeature</code> checks what the Collection alone can, and lists the rules it leaves to the application. This page checks those itself.</p>
+      <ul class="checks" id="checks"></ul>
+    </section>
+  </div>
+
+  <footer>
+    <p>The page is one HTML file with no build step: <a href="https://github.com/vectoriahq/quac/blob/main/site/demo/form/index.html">read its source</a> to see which reader gives each setting. The field reference, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">packages/quac/spec/README.md</a>, says what each field means.</p>
+  </footer>
+</main>
+
+<script type="module">
+import {
+  formatQtDateTime,
+  collectCollectionStyles,
+  getDefaultStyle,
+  readCollectionDisplayField,
+  readCollectionFieldAliases,
+  readCollectionFieldComments,
+  readCollectionFieldEditRules,
+  readCollectionFieldValueRelations,
+  readCollectionFieldValues,
+  readCollectionFormLayout,
+  readDataAsset,
+  readQgisExpression,
+  readQtDateTime,
+  validateNewFeature
+} from 'https://cdn.jsdelivr.net/npm/@vectoriahq/quac@0.38.0/+esm'
+
+const CATALOGUE = new URL('../catalogue.json', document.baseURI)
+const LAYER = 'trees'
+
+const $ = (id) => document.getElementById(id)
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...children.filter((child) => child !== null && child !== undefined))
+  return node
+}
+const code = (text) => el('code', { textContent: text })
+
+async function fetchJson(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  return response.json()
+}
+
+async function fetchText(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  return response.text()
+}
+
+/** A Collection's data, its data asset's GeoJSON, read relative to the catalogue. */
+async function readFeatures(collection) {
+  const asset = readDataAsset(collection)
+  if (!asset) throw new Error(`Collection ${collection.id} has no data asset`)
+  return (await fetchJson(new URL(asset.href, CATALOGUE))).features
+}
+
+// ---------------------------------------------------------------------------
+// Expressions. The package reads a QGIS expression into a tree
+// (`readQgisExpression`) and leaves evaluating it to the application. This
+// walks the kinds of node the demo's expressions use, with QGIS's NULL
+// rules: a comparison with NULL is NULL, and NULL counts as false.
+
+class Unsupported extends Error {}
+
+function isNumeric(value) {
+  return typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+}
+
+function compare(op, left, right) {
+  if (left === null || right === null) return null
+  const [a, b] = isNumeric(left) && isNumeric(right) ? [Number(left), Number(right)] : [String(left), String(right)]
+  switch (op) {
+    case '=': return a === b
+    case '!=': case '<>': return a !== b
+    case '<': return a < b
+    case '<=': return a <= b
+    case '>': return a > b
+    case '>=': return a >= b
+  }
+  throw new Unsupported(op)
+}
+
+function truth(value) {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return value !== 0
+  return String(value) !== ''
+}
+
+function evaluate(node, record) {
+  switch (node.kind) {
+    case 'field': return record[node.name] ?? null
+    case 'text': case 'number': case 'boolean': return node.value
+    case 'null': return null
+    case 'compare': return compare(node.op, evaluate(node.left, record), evaluate(node.right, record))
+    case 'not': { const value = truth(evaluate(node.arg, record)); return value === null ? null : !value }
+    case 'logic': {
+      const values = node.args.map((arg) => truth(evaluate(arg, record)))
+      if (node.op === 'and') return values.includes(false) ? false : values.includes(null) ? null : true
+      return values.includes(true) ? true : values.includes(null) ? null : false
+    }
+    case 'predicate': {
+      if (node.op !== 'is') break
+      const [left, right] = node.args.map((arg) => evaluate(arg, record))
+      const same = left === null || right === null ? left === right : compare('=', left, right)
+      return node.negate ? !same : same
+    }
+    case 'arithmetic': {
+      const [left, right] = [evaluate(node.left, record), evaluate(node.right, record)]
+      if (left === null || right === null) return null
+      const [a, b] = [Number(left), Number(right)]
+      switch (node.op) {
+        case '+': return a + b
+        case '-': return a - b
+        case '*': return a * b
+        case '/': return b === 0 ? null : a / b
+      }
+    }
+  }
+  throw new Unsupported(node.kind)
+}
+
+/** Whether an expression holds for a record: true, false, or null where this page cannot evaluate it. */
+function holds(expression, record) {
+  const node = readQgisExpression(expression)
+  if (!node) return null
+  try {
+    return truth(evaluate(node, record)) === true
+  } catch (error) {
+    if (error instanceof Unsupported) return null
+    throw error
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dates. A date field stores `yyyy-MM-dd`; the form shows it in the field's
+// `quac:display_format`, as QGIS does.
+
+function today() {
+  const now = new Date()
+  const pad = (number) => String(number).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function showDate(value, pattern) {
+  const date = readQtDateTime(value)
+  return date && pattern ? formatQtDateTime(date, pattern) : value
+}
+
+// ---------------------------------------------------------------------------
+// The style. The default style asset is a QGIS style document; the page reads
+// its categories' symbols for the map and its legend.
+
+const QGIS_COLOUR = /^(\d+),(\d+),(\d+),(\d+)/
+
+function readCategories(qml) {
+  const doc = new DOMParser().parseFromString(qml, 'application/xml')
+  const symbols = new Map()
+  for (const symbol of doc.querySelectorAll('symbols > symbol')) {
+    const options = {}
+    for (const option of symbol.querySelectorAll('layer Option[name]')) options[option.getAttribute('name')] = option.getAttribute('value')
+    const [, r, g, b, a] = QGIS_COLOUR.exec(options.color ?? '') ?? [null, 128, 128, 128, 255]
+    symbols.set(symbol.getAttribute('name'), { fill: `rgba(${r},${g},${b},${a / 255})`, shape: options.name ?? 'circle', size: Number(options.size ?? 3) })
+  }
+  return Array.from(doc.querySelectorAll('categories > category')).map((category) => ({
+    value: category.getAttribute('value'),
+    label: category.getAttribute('label'),
+    symbol: symbols.get(category.getAttribute('symbol'))
+  }))
+}
+
+const SVG = 'http://www.w3.org/2000/svg'
+function svg(tag, attributes = {}) {
+  const node = document.createElementNS(SVG, tag)
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+  return node
+}
+
+/** A QGIS marker as SVG, centred on 0,0: a circle, or a cross for `cross_fill`. */
+function marker(symbol, scale = 6) {
+  const r = (symbol?.size ?? 3) * scale / 2
+  const style = { fill: symbol?.fill ?? 'grey', stroke: 'white', 'stroke-width': 1.5, class: 'ring' }
+  if (symbol?.shape === 'cross_fill') {
+    const t = r / 3
+    return svg('path', { ...style, d: `M${-t},${-r}H${t}V${-t}H${r}V${t}H${t}V${r}H${-t}V${t}H${-r}V${-t}H${-t}Z` })
+  }
+  return svg('circle', { ...style, r })
+}
+
+// ---------------------------------------------------------------------------
+
+function fail(error) {
+  $('failure').hidden = false
+  $('failure').textContent = `The form could not be built: ${error.message}`
+  console.error(error)
+}
+
+async function main() {
+  const catalogue = await fetchJson(CATALOGUE)
+  const collections = catalogue.collections ?? []
+  const trees = collections.find((collection) => collection.id === LAYER)
+  if (!trees) throw new Error(`The catalogue has no Collection ${LAYER}`)
+
+  // The settings, each from the package's reader.
+  const layout = readCollectionFormLayout(trees)
+  const titles = readCollectionFieldAliases(trees)
+  const comments = readCollectionFieldComments(trees)
+  const rules = readCollectionFieldEditRules(trees)
+  const choices = readCollectionFieldValues(trees)
+  const valueRelations = readCollectionFieldValueRelations(trees)
+  const displayField = readCollectionDisplayField(trees)
+  const columns = Object.fromEntries((trees['table:columns'] ?? []).map((column) => [column.name, column]))
+  const order = layout ? layout.fields : (trees['table:columns'] ?? []).map((column) => ({ name: column.name, visibleWhen: [] }))
+
+  // The lookups each Value Relation names, from that Collection's data.
+  const lookups = {}
+  for (const [field, relation] of Object.entries(valueRelations)) {
+    const lookup = collections.find((collection) => collection.id === relation.collection)
+    if (!lookup) continue
+    const entries = (await readFeatures(lookup)).map((feature) => ({ value: feature.properties[relation.key], label: String(feature.properties[relation.value] ?? '') }))
+    const sortBy = relation.order_by === 'value' ? 'label' : 'value'
+    entries.sort((a, b) => String(a[sortBy]).localeCompare(String(b[sortBy])) * (relation.descending ? -1 : 1))
+    lookups[field] = { relation, entries, title: lookup.title ?? lookup.id }
+  }
+
+  const features = await readFeatures(trees)
+  const style = getDefaultStyle(collectCollectionStyles(trees))
+  const categories = style ? readCategories(await fetchText(new URL(style.href, CATALOGUE))) : []
+
+  $('form-layer').textContent = trees.title ?? trees.id
+
+  // ------------------------------------------------------------- the form
+  const controls = {}
+  const rows = {}
+  const sections = new Map()
+  const touched = new Set()
+  let editing = null // the feature being edited, or null for a new tree
+  let saved = {}
+
+  function why(...parts) {
+    return el('div', { className: 'why' }, 'From ', ...parts.flatMap((part, index) => index ? [', ', code(part)] : [code(part)]))
+  }
+
+  for (const place of order) {
+    const name = place.name
+    const column = columns[name] ?? {}
+    const rule = rules[name] ?? {}
+    const id = `field-${name}`
+    const settings = ['title']
+    let control
+    let shown = null
+
+    if (lookups[name]) {
+      const { entries } = lookups[name]
+      control = el('select', { id },
+        el('option', { value: '', textContent: rule.notNull ? `Choose a ${lookups[name].title.toLowerCase()}…` : '', disabled: Boolean(rule.notNull) }),
+        ...entries.map((entry) => el('option', { value: entry.value, textContent: entry.label })))
+      settings.push('quac:value_relation')
+    } else if (choices[name]) {
+      control = el('select', { id },
+        el('option', { value: '', textContent: '' }),
+        ...choices[name].map((choice) => el('option', { value: choice.value, textContent: `${choice.label}` })))
+      settings.push('quac:values')
+    } else if (rule.checkbox) {
+      control = el('input', { id, type: 'checkbox' })
+      shown = el('span', { className: 'shown' })
+      settings.push('quac:checkbox')
+    } else if (rule.range) {
+      const { min, max, step } = rule.range
+      control = el('input', { id, type: 'number', inputMode: 'decimal' })
+      if (min !== undefined) control.min = min
+      if (max !== undefined) control.max = max
+      control.step = step ?? 'any'
+      shown = rule.range.suffix ? el('span', { className: 'shown', textContent: rule.range.suffix.trim() }) : null
+      settings.push('quac:range')
+    } else if (rule.defaultValue?.kind === 'now' || rule.displayFormat) {
+      control = el('input', { id, type: 'date' })
+      shown = el('span', { className: 'shown' })
+      if (rule.defaultValue) settings.push('quac:default')
+      if (rule.displayFormat) settings.push('quac:display_format')
+    } else if (place.section) {
+      control = el('textarea', { id })
+    } else {
+      control = el('input', { id, type: 'text', autocomplete: 'off' })
+    }
+    if (rule.notNull || rule.unique || rule.constraintExpression) settings.push('quac:constraints')
+    if (place.visibleWhen.length) settings.push('quac:visible_when')
+    if (place.section) settings.push('quac:form_section')
+    if (rule.labelOnTop) settings.push('quac:label_on_top')
+
+    const label = el('label', { htmlFor: id, textContent: titles[name] ?? name })
+    if (rule.notNull === 'enforced') label.append(el('span', { textContent: ' *', title: 'Required' }))
+    const message = el('div', { className: 'messages', id: `${id}-message`, role: 'status' })
+    control.setAttribute('aria-describedby', message.id)
+    const row = el('div', { className: `field${rule.labelOnTop ? ' on-top' : ''}` },
+      label,
+      el('div', { className: 'control' }, control, shown),
+      comments[name] ? el('div', { className: 'hint', textContent: comments[name] }) : null,
+      message,
+      why(...settings))
+
+    let parent = $('fields')
+    for (const title of place.section ?? []) {
+      const key = `${sections.size}:${title}`
+      let fieldset = Array.from(sections.values()).find((entry) => entry.title === title && entry.parent === parent)?.node
+      if (!fieldset) {
+        fieldset = el('fieldset', {}, el('legend', { textContent: title }))
+        parent.append(fieldset)
+        sections.set(key, { title, parent, node: fieldset })
+      }
+      parent = fieldset
+    }
+    parent.append(row)
+
+    controls[name] = { control, shown, message, rule, place }
+    rows[name] = row
+    const onChange = () => { touched.add(name); refresh() }
+    control.addEventListener('input', onChange)
+    control.addEventListener('change', onChange)
+  }
+
+  function readValue(name) {
+    const { control, rule } = controls[name]
+    if (rule.checkbox) return control.checked ? (rule.checkbox.checkedValue ?? true) : (rule.checkbox.uncheckedValue ?? false)
+    if (control.value.trim() === '') return null
+    if (control.type === 'number') return Number(control.value)
+    return control.value
+  }
+
+  function writeValue(name, value) {
+    const { control, rule } = controls[name]
+    if (rule.checkbox) control.checked = value === (rule.checkbox.checkedValue ?? true)
+    else control.value = value ?? ''
+  }
+
+  function readRecord() {
+    return Object.fromEntries(Object.keys(controls).map((name) => [name, readValue(name)]))
+  }
+
+  /** The field's problems: errors refuse the save, warnings let it through, as QGIS's `enforced` and `warn`. */
+  function checkRecord(record) {
+    const found = Object.fromEntries(Object.keys(controls).map((name) => [name, { errors: [], warnings: [] }]))
+    const check = validateNewFeature(trees, record)
+    const words = {
+      required: 'A value is required.',
+      'out-of-range': (name) => { const { min, max } = rules[name].range; return `Must be from ${min} to ${max}${rules[name].range.suffix ?? ''}.` },
+      'not-a-choice': 'Not one of the choices.',
+      'wrong-type': 'Not a value of the field\'s type.'
+    }
+    for (const { field, problem } of check.problems) {
+      const text = typeof words[problem] === 'function' ? words[problem](field) : words[problem] ?? problem
+      found[field]?.errors.push(text)
+    }
+    for (const [name, { rule }] of Object.entries(controls)) {
+      const value = record[name]
+      const add = (strength, text) => found[name][strength === 'warn' ? 'warnings' : 'errors'].push(text)
+      if (rule.unique && value !== null) {
+        const others = features.filter((feature) => feature !== editing)
+        if (others.some((feature) => String(feature.properties[name]) === String(value))) add(rule.unique, `Another tree already has ${value}.`)
+      }
+      if (rule.notNull === 'warn' && value === null) add('warn', 'Better filled in.')
+      if (lookups[name] && value !== null && !lookups[name].entries.some((entry) => entry.value === value)) add('enforced', 'Not one of the choices.')
+      const constraint = rule.constraintExpression
+      if (constraint && holds(constraint.expression, record) === false) add(constraint.strength, constraint.description || `Fails ${constraint.expression}`)
+    }
+    return { found, unchecked: check.unchecked }
+  }
+
+  function isVisible(name, record) {
+    return controls[name].place.visibleWhen.every((expression) => holds(expression, record) !== false)
+  }
+
+  let showAll = false
+  function refresh() {
+    const record = readRecord()
+    const { found, unchecked } = checkRecord(record)
+
+    for (const [name, { shown, message, rule, place }] of Object.entries(controls)) {
+      const visible = isVisible(name, record)
+      rows[name].hidden = !visible
+      if (place.section) {
+        // A section shows while any field in it does.
+        let node = rows[name].parentElement
+        while (node && node.tagName === 'FIELDSET') {
+          node.hidden = !Array.from(node.querySelectorAll('.field')).some((row) => !row.hidden)
+          node = node.parentElement
+        }
+      }
+      if (rule.checkbox && shown) shown.textContent = `stores ${JSON.stringify(record[name])}`
+      if (shown && controls[name].control.type === 'date') shown.textContent = record[name] ? `shown as ${showDate(record[name], rule.displayFormat)}` : ''
+      const { errors, warnings } = found[name]
+      const say = visible && (showAll || touched.has(name))
+      message.replaceChildren(...(say ? [
+        ...errors.map((text) => el('div', { className: 'message error', textContent: text })),
+        ...warnings.map((text) => el('div', { className: 'message warn', textContent: `Warning: ${text}` }))
+      ] : []))
+    }
+
+    $('record').textContent = JSON.stringify(record, null, 2)
+
+    const checks = $('checks')
+    checks.replaceChildren(
+      el('li', {}, code('validateNewFeature'), ' checked each field\'s Not null, list of values, Checkbox spelling and range.'),
+      ...unchecked.map(({ field, rule }) => el('li', {}, code(field), `: ${describeUnchecked(rule, field)}`)),
+      // A warning refuses nothing, so validateNewFeature does not list it; the form still shows it.
+      ...Object.entries(rules).filter(([, rule]) => rule.constraintExpression?.strength === 'warn').map(([field, rule]) =>
+        el('li', {}, code(field), `: the warning ${rule.constraintExpression.expression}, which this page evaluates from the tree readQgisExpression reads and shows without refusing the save. As in QGIS, a blank value fails it too, since a comparison with NULL is NULL.`)))
+    return { record, found }
+  }
+
+  function describeUnchecked(rule, field) {
+    switch (rule) {
+      case 'unique': return 'Unique, checked by this page against the layer\'s other trees.'
+      case 'value-relation': return `its choices are the records of ${lookups[field]?.title ?? 'another layer'}, which this page reads from that Collection's data asset.`
+      case 'constraint-expression': return `the expression ${rules[field].constraintExpression.expression}, which this page evaluates from the tree readQgisExpression reads.`
+      case 'visible-when': return `shown while ${controls[field].place.visibleWhen.join(' and ')}, evaluated by this page.`
+      default: return rule
+    }
+  }
+
+  function load(feature) {
+    editing = feature
+    touched.clear()
+    showAll = false
+    $('saved').textContent = ''
+    if (feature) {
+      saved = { ...feature.properties }
+    } else {
+      saved = {}
+      for (const [name, { rule }] of Object.entries(controls)) {
+        if (rule.defaultValue?.kind === 'now') saved[name] = today()
+        else if (rule.defaultValue?.kind === 'fixed') saved[name] = rule.defaultValue.value
+        else if (rule.checkbox) saved[name] = rule.checkbox.uncheckedValue ?? false
+        else saved[name] = null
+      }
+    }
+    for (const name of Object.keys(controls)) writeValue(name, saved[name])
+    $('form-title').textContent = feature ? `Tree ${feature.properties[displayField] ?? ''}` : 'New tree'
+    for (const node of document.querySelectorAll('#map .tree')) node.classList.toggle('chosen', node.feature === feature)
+    refresh()
+  }
+
+  $('new-tree').addEventListener('click', () => { load(null); controls[order[0].name].control.focus() })
+  $('reset').addEventListener('click', () => load(editing))
+  $('form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    showAll = true
+    const { record, found } = refresh()
+    const errors = Object.entries(found).filter(([name, { errors }]) => errors.length && isVisible(name, record))
+    const warnings = Object.entries(found).filter(([name, { warnings }]) => warnings.length && isVisible(name, record))
+    const names = (list) => list.map(([name]) => titles[name] ?? name).join(', ')
+    if (errors.length) {
+      $('saved').className = 'refused'
+      $('saved').textContent = `Not saved: fix ${names(errors)}.`
+      return
+    }
+    if (editing) Object.assign(editing.properties, record)
+    else features.push({ type: 'Feature', geometry: null, properties: record })
+    $('saved').className = 'ok'
+    $('saved').textContent = `Saved in this page${warnings.length ? `, with a warning on ${names(warnings)}` : ''}.`
+    if (!editing) editing = features.at(-1)
+    drawMap()
+    $('form-title').textContent = `Tree ${record[displayField] ?? ''}`
+  })
+
+  // -------------------------------------------------------------- the map
+  const [west, south, east, north] = catalogue['quac:initial_view'] ?? trees.extent.spatial.bbox[0]
+  const across = (east - west) * Math.cos(((north + south) / 2) * Math.PI / 180)
+  const width = 600
+  const height = Math.round(width * (north - south) / across)
+  const map = $('map')
+  map.setAttribute('viewBox', `0 0 ${width} ${height}`)
+  const project = ([lon, lat]) => [(lon - west) / (east - west) * width, (north - lat) / (north - south) * height]
+
+  function drawMap() {
+    map.replaceChildren()
+    for (let step = 1; step < 8; step++) {
+      map.append(svg('line', { x1: width * step / 8, x2: width * step / 8, y1: 0, y2: height, stroke: 'var(--map-grid)' }))
+      map.append(svg('line', { y1: height * step / 8, y2: height * step / 8, x1: 0, x2: width, stroke: 'var(--map-grid)' }))
+    }
+    const field = style?.categorisedField
+    for (const feature of features) {
+      if (feature.geometry?.type !== 'Point') continue
+      const [x, y] = project(feature.geometry.coordinates)
+      const category = categories.find((entry) => entry.value === String(feature.properties[field]))
+      const name = feature.properties[displayField] ?? ''
+      const group = svg('g', { class: 'tree', transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, tabindex: 0, role: 'button', 'aria-label': `${name}, ${category?.label ?? 'no condition'}` })
+      group.feature = feature
+      group.append(svg('circle', { r: 22, fill: 'transparent' }), marker(category?.symbol))
+      const text = svg('text', x > width - 70 ? { x: -15, y: -12, 'text-anchor': 'end' } : { x: 15, y: -12 })
+      text.textContent = name
+      group.append(text)
+      group.classList.toggle('chosen', feature === editing)
+      group.addEventListener('click', () => load(feature))
+      group.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); load(feature) } })
+      map.append(group)
+    }
+  }
+
+  $('legend').replaceChildren(...categories.map((category) => {
+    const icon = svg('svg', { width: 18, height: 18, viewBox: '-9 -9 18 18', 'aria-hidden': 'true' })
+    icon.append(marker(category.symbol, 3.2))
+    return el('li', {}, icon, category.label)
+  }))
+
+  drawMap()
+  load(null)
+}
+
+main().catch(fail)
+</script>
+</body>
+</html>
