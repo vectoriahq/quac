@@ -9,9 +9,10 @@ import { generateServerStacCatalogue, generateStacCatalogue, generateStacCatalog
  * The second tier of QUAC's fixtures: for each whole-project fixture, the
  * catalogue this package generates, saved beside it as `<name>.catalogue.json`.
  * A change that moves a catalogue shows as a diff of that file, and the
- * reviewer reads the diff, not the file. `npm run test:quac:update` rewrites
- * them; a run in CI never does, so a saved catalogue that is missing or
- * different fails there.
+ * reviewer reads the diff, not the file. Running
+ * `npx vitest run src/tests/catalogueGoldens.test.ts -u` in `packages/quac`
+ * rewrites them; a run in CI never does, so a saved catalogue that is missing
+ * or different fails there.
  *
  * Each project is read from its text alone, with its file name as the
  * project's path, as a project in a cloud folder is. No companion data is
