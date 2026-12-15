@@ -162,13 +162,22 @@ describe('generateStacCatalogue — graffiti fixture', () => {
     expect(names).toEqual(expect.arrayContaining(['priority_status', 'asset_owner']))
   })
 
-  it('populates the column title from QGIS field aliases', () => {
+  it('populates the column title from the layer\'s own QGIS field aliases', () => {
+    const collection = catalog.collections!.find((c) => c.title === 'Schools')!
+    const columns = collection['table:columns'] as Array<{ name: string, title?: string }>
+    const byName = Object.fromEntries(columns.map((c) => [c.name, c]))
+    expect(byName.postaladdr?.title).toBe('postal_address')
+  })
+
+  // Graffiti Reports' aliases are blank at the layer's level and set only in
+  // its saved style "Priority", which is not the current style.
+  it('leaves out the aliases of a saved style that is not current', () => {
     const collection = catalog.collections!.find((c) => c.title === 'Graffiti Reports')!
     const columns = collection['table:columns'] as Array<{ name: string, title?: string }>
     const byName = Object.fromEntries(columns.map((c) => [c.name, c]))
-    expect(byName.priority_status?.title).toBe('Priority Status')
-    expect(byName.asset_owner?.title).toBe('Asset Owner')
-    expect(byName.incident_uid?.title).toBe('Incident UID')
+    expect(byName.priority_status).toBeDefined()
+    expect(byName.priority_status?.title).toBeUndefined()
+    expect(byName.incident_uid?.title).toBeUndefined()
   })
 
   it('reads field aliases back from Collection column titles', () => {
