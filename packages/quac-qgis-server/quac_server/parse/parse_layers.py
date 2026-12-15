@@ -364,9 +364,9 @@ def _parse_bounding_box(maplayer: Element, tag: str) -> Optional[BoundingBox]:
 
 
 def _parse_field_names(maplayer: Element) -> list[str]:
-    """Every `<fieldConfiguration><field>` name anywhere inside the layer, once each, in the order first seen."""
+    """Each field name in the layer's own `<fieldConfiguration>`, not a saved style's copy, once each, in the order first seen."""
     ordered: dict[str, None] = {}
-    for node in children_of_kind(maplayer, 'fieldConfiguration', 'field'):
+    for node in _children(direct_child(maplayer, 'fieldConfiguration'), 'field'):
         name = node.get('name')
         if name:
             ordered.setdefault(name, None)
@@ -374,9 +374,9 @@ def _parse_field_names(maplayer: Element) -> list[str]:
 
 
 def _parse_field_aliases(maplayer: Element) -> dict[str, str]:
-    """Every `<aliases><alias>` anywhere inside the layer, the last that is not blank winning for each field."""
+    """Each alias in the layer's own `<aliases>`, not a saved style's copy; an alias with an empty name is no alias."""
     out: dict[str, str] = {}
-    for node in children_of_kind(maplayer, 'aliases', 'alias'):
+    for node in _children(direct_child(maplayer, 'aliases'), 'alias'):
         field = node.get('field')
         name = node.get('name')
         if field and name:

@@ -178,73 +178,56 @@
           "quac:qgis_server_wfs_type_name": "Graffiti_Reports",
           "table:columns": [
             {
-              "name": "incident_uid",
-              "title": "Incident UID"
+              "name": "incident_uid"
             },
             {
-              "name": "gir_number",
-              "title": "GIT Number"
+              "name": "gir_number"
             },
             {
-              "name": "damage_category",
-              "title": "Damage Category"
+              "name": "damage_category"
             },
             {
-              "name": "priority_status",
-              "title": "Priority Status"
+              "name": "priority_status"
             },
             {
               "name": "offensive_flag",
-              "title": "Offensive Flag",
               "quac:checkbox": {}
             },
             {
-              "name": "asset_owner",
-              "title": "Asset Owner"
+              "name": "asset_owner"
             },
             {
-              "name": "location_description",
-              "title": "Location Description"
+              "name": "location_description"
             },
             {
-              "name": "tagger_moniker",
-              "title": "Tagger Moniker"
+              "name": "tagger_moniker"
             },
             {
-              "name": "implement_type",
-              "title": "Implement Type"
+              "name": "implement_type"
             },
             {
-              "name": "surface_type",
-              "title": "Surface Type"
+              "name": "surface_type"
             },
             {
-              "name": "removal_method",
-              "title": "Removal Method"
+              "name": "removal_method"
             },
             {
-              "name": "liability_waiver_status",
-              "title": "Liability Waiver Status"
+              "name": "liability_waiver_status"
             },
             {
-              "name": "cost_estimate",
-              "title": "Cost Estimate"
+              "name": "cost_estimate"
             },
             {
-              "name": "date_report",
-              "title": "Date Report"
+              "name": "date_report"
             },
             {
-              "name": "date_resolve",
-              "title": "Date Resolve"
+              "name": "date_resolve"
             },
             {
-              "name": "evidence_photo_url",
-              "title": "Evidence Photo URL"
+              "name": "evidence_photo_url"
             },
             {
-              "name": "referral_agency",
-              "title": "Referral Agency"
+              "name": "referral_agency"
             }
           ]
         }
@@ -606,73 +589,56 @@
           "quac:qgis_server_wfs_type_name": "Graffiti_Reports",
           "table:columns": [
             {
-              "name": "incident_uid",
-              "title": "Incident UID"
+              "name": "incident_uid"
             },
             {
-              "name": "gir_number",
-              "title": "GIT Number"
+              "name": "gir_number"
             },
             {
-              "name": "damage_category",
-              "title": "Damage Category"
+              "name": "damage_category"
             },
             {
-              "name": "priority_status",
-              "title": "Priority Status"
+              "name": "priority_status"
             },
             {
               "name": "offensive_flag",
-              "title": "Offensive Flag",
               "quac:checkbox": {}
             },
             {
-              "name": "asset_owner",
-              "title": "Asset Owner"
+              "name": "asset_owner"
             },
             {
-              "name": "location_description",
-              "title": "Location Description"
+              "name": "location_description"
             },
             {
-              "name": "tagger_moniker",
-              "title": "Tagger Moniker"
+              "name": "tagger_moniker"
             },
             {
-              "name": "implement_type",
-              "title": "Implement Type"
+              "name": "implement_type"
             },
             {
-              "name": "surface_type",
-              "title": "Surface Type"
+              "name": "surface_type"
             },
             {
-              "name": "removal_method",
-              "title": "Removal Method"
+              "name": "removal_method"
             },
             {
-              "name": "liability_waiver_status",
-              "title": "Liability Waiver Status"
+              "name": "liability_waiver_status"
             },
             {
-              "name": "cost_estimate",
-              "title": "Cost Estimate"
+              "name": "cost_estimate"
             },
             {
-              "name": "date_report",
-              "title": "Date Report"
+              "name": "date_report"
             },
             {
-              "name": "date_resolve",
-              "title": "Date Resolve"
+              "name": "date_resolve"
             },
             {
-              "name": "evidence_photo_url",
-              "title": "Evidence Photo URL"
+              "name": "evidence_photo_url"
             },
             {
-              "name": "referral_agency",
-              "title": "Referral Agency"
+              "name": "referral_agency"
             }
           ]
         }

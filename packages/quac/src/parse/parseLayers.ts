@@ -1279,9 +1279,10 @@ function parseBoundingBox(maplayer: Element, tag: string): BoundingBox | null {
  *     ...
  *   </fieldConfiguration>
  *
- * Modern QGIS may write fieldConfiguration both at the maplayer level and
- * inside the active <map-layer-style> block — we collect from anywhere
- * inside the maplayer and dedupe, preserving first-seen order.
+ * Read from the `<fieldConfiguration>` that is a direct child of
+ * `<maplayer>`, the layer's own, not a saved style's copy under
+ * `<map-layer-style-manager>`, which can list other fields or other widgets.
+ * Deduped, in first-seen order.
  *
  * QGIS does not declare field types here for WFS layers (those come from
  * DescribeFeatureType at runtime), so this function only returns names.
@@ -1289,8 +1290,7 @@ function parseBoundingBox(maplayer: Element, tag: string): BoundingBox | null {
 function parseFieldNames(maplayer: Element): string[] {
   const seen = new Set<string>()
   const ordered: string[] = []
-  const fields = maplayer.querySelectorAll('fieldConfiguration > field')
-  for (const node of Array.from(fields)) {
+  for (const node of directChild(maplayer, 'fieldConfiguration')?.querySelectorAll(':scope > field') ?? []) {
     const name = node.getAttribute('name')
     if (!name) continue
     if (seen.has(name)) continue
@@ -1308,17 +1308,15 @@ function parseFieldNames(maplayer: Element): string[] {
  *     ...
  *   </aliases>
  *
- * Modern QGIS supports per-style aliases — they live inside the active
- * <map-layer-style> block under the style manager. Legacy QGIS put them
- * at the maplayer level. Same project can have both, and the maplayer-
- * level copy may have empty `name=""` placeholders. We collect every
- * <alias> anywhere inside the maplayer and keep the last non-empty value
- * per field, which is the active-style block's when both are present.
+ * Read from the `<aliases>` that is a direct child of `<maplayer>`, the
+ * layer's own. Each saved style under `<map-layer-style-manager>` holds its
+ * own `<aliases>`, and the current style's entry there is empty: QGIS writes
+ * the layer's live settings at the `<maplayer>` level. An alias with an empty
+ * `name` is no alias.
  */
 function parseFieldAliases(maplayer: Element): Record<string, string> {
   const out = nameRecord<string>()
-  const nodes = maplayer.querySelectorAll('aliases > alias')
-  for (const node of Array.from(nodes)) {
+  for (const node of directChild(maplayer, 'aliases')?.querySelectorAll(':scope > alias') ?? []) {
     const field = node.getAttribute('field')
     const name = node.getAttribute('name')
     if (!field || !name) continue
