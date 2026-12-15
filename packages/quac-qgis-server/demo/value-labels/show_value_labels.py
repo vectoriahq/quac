@@ -1,23 +1,25 @@
 """
-Shows, for each field with a Value Map or a Value Relation, what a web map
-gets from QGIS Server for the same features:
+Shows what a web map that reads a QGIS Server layer over WFS learns from the
+QUAC catalogue that GetProjectSettings does not tell it, and what that gives
+it for the layer's features.
 
-- **WFS GetFeature**, where QGIS Server gives the value the field stores;
-- **WMS GetFeatureInfo**, where it gives that value's label;
-- **WFS GetFeature read with the QUAC catalogue**, where the column's
-  `quac:values` turns each stored value back into its label, or its
-  `quac:value_relation` names the lookup layer, read over WFS, that does.
+It prints two tables in Markdown:
 
-The fields come from GetProjectSettings, which names each field's widget
-(`editType="ValueMap"` or `"ValueRelation"`) but not its list or lookup. It
-also shows each layer's display field as GetProjectSettings gives it and as
-the catalogue gives it.
+- For each field with a Value Map or a Value Relation, what GetProjectSettings
+  says (the widget's name, `editType="ValueMap"` or `"ValueRelation"`) beside
+  what the catalogue says (the column's `quac:values` list, or the lookup its
+  `quac:value_relation` names), and each layer's display field as each gives
+  it.
+- For each feature WFS GetFeature gives, each such field's stored value and
+  the label read through the catalogue: from `quac:values`, or from the
+  lookup layer read over WFS. Where that label is not the one WMS
+  GetFeatureInfo gives for the same feature, the cell gives both.
 
 `python3 show_value_labels.py <server> <MAP>` asks the QGIS Server at
-`<server>/ows/` for the project `<MAP>`, prints Markdown, and exits with 1
-where a label read through the catalogue differs from GetFeatureInfo's,
-including where the catalogue gives no list. The server needs the QUAC
-Catalogue plugin. It uses Python's standard library only.
+`<server>/ows/` for the project `<MAP>`, and exits with 1 where a label read
+through the catalogue differs from GetFeatureInfo's, including where the
+catalogue gives no list. The server needs the QUAC plugin. It uses Python's
+standard library only.
 """
 
 from __future__ import annotations
@@ -61,7 +63,7 @@ def label_of(value: Any, labels: Optional[dict[str, str]]) -> str:
 
 
 def coded_layers(server: str, project: str) -> dict[str, dict[str, Any]]:
-    """Each WMS layer with a Value Map or Value Relation field, from GetProjectSettings: its display field and those fields' names and aliases."""
+    """Each WMS layer with a Value Map or Value Relation field, from GetProjectSettings: its display field, and each such field's alias and widget by its name."""
     root = ElementTree.fromstring(ask(server, project, SERVICE='WMS', REQUEST='GetProjectSettings'))
     layers: dict[str, dict[str, Any]] = {}
     for layer in root.iter():
@@ -69,7 +71,7 @@ def coded_layers(server: str, project: str) -> dict[str, dict[str, Any]]:
             continue
         name = next((child.text for child in layer if local(child) == 'Name'), None)
         coded = {
-            attribute.get('name', ''): attribute.get('alias') or attribute.get('name', '')
+            attribute.get('name', ''): {'alias': attribute.get('alias') or attribute.get('name', ''), 'widget': attribute.get('editType')}
             for block in layer if local(block) == 'Attributes'
             for attribute in block
             if local(attribute) == 'Attribute' and attribute.get('editType') in CODED_WIDGETS
@@ -125,44 +127,80 @@ def labels_for(column: dict[str, Any], by_id: dict[str, dict[str, Any]], server:
     return {as_text(record.get(relation['key'])): as_text(record.get(relation['value'])) for record in records}
 
 
+def described(column: Optional[dict[str, Any]]) -> str:
+    """What the catalogue says of a column's labels, for a table cell."""
+    if column is None:
+        return '— (not in the catalogue)'
+    values = column.get('quac:values')
+    if values:
+        return '`quac:values`: ' + ', '.join(f'`{json.dumps(entry["value"])}` {entry["label"]}' for entry in values)
+    relation = column.get('quac:value_relation')
+    if relation:
+        return f'`quac:value_relation`: stores `{relation["key"]}` and shows `{relation["value"]}` from the layer {relation["collection"]}'
+    return '— (nothing)'
+
+
+def settings_table(layers: dict[str, dict[str, Any]], by_id: dict[str, dict[str, Any]]) -> list[str]:
+    """For each coded field, what GetProjectSettings says beside what the catalogue says, and each layer's display field as each gives it."""
+    rows = ['| Layer | Field | GetProjectSettings | QUAC catalogue |', '|---|---|---|---|']
+    for wms_name, settings in layers.items():
+        collection = by_id.get(wms_name, {})
+        columns = {column['name']: column for column in collection.get('table:columns', [])}
+        for name, field in settings['coded'].items():
+            rows.append(f'| {wms_name} | `{name}` | `editType="{field["widget"]}"` | {described(columns.get(name) if collection else None)} |')
+        display = collection.get('quac:display_field')
+        rows.append(
+            f'| {wms_name} | display field | `{settings["display_field"]}` | '
+            + (f'`quac:display_field`: `{display}`' if display else '—')
+            + ' |'
+        )
+    return rows
+
+
 def main(server: str, project: str) -> int:
     catalogue = json.loads(ask(server, project, SERVICE='QUAC', REQUEST='GetCatalogue'))
     by_id = {collection['id']: collection for collection in collections_of(catalogue)}
-    rows = ['| Feature | Field | WFS GetFeature | WMS GetFeatureInfo | WFS with the catalogue |', '|---|---|---|---|---|']
-    notes: list[str] = []
+    layers = coded_layers(server, project)
+    print('\n'.join(settings_table(layers, by_id)))
     differences = 0
-    for wms_name, settings in coded_layers(server, project).items():
+    for wms_name, settings in layers.items():
         collection = by_id.get(wms_name)
         type_name = collection.get('quac:qgis_server_wfs_type_name') if collection else None
+        print()
         if not collection or not type_name:
-            notes.append(f'- {wms_name}: not published for WFS, so not compared.')
+            print(f'{wms_name} is not published for WFS, so its features are not shown.')
             continue
         columns = {column['name']: column for column in collection.get('table:columns', [])}
         key_field = collection.get('quac:display_field') or next(iter(columns))
-        notes.append(
-            f'- {wms_name}: GetProjectSettings gives the display field as `{settings["display_field"]}`; '
-            f'the catalogue\'s `quac:display_field` is `{collection.get("quac:display_field")}`, the name WFS uses.'
-        )
         labels = {name: labels_for(columns.get(name, {}), by_id, server, project) for name in settings['coded']}
         from_wfs = wfs_features(server, project, type_name)
         from_wms = feature_info(server, project, wms_name, key_field, collection['extent']['spatial']['bbox'][0])
+        print(f'{wms_name} over WFS, each stored value and the label read through the catalogue:')
+        print()
+        print('| Feature | ' + ' | '.join(field['alias'] for field in settings['coded'].values()) + ' |')
+        print('|---|' + '---|' * len(settings['coded']))
         for feature_id, properties in sorted(from_wfs.items()):
-            for name, alias in settings['coded'].items():
+            cells = []
+            for name, field in settings['coded'].items():
                 stored = properties.get(name)
-                shown = from_wms.get(feature_id, {}).get(alias, '—')
+                shown = from_wms.get(feature_id, {}).get(field['alias'], '—')
                 read = label_of(stored, labels[name])
+                cell = f'`{json.dumps(stored)}` → {read}'
                 if read != shown:
                     differences += 1
-                rows.append(f'| {properties.get(key_field, feature_id)} | {alias} | `{json.dumps(stored)}` | {shown} | {read} |')
-    print('\n'.join(rows))
+                    cell += f' (GetFeatureInfo: {shown})'
+                cells.append(cell)
+            print(f'| {properties.get(key_field, feature_id)} | ' + ' | '.join(cells) + ' |')
     print()
-    print('\n'.join(notes))
     if differences:
-        print(f'\n{differences} label(s) read through the catalogue differ from GetFeatureInfo.', file=sys.stderr)
-    return 1 if differences else 0
+        print(f'{differences} label(s) read through the catalogue differ from the ones WMS GetFeatureInfo gives.')
+        return 1
+    print('Each label read through the catalogue is the one WMS GetFeatureInfo gives for the same feature.')
+    return 0
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding='utf-8')
     sys.exit(main(sys.argv[1], sys.argv[2]))
