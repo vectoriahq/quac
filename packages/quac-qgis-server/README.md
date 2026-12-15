@@ -354,7 +354,7 @@ Where a Python function does what its JavaScript counterpart does in a different
 
 ## The demo
 
-[`demo/value-labels/`](demo/value-labels/) shows what `quac:values` and `quac:value_relation` give a web map that reads a layer over WFS: QGIS Server's WFS gives a Value Map or Value Relation field's stored values and its GetFeatureInfo their labels, and the catalogue lets the WFS client show the labels too. The QGIS Server workflow runs it.
+[`demo/value-labels/`](demo/value-labels/) shows what the catalogue tells a web map that reads a layer over WFS beyond what GetProjectSettings does: GetProjectSettings names a Value Map or Value Relation field's widget, while the catalogue's `quac:values` and `quac:value_relation` give its list or its lookup, and its `quac:display_field` names the display field as WFS does. The QGIS Server workflow runs it.
 
 ## Running it
 
