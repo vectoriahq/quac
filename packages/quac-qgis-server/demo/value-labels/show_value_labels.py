@@ -3,7 +3,10 @@ Shows what a web map that reads a QGIS Server layer over WFS learns from the
 QUAC catalogue that GetProjectSettings does not tell it, and what that gives
 it for the layer's features.
 
-It prints two tables in Markdown:
+It prints in Markdown, for each layer with a Value Map or Value Relation
+field, what GetProjectSettings says of the layer's fields, as its XML gives
+it, and the layer's Collection in the catalogue, cut down to its display
+field and columns. Then two tables:
 
 - For each field with a Value Map or a Value Relation, what GetProjectSettings
   says (the widget's name, `editType="ValueMap"` or `"ValueRelation"`) beside
@@ -30,6 +33,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Optional
 from xml.etree import ElementTree
+from xml.sax.saxutils import escape
 
 CODED_WIDGETS = ('ValueMap', 'ValueRelation')
 NO_LIST = '— (no list)'
@@ -77,7 +81,7 @@ def coded_layers(server: str, project: str) -> dict[str, dict[str, Any]]:
             if local(attribute) == 'Attribute' and attribute.get('editType') in CODED_WIDGETS
         }
         if name and coded:
-            layers[name] = {'display_field': layer.get('displayField'), 'coded': coded}
+            layers[name] = {'display_field': layer.get('displayField'), 'coded': coded, 'element': layer}
     return layers
 
 
@@ -127,6 +131,42 @@ def labels_for(column: dict[str, Any], by_id: dict[str, dict[str, Any]], server:
     return {as_text(record.get(relation['key'])): as_text(record.get(relation['value'])) for record in records}
 
 
+def tag(element: ElementTree.Element, close: str = '>') -> str:
+    """An element's start tag as the server wrote it, without its namespace."""
+    attributes = ''.join(f' {name}="{escape(value, {chr(34): "&quot;"})}"' for name, value in element.attrib.items())
+    return f'<{local(element)}{attributes}{close}'
+
+
+def settings_excerpt(layer: ElementTree.Element) -> list[str]:
+    """A layer in GetProjectSettings, cut down to its start tag, its name and its fields."""
+    lines = ['```xml', tag(layer)]
+    for child in layer:
+        if local(child) == 'Name':
+            lines.append(f'  <Name>{child.text}</Name>')
+        elif local(child) == 'Attributes':
+            lines.append('  <Attributes>')
+            lines.extend(f'    {tag(attribute, "/>")}' for attribute in child if local(attribute) == 'Attribute')
+            lines.append('  </Attributes>')
+    lines.extend(['  <!-- the layer\'s other elements left out -->', '</Layer>', '```'])
+    return lines
+
+
+def catalogue_excerpt(collection: dict[str, Any]) -> list[str]:
+    """A Collection in the catalogue, cut down to its id, its display field and its columns, a column to a line."""
+    columns = collection.get('table:columns', [])
+    return [
+        '```json',
+        '{',
+        f'  "id": {json.dumps(collection["id"], ensure_ascii=False)},',
+        f'  "quac:display_field": {json.dumps(collection.get("quac:display_field"), ensure_ascii=False)},',
+        '  "table:columns": [',
+        *(f'    {json.dumps(column, ensure_ascii=False)}' + (',' if index < len(columns) - 1 else '') for index, column in enumerate(columns)),
+        '  ]',
+        '}',
+        '```',
+    ]
+
+
 def described(column: Optional[dict[str, Any]]) -> str:
     """What the catalogue says of a column's labels, for a table cell."""
     if column is None:
@@ -161,6 +201,16 @@ def main(server: str, project: str) -> int:
     catalogue = json.loads(ask(server, project, SERVICE='QUAC', REQUEST='GetCatalogue'))
     by_id = {collection['id']: collection for collection in collections_of(catalogue)}
     layers = coded_layers(server, project)
+    for wms_name, settings in layers.items():
+        print(f'What GetProjectSettings says of {wms_name}:')
+        print()
+        print('\n'.join(settings_excerpt(settings['element'])))
+        print()
+        if wms_name in by_id:
+            print('What the catalogue says of it:')
+            print()
+            print('\n'.join(catalogue_excerpt(by_id[wms_name])))
+            print()
     print('\n'.join(settings_table(layers, by_id)))
     differences = 0
     for wms_name, settings in layers.items():
