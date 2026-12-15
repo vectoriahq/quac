@@ -46,6 +46,10 @@
   ul { margin: 0; padding-left: 1.2rem; }
   li { margin: 0.35rem 0; }
   code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 1rem; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 600; }
+  td:last-child { width: 40%; }
   .paths { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); margin: 2rem 0 0.5rem; }
   .path { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; }
   .path h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
@@ -106,14 +110,28 @@
   </ul>
 
   <h2>Try it</h2>
-  <p>A small made-up project of street trees, their species and their inspections, as a QGIS project and the catalogue this package writes for it. The trees layer has a list of species from another layer, a height range with a rule that warns, a condition with its own symbols, and a field shown only for a dead tree.</p>
+  <p>A small made-up project of street trees, their species and their inspections. This is what the QGIS project sets up on the Street trees layer's form and map, and the field that carries each setting in <a href="demo/catalogue.json">the catalogue</a>:</p>
+  <table>
+    <thead>
+      <tr><th>In the QGIS project</th><th>In the catalogue</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Tree ID must be filled in, and no two trees may share one</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacconstraints"><code>quac:constraints</code></a></td></tr>
+      <tr><td>Species is picked from the Species layer, storing its code and showing its common name</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacvalue_relation"><code>quac:value_relation</code></a></td></tr>
+      <tr><td>Height runs from 0 to 40&nbsp;m in steps of 0.5, with a warning above 40&nbsp;m</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacrange"><code>quac:range</code></a>, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacconstraints"><code>quac:constraints</code></a></td></tr>
+      <tr><td>Condition is Good, Fair, Poor or Dead, and the map draws each with its own symbol</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacvalues"><code>quac:values</code></a>, and the style's <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quaccategorised_field"><code>quac:categorised_field</code></a></td></tr>
+      <tr><td>Heritage listed is a checkbox storing Y or N</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quaccheckbox"><code>quac:checkbox</code></a></td></tr>
+      <tr><td>Planted starts as today's date, shown as 3 Mar 2024</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacdefault"><code>quac:default</code></a>, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacdisplay_format"><code>quac:display_format</code></a></td></tr>
+      <tr><td>Reason for removal sits in a Removal section, with its label on top, and appears only for a dead tree</td><td><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacvisible_when"><code>quac:visible_when</code></a>, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quacform_section"><code>quac:form_section</code></a>, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md#quaclabel_on_top"><code>quac:label_on_top</code></a></td></tr>
+    </tbody>
+  </table>
   <ul>
     <li><a href="demo/form/">The trees layer's form</a>, built in your browser from the catalogue: pick a tree on the map, then try a height over 40 m or a dead tree.</li>
-    <li><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/catalog.json">The catalogue in STAC Browser</a>, with each layer's QUAC settings beside its map.</li>
-    <li><a href="demo/catalog.json"><code>demo/catalog.json</code></a>: the catalogue as a STAC client expects it, with one file per Collection linked by <code>rel: "child"</code>.</li>
-    <li><a href="demo/catalogue.json"><code>demo/catalogue.json</code></a>: the same catalogue as one document, with its Collections inline, as the package writes it.</li>
-    <li><a href="demo/street-trees.qgs"><code>demo/street-trees.qgs</code></a>: the QGIS project it comes from, with its data beside it.</li>
+    <li><a href="demo/catalogue.json"><code>demo/catalogue.json</code></a>: the whole catalogue as one document, as the package writes it. The settings above are in the Street trees Collection's <code>table:columns</code>.</li>
+    <li><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json">The Street trees layer in STAC Browser</a>: an ordinary STAC client reading the catalogue unchanged, with the settings listed under Columns.</li>
+    <li><a href="https://github.com/vectoriahq/quac/tree/main/site/demo">The demo's folder</a>: the QGIS project with its data, to open in QGIS, and the catalogue's files.</li>
   </ul>
+  <p>A STAC client that follows links can start from <a href="demo/catalog.json"><code>demo/catalog.json</code></a>, the same catalogue with each Collection in a file of its own.</p>
   <h2>The schema</h2>
   <p>A catalogue says it follows QUAC by listing the schema's address in <code>stac_extensions</code>. Each version keeps its address.</p>
   <ul>
