@@ -17,7 +17,7 @@ The Street trees layer shows what QUAC carries for a form:
 |---|---|---|
 | `tree_id` | Not null and Unique constraints | `quac:constraints` |
 | `species` | Value Relation to the Species layer | `quac:value_relation` |
-| `height` | Range from 0 to 40 m, a constraint expression that warns, and a Comment | `quac:range`, `quac:constraints` and the column's `description` |
+| `height` | Range from 0 to 40 m, a constraint expression that warns of a height of 40 m or more and allows a blank, and a Comment | `quac:range`, `quac:constraints` and the column's `description` |
 | `condition` | Value Map, and a categorised style on the field | `quac:values`, and the style asset's `quac:categorised_field` |
 | `heritage` | Checkbox storing `Y` and `N` | `quac:checkbox` |
 | `planted` | Date/Time shown as `d MMM yyyy`, a default of `now()`, and a constraint expression that warns of a date after today | `quac:default`, `quac:display_format` and `quac:constraints` |

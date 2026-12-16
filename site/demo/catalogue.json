@@ -188,7 +188,7 @@
           "description": "Measured from the ground to the top of the crown.",
           "quac:constraints": {
             "expression": {
-              "expression": "\"height\" < 40",
+              "expression": "\"height\" IS NULL OR \"height\" < 40",
               "description": "Taller than any tree on this street",
               "strength": "warn"
             }

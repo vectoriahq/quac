@@ -159,7 +159,7 @@
         <constraint field="planted" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="2"/>
       </constraints>
       <constraintExpressions>
-        <constraint field="height" exp="&quot;height&quot; &lt; 40" desc="Taller than any tree on this street"/>
+        <constraint field="height" exp="&quot;height&quot; IS NULL OR &quot;height&quot; &lt; 40" desc="Taller than any tree on this street"/>
         <constraint field="planted" exp="&quot;planted&quot; IS NULL OR &quot;planted&quot; &lt;= now()" desc="Later than today"/>
       </constraintExpressions>
       <editorlayout>tablayout</editorlayout>
