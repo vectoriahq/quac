@@ -239,6 +239,13 @@
             "kind": "now",
             "on_update": false
           },
+          "quac:constraints": {
+            "expression": {
+              "expression": "\"planted\" IS NULL OR \"planted\" <= now()",
+              "description": "Later than today",
+              "strength": "warn"
+            }
+          },
           "quac:display_format": "d MMM yyyy"
         },
         {

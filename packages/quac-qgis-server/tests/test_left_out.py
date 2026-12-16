@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 from quac_server.generate.stac_catalogue import QUAC_LOGO_LEFT_OUT_FIELD, _project_logos, generate_stac_catalogue
 from quac_server.parse.parse_qgs_xml import parse_qgs_xml
@@ -52,6 +53,37 @@ class FieldRulesLeftOut(unittest.TestCase):
         self.assertNotIn('quac:value_relation', columns['zone'])
         self.assertEqual(columns['zone_trees']['quac:rules_left_out'], [{'rule': 'computed', 'text': 'count("species", group_by:="zone")'}])
         self.assertEqual(columns['zone_trees']['quac:computed'], {'expression': 'count("species", group_by:="zone")'})
+
+
+def _constraint_column(expression: str) -> dict:
+    """The `notes` column of a one-layer project whose constraint expression on it warns."""
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?><qgis version="3.44.8-Solothurn" projectname="Rules">'
+        '<projectCrs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></projectCrs>'
+        '<projectlayers><maplayer type="vector" geometry="Point"><id>assets_1</id><layername>Assets</layername>'
+        '<datasource>./assets.geojson</datasource><provider>ogr</provider>'
+        '<srs><spatialrefsys><authid>EPSG:4326</authid></spatialrefsys></srs>'
+        '<fieldConfiguration><field name="notes" configurationFlags="NoFlag"><editWidget type="TextEdit"><config><Option/></config></editWidget></field></fieldConfiguration>'
+        '<constraints><constraint field="notes" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="2"/></constraints>'
+        f'<constraintExpressions><constraint field="notes" exp={quoteattr(expression)} desc="Later than today"/></constraintExpressions>'
+        '</maplayer></projectlayers>'
+        '<layer-tree-group><layer-tree-layer id="assets_1" checked="Qt::Checked" name="Assets"/></layer-tree-group></qgis>'
+    )
+    catalogue = generate_stac_catalogue(parse_qgs_xml(xml))
+    return next(column for column in catalogue['collections'][0]['table:columns'] if column['name'] == 'notes')
+
+
+class ConstraintsWithNow(unittest.TestCase):
+    def test_keeps_a_comparison_with_now_as_a_default_reads_it(self) -> None:
+        expression = '"planted" IS NULL OR "planted" <= now()'
+        column = _constraint_column(expression)
+        self.assertEqual(column['quac:constraints'], {'expression': {'expression': expression, 'description': 'Later than today', 'strength': 'warn'}})
+        self.assertNotIn('quac:rules_left_out', column)
+
+    def test_leaves_out_now_used_as_text(self) -> None:
+        column = _constraint_column('"notes" <> to_string(now())')
+        self.assertNotIn('quac:constraints', column)
+        self.assertEqual(column['quac:rules_left_out'], [{'rule': 'constraint', 'text': '"notes" <> to_string(now())', 'strength': 'warn'}])
 
 
 class QgisServerHidden(unittest.TestCase):

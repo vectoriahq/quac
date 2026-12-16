@@ -156,9 +156,11 @@
         <constraint field="tree_id" constraints="3" notnull_strength="1" unique_strength="1" exp_strength="0"/>
         <constraint field="species" constraints="1" notnull_strength="1" unique_strength="0" exp_strength="0"/>
         <constraint field="height" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="2"/>
+        <constraint field="planted" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="2"/>
       </constraints>
       <constraintExpressions>
         <constraint field="height" exp="&quot;height&quot; &lt; 40" desc="Taller than any tree on this street"/>
+        <constraint field="planted" exp="&quot;planted&quot; IS NULL OR &quot;planted&quot; &lt;= now()" desc="Later than today"/>
       </constraintExpressions>
       <editorlayout>tablayout</editorlayout>
       <attributeEditorForm>

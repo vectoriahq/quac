@@ -533,7 +533,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * into the expression, and the pattern holds no `t` (`qtDateFormat.ts`).
  * `now()`, or `$now`, is read as the date of `format_date` or of a function
  * that takes a part of a date, such as `year`. Where the caller says `dates`
- * (a default value), it is read as a date in three more places: as the value
+ * (a default value, a constraint), it is read as a date in three more places: as the value
  * of the whole expression, as a side of a comparison, and as the date an
  * interval is added to or taken from. A branch of `if`, `CASE` or `coalesce`
  * in any of those places is one too, as in

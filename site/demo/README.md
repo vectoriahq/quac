@@ -20,7 +20,7 @@ The Street trees layer shows what QUAC carries for a form:
 | `height` | Range from 0 to 40 m, a constraint expression that warns, and a Comment | `quac:range`, `quac:constraints` and the column's `description` |
 | `condition` | Value Map, and a categorised style on the field | `quac:values`, and the style asset's `quac:categorised_field` |
 | `heritage` | Checkbox storing `Y` and `N` | `quac:checkbox` |
-| `planted` | Date/Time shown as `d MMM yyyy`, and a default of `now()` | `quac:default` and `quac:display_format` |
+| `planted` | Date/Time shown as `d MMM yyyy`, a default of `now()`, and a constraint expression that warns of a date after today | `quac:default`, `quac:display_format` and `quac:constraints` |
 | `removal_reason` | In a Drag and Drop Designer group named Removal, shown while `"condition" = 'D'`, with Label on top | `quac:form_section`, `quac:visible_when` and `quac:label_on_top` |
 
 `packages/quac/src/tests/demoCatalogue.test.ts` generates the catalogue and its style files from the project and checks every file here against them, and each document against the schema. After a change to the project or the package, `npx vitest run -u src/tests/demoCatalogue.test.ts` in `packages/quac/` rewrites them, to be read as a diff.
