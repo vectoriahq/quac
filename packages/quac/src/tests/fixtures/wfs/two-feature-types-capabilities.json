@@ -67,5 +67,6 @@
       "metadataUrls": []
     }
   ],
-  "accessConstraints": null
+  "accessConstraints": null,
+  "countDefault": null
 }
