@@ -29,7 +29,7 @@ readCollectionFieldAliases(trees).height
 // 'Height'
 readCollectionFieldEditRules(trees).height
 // { range: { min: 0, max: 40, step: 0.5, precision: 1, suffix: ' m' },
-//   constraintExpression: { expression: '"height" < 40', description: 'Taller than any tree on this street', strength: 'warn' },
+//   constraintExpression: { expression: '"height" IS NULL OR "height" < 40', description: 'Taller than any tree on this street', strength: 'warn' },
 //   readOnly: false, notNull: null, … }
 readCollectionFieldValues(trees).condition
 // [{ value: 'G', label: 'Good' }, { value: 'F', label: 'Fair' }, …]

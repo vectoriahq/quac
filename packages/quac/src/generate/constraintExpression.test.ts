@@ -77,6 +77,15 @@ describe('a constraint expression', () => {
     expect(rule?.constraintExpression).toEqual({ expression: '"a" > 1', strength: 'warn' })
   })
 
+  it('keeps an expression that compares a field with now(), as a default reads it', () => {
+    const expression = '"planted" IS NULL OR "planted" <= now()'
+    const { column: written, rule } = constraintFor('4', expression, 'Later than today', '2')
+
+    expect(written?.['quac:constraints']).toEqual({ expression: { expression, description: 'Later than today', strength: 'warn' } })
+    expect(rule?.constraintExpression).toEqual({ expression, description: 'Later than today', strength: 'warn' })
+    expect(constraintFor('4', '"due" <= now() + make_interval(days:=14)', '').rule?.constraintExpression?.expression).toBe('"due" <= now() + make_interval(days:=14)')
+  })
+
   it('sits beside Not null in the same object', () => {
     const { column: written, rule } = constraintFor('5', '"a" > 1', 'Too small')
 
@@ -90,6 +99,7 @@ describe('a constraint expression', () => {
   it.each([
     ['an expression the reader cannot read', '4', '$x > 1', '1'],
     ['an expression with a function it does not know', '4', 'to_date("a") IS NULL', '1'],
+    ['an expression that uses now() as text', '4', '"a" <> to_string(now())', '1'],
     ['a mask without the expression bit', '1', '"a" > 1', '1'],
     ['a strength of 0', '4', '"a" > 1', '0'],
     ['no expression text', '4', '  ', '1']

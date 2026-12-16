@@ -63,7 +63,7 @@ describe('the demo catalogue', () => {
     const columns = trees?.['table:columns'] as Array<{ name: string, 'quac:constraints'?: unknown }> | undefined
     const height = columns?.find((column) => column.name === 'height')
     expect(height?.['quac:constraints']).toEqual({
-      expression: { expression: '"height" < 40', description: 'Taller than any tree on this street', strength: 'warn' }
+      expression: { expression: '"height" IS NULL OR "height" < 40', description: 'Taller than any tree on this street', strength: 'warn' }
     })
   })
 

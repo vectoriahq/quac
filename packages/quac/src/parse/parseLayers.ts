@@ -974,7 +974,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     const written = constraintExpressions.get(name)
     const strength = constraintStrength(node.getAttribute('exp_strength'))
     if (constraints & 4 && written && strength) {
-      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups })) {
+      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups, dates: true })) {
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression

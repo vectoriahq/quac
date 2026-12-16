@@ -125,7 +125,7 @@
       "description": "Measured from the ground to the top of the crown.",
       "quac:constraints": {
         "expression": {
-          "expression": "\"height\" < 40",
+          "expression": "\"height\" IS NULL OR \"height\" < 40",
           "description": "Taller than any tree on this street",
           "strength": "warn"
         }
@@ -175,6 +175,13 @@
       "quac:default": {
         "kind": "now",
         "on_update": false
+      },
+      "quac:constraints": {
+        "expression": {
+          "expression": "\"planted\" IS NULL OR \"planted\" <= now()",
+          "description": "Later than today",
+          "strength": "warn"
+        }
       },
       "quac:display_format": "d MMM yyyy"
     },
