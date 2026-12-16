@@ -1,6 +1,7 @@
 import { mapServerLayerDescription, wfsCatalogueDescription } from './generatedDescriptions.ts'
 import { generateStacFromNormalized, slugify } from './normalizedProject.ts'
 import { GEOJSON_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
+import { stacLicense } from '../util/stacLicense.ts'
 import { WFS_CAPABILITIES_VERSION } from '../util/wfsVersions.ts'
 
 
@@ -53,6 +54,7 @@ function wfsCapabilitiesToNormalized(
 ): NormalizedProject {
   const featureTypes = selectFeatureTypes(capabilities, options.typeNames)
   const title = capabilities.serviceTitle?.trim() || options.title?.trim() || ''
+  const license = serviceLicense(capabilities.accessConstraints)
 
   const vendorFields: Record<string, unknown> = {
     'quac:wfs_endpoint': endpoint,
@@ -68,8 +70,20 @@ function wfsCapabilitiesToNormalized(
     description: wfsCatalogueDescription(title),
     bbox: unionBbox(featureTypes),
     vendorFields,
-    nodes: featureTypes.map((featureType) => wfsFeatureTypeToNormalized(endpoint, featureType))
+    nodes: featureTypes.map((featureType) => wfsFeatureTypeToNormalized(endpoint, featureType, license))
   }
+}
+
+/**
+ * The licence a service's `AccessConstraints` gives, read as a QGIS layer's
+ * licence is, for every feature type: WFS gives constraints for the service
+ * only. Null where it is blank or `none`, in any case, which says nothing about
+ * a licence.
+ */
+function serviceLicense(accessConstraints: string | null | undefined): ReturnType<typeof stacLicense> | null {
+  const value = accessConstraints?.trim() ?? ''
+  if (!value || value.toLowerCase() === 'none') return null
+  return stacLicense(value)
 }
 
 /**
@@ -91,7 +105,8 @@ function selectFeatureTypes(
 
 function wfsFeatureTypeToNormalized(
   endpoint: string,
-  featureType: WfsFeatureTypeSummary
+  featureType: WfsFeatureTypeSummary,
+  license: ReturnType<typeof stacLicense> | null
 ): NormalizedLayer {
   const title = featureType.title || featureType.name
 
@@ -110,7 +125,11 @@ function wfsFeatureTypeToNormalized(
     tableColumns: [],
     assets: { data: wfsGetFeatureAsset(endpoint, featureType.name, featureType.name) },
     keywords: featureType.keywords,
-    links: featureType.metadataUrls.map((href) => ({ rel: 'describedby', href })),
+    ...(license ? { license: license.license, licenseText: license.text } : {}),
+    links: [
+      ...featureType.metadataUrls.map((href) => ({ rel: 'describedby', href })),
+      ...(license?.link ? [license.link] : [])
+    ],
     displayField: null,
     visibilityChecked: null,
     editable: null,

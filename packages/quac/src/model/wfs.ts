@@ -61,6 +61,12 @@ export interface WfsCapabilities {
   operations: WfsOperationsSupport
   getFeatureOutputFormats: string[]
   featureTypes: WfsFeatureTypeSummary[]
+  /**
+   * The service's `AccessConstraints`, from its ServiceIdentification (WFS 1.1
+   * and 2.0) or Service (WFS 1.0) section, trimmed. Null or absent where the
+   * service gives none.
+   */
+  accessConstraints?: string | null
 }
 
 /**
