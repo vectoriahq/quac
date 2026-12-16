@@ -566,6 +566,77 @@ class Styles(unittest.TestCase):
         self.assertFalse([name for name, _data in publication.files if name.endswith('.qml')])
         self.assertNotIn('default', collection(publication, 'parks_1')[1]['assets'])
 
+    def test_copies_each_image_file_a_style_names_in_the_projects_folder_beside_the_style(self) -> None:
+        # QGIS writes a raster image marker's file by its full path, and an SVG marker's from the style's folder.
+        qml = (
+            b'<qgis><layer class="RasterMarker"><Option type="Map"><Option name="imageFile" type="QString" value="/work/Parks Project/symbols/tree.png"/></Option></layer>'
+            b'<layer class="SvgMarker"><Option type="Map"><Option value="../../../symbols/bench.svg" type="QString" name="name"/></Option></layer>'
+            b'<layer class="SvgMarker"><prop k="name" v="../../../symbols/tree.png"/></layer></qgis>'
+        )
+        files = {f'{PROJECT_FOLDER}/symbols/tree.png': PNG, f'{PROJECT_FOLDER}/symbols/bench.svg': SVG}
+        publication = plan(parks_project(), styles={'parks_1': publish.LayerStyle('default', qml)}, read_file=files.get)
+        written = dict(publication.files)
+        self.assertEqual(publication.skipped_styles, [])
+        self.assertEqual(written['Parks.stac/styles/tree.png'], PNG)
+        self.assertEqual(written['Parks.stac/styles/bench.svg'], SVG)
+        style = written['Parks.stac/styles/parks_1.qml']
+        self.assertIn(b'name="imageFile" type="QString" value="./tree.png"', style)
+        self.assertIn(b'value="./bench.svg"', style)
+        self.assertIn(b'<prop k="name" v="./tree.png"/>', style)
+        self.assertNotIn(b'/work/', style)
+        # Each copy is written before the style that names it.
+        names = [name for name, _data in publication.files]
+        self.assertLess(names.index('Parks.stac/styles/bench.svg'), names.index('Parks.stac/styles/parks_1.qml'))
+
+    def test_copies_a_file_two_styles_name_once_and_two_files_of_one_name_apart(self) -> None:
+        first = b'<qgis><prop k="name" v="/work/Parks Project/symbols/tree.svg"/></qgis>'
+        second = b'<qgis><prop k="name" v="/work/Parks Project/symbols/tree.svg"/><prop k="name" v="/work/Parks Project/publish/other/tree.svg"/></qgis>'
+        files = {f'{PROJECT_FOLDER}/symbols/tree.svg': SVG, f'{PUBLISH_FOLDER}/other/tree.svg': b'<svg id="other"/>'}
+        publication = plan(parks_project(), styles={'parks_1': publish.LayerStyle('default', first), 'kinds_4': publish.LayerStyle('default', second)}, read_file=files.get)
+        written = dict(publication.files)
+        self.assertEqual(sorted(name for name in written if not name.endswith(('.qml', '.json'))), ['Parks.stac/styles/tree-2.svg', 'Parks.stac/styles/tree.svg'])
+        self.assertEqual(written['Parks.stac/styles/tree.svg'], SVG)
+        self.assertIn(b'v="./tree.svg"/><prop k="name" v="./tree-2.svg"', written['Parks.stac/styles/kinds_4.qml'])
+
+    def test_leaves_a_library_icon_an_address_and_a_file_elsewhere_as_they_are(self) -> None:
+        qml = (
+            b'<qgis><prop k="name" v="gpsicons/tree.svg"/><prop k="name" v="https://example.test/tree.svg"/>'
+            b'<prop k="imageFile" v="/elsewhere/pictures/tree.png"/></qgis>'
+        )
+        read: list[str] = []
+        publication = plan(parks_project(), styles={'parks_1': publish.LayerStyle('default', qml)}, read_file=lambda file_path: read.append(file_path) or PNG)
+        self.assertEqual(dict(publication.files)['Parks.stac/styles/parks_1.qml'], qml)
+        self.assertEqual(read, [])
+
+    def test_copies_a_file_named_by_a_windows_path(self) -> None:
+        project_folder = 'C:\\Work\\Parks Project'
+        qml = b'<qgis><prop k="imageFile" v="C:/Work/Parks Project/symbols/tree.png"/></qgis>'
+        publication = plan(
+            parks_project(), styles={'parks_1': publish.LayerStyle('default', qml)}, path=ntpath, project_folder=project_folder,
+            folder=f'{project_folder}\\publish', read_file={'C:\\Work\\Parks Project\\symbols\\tree.png': PNG}.get,
+        )
+        written = dict(publication.files)
+        self.assertEqual(written['Parks.stac/styles/tree.png'], PNG)
+        self.assertIn(b'v="./tree.png"', written['Parks.stac/styles/parks_1.qml'])
+
+    def test_copies_an_exported_styles_images_into_its_layers_styles_folder(self) -> None:
+        qml = b'<qgis><prop k="imageFile" v="/work/Parks Project/symbols/tree.png"/></qgis>'
+        publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), styles={'parks_1': publish.LayerStyle('default', qml)}, read_file={f'{PROJECT_FOLDER}/symbols/tree.png': PNG}.get)
+        written = dict(publication.files)
+        style_path = next(name for name in written if name.endswith('.qml'))
+        self.assertEqual(written[f'{posixpath.dirname(style_path)}/tree.png'], PNG)
+        name, parks = collection(publication, 'parks_1')
+        style = parks['assets']['default']
+        self.assertEqual(style['file:checksum'], publish.file_fields(written[style_path])['file:checksum'])
+        self.assertIn(b'v="./tree.png"', written[resolve(name, style['href'])])
+
+    def test_removes_an_earlier_image_copy_no_style_names_any_more(self) -> None:
+        files = {f'{PROJECT_FOLDER}/symbols/tree.png': PNG, f'{PROJECT_FOLDER}/symbols/bench.svg': SVG}
+        earlier = plan(parks_project(), styles={'parks_1': publish.LayerStyle('default', b'<qgis><prop k="imageFile" v="/work/Parks Project/symbols/tree.png"/></qgis>')}, read_file=files.get)
+        publication = plan(parks_project(), existing=dict(earlier.files), styles={'parks_1': publish.LayerStyle('default', b'<qgis><prop k="name" v="../../../symbols/bench.svg"/></qgis>')}, read_file=files.get)
+        self.assertIn('Parks.stac/styles/tree.png', publication.removals)
+        self.assertNotIn('Parks.stac/styles/bench.svg', publication.removals)
+
 
 def table_xml(layer_id: str, name: str, source: str) -> str:
     """A `<maplayer>` with no geometry and so no box, as QGIS writes a table."""

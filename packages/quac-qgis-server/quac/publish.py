@@ -108,6 +108,7 @@ The folder rules:
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import posixpath
@@ -535,7 +536,9 @@ def plan_publication(
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
     variables name, which are copied into the documents' folder, or for an
-    export into its `_assets` folder.
+    export into its `_assets` folder, and the image files the styles name in
+    the project's folder or the chosen folder, which are copied beside each
+    style (`_place_style_images`).
 
     Each Catalog and Collection carries `updated`, `updated_at` or else the
     time now, as RFC 3339 in UTC, where it is new or says anything other than
@@ -710,6 +713,9 @@ def plan_publication(
     # The style file names taken, in lower case, by folder.
     style_names: dict[str, set[str]] = {}
     style_files: list[tuple[str, bytes]] = []
+    # The image files copied beside the styles, and the name of each copy by the full path of the file it copies, by folder.
+    style_image_files: list[tuple[str, bytes]] = []
+    style_images: dict[str, dict[str, str]] = {}
     thumbnail_files: list[tuple[str, bytes]] = []
     siblings_by_id = find_geometry_siblings(project)
     for entry in documents:
@@ -732,12 +738,23 @@ def plan_publication(
         layer_styles = [styles.get(layer_id) for layer_id, _shape in parts]
         if any(style is None for style in layer_styles):
             continue
-        if any(_names_a_folder(style.qml, style_folders) for style in layer_styles if style is not None):
+        # The image files the styles name in the project's folder or the chosen folder are copied beside them, so the
+        # folder holds every file its styles name; the copies are kept only where every style is written.
+        known_images = dict(style_images.get(styles_folder, {}))
+        images: list[tuple[str, bytes]] = []
+        layer_qmls: list[bytes] = []
+        for style in (style for style in layer_styles if style is not None):
+            qml, copied = _place_style_images(style.qml, styles_folder, path.join(folder, *styles_folder.split('/')), style_folders, path, read_file or read_file_bytes, known_images)
+            layer_qmls.append(qml)
+            images.extend(copied)
+        if any(_names_a_folder(qml, style_folders) for qml in layer_qmls):
             publication.skipped_styles.append(document.get('title', document['id']))
             continue
+        style_images[styles_folder] = known_images
+        style_image_files.extend(images)
         assets = document.setdefault('assets', {})
         name = layer_styles[0].name if layer_styles[0] is not None else 'default'
-        for (layer_id, shape), style in zip(parts, layer_styles):
+        for (layer_id, shape), style, layer_qml in zip(parts, layer_styles, layer_qmls):
             if style is None:
                 continue
             style_path = f'{styles_folder}/{_unclaimed(f"{stem}.{shape}" if shape else stem, ".qml", style_names.setdefault(styles_folder, set()))}'
@@ -752,7 +769,7 @@ def plan_publication(
             categorised_field = _categorised_field(layers_by_id.get(layer_id), style.name)
             if categorised_field:
                 asset[QUAC_CATEGORISED_FIELD] = categorised_field
-            qml = style.qml
+            qml = layer_qml
             if publication.exported:
                 qml = _style_to_write(style_path, qml, read_existing)
                 asset.update(file_fields(qml))
@@ -770,7 +787,7 @@ def plan_publication(
     for entry in documents:
         _place_updated(entry['document'], read_existing(entry['path']), stamp)
 
-    publication.files = [*logo_files, *style_files, *thumbnail_files, *documentation_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
+    publication.files = [*logo_files, *style_image_files, *style_files, *thumbnail_files, *documentation_files, *((entry['path'], _encode(entry['document'])) for entry in documents[1:]), (documents[0]['path'], _encode(documents[0]['document']))]
     linked = _previously_linked(root_file_name, previous, children_folder, read_existing) if previous is not None else set()
     # Linking and exporting name their roots apart, so a switch from one to the other removes the other's catalogue.
     other_root_file_name, _children_folder = catalogue_names(project_file_name, exported=not publication.exported)
@@ -1554,6 +1571,73 @@ def _place_logos(catalogue: dict[str, Any], project_folder: str, children_folder
     return files
 
 
+# The extensions of the image files a style's settings can name, such as an SVG marker's or a raster image marker's, in lower case.
+_STYLE_IMAGE_EXTENSIONS = ('.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp')
+# A setting's value in a style's QML: an `<Option>`'s `value`, or a `<prop>`'s `v`, as QGIS wrote settings before 3.28.
+_STYLE_SETTING_VALUE = re.compile(rb'(<(?:Option|prop)\s[^>]*?\b(?:value|v)=")([^"]*)(")')
+
+
+def _place_style_images(qml: bytes, styles_folder: str, styles_dir: str, roots: list[str], path: Any, read_file: Callable[[str], Optional[bytes]], copies: dict[str, str]) -> tuple[bytes, list[tuple[str, bytes]]]:
+    """
+    The style's QML with each setting that names an image file in one of
+    `roots`, the project's folder and the chosen folder, pointed at a copy of
+    the file beside the style, as `./<file name>`, and the copies to write,
+    by their path from the chosen folder. `styles_folder` is the style's
+    folder from the chosen folder, and `styles_dir` the same folder on this
+    computer, which `desktop.export_styles` gave QGIS to write the style's
+    paths from: a setting is read as a full path, or as a path from
+    `styles_dir` where it starts `./` or `../`. Any other value, such as an
+    icon of QGIS's own SVG library, an address or an embedded image, is left
+    as it is, and so is a file `read_file` cannot read. `copies` holds the
+    copies already made in `styles_folder`, by the full path of the file each
+    copies, and takes each new one, so a file two styles name is copied once.
+    """
+    files: list[tuple[str, bytes]] = []
+
+    def place(match: re.Match[bytes]) -> bytes:
+        source = _style_image_source(html.unescape(match.group(2).decode('utf-8', errors='replace')), styles_dir, path)
+        if source is None or not any(_inside(source, root, path) is not None for root in roots):
+            return match.group(0)
+        key = path.normcase(source)
+        name = copies.get(key)
+        if name is None:
+            data = read_file(source)
+            if data is None:
+                return match.group(0)
+            stem, extension = path.splitext(path.basename(source))
+            name = _unclaimed(stem, extension, {copy.lower() for copy in copies.values()})
+            copies[key] = name
+            files.append((f'{styles_folder}/{name}', data))
+        return match.group(1) + html.escape(f'./{name}').encode('utf-8') + match.group(3)
+
+    return _STYLE_SETTING_VALUE.sub(place, qml), files
+
+
+def _style_image_source(value: str, styles_dir: str, path: Any) -> Optional[str]:
+    """The full path of the image file a style's setting names, as `_place_style_images` reads it, or None where it names none."""
+    text = value.strip()
+    if not text.lower().endswith(_STYLE_IMAGE_EXTENSIONS):
+        return None
+    if path.isabs(text) or _DRIVE.match(text):
+        return path.normpath(text)
+    if text.startswith(('./', '../')):
+        return path.normpath(path.join(styles_dir, *text.split('/')))
+    return None
+
+
+def _style_image_copies(style_path: str, qml: Optional[bytes]) -> set[str]:
+    """The copies beside the style at `style_path`, a path from the chosen folder, that its QML names as `./<file name>` (`_place_style_images`), by their paths from the chosen folder."""
+    if qml is None:
+        return set()
+    folder = posixpath.dirname(style_path)
+    copies: set[str] = set()
+    for match in _STYLE_SETTING_VALUE.finditer(qml):
+        value = html.unescape(match.group(2).decode('utf-8', errors='replace'))
+        if value.startswith('./') and '/' not in value[2:] and value.lower().endswith(_STYLE_IMAGE_EXTENSIONS):
+            copies.add(f'{folder}/{value[2:]}')
+    return copies
+
+
 def _names_a_folder(qml: bytes, folders: list[str]) -> bool:
     """Whether a style's QML holds the path of the project's folder or the chosen folder, written with either slash."""
     text = qml.decode('utf-8', errors='replace')
@@ -1665,8 +1749,8 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
     The files under `children_folder` the previous catalogue linked: each
     document a `child` link names, from the root down, each style asset,
     thumbnail and copied data, PMTiles and CSV asset of a Collection among
-    them, each logo copy an `icon` link names, and each README.md and
-    AGENTS.md a document links.
+    them, each image copy a style names beside it, each logo copy an `icon`
+    link names, and each README.md and AGENTS.md a document links.
     """
     linked: set[str] = set()
     for document_path, document in _previous_documents(root_file_name, root, children_folder, read_existing):
@@ -1684,6 +1768,8 @@ def _previously_linked(root_file_name: str, root: dict[str, Any], children_folde
                     target = _resolve_inside(asset.get('href'), document_path, children_folder)
                     if target is not None:
                         linked.add(target)
+                        if 'style' in roles:
+                            linked |= _style_image_copies(target, read_existing(target))
     return linked
 
 
