@@ -66,5 +66,6 @@
       },
       "metadataUrls": []
     }
-  ]
+  ],
+  "accessConstraints": null
 }

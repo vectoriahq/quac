@@ -81,7 +81,7 @@ A Collection's `license`, `providers` and `keywords` are STAC's own fields ([STA
 | `keywords` | The layer's keywords, from every vocabulary, without repeats; where the layer has none, the project's. |
 | `providers` | The project's author as a `producer`, where the project asks for it to be named, the one the top-level Catalog lists as its own (§ The project's author and abstract); the layer's attribution as a `licensor`, with its link as `url`; then each contact that has a name or an organisation, the layer's own where it has any and the project's where it has none, named by its organisation, or else its name. A contact whose Role is `distributor`, in any case, is a `host`, with its email as `email`; any other is a `producer`, with its email as a `mailto:` `url`. A producer whose name an earlier producer has, trimmed and in any case, is listed once, as the earlier one, with the fields only the later one has, so an author and a contact of the same organisation are one producer. |
 
-An ArcGIS item's licence is read the same way.
+An ArcGIS item's licence is read the same way. So is a WFS service's `AccessConstraints`, which WFS gives for the whole service, so every feature type's Collection takes it; `AccessConstraints` that is blank or `none`, in any case, gives no licence.
 
 Keywords and contacts are each taken from the layer where it has any, separately: a layer with keywords of its own and no contacts takes the project's contacts. The QUAC plugin for QGIS writes one `host`, the first, listed last, and makes any later one a `producer`, as Portolan asks (PORTO-CORE-047). Where no producer has the host's name, trimmed and in any case, Portolan takes the Collection as a mirror (its core.md § Source Provenance), and the plugin adds a `via` link with the type `text/html` to the first web page among the layer's Metadata ▸ Links, or else the project's: a link whose MIME type is `text/html`, or that has no MIME type and whose Format is `HTML` or `text/html`, at an http or https address. It also gives each Catalog and Collection it writes `updated`, the time it was written, which a document that says what it said before keeps.
 
@@ -257,7 +257,7 @@ These restate settings most layer sources have, and every producer that has the 
 
 The licence the source gives, as text, trimmed, where it is neither an SPDX identifier nor a web address: `license` is then `other`, with no `rel: "license"` link (§ Licence, providers and keywords). A reader shows it where it would show the licence. Text that starts as an address does, such as `https://` or `ftp://`, is never written, as it may hold a user name and password. Absent where `license` is an SPDX identifier, where a link gives the licence, and where the source gives none.
 
-Written by: QGIS project, ArcGIS. Experimental. Example: `"Free to reuse with credit."`.
+Written by: QGIS project, ArcGIS, WFS. Experimental. Example: `"Free to reuse with credit."`.
 
 #### `quac:display_field`
 

@@ -151,3 +151,33 @@ describe('generateStacCatalogueFromWfsCapabilities', () => {
     expect(untitled.description).toBe('STAC catalogue generated from a WFS GetCapabilities response.')
   })
 })
+
+describe('generateStacCatalogueFromWfsCapabilities licence', () => {
+  const licenceOf = (accessConstraints: string | null | undefined) => {
+    const collection = generateStacCatalogueFromWfsCapabilities(ENDPOINT, { ...capabilities, accessConstraints }).collections![0]!
+    return {
+      license: collection.license,
+      text: collection['quac:license_text'],
+      links: collection.links.filter((link) => link.rel === 'license').map((link) => link.href)
+    }
+  }
+
+  it('writes an SPDX identifier in AccessConstraints as the list spells it, on every feature type', () => {
+    const catalog = generateStacCatalogueFromWfsCapabilities(ENDPOINT, { ...capabilities, accessConstraints: ' cc-by-4.0 ' })
+    expect(catalog.collections!.map((collection) => collection.license)).toEqual(['CC-BY-4.0', 'CC-BY-4.0'])
+  })
+
+  it('writes a web address as other with a license link', () => {
+    expect(licenceOf('https://creativecommons.org/licenses/by/4.0/'))
+      .toEqual({ license: 'other', text: undefined, links: ['https://creativecommons.org/licenses/by/4.0/'] })
+  })
+
+  it('writes other text as quac:license_text', () => {
+    expect(licenceOf('Creative Commons Attribution 3.0 Australia Licence'))
+      .toEqual({ license: 'other', text: 'Creative Commons Attribution 3.0 Australia Licence', links: [] })
+  })
+
+  it.each([undefined, null, '', '  ', 'NONE', 'none'])('writes no licence for AccessConstraints %j', (accessConstraints) => {
+    expect(licenceOf(accessConstraints)).toEqual({ license: 'other', text: undefined, links: [] })
+  })
+})
