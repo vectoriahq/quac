@@ -67,6 +67,12 @@ export interface WfsCapabilities {
    * service gives none.
    */
   accessConstraints?: string | null
+  /**
+   * The most features the service sends for one GetFeature request: WFS 2.0's
+   * `CountDefault` constraint, on the GetFeature operation or else on the whole
+   * service. Null or absent where the service states none.
+   */
+  countDefault?: number | null
 }
 
 /**
@@ -135,6 +141,8 @@ export interface ActiveWfsLayer {
    * features. A layer with one is read-only (`layerViewOnlyReason`).
    */
   featureFilter?: FeatureFilter
+  /** The service's `WfsCapabilities.countDefault`, absent where it states none. */
+  countDefault?: number
 }
 
 /**
