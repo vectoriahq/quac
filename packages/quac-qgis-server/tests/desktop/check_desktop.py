@@ -55,6 +55,9 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    Pipes whose default and constraint read Pits by a key, exported with the
    QUAC page's tick box for such rules off, by default, and on, checking they
    are listed as left out and then kept, and that the tick box saves its setting;
+   and a project whose style names an SVG and a picture in its folder by
+   their full paths, linked and then exported, checking each file is copied
+   beside the style, which names the copy from there;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, into a
@@ -810,6 +813,58 @@ def check_publish_author(home: Path, processing: Any, iface: Any, screenshot: An
 # A made-up default and constraint that read the Pits layer by a key, as the field reference's examples do.
 KEY_DEFAULT = "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
 KEY_CONSTRAINT = '"us_level" >= ' + KEY_DEFAULT
+
+
+def check_style_images(home: Path, processing: Any) -> None:
+    """
+    The image files a layer's style names in the project's folder, an SVG
+    marker's and a raster image marker's picture, each chosen by its full
+    path, are copied beside the style file, in a linked catalogue and in an
+    export, and the style names each copy as `./<file name>` and no path of
+    this computer. Once the project exports, the linked catalogue's copies are
+    removed with its styles.
+    """
+    import base64
+
+    from qgis.core import QgsMarkerSymbol, QgsRasterMarkerSymbolLayer, QgsSingleSymbolRenderer, QgsSvgMarkerSymbolLayer
+
+    publish = home / 'publish'
+    trees_file = write(publish / 'trees.geojson', points([{'id': 1, 'name': 'Oak'}]))
+    svg = write(home / 'symbols' / 'tree.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>')
+    png = home / 'symbols' / 'tree.png'
+    png.write_bytes(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII='))
+    project = QgsProject.instance()
+    project.clear()
+    trees = layer(project, trees_file, 'Trees', project.layerTreeRoot())
+    symbol = QgsMarkerSymbol()
+    symbol.changeSymbolLayer(0, QgsSvgMarkerSymbolLayer(str(svg)))
+    symbol.appendSymbolLayer(QgsRasterMarkerSymbolLayer(str(png)))
+    trees.setRenderer(QgsSingleSymbolRenderer(symbol))
+    project.writeEntry('quac', 'catalogue/folder', 'publish')
+    project.writeEntry('quac', 'catalogue/write_on_save', True)
+    project_file = home / 'Trees.qgz'
+    check(save(project, str(project_file)), 'the style images project saves, linking its data')
+
+    def copies_beside(how: str, qml_file: Path) -> None:
+        qml = qml_file.read_text(encoding='utf-8')
+        names = sorted(path.name for path in qml_file.parent.iterdir())
+        check((qml_file.parent / 'tree.svg').read_bytes() == svg.read_bytes() and (qml_file.parent / 'tree.png').read_bytes() == png.read_bytes(), f'{how}: the SVG and the picture are copied beside the style: {names}')
+        check('"./tree.svg"' in qml and '"./tree.png"' in qml and str(home) not in qml and str(home).replace(os.sep, '/') not in qml, f'{how}: the style names each copy beside it, and no path of this computer')
+
+    linked = sorted((publish / 'Trees.stac' / 'styles').glob('*.qml'))
+    check(len(linked) == 1, f'linked: the style is written: {linked}')
+    if linked:
+        copies_beside('linked', linked[0])
+
+    project.writeEntry('quac', 'catalogue/mode', 'export')
+    project.writeEntry('quac', 'catalogue/formats', ['geojson'])
+    check(save(project), 'the style images project saves, set to export')
+    processing.run('quac:writequaccatalogue', {'PROJECT': str(project_file)}, feedback=Feedback())
+    exported = sorted((publish / 'Trees.stac').glob('*/styles/*.qml'))
+    check(len(exported) == 1, f'exported: the style is written in the layer\'s folder: {exported}')
+    if exported:
+        copies_beside('exported', exported[0])
+    check(not (publish / 'Trees.stac' / 'styles').exists(), 'the linked catalogue\'s styles and their copies are removed once the project exports')
 
 
 def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) -> None:
@@ -2023,6 +2078,8 @@ def main() -> int:
         check(project.read(str(project_file)), 'the Parks project reads again after the author export')
         check_key_lookups(work / 'Pipes Project', processing, iface, screenshot)
         check(project.read(str(project_file)), 'the Parks project reads again after the Pipes export')
+        check_style_images(work / 'Style Images Project', processing)
+        check(project.read(str(project_file)), 'the Parks project reads again after the style images export')
 
         # 9. An export uploaded to a bucket on an S3 emulator.
         endpoint = os.environ.get('QUAC_S3_ENDPOINT')
