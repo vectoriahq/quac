@@ -484,8 +484,19 @@ describe('qgisExpression', () => {
     return reads.map(({ options, read }) => ({ options, read }))
   }
 
-  /** `evaluateScale` for each function at, inside and outside the domain, and where QGIS gives no value. */
+  /**
+   * `evaluateScale` for each function at, inside and outside the domain, and where QGIS gives no value. `Math.pow`
+   * can differ in its last bits between JavaScript engines, so a value within the Python port's tolerance of the one
+   * already saved keeps the saved one, and the file comes out the same on every engine.
+   */
   function scaleAnswers(): Array<{ args: unknown[], value: number | null }> {
+    const file = Object.values(import.meta.glob('./answers/qgisExpression.json', { query: '?raw', import: 'default', eager: true }))[0] as string | undefined
+    const before = new Map((file ? JSON.parse(file).scales as Array<{ args: unknown[], value: number | null }> : []).map(({ args, value }) => [JSON.stringify(args), value]))
+    const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-12 * Math.max(Math.abs(a), Math.abs(b)), 1e-12)
+    const answer = (args: unknown[], value: number | null) => {
+      const saved = before.get(JSON.stringify(args))
+      return { args, value: typeof saved === 'number' && value !== null && close(saved, value) ? saved : value }
+    }
     const cases: Array<Parameters<typeof evaluateScale>> = []
     for (const value of [-10, 0, 0.5, 1, 125, 250, 499.999, 500, 501, 1e9, null, Number.NaN]) {
       cases.push(['scale_linear', value, 0, 500, 1, 10], ['scale_linear', value, 0, 500, 10, 1], ['scale_linear', value, -50, 50, 0, 1])
@@ -497,7 +508,7 @@ describe('qgisExpression', () => {
       ['scale_exponential', 5, 0, 10, 0, 1, 0], ['scale_exponential', 5, 0, 10, 0, 1], ['scale_exponential', 500, 0, 1000, 0, 1, 1e300], ['scale_polynomial', 5, 0, 1e-300, 0, 1e300, 300],
       ['scale_polynomial', 5, 10, 0, 0, 1, 2], ['scale_exponential', 0.25, 0, 1, 100, 200, 0.5]
     )
-    return cases.map((args) => ({ args: args.map((arg) => (typeof arg === 'number' && Number.isNaN(arg) ? 'NaN' : arg ?? null)), value: evaluateScale(...args) }))
+    return cases.map((args) => answer(args.map((arg) => (typeof arg === 'number' && Number.isNaN(arg) ? 'NaN' : arg ?? null)), evaluateScale(...args)))
   }
 
   it('saves its answers', async () => {
