@@ -6,7 +6,12 @@ about=QGIS Desktop writes the project's map as a STAC catalogue into a folder yo
     QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
 
     Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.15.0 (8 Dec 2026)
+changelog=0.16.0 (23 Dec 2026)
+    - Pictures your styles use from the project's folder, such as SVG and image markers, are copied beside each style, so what you publish holds them.
+    - Constraints that compare a field with now(), such as a date that can't be in the future, now reach apps.
+    - Field names and aliases come from the layer as it is set up now, not from a saved style that isn't in use.
+    - A layer's primary key is now written as table:primary_key, in place of quac:primary_key, and an export names a layer's date column as table:primary_datetime. An app that reads the old key needs updating.
+    0.15.0 (8 Dec 2026)
     - Forms reach apps as you laid them out: text, pictures, spacers, related records and action buttons sit in their places among the fields.
     - More of each field's setup comes across: Value Relation groups and descriptions, Unique Values and Classification choices, Relation Reference filters, Date/Time display formats and Reuse last value.
     - Each layer carries its Digitizing settings, whether its form opens after a feature is added, and its own quac_ variables, which QGIS Server now serves too.
@@ -16,12 +21,8 @@ changelog=0.15.0 (8 Dec 2026)
     - Help others reuse this data lists what a Portolan catalogue still needs, and where in QGIS to fill it in.
     - Virtual fields, Open URL actions and quac_ project variables now reach apps.
     - QGIS Server describes each layer from its QGIS Server tab, as GetCapabilities does.
-    0.13.0 (4 Dec 2026)
-    - Exports are laid out as a Portolan catalogue, with a README for people and an AGENTS.md for AI agents beside each layer.
-    - After this update, the first export copies every layer again, and the catalogue's address becomes name.stac/catalog.json. Update any links to it.
-    - Each layer's licence, contacts and keywords come from its Metadata tab.
     Earlier versions: https://github.com/vectoriahq/quac/releases
-version=0.15.0
+version=0.16.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria
