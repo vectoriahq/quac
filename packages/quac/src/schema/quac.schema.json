@@ -418,7 +418,8 @@
           "minLength": 1
         },
         "quac:primary_key": {
-          "description": "The names of the fields whose values identify a feature in the layer's data, its primary key. Written from QGIS, which gives a layer's primary key, where every field of the key is among the columns.",
+          "description": "Deprecated: the Table extension's table:primary_key takes its place, and no producer writes this one. The names of the fields whose values identify a feature in the layer's data, its primary key, in the columns' order.",
+          "deprecated": true,
           "type": "array",
           "minItems": 1,
           "items": {

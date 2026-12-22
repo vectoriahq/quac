@@ -336,10 +336,11 @@ describe('generateStacCatalogueFromWms — field sizes and the primary key', () 
     expect(columns.filter((column) => 'quac:length' in column).map((column) => [column.name, column['quac:length']])).toEqual([['incident_uid', 36]])
   })
 
-  it('writes the primary key GetProjectSettings lists, and none where a field of it is not among the attributes', () => {
+  it('writes the primary key GetProjectSettings lists, in its order, and none where a field of it is not among the attributes', () => {
     const withKey = (names: string[]) => fixtureXml.replace('</Attributes>', `</Attributes><PrimaryKey>${names.map((name) => `<PrimaryKeyAttribute>${name}</PrimaryKeyAttribute>`).join('')}</PrimaryKey>`)
-    expect(graffiti(withKey(['incident_uid']))['quac:primary_key']).toEqual(['incident_uid'])
-    expect(graffiti(withKey(['incident_uid', 'fid']))).not.toHaveProperty('quac:primary_key')
-    expect(graffiti(fixtureXml)).not.toHaveProperty('quac:primary_key')
+    expect(graffiti(withKey(['incident_uid']))['table:primary_key']).toEqual(['incident_uid'])
+    expect(graffiti(withKey(['tagger_moniker', 'incident_uid']))['table:primary_key']).toEqual(['tagger_moniker', 'incident_uid'])
+    expect(graffiti(withKey(['incident_uid', 'fid']))).not.toHaveProperty('table:primary_key')
+    expect(graffiti(fixtureXml)).not.toHaveProperty('table:primary_key')
   })
 })

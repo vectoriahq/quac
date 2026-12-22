@@ -120,7 +120,7 @@
       "quac:icon": "https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0/rounded/park.svg",
       "quac:added_message": "Thanks for adding a tree.",
       "stac_extensions": [
-        "https://stac-extensions.github.io/table/v1.3.0/schema.json",
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
         "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
         "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
         "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
@@ -254,7 +254,7 @@
         }
       ],
       "stac_extensions": [
-        "https://stac-extensions.github.io/table/v1.3.0/schema.json",
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
         "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
         "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
       ],
@@ -360,7 +360,7 @@
         }
       ],
       "stac_extensions": [
-        "https://stac-extensions.github.io/table/v1.3.0/schema.json",
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
         "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
         "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
         "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
@@ -453,7 +453,7 @@
       "quac:identifiable": true,
       "quac:opacity": 1,
       "stac_extensions": [
-        "https://stac-extensions.github.io/table/v1.3.0/schema.json",
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
         "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
         "https://stac-extensions.github.io/web-map-links/v1.3.0/schema.json",
         "https://vectoriahq.github.io/quac/v0.3.0/schema.json"

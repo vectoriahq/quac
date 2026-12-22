@@ -142,12 +142,19 @@ class InputsFromQgisServer(unittest.TestCase):
         self.assertNotIn('quac:precision', columns['tree_id'])
         self.assertEqual(columns['species'].get('quac:length'), 50)
         self.assertNotIn('quac:length', columns['planted'])
-        self.assertEqual(trees['quac:primary_key'], ['tree_id'])
+        self.assertEqual(trees['table:primary_key'], ['tree_id'])
+
+    def test_writes_a_key_of_several_fields_in_its_order_and_in_the_columns_order_where_no_places_are_given(self) -> None:
+        for places, expected in (((2, 1), ['species', 'tree_id']), ((1, 2), ['tree_id', 'species']), ((True, True), ['tree_id', 'species'])):
+            with self.subTest(places=places):
+                field_types = {TREES_ID: {'tree_id': {'type': 'qlonglong', 'typeName': 'Integer64', 'primaryKey': places[0]}, 'species': {'type': 'QString', 'typeName': 'String', 'primaryKey': places[1]}}}
+                trees = _collections(generate_server_stac_catalogue(parse_qgs_xml(_published(self.xml)), SERVER, field_types=field_types))['Street trees']
+                self.assertEqual(trees['table:primary_key'], expected)
 
     def test_writes_no_primary_key_where_a_field_of_it_is_not_among_the_columns(self) -> None:
         field_types = {TREES_ID: {'tree_id': {'type': 'qlonglong', 'typeName': 'Integer64', 'primaryKey': True}, 'register': {'type': 'QString', 'typeName': 'String', 'primaryKey': True}}}
         trees = _collections(generate_server_stac_catalogue(parse_qgs_xml(_published(self.xml)), SERVER, field_types=field_types))['Street trees']
-        self.assertNotIn('quac:primary_key', trees)
+        self.assertNotIn('table:primary_key', trees)
 
     def test_takes_a_missing_box_from_qgis_server_and_covers_only_served_layers(self) -> None:
         from quac_server.model.qgs_project import BoundingBox

@@ -29,8 +29,10 @@ def _quac(value: dict[str, Any], place: str) -> dict[str, Any]:
 
 
 def _collection_essentials(collection: dict[str, Any]) -> dict[str, Any]:
-    """A Collection cut down to its id and its declared `quac:` fields, wherever they sit."""
+    """A Collection cut down to its id, its `table:primary_key` and its declared `quac:` fields, wherever they sit."""
     out: dict[str, Any] = {'type': 'Collection', 'id': collection['id'], **_quac(collection, 'collection')}
+    if collection.get('table:primary_key'):
+        out['table:primary_key'] = collection['table:primary_key']
     summaries = _quac(collection.get('summaries') or {}, 'summaries')
     if summaries:
         out['summaries'] = summaries

@@ -32,7 +32,7 @@ import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, Stac
  * against — changes here imply schema review since the extension is still
  * maturing.
  */
-export const TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+export const TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.4.0/schema.json'
 
 /** STAC extension URL for the Vector extension, whose `vector:geometry_types` a Collection carries. */
 export const VECTOR_EXTENSION = 'https://stac-extensions.github.io/vector/v0.1.0/schema.json'

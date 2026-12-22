@@ -19,7 +19,7 @@ from ..parse.parse_print_layouts import is_computer_path
 
 STAC_VERSION = '1.1.0'
 
-TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.4.0/schema.json'
 
 VECTOR_EXTENSION = 'https://stac-extensions.github.io/vector/v0.1.0/schema.json'
 

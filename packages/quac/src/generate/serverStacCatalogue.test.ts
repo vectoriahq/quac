@@ -325,13 +325,23 @@ describe('generateServerStacCatalogue', () => {
     expect(columns.get('tree_id')).not.toHaveProperty('quac:precision')
     expect(columns.get('species')).toMatchObject({ 'quac:length': 50 })
     expect(columns.get('planted')).not.toHaveProperty('quac:length')
-    expect(trees['quac:primary_key']).toEqual(['tree_id'])
+    expect(trees['table:primary_key']).toEqual(['tree_id'])
+  })
+
+  it("writes a primary key of several fields in the key's order, and in the columns' order where QGIS gives no places", () => {
+    const keyOf = (tree_id: boolean | number, species: boolean | number) => {
+      const fieldTypes = { [TREES_ID]: { tree_id: { type: 'qlonglong', typeName: 'Integer64', primaryKey: tree_id }, species: { type: 'QString', typeName: 'String', primaryKey: species } } }
+      return byId(generateServerStacCatalogue(parseQgsXml(project()), { serverAddress: SERVER, fieldTypes })).get('Street trees')!['table:primary_key']
+    }
+    expect(keyOf(2, 1)).toEqual(['species', 'tree_id'])
+    expect(keyOf(1, 2)).toEqual(['tree_id', 'species'])
+    expect(keyOf(true, true)).toEqual(['tree_id', 'species'])
   })
 
   it('writes no primary key where a field of it is not among the columns', () => {
     const fieldTypes = { [TREES_ID]: { tree_id: { type: 'qlonglong', typeName: 'Integer64', primaryKey: true }, register: { type: 'QString', typeName: 'String', primaryKey: true } } }
     const trees = byId(JSON.parse(JSON.stringify(generateServerStacCatalogue(parseQgsXml(project()), { serverAddress: SERVER, fieldTypes }))) as StacCatalog).get('Street trees')!
-    expect(trees).not.toHaveProperty('quac:primary_key')
+    expect(trees).not.toHaveProperty('table:primary_key')
   })
 
   it('takes the box of a layer whose project saves none from QGIS Server, and covers only the served layers at the top', () => {

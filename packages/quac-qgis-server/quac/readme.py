@@ -159,7 +159,7 @@ def _collection_agents(context: _Context, path: str, collection: dict[str, Any])
             name = _file_name(asset['href'])
             crs = context.crs_of(collection['id'], name)
             notes.append(f"{_code(name)} is a copy in {_format_name(asset)}{f', in {crs}' if crs else ''}{_tile_layer(collection, asset)}.")
-    key = collection.get('quac:primary_key')
+    key = collection.get('table:primary_key')
     if isinstance(key, list) and key:
         notes.append(f"{_fields_list(key)} {'identifies' if len(key) == 1 else 'identify'} each record.")
     columns = _columns(collection)

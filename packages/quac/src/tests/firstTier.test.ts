@@ -16,7 +16,7 @@ import type { WfsCapabilities } from '../model/wfs.ts'
  * The first tier of QUAC's fixtures: one small example per field, under
  * `packages/quac/spec/examples/`, each a source holding the one setting that
  * writes the field and the catalogue it gives, cut down by `essentials` to the
- * tree and the `quac:` fields so a person can read it against the field
+ * tree, the `quac:` fields and a Collection's `table:primary_key` so a person can read it against the field
  * reference. A person reviews each one; `npx vitest run -u` rewrites an
  * `expected.json` only to be read as a diff.
  *
@@ -27,7 +27,7 @@ import type { WfsCapabilities } from '../model/wfs.ts'
  */
 
 interface ExampleManifest {
-  /** The fields the example shows, as the reference names them: `quac:` fields, and STAC fields of the top-level Catalog. */
+  /** The fields the example shows, as the reference names them: `quac:` fields, a Collection's `table:primary_key`, and STAC fields of the top-level Catalog. */
   fields: string[]
   /** The kind of source, which picks the producer. */
   source: 'qgis-project' | 'qgis-server' | 'wfs' | 'arcgis' | 'hand-written'
@@ -60,9 +60,10 @@ function hasQuacField(value: unknown): value is object {
   return Boolean(value) && typeof value === 'object' && Object.keys(value as object).some((key) => key.startsWith('quac:'))
 }
 
-/** A Collection cut down to its id and its `quac:` fields, wherever they sit. */
+/** A Collection cut down to its id, its `table:primary_key` and its `quac:` fields, wherever they sit. */
 function collectionEssentials(collection: StacCollection): Record<string, unknown> {
   const out: Record<string, unknown> = { type: 'Collection', id: collection.id, ...quacFieldsOf(collection) }
+  if (collection['table:primary_key']) out['table:primary_key'] = collection['table:primary_key']
   if (hasQuacField(collection.summaries)) out['summaries'] = quacFieldsOf(collection.summaries)
   const assets = Object.entries(collection.assets ?? {}).filter(([, asset]) => hasQuacField(asset))
   if (assets.length > 0) out['assets'] = Object.fromEntries(assets.map(([key, asset]) => [key, quacFieldsOf(asset)]))
@@ -157,7 +158,7 @@ describe('the server route on the first tier', () => {
 describe('the first tier as a whole', () => {
   type Place = 'catalog' | 'collection' | 'summaries' | 'link' | 'asset' | 'column'
 
-  /** Each `quac:` field the schema defines, with the place it sits. */
+  /** Each `quac:` field the schema defines, with the place it sits, less those it marks deprecated, which no producer writes. */
   function schemaPlaces(): Set<string> {
     const definitions = (JSON.parse(schemaJson) as { definitions: Record<string, { properties: Record<string, { properties?: Record<string, unknown> }> }> }).definitions
     const places: Array<[Place, Record<string, unknown>]> = [
@@ -168,7 +169,7 @@ describe('the first tier as a whole', () => {
       ['asset', definitions.asset!.properties],
       ['column', definitions.column!.properties]
     ]
-    return new Set(places.flatMap(([place, fields]) => Object.keys(fields).filter((name) => name.startsWith('quac:')).map((name) => `${place} ${name}`)))
+    return new Set(places.flatMap(([place, fields]) => Object.entries(fields).filter(([name, field]) => name.startsWith('quac:') && !(field as { deprecated?: boolean }).deprecated).map(([name]) => `${place} ${name}`)))
   }
 
   /** Each `quac:` field an expected catalogue shows, with the place it sits. */
@@ -189,7 +190,7 @@ describe('the first tier as a whole', () => {
     return into
   }
 
-  it('shows every field the schema defines, in every place it can sit', () => {
+  it('shows every field the schema defines and has not deprecated, in every place it can sit', () => {
     const EXPECTED = import.meta.glob(['../../spec/examples/*/expected.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
     const shown = new Set<string>()
     for (const text of Object.values(EXPECTED)) examplePlaces(JSON.parse(text) as Record<string, unknown>, shown)

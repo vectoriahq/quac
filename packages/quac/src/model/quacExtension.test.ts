@@ -5,7 +5,7 @@ import schemaJson from '../schema/quac.schema.json?raw'
 
 import type { StacCatalog, StacCollection } from './Stac.ts'
 
-const TABLE = 'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+const TABLE = 'https://stac-extensions.github.io/table/v1.4.0/schema.json'
 
 function collection(id: string, fields: Record<string, unknown> = {}): StacCollection {
   return { type: 'Collection', stac_version: '1.1.0', id, description: '', license: 'other', extent: { spatial: { bbox: [[-180, -90, 180, 90]] }, temporal: { interval: [[null, null]] } }, links: [], ...fields }

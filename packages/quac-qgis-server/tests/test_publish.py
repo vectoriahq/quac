@@ -326,7 +326,7 @@ class FieldTypes(unittest.TestCase):
         }})
         _name, parks = collection(publication, 'parks_1')
         columns = {column['name']: column for column in parks['table:columns']}
-        self.assertEqual(parks['quac:primary_key'], ['id'])
+        self.assertEqual(parks['table:primary_key'], ['id'])
         self.assertIs(columns['id']['quac:filled_by_data'], True)
         self.assertEqual(columns['name']['quac:length'], 80)
 
@@ -995,7 +995,7 @@ class AnExport(unittest.TestCase):
         publication = copy_plan(project, copies=copies)
         trails, playgrounds, inspections = (collection(publication, layer_id)[1] for layer_id in ('trails_3', 'playgrounds_2', 'inspections_8'))
         self.assertEqual(trails['assets']['data']['table:primary_geometry'], publish.GEOPARQUET_GEOMETRY_COLUMN)
-        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertIn('https://stac-extensions.github.io/table/v1.4.0/schema.json', trails['stac_extensions'])
         self.assertNotIn('table:primary_geometry', trails['assets']['flatgeobuf'])
         self.assertNotIn('table:primary_geometry', playgrounds['assets']['data'])
         self.assertNotIn('table:primary_geometry', inspections['assets']['data'])
@@ -1193,7 +1193,7 @@ class AnExport(unittest.TestCase):
         parks, trails, kinds = (collection(publication, layer_id)[1] for layer_id in ('parks_1', 'trails_3', 'kinds_4'))
         self.assertEqual((parks['table:row_count'], trails['table:row_count']), (12, 0))
         self.assertNotIn('table:row_count', kinds)
-        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertIn('https://stac-extensions.github.io/table/v1.4.0/schema.json', trails['stac_extensions'])
 
     def test_names_the_layers_whose_copies_were_kept(self) -> None:
         publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), unchanged={'parks_1', 'kinds_4', 'trails_3'})

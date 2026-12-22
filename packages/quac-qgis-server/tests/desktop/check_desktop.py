@@ -451,7 +451,7 @@ def check_field_facts(home: Path) -> None:
     documents = [json.loads(content) for name, content in publication.files if name.endswith('.json')]
     collection = next((document for document in documents if document.get('type') == 'Collection'), {})
     columns = {column['name']: column for column in collection.get('table:columns', [])}
-    check(collection.get('quac:primary_key') == ['fid'], f"the GeoPackage layer's primary key is its feature id: {collection.get('quac:primary_key')}")
+    check(collection.get('table:primary_key') == ['fid'], f"the GeoPackage layer's primary key is its feature id: {collection.get('table:primary_key')}")
     check(columns.get('fid', {}).get('quac:filled_by_data') is True, f"the feature id is filled by the data: {columns.get('fid')}")
     check(columns.get('name', {}).get('quac:length') == 20, f"the text field holds at most 20 characters: {columns.get('name')}")
     project.clear()
