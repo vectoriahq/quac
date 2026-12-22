@@ -57,7 +57,14 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    are listed as left out and then kept, and that the tick box saves its setting;
    and a project whose style names an SVG and a picture in its folder by
    their full paths, linked and then exported, checking each file is copied
-   beside the style, which names the copy from there;
+   beside the style, which names the copy from there; and a project of a
+   floating-point raster, imagery with a no-data value and a raster of
+   classes, with the QUAC page's raster choices made, checking the page
+   lists the floating-point raster alone for an error limit, beside its
+   range, and warns of a limit that is not a number or is too wide, and that
+   the copies are LERC within the limit, WebP with an alpha band where no
+   cell changes sides, and every value kept, each lineage saying how, and a
+   new limit copies that raster alone again;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, into a
@@ -865,6 +872,197 @@ def check_style_images(home: Path, processing: Any) -> None:
     if exported:
         copies_beside('exported', exported[0])
     check(not (publish / 'Trees.stac' / 'styles').exists(), 'the linked catalogue\'s styles and their copies are removed once the project exports')
+
+
+def made_up_raster(path: Path, data_type: int, bands: list[list[float]], no_data: Optional[float] = None, size: int = 1024) -> Path:
+    """A made-up raster of `size` by `size` cells in EPSG:28355, each band's cells given row by row, with `no_data` as every band's no-data value where given."""
+    from array import array
+
+    from osgeo import gdal, osr
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    dataset = gdal.GetDriverByName('GTiff').Create(str(path), size, size, len(bands), data_type, ['TILED=YES', 'COMPRESS=DEFLATE'])
+    dataset.SetGeoTransform((390000, 5, 0, 6460000, 0, -5))
+    system = osr.SpatialReference()
+    system.ImportFromEPSG(28355)
+    dataset.SetProjection(system.ExportToWkt())
+    code = {gdal.GDT_Byte: 'B', gdal.GDT_Float32: 'f'}[data_type]
+    for index, cells in enumerate(bands, 1):
+        band = dataset.GetRasterBand(index)
+        if no_data is not None:
+            band.SetNoDataValue(no_data)
+        band.WriteRaster(0, 0, size, size, array(code, cells).tobytes())
+    dataset = None
+    return path
+
+
+def read_cells(path: Path, band_index: int = 1) -> list[float]:
+    """A raster band's cells, row by row, as numbers."""
+    from array import array
+
+    from osgeo import gdal
+
+    dataset = gdal.Open(str(path))
+    band = dataset.GetRasterBand(band_index)
+    floating = band.DataType in (gdal.GDT_Float32, gdal.GDT_Float64)
+    cells = array('f' if floating else 'B')
+    cells.frombytes(band.ReadRaster(buf_type=gdal.GDT_Float32 if floating else gdal.GDT_Byte))
+    return cells.tolist()
+
+
+def check_raster_compression(home: Path, processing: Any, iface: Any, screenshot: Any) -> None:
+    """
+    A raster layer's copy keeps every cell value by default, and keeps less
+    only where the QUAC page asks: the project's imagery quality, which writes
+    imagery as WebP, and a floating-point raster's own error limit, which
+    writes it with LERC (`quac/raster_copies.py`). The page lists Elevation,
+    a made-up floating-point raster, beside its range of values, and not
+    Aerial, made-up imagery, or Zones, a raster of classes; it warns of a
+    limit that is not a number above 0 and of one wider than 1% of the range,
+    and saves the imagery quality in the project and the limit as Elevation's
+    custom property. Exported, Elevation is within its limit of its source,
+    its no-data cells kept; Aerial is WebP, the cells its no-data value left
+    out an alpha band, no cell changing sides; and Zones keeps every value,
+    each copy's lineage saying how. Exported again, nothing changes; with a
+    new limit, Elevation alone is copied again; with none, it keeps every
+    value. Where this QGIS writes no WebP or no LERC, the page says so and the
+    copies keep every value.
+    """
+    import math
+
+    from osgeo import gdal
+
+    import quac.copy_data
+    from quac.raster_copies import MAX_Z_ERROR_PROPERTY
+
+    webp, lerc = quac.copy_data.lossy_codecs()
+    print('      WebP, LERC:', webp, lerc)
+    size = 1024
+    inside = [(row - 512) ** 2 + (column - 512) ** 2 < 400 ** 2 for row in range(size) for column in range(size)]
+    elevation_cells = [-9999.0] * size + [row * 0.37 + column * 0.11 + ((row * 7919 + column * 104729) % 1000) * 0.000003 for row in range(1, size) for column in range(size)]
+    elevation_file = made_up_raster(home / 'data' / 'elevation.tif', gdal.GDT_Float32, [elevation_cells], no_data=-9999)
+    # The cells as the file holds them, in single precision.
+    elevation_cells = read_cells(elevation_file)
+    colours = [
+        [max((column // 4) % 256, 1) if inside[row * size + column] else 0 for row in range(size) for column in range(size)],
+        [max((row // 4) % 256, 1) if inside[row * size + column] else 0 for row in range(size) for column in range(size)],
+        [max(((row + column) // 8) % 256, 1) if inside[row * size + column] else 0 for row in range(size) for column in range(size)],
+    ]
+    aerial_file = made_up_raster(home / 'data' / 'aerial.tif', gdal.GDT_Byte, colours, no_data=0)
+    zones_file = made_up_raster(home / 'data' / 'zones.tif', gdal.GDT_Byte, [[row // 128 + 1 for row in range(size) for _column in range(size)]])
+    project = QgsProject.instance()
+    project.clear()
+    layers = {}
+    for name, path in (('Elevation', elevation_file), ('Aerial', aerial_file), ('Zones', zones_file)):
+        layers[name] = QgsRasterLayer(str(path), name, 'gdal')
+        check(layers[name].isValid(), f'the made-up raster {name} opens')
+        project.addMapLayer(layers[name])
+    (home / 'publish').mkdir(parents=True, exist_ok=True)
+    project.writeEntry('quac', 'catalogue/folder', 'publish')
+    project.writeEntry('quac', 'catalogue/mode', 'export')
+    project.writeEntry('quac', 'catalogue/formats', ['geojson'])
+    project_file = home / 'Rasters.qgz'
+    check(save(project, str(project_file)), 'the rasters project saves, set to export, with no raster choice made')
+
+    page = iface.factories[0].createWidget(None)
+    page.show()
+    QgsApplication.processEvents()
+    choices = [page.imagery_quality.itemText(index) for index in range(page.imagery_quality.count())]
+    ranges = {layer_id: label.text() for layer_id, label in page._ranges.items()}
+    print('      imagery:', choices, '| ranges:', ranges)
+    check(page.raster_settings.isVisibleTo(page) and page.imagery_quality.isVisibleTo(page) and page.imagery_quality.currentText() == 'Keep every cell value', 'the page shows the raster choices, imagery keeping every cell value by default')
+    check(choices == ['Keep every cell value', 'Smaller, with some loss: WebP at quality 75', 'Smaller, with some loss: WebP at quality 90'], f'the page offers WebP at quality 75 and 90: {choices}')
+    check(page.imagery_quality.isEnabled() == webp, 'the imagery choice is on where this QGIS writes WebP')
+    check(list(page.error_limits) == [layers['Elevation'].id()], f'the page lists Elevation alone for an error limit, not Aerial or Zones: {list(page.error_limits)}')
+    elevation_limit = page.error_limits[layers['Elevation'].id()]
+    warning = page._limit_warnings[layers['Elevation'].id()]
+    check(elevation_limit.text() == '' and elevation_limit.placeholderText() == 'Keep every cell value', "Elevation's limit is blank by default, which keeps every value")
+    elevation_range = ranges.get(layers['Elevation'].id(), '')
+    check(elevation_range.startswith('0.') and ' to 4' in elevation_range, f"Elevation's range of values is shown beside its limit, its no-data cells left out: {ranges}")
+    elevation_limit.setText('abc')
+    check(warning.isVisibleTo(page) and warning.text() == 'Not a number above 0, so every value is kept.', f'the page says a limit that is not a number keeps every value: {warning.text()}')
+    elevation_limit.setText('10')
+    check(warning.isVisibleTo(page) and warning.text() == "More than 1% of the layer's range of values.", f'the page warns of a limit wider than 1% of the range: {warning.text()}')
+    elevation_limit.setText('0.01')
+    check(not warning.isVisibleTo(page), 'and says nothing of a limit of 0.01')
+    page.imagery_quality.setCurrentIndex(1)
+    if screenshot:
+        show_whole(page)
+        check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-rasters.png'))), 'the page with the raster choices is saved as -rasters.png')
+    page.apply()
+    page.close()
+    check(project.readEntry('quac', 'catalogue/imagery_quality', '')[0] == ('75' if webp else '0'), f"the imagery quality is saved in the project: {project.readEntry('quac', 'catalogue/imagery_quality', '')[0]}")
+    check(layers['Elevation'].customProperty(MAX_Z_ERROR_PROPERTY) == ('0.01' if lerc else None), f"Elevation's limit is saved as its custom property: {layers['Elevation'].customProperty(MAX_Z_ERROR_PROPERTY)}")
+    check(save(project), 'the rasters project saves, with the raster choices made')
+
+    publish = home / 'publish'
+
+    def export() -> dict[str, tuple[Path, dict[str, Any]]]:
+        """Exports the project, and gives each layer's copy and its data asset, by the layer's name."""
+        processing.run('quac:writequaccatalogue', {'PROJECT': str(project_file)}, feedback=Feedback())
+        copies = {}
+        for path in sorted((publish / 'Rasters.stac').glob('*/collection.json')):
+            collection = json.loads(path.read_text(encoding='utf-8'))
+            data = collection['assets']['data']
+            copies[collection['title']] = (path.parent / unquote(data['href']), data)
+        return copies
+
+    def compression_of(path: Path) -> str:
+        return gdal.Open(str(path)).GetMetadata('IMAGE_STRUCTURE').get('COMPRESSION', '')
+
+    copies = export()
+    check(sorted(copies) == ['Aerial', 'Elevation', 'Zones'], f'each raster is copied: {sorted(copies)}')
+    elevation_copy, elevation_data = copies['Elevation']
+    lineage = elevation_data.get('processing:lineage', '')
+    print('      Elevation:', compression_of(elevation_copy), '|', lineage)
+    if lerc:
+        check(compression_of(elevation_copy) == 'LERC_DEFLATE' and lineage.endswith('compressed with some loss, by LERC: each cell is within 0.01 of its value in the layer, and no-data cells are kept.'), f"Elevation is written with LERC, and its lineage says within what: {lineage}")
+        copied = read_cells(elevation_copy)
+        worst = max(abs(a - b) for a, b in zip(copied, elevation_cells) if b != -9999)
+        # Single precision holds a value near 500 to about 0.00003, so a cell can be that much further off.
+        check(0 < worst <= 0.01 + 0.0001, f'each cell of Elevation is within 0.01 of its source, give or take single precision: at worst {worst}')
+        copied_dataset = gdal.Open(str(elevation_copy))
+        check(all((a == -9999) == (b == -9999) for a, b in zip(copied, elevation_cells)) and copied_dataset.GetRasterBand(1).GetNoDataValue() == -9999, 'and its no-data cells are kept, with its no-data value')
+        copied_dataset = None
+    else:
+        check(compression_of(elevation_copy) == 'DEFLATE', 'where this QGIS writes no LERC, Elevation keeps every value')
+    aerial_copy, aerial_data = copies['Aerial']
+    lineage = aerial_data.get('processing:lineage', '')
+    aerial = gdal.Open(str(aerial_copy))
+    print('      Aerial:', compression_of(aerial_copy), aerial.RasterCount, '|', lineage)
+    if webp:
+        check(compression_of(aerial_copy) == 'WEBP' and lineage.endswith('compressed with some loss, as WebP at quality 75, its no-data cells left out by an alpha band.'), f'Aerial is written as WebP, and its lineage says at what quality: {lineage}')
+        alpha = read_cells(aerial_copy, 4)
+        check(aerial.RasterCount == 4 and aerial.GetRasterBand(4).GetColorInterpretation() == gdal.GCI_AlphaBand and aerial.GetRasterBand(1).GetNoDataValue() is None, 'its no-data cells are an alpha band, and it keeps no no-data value')
+        changed = sum(1 for shown, kept in zip(alpha, inside) if (shown > 0) != kept)
+        check(changed == 0, f'no cell of Aerial changes sides: {changed} do')
+        red = read_cells(aerial_copy, 1)
+        error = math.sqrt(sum((a - b) ** 2 for a, b, kept in zip(red, colours[0], inside) if kept) / sum(inside))
+        check(error < 8, f"Aerial's red band is near its source: {error:.2f} apart on average")
+    else:
+        check(compression_of(aerial_copy) == 'DEFLATE', 'where this QGIS writes no WebP, Aerial keeps every value')
+    zones_copy, zones_data = copies['Zones']
+    check(compression_of(zones_copy) == 'DEFLATE' and read_cells(zones_copy) == read_cells(zones_file), 'Zones, a raster of classes, keeps every value')
+    check(zones_data.get('processing:lineage') == "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF.", f"and its lineage is as before these choices: {zones_data.get('processing:lineage')}")
+    for name, (path, _data) in copies.items():
+        check(gdal.Open(str(path)).GetMetadata('IMAGE_STRUCTURE').get('LAYOUT') == 'COG', f'{name} is a COG')
+
+    def made() -> dict[str, tuple[int, str]]:
+        return {name: (path.stat().st_mtime_ns, data['file:checksum']) for name, (path, data) in export().items()}
+
+    before = {name: (path.stat().st_mtime_ns, data['file:checksum']) for name, (path, data) in copies.items()}
+    check(made() == before, 'exported again with nothing changed, every copy is kept as it is')
+    if lerc:
+        layers['Elevation'].setCustomProperty(MAX_Z_ERROR_PROPERTY, '0.05')
+        check(save(project), 'the rasters project saves, with a new limit for Elevation')
+        after = made()
+        check(after['Elevation'] != before['Elevation'] and after['Aerial'] == before['Aerial'] and after['Zones'] == before['Zones'], f'with a new limit, Elevation alone is copied again: {before} {after}')
+        check('within 0.05 of its value' in export()['Elevation'][1].get('processing:lineage', ''), 'and its lineage gives the new limit')
+        layers['Elevation'].removeCustomProperty(MAX_Z_ERROR_PROPERTY)
+        check(save(project), 'the rasters project saves, with no limit for Elevation')
+        elevation_copy, elevation_data = export()['Elevation']
+        check(compression_of(elevation_copy) == 'DEFLATE' and read_cells(elevation_copy) == elevation_cells and elevation_data.get('processing:lineage') == "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF.", 'with no limit, Elevation keeps every value again')
+    project.clear()
 
 
 def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) -> None:
@@ -2080,6 +2278,8 @@ def main() -> int:
         check(project.read(str(project_file)), 'the Parks project reads again after the Pipes export')
         check_style_images(work / 'Style Images Project', processing)
         check(project.read(str(project_file)), 'the Parks project reads again after the style images export')
+        check_raster_compression(work / 'Rasters Project', processing, iface, screenshot)
+        check(project.read(str(project_file)), 'the Parks project reads again after the rasters export')
 
         # 9. An export uploaded to a bucket on an S3 emulator.
         endpoint = os.environ.get('QUAC_S3_ENDPOINT')

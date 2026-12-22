@@ -184,6 +184,14 @@
   <p>A field's default value or constraint can look up a feature of another layer by a key. In a Pipes layer, <code>attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')</code> fills a pipe's level with the floor level of the pit whose <code>pit_no</code> matches the pipe's <code>up_pit_no</code>, and a constraint can check the pipe against it.</p>
   <p>An app can only use such a rule if it can look up a feature of another layer, so QUAC keeps these rules only where you tick <strong>Keep rules that read another layer by a key</strong> on its page. Unticked, the catalogue lists them as left out, so an app knows the form had a rule it isn't given. Ticked, a rule is still left out, and QUAC says so when it writes, where it reads a layer the catalogue leaves out, or, in an export, where the field it looks up by or the field it reads is one QGIS Server hides, since the copy leaves that field out.</p>
 
+  <h2 id="smaller-raster-copies">Smaller raster copies</h2>
+  <p>An export copies a raster with every cell value as it is, which for imagery and elevation makes the largest files. Under <strong>Rasters</strong>, among the export's settings, you can trade some detail for a much smaller copy, and only where you choose to:</p>
+  <ul>
+    <li><strong>Imagery</strong>, a raster of three colour bands, or four with transparency, can be copied as WebP at quality 75 or 90 for the whole project. Its colours change slightly. Cells outside the area, where the no-data value is, stay transparent.</li>
+    <li><strong>Floating-point rasters</strong>, such as elevation, each get a box for how far a cell may move from its value, in the layer's own units, such as 0.01 for a centimetre where the layer is in metres. Each raster's range of values is shown beside its box, so a limit means what you think it does, and the page warns of one wider than 1% of the range. A blank box keeps every value. The limit is saved with the layer.</li>
+  </ul>
+  <p>Any other raster, such as classes or integers, keeps every value. Each copy's lineage, in its README and its catalogue entry, says how it was compressed, and changing a choice copies again only the rasters it changes.</p>
+
   <h2>Good to know</h2>
   <ul>
     <li><strong>A viewer opens the catalogue from the web.</strong> STAC Browser and other web apps can't read a folder on your computer, so give the folder's web address, and let other websites read it: the bucket or web server needs public reads and a CORS rule. Before it opens a viewer, QUAC checks, and where the catalogue can't be read from another website, it says why on its page. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Setting up the bucket</a> says how.</li>

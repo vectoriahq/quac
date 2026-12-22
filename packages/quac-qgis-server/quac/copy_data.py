@@ -29,6 +29,9 @@ catalogue records of it.
 - A raster layer is copied as a cloud-optimised GeoTIFF whatever the formats
   ticked (`_write_cog`): its cell values as QGIS reads them, in its own
   coordinate system, with overviews and each band's statistics in the file.
+  It keeps every value unless the project's imagery quality or the layer's
+  own error limit says otherwise (`raster_copies.py`), and its lineage says
+  how it was compressed where it keeps less.
 - Each copy is written to a temporary file beside where it goes, and moved
   into place only once every copy is made (`place_copies`), so a cancelled
   export changes nothing.
@@ -88,6 +91,7 @@ from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 from .file_fields import file_checksum
 from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
 from .qgis_inputs import NO_GEOMETRY
+from .raster_copies import FLOATING_POINT, LOSSLESS_OPTIONS, Compression, RasterShape
 
 
 # The formats a copy can be written in, by id, in the order a layer's copies are listed: the first ticked is the layer's data.
@@ -103,8 +107,8 @@ DATA_FORMAT_IDS = (GEOPARQUET, FLATGEOBUF, GEOPACKAGE, GEOJSON, CSV)
 # A raster layer's one copy, and its file extension.
 COG = 'cog'
 COG_EXTENSION = 'tif'
-# DEFLATE with a predictor, lossless; a BigTIFF only where the file may pass 4 GB.
-_COG_OPTIONS = ('COMPRESS=DEFLATE', 'PREDICTOR=YES', 'BIGTIFF=IF_SAFER')
+# The COG's options, DEFLATE with a predictor unless a choice of the project's or the layer's says otherwise, come from
+# `raster_copies.raster_compression`.
 
 # The version of how this plugin makes a copy, written as each copy's `processing:version` (`copy_processing`).
 # Raise it with any change that changes what a copy of the same data holds, such as a format's GDAL creation
@@ -137,7 +141,8 @@ class LayerSource:
     the checksum of each earlier copy, by its path from the chosen folder;
     how its copies are made (`copy_processing`); and, for a table with no
     geometry that is a relation's child, the relation whose parent's order
-    its rows follow (`parent_order`).
+    its rows follow (`parent_order`); and, for a raster layer, how its copy
+    is compressed (`raster_copies.raster_compression`).
     """
 
     layer_id: str
@@ -150,6 +155,7 @@ class LayerSource:
     previous: dict[str, str] = field(default_factory=dict)
     processing: Optional[dict[str, Any]] = None
     parent_order: Optional[ParentOrder] = None
+    compression: Optional[Compression] = None
 
 
 @dataclass
@@ -649,7 +655,11 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
     file beside `target`, and returns its path, or None where `feedback` was
     cancelled. QGIS writes the cell values its provider reads to a tiled
     GeoTIFF, GDAL works out each band's statistics into it, and GDAL's COG
-    driver copies that with overviews.
+    driver copies that with overviews, compressed as `source.compression`
+    says. A copy written as WebP keeps no no-data value, since WebP changes
+    the cells at an area's edge: a fourth band the layer marks as alpha
+    stays one, and where the compression says so, the cells the first band's
+    no-data value leaves out become an alpha band.
     """
     from osgeo import gdal
 
@@ -663,6 +673,9 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
         raise RuntimeError(f'{source.name} gives an image to draw rather than cells to copy, as a map service does')
     temporary = _temporary_beside(target, COG_EXTENSION)
     cells = _temporary_beside(target, 'cells.tif')
+    with_alpha = _temporary_beside(target, 'alpha.vrt')
+    compression = source.compression or Compression(LOSSLESS_OPTIONS)
+    webp = 'COMPRESS=WEBP' in compression.options
     cells_feedback = None
     try:
         writer = QgsRasterFileWriter(cells)
@@ -688,7 +701,21 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
             raise RuntimeError(f'GDAL could not read the cells of {source.name}: {gdal.GetLastErrorMsg()}')
         for band in range(1, dataset.RasterCount + 1):
             dataset.GetRasterBand(band).ComputeStatistics(False)
+        if webp and dataset.RasterCount == 4:
+            # QGIS's writer may not mark the layer's alpha band as one, and WebP keeps a fourth band only as alpha.
+            dataset.GetRasterBand(4).SetColorInterpretation(gdal.GCI_AlphaBand)
+        no_data = dataset.GetRasterBand(1).GetNoDataValue() is not None
         dataset = None
+        copy_from = cells
+        if compression.alpha_from_no_data and no_data:
+            # The first band's no-data cells as a fourth band, an alpha band, which WebP keeps exactly as it blurs the rest.
+            alpha = gdal.Translate(with_alpha, cells, format='VRT', bandList=[1, 2, 3, 'mask,1'], noData='none')
+            if alpha is None:
+                raise RuntimeError(f'GDAL could not mark the no-data cells of {source.name}: {gdal.GetLastErrorMsg()}')
+            alpha.GetRasterBand(4).SetColorInterpretation(gdal.GCI_AlphaBand)
+            # Letting go of the dataset writes the VRT.
+            alpha = None
+            copy_from = with_alpha
 
         def progress(done: float, _message: Any, _data: Any) -> int:
             if feedback is None:
@@ -696,7 +723,7 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
             feedback.setProgress(50 + 50 * done)
             return 0 if feedback.isCanceled() else 1
 
-        copied = gdal.Translate(temporary, cells, format='COG', creationOptions=list(_COG_OPTIONS), callback=progress)
+        copied = gdal.Translate(temporary, copy_from, format='COG', creationOptions=list(compression.options), callback=progress, **({'noData': 'none'} if webp else {}))
         failure = gdal.GetLastErrorMsg()
         written = copied is not None
         # Letting go of the dataset closes the file.
@@ -711,6 +738,7 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
     finally:
         if cells_feedback is not None and feedback is not None:
             feedback.canceled.disconnect(cells_feedback.cancel)
+        _remove(with_alpha)
         _remove(cells)
         _remove(f'{cells}.aux.xml')
 
@@ -850,12 +878,14 @@ def _stamp_geopackage(path: str, when: str) -> None:
         connection.close()
 
 
-def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Optional[ParentOrder] = None) -> dict[str, Any]:
+def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Optional[ParentOrder] = None, compression: Optional[Compression] = None) -> dict[str, Any]:
     """
     The Processing extension's fields for a layer's copies: the software that
     made them, the plugin's, QGIS's and GDAL's versions, as
     `processing:software`; the copy format version, `COPY_FORMAT_VERSION`, as
-    `processing:version`; and how, as `processing:lineage`: for a vector
+    `processing:version`; and how, as `processing:lineage`: for a raster
+    layer, how its copy is compressed, `compression`, where it keeps less
+    than every value; for a vector
     layer, the fields copied, the layer's filter, and, for a table with no
     geometry with a `parent_order`, that its GeoParquet rows follow its
     parent's order (`_in_parent_order`), so an export copies such a table
@@ -868,7 +898,7 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Opt
 
     software = {'QUAC plugin for QGIS': plugin_version(), 'QGIS': Qgis.version().split('-')[0], 'GDAL': gdal.__version__}
     if isinstance(layer, QgsRasterLayer):
-        lineage = "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF."
+        lineage = (compression or Compression(LOSSLESS_OPTIONS)).lineage
     else:
         fields = layer.fields()
         names = [fields.at(index).name() for index in range(fields.count()) if fields.fieldOrigin(index) == _PROVIDER_ORIGIN and fields.at(index).name() not in hidden_fields]
@@ -879,6 +909,42 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Opt
             lineage += parent_order_lineage(parent_order)
         lineage += '.'
     return {'processing:software': software, 'processing:version': COPY_FORMAT_VERSION, 'processing:lineage': lineage}
+
+
+def raster_shape(layer: QgsRasterLayer) -> RasterShape:
+    """
+    What decides how a raster layer's copy is compressed, from its provider:
+    its bands, the first band's data type as the provider reads it, which is
+    what its copy holds, whether the first band has a colour table, whether
+    the last band is an alpha band, and whether the first band's source has a
+    no-data value.
+    """
+    provider = layer.dataProvider()
+    count = layer.bandCount()
+    data_type = provider.dataType(1)
+    names = {Qgis.DataType.Byte: 'Byte', Qgis.DataType.Float32: FLOATING_POINT[0], Qgis.DataType.Float64: FLOATING_POINT[1]}
+    interpretation = Qgis.RasterColorInterpretation
+    return RasterShape(
+        count,
+        next((name for type_, name in names.items() if data_type == type_), str(data_type)),
+        colour_table=provider.colorInterpretation(1) == interpretation.PaletteIndex or bool(provider.colorTable(1)),
+        alpha=count > 1 and provider.colorInterpretation(count) == interpretation.AlphaBand,
+        no_data=provider.sourceHasNoDataValue(1),
+    )
+
+
+def has_cells(layer: Any) -> bool:
+    """Whether a layer is a raster layer whose cells an export can copy, rather than one giving an image to draw, as a map service does (`_write_cog`)."""
+    return isinstance(layer, QgsRasterLayer) and layer.isValid() and bool(layer.dataProvider().capabilities() & _SIZE)
+
+
+def lossy_codecs() -> tuple[bool, bool]:
+    """Whether this GDAL's COG driver writes WebP, and LERC_DEFLATE, which a copy compressed with some loss is written with (`raster_copies`)."""
+    from osgeo import gdal
+
+    driver = gdal.GetDriverByName('COG')
+    options = (driver.GetMetadataItem('DMD_CREATIONOPTIONLIST') or '') if driver is not None else ''
+    return 'WEBP' in options, 'LERC_DEFLATE' in options
 
 
 def plugin_version() -> str:

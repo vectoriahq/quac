@@ -50,6 +50,7 @@ import configparser
 import os
 import tempfile
 import traceback
+import warnings
 from datetime import datetime
 from contextlib import contextmanager
 from html import escape
@@ -57,12 +58,12 @@ from typing import Any, Callable, Iterator, Optional, Union
 
 from dataclasses import dataclass, field
 
-from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterLayer, QgsReadWriteContext, QgsSettings, QgsTask, QgsVectorLayer
+from qgis.core import Qgis, QgsApplication, QgsCoordinateTransformContext, QgsFeedback, QgsMapLayer, QgsMessageLog, QgsPathResolver, QgsProject, QgsRasterBandStats, QgsRasterLayer, QgsReadWriteContext, QgsRectangle, QgsSettings, QgsTask, QgsVectorLayer
 from qgis.gui import QgsAuthConfigSelect, QgsCollapsibleGroupBox, QgsFileWidget, QgsMessageBar, QgsMessageBarItem, QgsOptionsPageWidget, QgsOptionsWidgetFactory
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QSize, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPalette
-from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QButtonGroup, QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QRadioButton, QSizePolicy, QStyle, QToolButton, QVBoxLayout, QWidget
 from qgis.PyQt.QtXml import QDomDocument
 
 try:
@@ -70,7 +71,7 @@ try:
 except ImportError:
     from qgis.PyQt.QtWidgets import QAction  # Qt 5, QGIS 3
 
-from .copy_data import COG_EXTENSION, CSV, FLATGEOBUF, FORMAT_IDS, GEOJSON, GEOPACKAGE, GEOPARQUET, PMTILES, Copies, CopyFormat, LayerSource, copy_formats, copy_layers, copy_processing, default_formats, discard, place_copies, source_last_edit, writable_formats
+from .copy_data import COG_EXTENSION, CSV, FLATGEOBUF, FORMAT_IDS, GEOJSON, GEOPACKAGE, GEOPARQUET, PMTILES, Copies, CopyFormat, LayerSource, copy_formats, copy_layers, copy_processing, default_formats, discard, has_cells, lossy_codecs, place_copies, raster_shape, source_last_edit, writable_formats
 from .publish import (
     EXPORT,
     FOLDER_KEY,
@@ -99,6 +100,7 @@ from .publish import (
 )
 from .portolan import LayerMetadata, declares_portolan, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, layer_time_span, wgs84_box
+from .raster_copies import IMAGERY_QUALITIES, IMAGERY_QUALITY_KEY, MAX_Z_ERROR_PROPERTY, Compression, error_text, is_imagery, raster_compression, read_imagery_quality, read_max_z_error, takes_error_limit, wide_error
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
 from .thumbnails import render_thumbnail
@@ -168,6 +170,23 @@ def read_formats(project: Any) -> list[str]:
     if not found:
         return default_formats()
     return [format_id for format_id in formats if format_id in FORMAT_IDS]
+
+
+def read_project_imagery_quality(project: Any) -> Optional[int]:
+    """The quality the project writes imagery's copies at, as WebP, or None where it keeps every value, the default (`raster_copies`)."""
+    value, _found = project.readEntry(SETTINGS_SCOPE, IMAGERY_QUALITY_KEY, '')
+    return read_imagery_quality(value)
+
+
+def read_layer_max_z_error(layer: Any) -> Optional[float]:
+    """The error limit a raster layer's copy is written within, or None where it keeps every value, the default (`raster_copies`)."""
+    return read_max_z_error(layer.customProperty(MAX_Z_ERROR_PROPERTY))
+
+
+def layer_compression(layer: Any, imagery_quality: Optional[int]) -> Compression:
+    """How a raster layer's copy is compressed: by the project's imagery quality, the layer's own error limit, and what this GDAL writes."""
+    webp, lerc = lossy_codecs()
+    return raster_compression(raster_shape(layer), imagery_quality, read_layer_max_z_error(layer), webp=webp, lerc=lerc)
 
 
 def project_folder(project: Any) -> str:
@@ -296,6 +315,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
     if publication.refusal is not None:
         return job
     previous = previous_copies(publication.root_file_name, publication.children_folder, lambda name: _read_inside(job.folder, name))
+    imagery_quality = read_project_imagery_quality(project)
     for request in publication.to_copy:
         layer = project.mapLayer(request.layer_id)
         if not isinstance(layer, (QgsVectorLayer, QgsRasterLayer)) or not layer.isValid():
@@ -313,7 +333,8 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
         last_edit = source_last_edit(layer)
         # A table follows its parent's order in its GeoParquet copy alone (`copy_data._in_parent_order`).
         parent_order = request.parent_order if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else None
-        processing = copy_processing(layer, request.hidden_fields, parent_order)
+        compression = layer_compression(layer, imagery_quality) if raster else None
+        processing = copy_processing(layer, request.hidden_fields, parent_order, compression)
         earlier = previous.get(request.layer_id, {})
         extensions = [COG_EXTENSION] if raster else [format_.extension for format_ in formats if format_.id != PMTILES or layer.isSpatial()]
         expected = [copy_path(job.layer_folders[request.layer_id], request.layer_id, extension) for extension in extensions]
@@ -327,6 +348,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             previous={path: asset['file:checksum'] for path, asset in earlier.items() if isinstance(asset.get('file:checksum'), str)},
             processing=processing,
             parent_order=parent_order,
+            compression=compression,
         ))
     return job
 
@@ -804,6 +826,24 @@ PORTOLAN_MARK = '✓ Portolan catalogue'
 UPLOAD_LABEL = 'Upload to an S3 bucket after each export'
 AUTHOR_SOURCE = "QGIS fills this in from your computer's account name. Change it under Project Properties ▸ Metadata ▸ Author."
 NO_AUTHOR_NOTE = 'The project has no author. Add one under Project Properties ▸ Metadata ▸ Author.'
+# The QUAC page's choices for how a raster layer's copy is compressed (`raster_copies`).
+KEEP_EVERY_VALUE = 'Keep every cell value'
+IMAGERY_PURPOSE = 'Imagery is a raster of three colour bands, or four with transparency. WebP makes its copy much smaller, and changes its colours slightly.'
+WEBP_UNAVAILABLE = "This version of QGIS can't write WebP, so imagery keeps every cell value."
+ERROR_LIMIT_NOTE = "Floating-point rasters, such as elevation, are copied with each cell within this much of its value, in the layer's own units. Leave it blank to keep every value."
+LERC_UNAVAILABLE = "This version of QGIS can't write LERC, so these rasters keep every cell value."
+NOT_A_LIMIT = 'Not a number above 0, so every value is kept.'
+WIDE_LIMIT = "More than 1% of the layer's range of values."
+
+
+def imagery_choice_label(quality: int) -> str:
+    """An imagery quality in the QUAC page's list."""
+    return f'Smaller, with some loss: WebP at quality {quality}'
+
+
+def value_range_text(minimum: float, maximum: float) -> str:
+    """A floating-point raster's range of values beside its error limit, such as `0 to 812.5`."""
+    return f'{minimum:.6g} to {maximum:.6g}'
 
 
 def publish_author_label(author: str) -> str:
@@ -990,7 +1030,14 @@ class SettingsPage(QgsOptionsPageWidget):
     - How the project publishes, in a box of its own: linking its data where
       it is, with writing on save, or exporting a copy of every layer, in the
       formats ticked. Each way says when to choose it, and only the chosen
-      way's settings show.
+      way's settings show. While exporting, where the project has a raster
+      layer they apply to, the choices for how raster layers' copies are
+      compressed (`raster_copies`): the project's imagery quality, keeping
+      every cell value by default or WebP at a quality, and, for each
+      floating-point raster, beside its range of values, an error limit in
+      its own units, blank by default, which keeps every value, saved as the
+      layer's custom property, with a warning beside a limit that is not a
+      number above 0 or is more than 1% of the range.
     - Where, in a box of its own: the folder, the root document's name, and
       the folder's web address, if it has one, for opening it in a viewer.
     - While exporting, uploading the export to an S3 bucket, in QGIS's
@@ -1136,6 +1183,7 @@ class SettingsPage(QgsOptionsPageWidget):
         format_choice.setSpacing(2)
         format_choice.addLayout(formats)
         format_choice.addWidget(self.format_note)
+        self._show_raster_choices(project, indent)
 
         upload_on, _found = project.readBoolEntry(SETTINGS_SCOPE, UPLOAD_KEY, False)
         # A box whose heading is the tick box, as on QGIS's own pages; it opens while ticked.
@@ -1211,6 +1259,8 @@ class SettingsPage(QgsOptionsPageWidget):
         export_form = QFormLayout(self.export_settings)
         export_form.setContentsMargins(indent, 4, 0, 0)
         export_form.addRow('Formats', format_choice)
+        export_form.addRow('Rasters', self.raster_settings)
+        export_form.labelForField(self.raster_settings).setVisible(not self.raster_settings.isHidden())
 
         self.how_box = QGroupBox('How to publish')
         how = QVBoxLayout(self.how_box)
@@ -1307,7 +1357,7 @@ class SettingsPage(QgsOptionsPageWidget):
         self._enable_options()
         self._show_viewer()
         if not self._saved_as_file:
-            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields, self.publish_author, self.author_note, self.key_lookups):
+            for control in (self.folder, self.root_file, self.web_address, self.open_in, self.link, self.link_note, self.export, self.export_note, self.write_on_save, *self._format_boxes.values(), self.pmtiles, self.upload, *self._upload_fields, self.publish_author, self.author_note, self.key_lookups, self.imagery_quality, *self.error_limits.values()):
                 control.setEnabled(False)
 
     def _label(self, text: str, muted: bool = False, small: bool = False, indent: int = 0) -> QLabel:
@@ -1344,6 +1394,125 @@ class SettingsPage(QgsOptionsPageWidget):
         box.setSaveCollapsedState(False)
         box.setSaveCheckedState(False)
         return box
+
+    def _show_raster_choices(self, project: Any, indent: int) -> None:
+        """
+        Lays out the choices for how raster layers' copies are compressed
+        (`raster_copies`), shown while exporting where the project has a
+        raster they apply to: the project's imagery quality, where it has
+        imagery, and an error limit for each floating-point raster, beside its
+        range of values, which is read once the page is shown (`_read_ranges`).
+        """
+        webp, lerc = lossy_codecs()
+        rasters = [layer for layer in project.mapLayers().values() if has_cells(layer)]
+        shapes = {layer.id(): raster_shape(layer) for layer in rasters}
+        self._limit_layers = sorted((layer for layer in rasters if takes_error_limit(shapes[layer.id()])), key=lambda layer: layer.name().lower())
+        has_imagery = any(is_imagery(shape) for shape in shapes.values())
+
+        self.raster_settings = QWidget()
+        grid = QGridLayout(self.raster_settings)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(4)
+        row = 0
+        self.imagery_quality = QComboBox()
+        self.imagery_quality.addItem(KEEP_EVERY_VALUE, 0)
+        chosen = read_project_imagery_quality(project)
+        for quality in sorted({*IMAGERY_QUALITIES, *([chosen] if chosen else [])}):
+            self.imagery_quality.addItem(imagery_choice_label(quality), quality)
+        self.imagery_quality.setCurrentIndex(max(self.imagery_quality.findData(chosen if webp and chosen else 0), 0))
+        self.imagery_quality.setToolTip(IMAGERY_PURPOSE if webp else WEBP_UNAVAILABLE)
+        self.imagery_quality.setEnabled(webp)
+        self._webp = webp
+        self.imagery_label = QLabel('Imagery')
+        if has_imagery:
+            grid.addWidget(self.imagery_label, row, 0)
+            grid.addWidget(self.imagery_quality, row, 1, 1, 3)
+            row += 1
+        else:
+            self.imagery_label.setVisible(False)
+            self.imagery_quality.setVisible(False)
+
+        # Each floating-point raster's error limit, by layer id, with its range and the warning beside it.
+        self.error_limits: dict[str, QLineEdit] = {}
+        self._ranges: dict[str, QLabel] = {}
+        self._limit_warnings: dict[str, QLabel] = {}
+        self._value_ranges: dict[str, tuple[float, float]] = {}
+        self._lerc = lerc
+        self.error_limit_note = self._label(escape(ERROR_LIMIT_NOTE if lerc else LERC_UNAVAILABLE, quote=False), muted=True)
+        if self._limit_layers:
+            grid.addWidget(self.error_limit_note, row, 0, 1, 4)
+            row += 1
+        for layer in self._limit_layers:
+            limit = read_layer_max_z_error(layer)
+            edit = QLineEdit(error_text(limit) if limit is not None else '')
+            edit.setPlaceholderText(KEEP_EVERY_VALUE)
+            edit.setEnabled(lerc)
+            edit.setMaximumWidth(140)
+            value_range = self._label('…', muted=True, small=True)
+            warning = self._label('', muted=True, small=True)
+            name = QLabel(layer.name())
+            name.setToolTip(layer.name())
+            grid.addWidget(name, row, 0)
+            grid.addWidget(value_range, row, 1)
+            grid.addWidget(edit, row, 2)
+            grid.addWidget(warning, row + 1, 1, 1, 3)
+            warning.setVisible(False)
+            edit.textChanged.connect(lambda _text, layer_id=layer.id(): self._show_limit_warning(layer_id))
+            self.error_limits[layer.id()] = edit
+            self._ranges[layer.id()] = value_range
+            self._limit_warnings[layer.id()] = warning
+            row += 2
+        grid.setColumnStretch(3, 1)
+        self.raster_settings.setVisible(has_imagery or bool(self._limit_layers))
+        if self._limit_layers:
+            QTimer.singleShot(0, self._read_ranges)
+
+    def _read_ranges(self) -> None:
+        """Reads each floating-point raster's range of values, from a sample of its cells as the layer styling panel does, and shows it beside its error limit."""
+        if sip.isdeleted(self):
+            return
+        statistic = getattr(Qgis, 'RasterBandStatistic', None) or QgsRasterBandStats
+        for layer in self._limit_layers:
+            if sip.isdeleted(layer) or not layer.isValid():
+                continue
+            with warnings.catch_warnings():
+                # QGIS's Python marks the whole method deprecated, for its old form whose statistics are an int.
+                warnings.simplefilter('ignore', DeprecationWarning)
+                statistics = layer.dataProvider().bandStatistics(1, statistic.Min | statistic.Max, QgsRectangle(), 250_000)
+            self._value_ranges[layer.id()] = (statistics.minimumValue, statistics.maximumValue)
+            self._ranges[layer.id()].setText(escape(value_range_text(statistics.minimumValue, statistics.maximumValue), quote=False))
+            self._show_limit_warning(layer.id())
+
+    def _show_limit_warning(self, layer_id: str) -> None:
+        """Under a layer's error limit, says where it is not a number above 0, so every value is kept, or more than 1% of the layer's range of values."""
+        text = self.error_limits[layer_id].text().strip()
+        limit = read_max_z_error(text)
+        value_range = self._value_ranges.get(layer_id)
+        if text and limit is None:
+            warning = NOT_A_LIMIT
+        elif limit is not None and value_range is not None and wide_error(limit, *value_range):
+            warning = WIDE_LIMIT
+        else:
+            warning = ''
+        label = self._limit_warnings[layer_id]
+        label.setText(escape(warning, quote=False))
+        label.setVisible(bool(warning))
+
+    def _apply_raster_choices(self, project: Any) -> None:
+        """Saves the imagery quality in the project, 0 for keeping every value, and each floating-point raster's error limit as its custom property, removed where blank or not a number above 0."""
+        quality = self.imagery_quality.currentData() if self._webp else None
+        project.writeEntry(SETTINGS_SCOPE, IMAGERY_QUALITY_KEY, int(quality or 0))
+        if not self._lerc:
+            return
+        for layer in self._limit_layers:
+            if sip.isdeleted(layer):
+                continue
+            limit = read_max_z_error(self.error_limits[layer.id()].text())
+            if limit is None:
+                layer.removeCustomProperty(MAX_Z_ERROR_PROPERTY)
+            elif read_layer_max_z_error(layer) != limit:
+                layer.setCustomProperty(MAX_Z_ERROR_PROPERTY, error_text(limit))
 
     def _enable_options(self) -> None:
         """Shows the chosen way's own settings and hides the other's, and the upload's while it is on; turns off what cannot be used."""
@@ -1537,3 +1706,4 @@ class SettingsPage(QgsOptionsPageWidget):
         project.writeEntry(SETTINGS_SCOPE, WEB_ADDRESS_KEY, self.web_address.text().strip())
         project.writeEntry(SETTINGS_SCOPE, PUBLISH_AUTHOR_KEY, self.publish_author.isChecked())
         project.writeEntry(SETTINGS_SCOPE, KEY_LOOKUPS_KEY, self.key_lookups.isChecked())
+        self._apply_raster_choices(project)
