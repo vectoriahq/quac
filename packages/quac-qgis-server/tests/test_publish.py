@@ -1259,6 +1259,18 @@ class TimeSpans(unittest.TestCase):
         publication = self.plan(with_layer_parts(INSPECTIONS, period), time_spans={'inspections_8': ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']})
         self.assertEqual(self.interval(publication, 'inspections_8'), [['2020-01-01T00:00:00Z', '2020-12-31T00:00:00Z']])
 
+    def test_names_a_copied_layers_one_date_column(self) -> None:
+        columns = [column['name'] for column in collection(self.plan(), 'inspections_8')[1]['table:columns']]
+        publication = self.plan(primary_datetimes={'inspections_8': columns[-1]})
+        inspections = collection(publication, 'inspections_8')[1]
+        self.assertEqual(inspections['table:primary_datetime'], columns[-1])
+        self.assertEqual(inspections['stac_extensions'].count(publish.TABLE_EXTENSION), 1)
+        self.assertNotIn('table:primary_datetime', collection(publication, 'parks_1')[1])
+
+    def test_names_no_date_column_that_is_not_among_the_columns(self) -> None:
+        publication = self.plan(primary_datetimes={'inspections_8': 'not_a_column'})
+        self.assertNotIn('table:primary_datetime', collection(publication, 'inspections_8')[1])
+
     def test_writes_the_same_bytes_with_no_time_span(self) -> None:
         stamp = '2026-12-04T00:00:00Z'
         self.assertEqual(self.plan(updated_at=stamp).files, self.plan(updated_at=stamp, time_spans={}).files)

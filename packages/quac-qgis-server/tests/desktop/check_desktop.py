@@ -30,7 +30,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the time span QGIS gives a made-up layer's export
    (`qgis_inputs.layer_time_span`), by its temporal settings, its one date
    column, its filter and the fields its copy leaves out, in UTC, with or
-   without geometry;
+   without geometry, and the one column it is read from
+   (`qgis_inputs.layer_primary_datetime`);
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
    through Project ▸ Write STAC, in QGIS's task manager, and
@@ -46,7 +47,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    hides it at its whole extent, and drawn the same in another process, where
    the parent's style file and its document are left as they are, the
    table's Collection giving the time span of its date column as its
-   `extent.temporal`, and the table's GeoParquet copy follows the parent copy's order
+   `extent.temporal` and naming that column as its `table:primary_datetime`, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet; and a project with an author, exported with the QUAC page's
    author tick box off, by default, and on, checking the author is named
@@ -468,9 +469,10 @@ def check_time_spans(home: Path) -> None:
     with geometry, gives its date column's span as a table does; Bookings
     gives none, until its temporal settings are on and name its fields: an
     instant, its start and end fields, and its date-time field, in UTC.
-    Settings that are off, or a fixed range, count as none.
+    Settings that are off, or a fixed range, count as none. Each span read
+    from one column names it (`qgis_inputs.layer_primary_datetime`).
     """
-    from quac.qgis_inputs import layer_time_span
+    from quac.qgis_inputs import layer_primary_datetime, layer_time_span
 
     home.mkdir(parents=True)
     bookings_file = write(home / 'bookings.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
@@ -495,8 +497,12 @@ def check_time_spans(home: Path) -> None:
 
     span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2025-07-19T00:00:00Z'], f'Visits gives the span of its one date column: {span}')
+    column = layer_primary_datetime(visits, frozenset())
+    check(column == 'visited', f'and names that column: {column}')
     span = layer_time_span(visits, frozenset({'visited'}))
     check(span is None, f'and none where its copy leaves that column out: {span}')
+    column = layer_primary_datetime(visits, frozenset({'visited'}))
+    check(column is None, f'nor names it there: {column}')
     visits.setSubsetString('"site" = \'A\'')
     span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2024-11-02T00:00:00Z'], f'and the span of the records its filter keeps: {span}')
@@ -506,6 +512,8 @@ def check_time_spans(home: Path) -> None:
 
     span = layer_time_span(bookings, frozenset())
     check(span is None, f'Bookings, with several date columns and no temporal settings, gives none: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column is None, f'and names no column: {column}')
     settings = bookings.temporalProperties()
     modes = Qgis.VectorTemporalMode
     settings.setMode(modes.FeatureDateTimeInstantFromField)
@@ -515,6 +523,8 @@ def check_time_spans(home: Path) -> None:
     settings.setIsActive(True)
     span = layer_time_span(bookings, frozenset())
     check(span == ['2025-03-10T00:00:00Z', '2025-06-30T00:00:00Z'], f'with its temporal settings on, an instant from arrived, it gives the span of arrived: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column == 'arrived', f'and names arrived: {column}')
     span = layer_time_span(bookings, frozenset({'arrived'}))
     check(span is None, f'and none where its copy leaves arrived out: {span}')
     settings.setMode(modes.FeatureDateTimeStartAndEndFromFields)
@@ -522,6 +532,8 @@ def check_time_spans(home: Path) -> None:
     settings.setEndField('arrived')
     span = layer_time_span(bookings, frozenset())
     check(span == ['2025-01-15T00:00:00Z', '2025-06-30T00:00:00Z'], f'from booked to arrived, the earliest and latest of both: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column is None, f'and with two columns names neither: {column}')
     settings.setMode(modes.FeatureDateTimeInstantFromField)
     settings.setStartField('paid')
     span = layer_time_span(bookings, frozenset())
@@ -1047,6 +1059,8 @@ def check_parent_order(home: Path, processing: Any) -> None:
     check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
     visits_interval = documents['Visits'][1]['extent']['temporal']['interval']
     check(visits_interval == [['2025-01-01T00:00:00Z', '2025-12-01T00:00:00Z']], f'Visits gives the time span of its one date column as its extent.temporal: {visits_interval}')
+    primary_datetimes = {name: documents[name][1].get('table:primary_datetime') for name in ('Visits', 'Sites')}
+    check(primary_datetimes['Visits'] in [column['name'] for column in documents['Visits'][1]['table:columns']] and primary_datetimes['Sites'] is None, f'Visits names its one date column as its table:primary_datetime, and Sites none: {primary_datetimes}')
     sites_interval = documents['Sites'][1]['extent']['temporal']['interval']
     check(sites_interval == [[None, None]], f'Sites, a layer with geometry and no temporal extent in its metadata, keeps extent.temporal open: {sites_interval}')
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
