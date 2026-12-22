@@ -103,7 +103,10 @@ The folder rules:
 - In an export, a copied vector layer, with or without geometry, whose
   layer metadata gives no temporal extent takes the time span of its data as
   `extent.temporal` (`time_span_columns`, `_place_time_span`), as Portolan
-  asks of a table with a time dimension (PORTO-FMT-037).
+  asks of a table with a time dimension (PORTO-FMT-037). One whose times are
+  read from one column names it as the Table extension's
+  `table:primary_datetime` (`_place_primary_datetime`), whatever its
+  temporal extent.
 """
 
 from __future__ import annotations
@@ -496,6 +499,7 @@ def plan_publication(
     unchanged: Optional[set[str]] = None,
     row_counts: Optional[dict[str, int]] = None,
     time_spans: Optional[dict[str, list[str]]] = None,
+    primary_datetimes: Optional[dict[str, str]] = None,
     read_file: Optional[Callable[[str], Optional[bytes]]] = None,
     updated_at: Optional[str] = None,
     thumbnail: Optional[Callable[[list[str]], Optional[bytes]]] = None,
@@ -531,7 +535,9 @@ def plan_publication(
     layer in `row_counts` gives that count as the Table extension's
     `table:row_count`: how many features its copy holds. A copied layer in
     `time_spans` takes that span, its earliest and latest times as RFC 3339,
-    as its `extent.temporal` where the layer's metadata gives none.
+    as its `extent.temporal` where the layer's metadata gives none. A copied
+    layer in `primary_datetimes` names that column as the Table extension's
+    `table:primary_datetime`.
 
     `read_file` gives a file's bytes by its absolute path, or None where it
     cannot be read, `read_file_bytes` by default: the logo files the project's
@@ -616,6 +622,8 @@ def plan_publication(
                     _place_row_count(collection, row_counts[collection['id']])
                 if time_spans and collection['id'] in time_spans:
                     _place_time_span(collection, time_spans[collection['id']])
+                if primary_datetimes and collection['id'] in primary_datetimes:
+                    _place_primary_datetime(collection, primary_datetimes[collection['id']])
                 copied_hidden[collection['id']] = _hidden_fields_of(layer)
                 copy_paths.update(copy.path.lower() for copy in copied)
                 (publication.unchanged if unchanged and collection['id'] in unchanged else publication.copied).append(titles[collection['id']])
@@ -1248,9 +1256,23 @@ def _place_copy(collection: dict[str, Any], copied: list[CopiedData], layer: Lay
             extensions.append(extension)
 
 
+# The key a Collection takes for the column its records' dates or times are in, from the Table extension.
+TABLE_PRIMARY_DATETIME_FIELD = 'table:primary_datetime'
+
+
 def _place_row_count(collection: dict[str, Any], count: int) -> None:
     """Gives a copied Collection how many features its copy holds, as `table:row_count`, with the Table extension listed."""
     collection[TABLE_ROW_COUNT_FIELD] = count
+    extensions = collection.setdefault('stac_extensions', [])
+    if TABLE_EXTENSION not in extensions:
+        extensions.append(TABLE_EXTENSION)
+
+
+def _place_primary_datetime(collection: dict[str, Any], column: str) -> None:
+    """Names a copied Collection's one date or date-time column as `table:primary_datetime`, with the Table extension listed, where the column is among its `table:columns`."""
+    if not any(entry['name'] == column for entry in collection.get('table:columns') or []):
+        return
+    collection[TABLE_PRIMARY_DATETIME_FIELD] = column
     extensions = collection.setdefault('stac_extensions', [])
     if TABLE_EXTENSION not in extensions:
         extensions.append(TABLE_EXTENSION)

@@ -98,7 +98,7 @@ from .publish import (
     unchanged_copies,
 )
 from .portolan import LayerMetadata, declares_portolan, portolan_gaps
-from .qgis_inputs import field_types, layer_extents, stored_project, layer_time_span, wgs84_box
+from .qgis_inputs import field_types, layer_extents, stored_project, layer_primary_datetime, layer_time_span, wgs84_box
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
 from .thumbnails import render_thumbnail
@@ -200,7 +200,7 @@ def export_styles(project: Any, styles_folder: Callable[[str], str]) -> dict[str
     return styles
 
 
-def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None) -> tuple[str, Publication]:
+def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None, primary_datetimes: Optional[dict[str, str]] = None) -> tuple[str, Publication]:
     """
     Writes the catalogue of `project`, saved as a file, from its saved file and
     what QGIS gives for its layers, into `folder`, or where its settings say
@@ -208,16 +208,18 @@ def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional
     nothing was. `copies` holds the copies an export just made, by layer id,
     and makes this an export; None links each layer's data where it is.
     `unchanged` holds the layers whose earlier copies the export kept,
-    `row_counts` each copied vector layer's feature count, and `time_spans`
-    each copied vector layer's time span (`qgis_inputs.layer_time_span`).
+    `row_counts` each copied vector layer's feature count, `time_spans` each
+    copied vector layer's time span (`qgis_inputs.layer_time_span`), and
+    `primary_datetimes` the one column that span is read from
+    (`qgis_inputs.layer_primary_datetime`).
     """
-    folder, publication = plan_catalogue(project, folder, copies, copy_failures, unchanged, row_counts, time_spans)
+    folder, publication = plan_catalogue(project, folder, copies, copy_failures, unchanged, row_counts, time_spans, primary_datetimes)
     if publication.refusal is None:
         write_publication(folder, publication)
     return folder, publication
 
 
-def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None) -> tuple[str, Publication]:
+def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None, primary_datetimes: Optional[dict[str, str]] = None) -> tuple[str, Publication]:
     """What `write_catalogue` writes, and into which folder, without writing it."""
     _write_on_save, setting = read_settings(project)
     home = os.path.realpath(project_folder(project))
@@ -249,6 +251,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         unchanged=unchanged,
         row_counts=row_counts,
         time_spans=time_spans,
+        primary_datetimes=primary_datetimes,
         thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
         geoparquet=GEOPARQUET in read_formats(project) and GEOPARQUET in writable_formats(),
         portolan_gaps=metadata_gaps(project) if copies is not None else None,
@@ -266,8 +269,9 @@ class ExportJob:
     project's datum transformations, the earlier copies kept, by layer id,
     of each layer whose data has not changed (`unchanged_copies`), the
     raster layers among them all, each vector layer's feature count, its
-    filter applied, where QGIS gives one, and its time span, where it has
-    one (`qgis_inputs.layer_time_span`).
+    filter applied, where QGIS gives one, its time span, where it has one
+    (`qgis_inputs.layer_time_span`), and the column that is read from, where
+    it is one column (`qgis_inputs.layer_primary_datetime`).
     """
 
     folder: str
@@ -280,6 +284,7 @@ class ExportJob:
     rasters: set[str] = field(default_factory=set)
     row_counts: dict[str, int] = field(default_factory=dict)
     time_spans: dict[str, list[str]] = field(default_factory=dict)
+    primary_datetimes: dict[str, str] = field(default_factory=dict)
 
 
 def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
@@ -310,6 +315,9 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             span = layer_time_span(layer, request.hidden_fields)
             if span is not None:
                 job.time_spans[request.layer_id] = span
+            primary_datetime = layer_primary_datetime(layer, request.hidden_fields)
+            if primary_datetime is not None:
+                job.primary_datetimes[request.layer_id] = primary_datetime
         last_edit = source_last_edit(layer)
         # A table follows its parent's order in its GeoParquet copy alone (`copy_data._in_parent_order`).
         parent_order = request.parent_order if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else None
@@ -337,7 +345,7 @@ def finish_export(project: Any, job: ExportJob, copies: Copies) -> Publication:
         layer = project.mapLayer(layer_id)
         QgsMessageLog.logMessage(f'{project.baseName()}: the data of {layer.name() if layer is not None else layer_id} could not be copied: {reason}', LOG_TAG, _level('Warning'))
     placed = {**job.kept, **place_copies(copies, job.folder)}
-    publication = write_catalogue(project, job.folder, copies=placed, copy_failures=set(copies.failed), unchanged=set(job.kept) | copies.unchanged, row_counts=job.row_counts, time_spans=job.time_spans)[1]
+    publication = write_catalogue(project, job.folder, copies=placed, copy_failures=set(copies.failed), unchanged=set(job.kept) | copies.unchanged, row_counts=job.row_counts, time_spans=job.time_spans, primary_datetimes=job.primary_datetimes)[1]
     # A failed copy leaves its layer's folder empty where nothing else was in it.
     for layer_id in copies.failed:
         if layer_id in job.layer_folders:
