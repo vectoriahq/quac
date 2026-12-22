@@ -60,10 +60,11 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
     What QGIS gives for each field of each valid vector layer, by layer id and
     field name, as the server route takes it (`with_field_type`): the field's
     type, the comment its data holds, such as a PostgreSQL column comment, its
-    length and precision, and whether it is part of the layer's primary key,
-    as GetProjectSettings reports them; and whether its data source states a
-    default for it (`QgsVectorDataProvider.defaultValueClause`, asked by the
-    field's index in the provider), which GetProjectSettings does not report.
+    length and precision, and its place in the layer's primary key, from 1, or
+    False where it is not part of it, as GetProjectSettings reports them; and
+    whether its data source states a default for it
+    (`QgsVectorDataProvider.defaultValueClause`, asked by the field's index in
+    the provider), which GetProjectSettings does not report.
     """
     types: dict[str, dict[str, dict[str, Any]]] = {}
     for layer in project.mapLayers().values():
@@ -71,7 +72,7 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
             continue
         provider = layer.dataProvider()
         provider_fields = provider.fields() if provider is not None else None
-        key = set(layer.primaryKeyAttributes())
+        key = {index: place for place, index in enumerate(layer.primaryKeyAttributes(), start=1)}
         layer_types: dict[str, dict[str, Any]] = {}
         for index, field in enumerate(layer.fields()):
             # The data source's own field of that name: a field a join or an expression adds has no default of the source's.
@@ -84,7 +85,7 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
                 'length': field.length(),
                 'precision': field.precision(),
                 'filledByData': bool(clause),
-                'primaryKey': index in key,
+                'primaryKey': key.get(index, False),
             }
         types[layer.id()] = layer_types
     return types

@@ -1005,7 +1005,7 @@
         "quac:identifiable": true,
         "quac:opacity": 1,
         "quac:qgis_server_wms_name": "Survey sites",
-        "quac:primary_key": [
+        "table:primary_key": [
           "fid"
         ],
         "summaries": {

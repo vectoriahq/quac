@@ -1,6 +1,6 @@
 {
   "fields": [
-    "quac:primary_key",
+    "table:primary_key",
     "quac:length",
     "quac:precision",
     "quac:filled_by_data"

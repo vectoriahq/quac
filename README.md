@@ -235,7 +235,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | What the data defines | QUAC field | Example |
 |---|---|---|
 | A field's comment, such as a PostgreSQL column comment | the column's `description` | |
-| The layer's primary key, a field's length and precision, and a default the data source states for a field | `quac:primary_key`, `quac:length`, `quac:precision` and `quac:filled_by_data` | [field-facts](packages/quac/spec/examples/field-facts/) |
+| The layer's primary key, a field's length and precision, and a default the data source states for a field | `table:primary_key`, `quac:length`, `quac:precision` and `quac:filled_by_data` | [field-facts](packages/quac/spec/examples/field-facts/) |
 
 The [field reference](packages/quac/spec/README.md) gives each field's full shape, and the fields that other sources, such as WFS and ArcGIS, write.
 

@@ -89,8 +89,8 @@ def reported_field_types(base: str, map_value: str, project_text: str, **params:
     """
     What GetProjectSettings reports for each layer's fields, by layer id, as
     the server route takes it: each field's type, comment, length and
-    precision, and whether it is part of the layer's primary key. It does not
-    report whether the data fills a field (`filledByData`).
+    precision, and its place in the layer's primary key. It does not report
+    whether the data fills a field (`filledByData`).
     """
     status, body, _, _ = request(base, map_value, SERVICE='WMS', VERSION='1.3.0', REQUEST='GetProjectSettings', **params)
     if status != 200:
@@ -102,7 +102,8 @@ def reported_field_types(base: str, map_value: str, project_text: str, **params:
         name = next((child.text or '' for child in children(layer, 'Name')), None)
         if name is None:
             continue
-        key = {(item.text or '').strip() for block in children(layer, 'PrimaryKey') for item in children(block, 'PrimaryKeyAttribute')}
+        key_names = [(item.text or '').strip() for block in children(layer, 'PrimaryKey') for item in children(block, 'PrimaryKeyAttribute')]
+        key = {field: place for place, field in enumerate(key_names, start=1)}
         by_name[name] = {
             attribute.get('name'): {
                 'type': attribute.get('type') or '',
@@ -110,13 +111,13 @@ def reported_field_types(base: str, map_value: str, project_text: str, **params:
                 'comment': attribute.get('comment') or '',
                 'length': whole_number(attribute.get('length')),
                 'precision': whole_number(attribute.get('precision')),
-                'primaryKey': attribute.get('name') in key,
+                'primaryKey': key.get(attribute.get('name'), False),
             }
             for block in children(layer, 'Attributes') for attribute in children(block, 'Attribute') if attribute.get('name')
         }
         # GetProjectSettings lists every field of the key, a field it leaves out of the attributes among them, as QGIS gives the plugin.
-        for missing in key - set(by_name[name]):
-            by_name[name][missing] = {'type': '', 'typeName': '', 'primaryKey': True}
+        for missing in key.keys() - set(by_name[name]):
+            by_name[name][missing] = {'type': '', 'typeName': '', 'primaryKey': key[missing]}
     tree = server_layer_tree(parse_qgs_xml(project_text))
     types = {}
     for node in walk(tree['children']):

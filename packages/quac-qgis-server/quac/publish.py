@@ -685,7 +685,7 @@ def plan_publication(
                 publication.dropped_for_hidden_fields.append(DroppedForHiddenField(title, 'the map tip'))
             primary_key = primary_key_of(kept, types)
             if primary_key:
-                collection['quac:primary_key'] = primary_key
+                collection['table:primary_key'] = primary_key
         if isinstance(collection.get('providers'), list):
             collection['providers'] = with_one_host_last(collection['providers'])
             if is_mirror(collection['providers']):
