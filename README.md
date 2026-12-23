@@ -2,7 +2,14 @@
 
 # QUAC
 
-QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacspec.org) 1.1.0 that adds map layer settings to a catalogue, and the tools that write and read it: a QGIS plugin that writes a project's catalogue from QGIS Desktop and serves it from QGIS Server, and a JavaScript package that writes and reads it. [What this repository holds](#what-this-repository-holds) says where each is.
+QUAC (Quite Useful Additions for Catalogs) adds map layer settings to a [STAC](https://stacspec.org) catalogue, such as styles, edit forms and related layers. An app that reads them can show and edit each layer as you set it up.
+
+QUAC is a profile of STAC 1.1.0. This repository holds its specification and two tools:
+
+- **The QGIS plugin** writes a catalogue from your project in QGIS Desktop, and serves one from QGIS Server.
+- **The JavaScript package** writes and reads catalogues.
+
+[What this repository holds](#what-this-repository-holds) says where each is.
 
 **What QUAC lets you know about a catalogue**
 
