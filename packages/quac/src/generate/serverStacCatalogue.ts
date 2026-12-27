@@ -189,8 +189,8 @@ export function serverWmsEndpoint(serverAddress: string): string | null {
  * A field as QGIS gives it. GetProjectSettings reports its Qt type name, such
  * as `qlonglong`, its provider's type name, the comment its data holds, such
  * as a PostgreSQL column comment (`QgsField::comment`), its length and
- * precision (`QgsField::length`, `QgsField::precision`), and whether it is
- * part of the layer's primary key (`QgsVectorLayer::primaryKeyAttributes`).
+ * precision (`QgsField::length`, `QgsField::precision`), and its place in the
+ * layer's primary key (`QgsVectorLayer::primaryKeyAttributes`).
  * `filledByData` is whether the data gives it a value of its own when a new
  * feature leaves it empty (`QgsVectorDataProvider::defaultValueClause`), which
  * QGIS Server does not report.
@@ -202,7 +202,8 @@ export interface QgisFieldType {
   length?: number
   precision?: number
   filledByData?: boolean
-  primaryKey?: boolean
+  /** The field's place in the key, from 1, or `true` where only its being part of the key is known; absent or `false` where it is not part. */
+  primaryKey?: boolean | number
 }
 
 export interface ServerCatalogueOptions {
@@ -579,19 +580,22 @@ function serveFieldTypes(collection: StacCollection, fieldTypes: Record<string, 
   const typed = (columns as TableColumn[]).map((column) => withFieldType(column, fieldTypes[column.name], projectComments))
   collection['table:columns'] = typed
   const primaryKey = primaryKeyOf(typed, fieldTypes)
-  if (primaryKey) collection['quac:primary_key'] = primaryKey
+  if (primaryKey) collection['table:primary_key'] = primaryKey
 }
 
 /**
  * The names of the fields QGIS gives as the layer's primary key, in the
- * columns' order, or null where it gives none or where a key field is not
- * among the columns, such as one hidden: part of a key identifies nothing.
+ * key's order, or null where it gives none or where a key field is not among
+ * the columns, such as one hidden: part of a key identifies nothing. Fields
+ * whose place in the key is not known are in the columns' order.
  */
 function primaryKeyOf(columns: TableColumn[], fieldTypes: Record<string, QgisFieldType>): string[] | null {
   const keys = Object.entries(fieldTypes).filter(([, fieldType]) => fieldType.primaryKey).map(([name]) => name)
   const names = new Set(columns.map((column) => column.name))
   if (keys.length === 0 || keys.some((name) => !names.has(name))) return null
-  return columns.filter((column) => keys.includes(column.name)).map((column) => column.name)
+  return columns.map((column) => column.name)
+    .filter((name) => keys.includes(name))
+    .sort((a, b) => Number(fieldTypes[a]!.primaryKey) - Number(fieldTypes[b]!.primaryKey))
 }
 
 /** A style asset's categorised field, dropped where the layer hides it. */

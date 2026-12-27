@@ -225,13 +225,14 @@ function buildVendorFields(wfsSource: ReturnType<WfsSourceResolver>): Record<str
 }
 
 /**
- * The layer's `quac:primary_key`, where QGIS Server lists one and every field
- * of it is among the layer's attributes: part of a key identifies nothing.
+ * The layer's `table:primary_key`, in the order QGIS Server lists it, where it
+ * lists one and every field of it is among the layer's attributes: part of a
+ * key identifies nothing.
  */
 function primaryKeyField(layer: WmsLayer): Record<string, unknown> {
   const names = new Set(layer.attributes.map((attribute) => attribute.name))
   if (layer.primaryKey.length === 0 || layer.primaryKey.some((name) => !names.has(name))) return {}
-  return { 'quac:primary_key': layer.attributes.filter((attribute) => layer.primaryKey.includes(attribute.name)).map((attribute) => attribute.name) }
+  return { 'table:primary_key': [...layer.primaryKey] }
 }
 
 function wmsBboxToNormalized(bbox: WmsBoundingBox): NormalizedBbox {

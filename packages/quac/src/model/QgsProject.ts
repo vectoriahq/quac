@@ -15,6 +15,7 @@
 
 import type { DelimitedTextOptions } from './delimitedText.ts'
 import type { FeatureFilter } from './featureFilter.ts'
+import type { FieldControl } from './fieldControl.ts'
 import type { TableColumnValueRelation } from './Stac.ts'
 
 /** The unit names QGIS saves under <Measurement> (`QgsUnitTypes::encodeUnit`), such as `ha` and `meters`. */
@@ -888,9 +889,6 @@ export interface FieldEditRule {
 export interface FieldUniqueValues {
   editable: boolean
 }
-
-/** How the edit form draws a field's list of choices: a row of `buttons`, or a `dropdown`. */
-export type FieldControl = 'buttons' | 'dropdown'
 
 /**
  * A QGIS constraint expression. `enforced` refuses a save whose value is not

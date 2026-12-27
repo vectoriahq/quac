@@ -99,7 +99,7 @@ from .publish import (
     unchanged_copies,
 )
 from .portolan import LayerMetadata, declares_portolan, portolan_gaps
-from .qgis_inputs import field_types, layer_extents, stored_project, layer_time_span, wgs84_box
+from .qgis_inputs import field_types, layer_extents, stored_project, layer_primary_datetime, layer_time_span, wgs84_box
 from .raster_copies import IMAGERY_QUALITIES, IMAGERY_QUALITY_KEY, LOSSLESS_WEBP, MAX_Z_ERROR_PROPERTY, Compression, error_text, is_imagery, raster_compression, read_imagery_quality, read_max_z_error, takes_error_limit, wide_error
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
@@ -219,7 +219,7 @@ def export_styles(project: Any, styles_folder: Callable[[str], str]) -> dict[str
     return styles
 
 
-def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None) -> tuple[str, Publication]:
+def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None, primary_datetimes: Optional[dict[str, str]] = None) -> tuple[str, Publication]:
     """
     Writes the catalogue of `project`, saved as a file, from its saved file and
     what QGIS gives for its layers, into `folder`, or where its settings say
@@ -227,16 +227,18 @@ def write_catalogue(project: Any, folder: Optional[str] = None, copies: Optional
     nothing was. `copies` holds the copies an export just made, by layer id,
     and makes this an export; None links each layer's data where it is.
     `unchanged` holds the layers whose earlier copies the export kept,
-    `row_counts` each copied vector layer's feature count, and `time_spans`
-    each copied vector layer's time span (`qgis_inputs.layer_time_span`).
+    `row_counts` each copied vector layer's feature count, `time_spans` each
+    copied vector layer's time span (`qgis_inputs.layer_time_span`), and
+    `primary_datetimes` the one column that span is read from
+    (`qgis_inputs.layer_primary_datetime`).
     """
-    folder, publication = plan_catalogue(project, folder, copies, copy_failures, unchanged, row_counts, time_spans)
+    folder, publication = plan_catalogue(project, folder, copies, copy_failures, unchanged, row_counts, time_spans, primary_datetimes)
     if publication.refusal is None:
         write_publication(folder, publication)
     return folder, publication
 
 
-def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None) -> tuple[str, Publication]:
+def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[dict[str, Any]] = None, copy_failures: Optional[set[str]] = None, unchanged: Optional[set[str]] = None, row_counts: Optional[dict[str, int]] = None, time_spans: Optional[dict[str, list[str]]] = None, primary_datetimes: Optional[dict[str, str]] = None) -> tuple[str, Publication]:
     """What `write_catalogue` writes, and into which folder, without writing it."""
     _write_on_save, setting = read_settings(project)
     home = os.path.realpath(project_folder(project))
@@ -268,6 +270,7 @@ def plan_catalogue(project: Any, folder: Optional[str] = None, copies: Optional[
         unchanged=unchanged,
         row_counts=row_counts,
         time_spans=time_spans,
+        primary_datetimes=primary_datetimes,
         thumbnail=lambda layer_ids: render_thumbnail(project, layer_ids),
         geoparquet=GEOPARQUET in read_formats(project) and GEOPARQUET in writable_formats(),
         portolan_gaps=metadata_gaps(project) if copies is not None else None,
@@ -285,8 +288,9 @@ class ExportJob:
     project's datum transformations, the earlier copies kept, by layer id,
     of each layer whose data has not changed (`unchanged_copies`), the
     raster layers among them all, each vector layer's feature count, its
-    filter applied, where QGIS gives one, and its time span, where it has
-    one (`qgis_inputs.layer_time_span`).
+    filter applied, where QGIS gives one, its time span, where it has one
+    (`qgis_inputs.layer_time_span`), and the column that is read from, where
+    it is one column (`qgis_inputs.layer_primary_datetime`).
     """
 
     folder: str
@@ -299,6 +303,7 @@ class ExportJob:
     rasters: set[str] = field(default_factory=set)
     row_counts: dict[str, int] = field(default_factory=dict)
     time_spans: dict[str, list[str]] = field(default_factory=dict)
+    primary_datetimes: dict[str, str] = field(default_factory=dict)
 
 
 def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
@@ -330,6 +335,9 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             span = layer_time_span(layer, request.hidden_fields)
             if span is not None:
                 job.time_spans[request.layer_id] = span
+            primary_datetime = layer_primary_datetime(layer, request.hidden_fields)
+            if primary_datetime is not None:
+                job.primary_datetimes[request.layer_id] = primary_datetime
         last_edit = source_last_edit(layer)
         # A table follows its parent's order in its GeoParquet copy alone (`copy_data._in_parent_order`).
         parent_order = request.parent_order if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else None
@@ -359,7 +367,7 @@ def finish_export(project: Any, job: ExportJob, copies: Copies) -> Publication:
         layer = project.mapLayer(layer_id)
         QgsMessageLog.logMessage(f'{project.baseName()}: the data of {layer.name() if layer is not None else layer_id} could not be copied: {reason}', LOG_TAG, _level('Warning'))
     placed = {**job.kept, **place_copies(copies, job.folder)}
-    publication = write_catalogue(project, job.folder, copies=placed, copy_failures=set(copies.failed), unchanged=set(job.kept) | copies.unchanged, row_counts=job.row_counts, time_spans=job.time_spans)[1]
+    publication = write_catalogue(project, job.folder, copies=placed, copy_failures=set(copies.failed), unchanged=set(job.kept) | copies.unchanged, row_counts=job.row_counts, time_spans=job.time_spans, primary_datetimes=job.primary_datetimes)[1]
     # A failed copy leaves its layer's folder empty where nothing else was in it.
     for layer_id in copies.failed:
         if layer_id in job.layer_folders:
@@ -817,9 +825,9 @@ KEY_LOOKUPS_LABEL = 'Keep rules that read another layer by a key'
 # The plugin page's section that explains these rules, after its homepage (`site/qgis/index.html`).
 KEY_LOOKUPS_ANCHOR = '#rules-that-read-another-layer'
 KEY_LOOKUPS_LINK = 'About these rules'
-KEY_LOOKUPS_PURPOSE = 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.'
+KEY_LOOKUPS_PURPOSE = 'Tick this if your app can look up a feature of another layer. QUAC then keeps the default values and constraints that need it.'
 PORTOLAN_ADDRESS = 'https://portolan-sdi.org/'
-ENDPOINT_PURPOSE = 'For an S3-compatible store, such as Cloudflare R2 or MinIO, its address, such as https://storage.example.test. Empty for Amazon S3.'
+ENDPOINT_PURPOSE = 'Leave this empty for Amazon S3. For another S3-compatible store, such as Cloudflare R2 or MinIO, give its address, such as https://storage.example.test.'
 NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 PORTOLAN_MARK = '✓ Portolan catalogue'
@@ -857,14 +865,14 @@ def suggestions_title(count: int) -> str:
     """The heading of the box of suggestions for the project's metadata, with how many it holds."""
     return f'Help others reuse this data: {count} suggestion{"" if count == 1 else "s"}'
 
-PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
+PURPOSE = "Publish this project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form."
 STAC_ADDRESS = 'https://stacspec.org/'
 LINK_LABEL = 'Link the data where it is'
-LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. The data stays where it is."
+LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. QUAC links to the data and doesn't copy it."
 EXPORT_LABEL = 'Export a copy of every layer'
-EXPORT_PURPOSE = "For web storage. Copies each layer's data into the folder, read-only, in the formats you tick."
+EXPORT_PURPOSE = "For web storage. QUAC copies each layer's data into the folder in the formats you tick. The copies are read-only."
 NOT_SAVED_NOTE = 'Save the project as a .qgz or .qgs file to choose where its catalogue goes. QUAC writes a catalogue only for a project saved as a file.'
-UNSAVED_CATALOGUE = 'Named after the project once it is saved.'
+UNSAVED_CATALOGUE = 'QUAC names it after the project once you save it.'
 WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
 # QGIS puts a plugin's page in a scroll area without a frame or a margin, so the
 # page keeps its own distance from the list of pages and the dialog's edges.
@@ -874,12 +882,12 @@ BOX_MARGIN = 10
 WEB_ADDRESS_HINT = 'Optional. Only for opening it in a viewer'
 # Rich text, so that Qt wraps the tooltip rather than showing it on one long line.
 WEB_ADDRESS_PURPOSE = (
-    '<p>Optional. Writing, exporting and uploading the catalogue work without it.</p>'
-    "<p>It's only needed for Open in STAC Browser: a viewer is a web app, so it opens the catalogue from the web, not from this computer. "
+    '<p>Optional. You can write, export and upload the catalogue without it.</p>'
+    "<p>You need it only for Open in STAC Browser. A viewer is a web app, so it opens the catalogue from the web, not from this computer. "
     "Give the folder's address on the web, such as https://parks-catalogue.s3.amazonaws.com/catalogues/parks after an upload. "
     'The web server or bucket must let other websites read the catalogue (CORS).</p>'
 )
-NO_WEB_ADDRESS = "Give the folder's web address under Where to open the catalogue in a viewer. A viewer is a web app, so it can't open the catalogue from this computer's disk."
+NO_WEB_ADDRESS = "To open the catalogue in a viewer, give the folder's web address under Where. A viewer is a web app, so it can't open the catalogue from this computer's disk."
 COPY_ADDRESS_LABEL = "Copy the catalogue's address"
 BUCKET_SETUP_LABEL = 'Setting up the bucket'
 MAKER = 'Vectoria'
@@ -1268,7 +1276,7 @@ class SettingsPage(QgsOptionsPageWidget):
         how = QVBoxLayout(self.how_box)
         how.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         how.setSpacing(0)
-        for index, (radio, note, settings) in enumerate(((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings))):
+        for index, (radio, note, settings) in enumerate(((self.export, self.export_note, self.export_settings), (self.link, self.link_note, self.link_settings))):
             if index:
                 how.addSpacing(10)
             how.addWidget(radio)

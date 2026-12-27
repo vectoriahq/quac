@@ -1,5 +1,6 @@
 import { declaredColumns, readCollectionComputedFields, readCollectionFieldEditRules, readCollectionFieldTypes, readCollectionFieldValues } from './normalizedProject.ts'
 
+import type { FieldControl } from '../model/fieldControl.ts'
 import type { FieldRange, FieldUuidFormat } from '../model/QgsProject.ts'
 import type { StacCollection } from '../model/Stac.ts'
 
@@ -12,7 +13,8 @@ import type { StacCollection } from '../model/Stac.ts'
  * - `required`: the field enforces Not null and is blank;
  * - `wrong-type`: the value is not of the field's type;
  * - `not-a-choice`: the field restricts its values to a list, or is a
- *   Checkbox with its own spelling, and the value is not one of them;
+ *   Checkbox with its own spelling, and the value is not one of them. A list
+ *   whose `quac:control` is `suggestions` restricts nothing;
  * - `out-of-range`: the value is a number outside the field's range.
  */
 export type NewFeatureProblem = 'unknown-field' | 'not-fillable' | 'required' | 'wrong-type' | 'not-a-choice' | 'out-of-range'
@@ -103,7 +105,7 @@ export function validateNewFeature(collection: StacCollection, properties: Prope
     }
     const problem = !hasType(value, type, rule?.dateFormat)
       ? 'wrong-type'
-      : !isAChoice(value, choices[field], rule?.checkbox)
+      : !isAChoice(value, choices[field], rule?.control, rule?.checkbox)
         ? 'not-a-choice'
         : rule?.range && isOutsideFieldRange(value, rule.range)
           ? 'out-of-range'
@@ -230,13 +232,18 @@ function hasType(value: unknown, type: string | undefined, dateFormat: string | 
   }
 }
 
-/** Whether a value is one of the field's listed values, or one of its Checkbox's spellings; true where it has neither. */
+/**
+ * Whether a value is one of the field's listed values, or one of its
+ * Checkbox's spellings; true where it has neither. A list drawn as
+ * `suggestions` also accepts typed text, so it refuses no value.
+ */
 function isAChoice(
   value: unknown,
   listed: readonly { value: string | number }[] | undefined,
+  control: FieldControl | null | undefined,
   checkbox: { checkedValue: string | null, uncheckedValue: string | null } | null | undefined
 ): boolean {
-  if (listed && listed.length > 0) return listed.some((choice) => String(choice.value) === String(value))
+  if (listed && listed.length > 0 && control !== 'suggestions') return listed.some((choice) => String(choice.value) === String(value))
   if (checkbox?.checkedValue != null && checkbox.uncheckedValue != null && typeof value !== 'boolean') {
     return String(value) === checkbox.checkedValue || String(value) === checkbox.uncheckedValue
   }

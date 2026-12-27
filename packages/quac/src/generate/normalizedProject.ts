@@ -1,3 +1,4 @@
+import { readFieldControl } from '../model/fieldControl.ts'
 import { readHttpsAddress } from '../model/fieldIconAddress.ts'
 import { isComputerPath } from '../parse/parsePrintLayouts.ts'
 import { declareQuacExtension } from '../model/quacExtension.ts'
@@ -32,7 +33,7 @@ import type { CollectionAction, CollectionFormItem, StacAsset, StacCatalog, Stac
  * against — changes here imply schema review since the extension is still
  * maturing.
  */
-export const TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+export const TABLE_EXTENSION = 'https://stac-extensions.github.io/table/v1.4.0/schema.json'
 
 /** STAC extension URL for the Vector extension, whose `vector:geometry_types` a Collection carries. */
 export const VECTOR_EXTENSION = 'https://stac-extensions.github.io/vector/v0.1.0/schema.json'
@@ -1406,7 +1407,7 @@ export function readCollectionFieldAttachments(collection: StacCollection): Reco
  * `quac:calendar_popup: false` set theirs, and `quac:reuse_last_value: false`
  * sets `reuseLastValueOff`. A blank `quac:display_format`,
  * `quac:title_expression` or `quac:description_expression` is left out. A `quac:icon` that is not an `https://` address is left out, as
- * is a `quac:control` other than `buttons` or `dropdown`. A
+ * is a `quac:control` that names no control (`FIELD_CONTROLS`). A
  * `quac:no_data` is read without its surrounding spaces, and a blank
  * one is left out.
  * A default of an unrecognised `kind`, or a `fixed` one without a `value`, is
@@ -1438,7 +1439,7 @@ export function readCollectionFieldEditRules(collection: StacCollection): Record
     const colour = candidate['quac:color'] === true
     const notSearchable = candidate['quac:searchable'] === false
     const icon = readHttpsAddress(candidate['quac:icon'])
-    const control = candidate['quac:control'] === 'buttons' || candidate['quac:control'] === 'dropdown' ? candidate['quac:control'] : null
+    const control = readFieldControl(candidate['quac:control'])
     const noData = readNonBlank(candidate['quac:no_data'])
     const labelOnTop = candidate['quac:label_on_top'] === true
     const multiline = candidate['quac:multiline'] === true

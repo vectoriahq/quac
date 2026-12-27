@@ -163,8 +163,8 @@ def _apply_to_collection(collection: dict[str, Any], answer: LayerAnswer) -> dic
             if _template_mentions_any(collection.get('quac:map_tip'), hidden):
                 del collection['quac:map_tip']
             # Part of a key identifies nothing, so a key with a field they may not see is left out whole.
-            if any(name in hidden for name in collection.get('quac:primary_key') or []):
-                del collection['quac:primary_key']
+            if any(name in hidden for name in collection.get('table:primary_key') or []):
+                del collection['table:primary_key']
             locks = collection.get('quac:locks')
             if isinstance(locks, dict):
                 collection['quac:locks'] = {edit: True if isinstance(lock, dict) and _mentions_any(lock.get('expression'), hidden) else lock for edit, lock in locks.items()}

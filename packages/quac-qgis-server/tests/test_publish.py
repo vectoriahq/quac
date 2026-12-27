@@ -326,7 +326,7 @@ class FieldTypes(unittest.TestCase):
         }})
         _name, parks = collection(publication, 'parks_1')
         columns = {column['name']: column for column in parks['table:columns']}
-        self.assertEqual(parks['quac:primary_key'], ['id'])
+        self.assertEqual(parks['table:primary_key'], ['id'])
         self.assertIs(columns['id']['quac:filled_by_data'], True)
         self.assertEqual(columns['name']['quac:length'], 80)
 
@@ -995,7 +995,7 @@ class AnExport(unittest.TestCase):
         publication = copy_plan(project, copies=copies)
         trails, playgrounds, inspections = (collection(publication, layer_id)[1] for layer_id in ('trails_3', 'playgrounds_2', 'inspections_8'))
         self.assertEqual(trails['assets']['data']['table:primary_geometry'], publish.GEOPARQUET_GEOMETRY_COLUMN)
-        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertIn('https://stac-extensions.github.io/table/v1.4.0/schema.json', trails['stac_extensions'])
         self.assertNotIn('table:primary_geometry', trails['assets']['flatgeobuf'])
         self.assertNotIn('table:primary_geometry', playgrounds['assets']['data'])
         self.assertNotIn('table:primary_geometry', inspections['assets']['data'])
@@ -1058,7 +1058,7 @@ class AnExport(unittest.TestCase):
     def test_names_a_layer_whose_copy_failed(self) -> None:
         publication = copy_plan(parks_project(), copies=every_copy('parks_1', 'playgrounds_2', 'kinds_4'), failures={'trails_3'})
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.COPY_FAILED)])
-        self.assertIn('The QUAC tab of the Log Messages panel says why each copy failed.', publish.message(publication)[1])
+        self.assertIn('To see why each copy failed, open the QUAC tab of the Log Messages panel.', publish.message(publication)[1])
 
     def test_removes_a_linked_catalogue_in_the_folder(self) -> None:
         styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
@@ -1193,7 +1193,7 @@ class AnExport(unittest.TestCase):
         parks, trails, kinds = (collection(publication, layer_id)[1] for layer_id in ('parks_1', 'trails_3', 'kinds_4'))
         self.assertEqual((parks['table:row_count'], trails['table:row_count']), (12, 0))
         self.assertNotIn('table:row_count', kinds)
-        self.assertIn('https://stac-extensions.github.io/table/v1.3.0/schema.json', trails['stac_extensions'])
+        self.assertIn('https://stac-extensions.github.io/table/v1.4.0/schema.json', trails['stac_extensions'])
 
     def test_names_the_layers_whose_copies_were_kept(self) -> None:
         publication = copy_plan(parks_project(), copies=every_copy(*PARKS_LAYERS), unchanged={'parks_1', 'kinds_4', 'trails_3'})
@@ -1258,6 +1258,18 @@ class TimeSpans(unittest.TestCase):
         period = '<resourceMetadata><extent><temporal><period><start>2020-01-01T00:00:00Z</start><end>2020-12-31T00:00:00Z</end></period></temporal></extent></resourceMetadata>'
         publication = self.plan(with_layer_parts(INSPECTIONS, period), time_spans={'inspections_8': ['2025-04-08T00:00:00Z', '2026-05-11T00:00:00Z']})
         self.assertEqual(self.interval(publication, 'inspections_8'), [['2020-01-01T00:00:00Z', '2020-12-31T00:00:00Z']])
+
+    def test_names_a_copied_layers_one_date_column(self) -> None:
+        columns = [column['name'] for column in collection(self.plan(), 'inspections_8')[1]['table:columns']]
+        publication = self.plan(primary_datetimes={'inspections_8': columns[-1]})
+        inspections = collection(publication, 'inspections_8')[1]
+        self.assertEqual(inspections['table:primary_datetime'], columns[-1])
+        self.assertEqual(inspections['stac_extensions'].count(publish.TABLE_EXTENSION), 1)
+        self.assertNotIn('table:primary_datetime', collection(publication, 'parks_1')[1])
+
+    def test_names_no_date_column_that_is_not_among_the_columns(self) -> None:
+        publication = self.plan(primary_datetimes={'inspections_8': 'not_a_column'})
+        self.assertNotIn('table:primary_datetime', collection(publication, 'inspections_8')[1])
 
     def test_writes_the_same_bytes_with_no_time_span(self) -> None:
         stamp = '2026-12-04T00:00:00Z'

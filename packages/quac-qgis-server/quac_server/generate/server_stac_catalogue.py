@@ -398,15 +398,17 @@ def with_field_type(column: dict[str, Any], field_type: Optional[dict[str, Any]]
 def primary_key_of(columns: list[dict[str, Any]], field_types: dict[str, dict[str, Any]]) -> Optional[list[str]]:
     """
     The names of the fields QGIS gives as the layer's primary key, in the
-    columns' order, or None where it gives none or where a key field is not
-    among the columns, such as one hidden: part of a key identifies nothing.
-    The JavaScript's `primaryKeyOf` gives the same.
+    key's order, or None where it gives none or where a key field is not among
+    the columns, such as one hidden: part of a key identifies nothing. Fields
+    whose place in the key is not known (`primaryKey` is True rather than a
+    number from 1) are in the columns' order. The JavaScript's `primaryKeyOf`
+    gives the same.
     """
     keys = [name for name, field_type in field_types.items() if field_type.get('primaryKey')]
     names = {column['name'] for column in columns}
     if not keys or any(name not in names for name in keys):
         return None
-    return [column['name'] for column in columns if column['name'] in keys]
+    return sorted((column['name'] for column in columns if column['name'] in keys), key=lambda name: field_types[name]['primaryKey'])
 
 
 def _serve_columns(collection: dict[str, Any], hidden: set[str], context: _ServeContext, layer_id: str) -> None:
@@ -423,4 +425,4 @@ def _serve_columns(collection: dict[str, Any], hidden: set[str], context: _Serve
         collection.pop('table:columns', None)
     primary_key = primary_key_of(kept, field_types)
     if primary_key:
-        collection['quac:primary_key'] = primary_key
+        collection['table:primary_key'] = primary_key

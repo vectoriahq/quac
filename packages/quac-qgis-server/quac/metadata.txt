@@ -1,27 +1,35 @@
 [general]
 name=QUAC
-description=Publishes a QGIS project's map as a STAC catalogue that web and mobile apps can read.
-about=QGIS Desktop writes the project's map as a STAC catalogue into a folder you choose, on each save or when you ask. It either links each layer's data where it is, or exports a copy in formats such as GeoParquet and PMTiles, laid out as a Portolan catalogue with a README for each layer, and can upload it to an S3 bucket. QGIS Server serves the project's catalogue on request, as SERVICE=QUAC&REQUEST=GetCatalogue.
+description=Publish a QGIS project to the web as a STAC catalogue, with data in formats such as GeoParquet and PMTiles.
+about=Publish your QGIS project to the web as a catalogue of data files that people can browse, download and use in other software.
 
-    QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
+    Export a copy of every layer in one step, wherever its data is kept. QUAC writes formats such as GeoParquet, PMTiles and cloud-optimised GeoTIFF, with a README and a thumbnail for each layer. It can also upload the export to an S3 bucket, and next time it uploads only the files that changed.
 
-    Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
-changelog=0.15.0 (8 Dec 2026)
-    - Forms reach apps as you laid them out: text, pictures, spacers, related records and action buttons sit in their places among the fields.
-    - More of each field's setup comes across: Value Relation groups and descriptions, Unique Values and Classification choices, Relation Reference filters, Date/Time display formats and Reuse last value.
-    - Each layer carries its Digitizing settings, whether its form opens after a feature is added, and its own quac_ variables, which QGIS Server now serves too.
-    - Attachment fields carry their external storage settings. Passwords and keys are never written.
+    If your project and its data are already in one shared folder, QUAC can link to the data instead. It can then update the catalogue each time you save the project.
+
+    If you run QGIS Server, apps can request the catalogue of any project you publish. The request is SERVICE=QUAC&REQUEST=GetCatalogue.
+
+    The catalogue follows STAC, an open standard for describing map data, so you can open it in STAC Browser and other STAC software. Exports are laid out to follow Portolan, a specification for publishing map data as files.
+
+    As a bonus, the catalogue includes each layer's style, edit form and field rules. Apps that read QUAC (Quite Useful Additions for Catalogs) can use them to show and edit your layers. Other software ignores them.
+changelog=0.16.0 (23 Dec 2026)
+    - QUAC copies the pictures your styles use from the project's folder, such as SVG and image markers. Each one goes beside the style that uses it.
+    - Apps can now use constraints that compare a field with now(), such as a date that can't be in the future.
+    - QUAC takes field names and aliases from the layer's current settings, not from a saved style that isn't in use.
+    - QUAC now writes a layer's primary key as table:primary_key, in place of quac:primary_key. An app that reads the old key needs updating.
+    - An export now gives a layer's date column as table:primary_datetime.
+    0.15.0 (8 Dec 2026)
+    - Apps can now show text, pictures, spacers, related records and action buttons in their places on the form.
+    - The catalogue holds more of each field's setup: Value Relation groups and descriptions, Unique Values and Classification choices, Relation Reference filters, Date/Time display formats and Reuse last value.
+    - The catalogue holds each layer's Digitizing settings and quac_ variables, and whether its form opens after you add a feature. QGIS Server now serves the variables too.
+    - The catalogue holds the external storage settings of Attachment fields. QUAC never writes passwords or keys.
     0.14.0 (5 Dec 2026)
     - You choose whether a catalogue names the project's author, with a new tick box on the QUAC page. After this update, catalogues stop naming the author until you tick it.
     - Help others reuse this data lists what a Portolan catalogue still needs, and where in QGIS to fill it in.
-    - Virtual fields, Open URL actions and quac_ project variables now reach apps.
+    - Apps can now use virtual fields, Open URL actions and quac_ project variables.
     - QGIS Server describes each layer from its QGIS Server tab, as GetCapabilities does.
-    0.13.0 (4 Dec 2026)
-    - Exports are laid out as a Portolan catalogue, with a README for people and an AGENTS.md for AI agents beside each layer.
-    - After this update, the first export copies every layer again, and the catalogue's address becomes name.stac/catalog.json. Update any links to it.
-    - Each layer's licence, contacts and keywords come from its Metadata tab.
     Earlier versions: https://github.com/vectoriahq/quac/releases
-version=0.15.0
+version=0.16.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria

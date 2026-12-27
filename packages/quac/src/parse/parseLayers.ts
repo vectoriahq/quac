@@ -6,15 +6,16 @@ import { parseMerginPhotoNaming, parseMerginPhotoShortSide } from './parseMergin
 import { parseQfieldSyncAttachmentNaming, parseQfieldSyncLocks, parseQfieldSyncMaxImageSize } from './parseQfieldSync.ts'
 import { parseLayerStyles, readActiveStyleCategories } from './parseStyle.ts'
 import { readQgisExpression, unescapeStringLiteral } from './qgisExpression.ts'
+import { readFieldControl } from '../model/fieldControl.ts'
 import { resolveFieldIconAddress } from '../model/fieldIconAddress.ts'
 import { devLog } from '../util/devLog.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 
+import type { FieldControl } from '../model/fieldControl.ts'
 import type {
   BoundingBox,
   FieldAttachment,
   FieldConstraintExpression,
-  FieldControl,
   FieldRuleLeftOut,
   FieldDefaultValue,
   FieldEditRule,
@@ -1587,8 +1588,8 @@ const FIELD_CONTROL_VARIABLE_PREFIX = 'quac_control_'
 function parseFieldControls(maplayer: Element): Record<string, FieldControl> {
   const controls = nameRecord<FieldControl>()
   for (const [field, value] of readFieldVariables(maplayer, FIELD_CONTROL_VARIABLE_PREFIX)) {
-    const control = value.trim().toLowerCase()
-    if (control === 'buttons' || control === 'dropdown') controls[field] = control
+    const control = readFieldControl(value.trim().toLowerCase())
+    if (control) controls[field] = control
   }
   return controls
 }

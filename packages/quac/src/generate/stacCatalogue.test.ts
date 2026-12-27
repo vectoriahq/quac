@@ -153,7 +153,7 @@ describe('generateStacCatalogue — graffiti fixture', () => {
   it('declares the Table extension and emits table:columns from the GeoJSON properties', () => {
     const collection = catalog.collections!.find((c) => c.title === 'Graffiti Reports')!
     expect(collection.stac_extensions).toContain(
-      'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+      'https://stac-extensions.github.io/table/v1.4.0/schema.json'
     )
     const columns = collection['table:columns'] as Array<{ name: string, type?: string, title?: string }>
     expect(columns.length).toBeGreaterThan(0)
@@ -205,7 +205,7 @@ describe('generateStacCatalogue — graffiti fixture', () => {
   it('emits table:columns from QGIS fieldConfiguration even before the WFS data is loaded', () => {
     const collection = catalog.collections!.find((c) => c.title === 'Schools')!
     expect(collection.stac_extensions).toContain(
-      'https://stac-extensions.github.io/table/v1.3.0/schema.json'
+      'https://stac-extensions.github.io/table/v1.4.0/schema.json'
     )
     const columns = collection['table:columns'] as Array<{ name: string, title?: string, type?: string }>
     // All 20 declared fields show up — schema is fully visible without data

@@ -1,4 +1,4 @@
-"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, the map canvas extent in WGS84, and a vector layer's time span."""
+"""What the plugin reads from QGIS rather than from the project's text: the stored text itself, what QGIS gives for each field, each layer's WGS84 box, the map canvas extent in WGS84, and a vector layer's time span and the column it is read from."""
 
 from __future__ import annotations
 
@@ -60,10 +60,11 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
     What QGIS gives for each field of each valid vector layer, by layer id and
     field name, as the server route takes it (`with_field_type`): the field's
     type, the comment its data holds, such as a PostgreSQL column comment, its
-    length and precision, and whether it is part of the layer's primary key,
-    as GetProjectSettings reports them; and whether its data source states a
-    default for it (`QgsVectorDataProvider.defaultValueClause`, asked by the
-    field's index in the provider), which GetProjectSettings does not report.
+    length and precision, and its place in the layer's primary key, from 1, or
+    False where it is not part of it, as GetProjectSettings reports them; and
+    whether its data source states a default for it
+    (`QgsVectorDataProvider.defaultValueClause`, asked by the field's index in
+    the provider), which GetProjectSettings does not report.
     """
     types: dict[str, dict[str, dict[str, Any]]] = {}
     for layer in project.mapLayers().values():
@@ -71,7 +72,7 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
             continue
         provider = layer.dataProvider()
         provider_fields = provider.fields() if provider is not None else None
-        key = set(layer.primaryKeyAttributes())
+        key = {index: place for place, index in enumerate(layer.primaryKeyAttributes(), start=1)}
         layer_types: dict[str, dict[str, Any]] = {}
         for index, field in enumerate(layer.fields()):
             # The data source's own field of that name: a field a join or an expression adds has no default of the source's.
@@ -84,7 +85,7 @@ def field_types(project: Any) -> dict[str, dict[str, dict[str, Any]]]:
                 'length': field.length(),
                 'precision': field.precision(),
                 'filledByData': bool(clause),
-                'primaryKey': index in key,
+                'primaryKey': key.get(index, False),
             }
         types[layer.id()] = layer_types
     return types
@@ -123,14 +124,28 @@ def layer_time_span(layer: QgsVectorLayer, excluded: frozenset[str]) -> Optional
     midnight UTC, and a date-time with no time zone as UTC. None where no
     column is named or none holds a value.
     """
-    fields = layer.fields()
-    dates = [field.name() for field in fields if _type_number(field.type()) in _DATE_TYPES]
-    columns = time_span_columns(temporal_settings_columns(layer), dates, excluded)
+    columns = _time_columns(layer, excluded)
     if not columns:
         return None
-    request = QgsFeatureRequest().setFlags(NO_GEOMETRY).setSubsetOfAttributes(columns, fields)
+    request = QgsFeatureRequest().setFlags(NO_GEOMETRY).setSubsetOfAttributes(columns, layer.fields())
     values = (_in_utc(feature[name]) for feature in layer.getFeatures(request) for name in columns)
     return time_span(value for value in values if value is not None)
+
+
+def layer_primary_datetime(layer: QgsVectorLayer, excluded: frozenset[str]) -> Optional[str]:
+    """
+    The column a vector layer's time span is read from (`layer_time_span`),
+    where it is one column, whether or not it holds a value. None where no
+    column is named, or where the span runs from a start field to an end field.
+    """
+    columns = _time_columns(layer, excluded)
+    return columns[0] if len(columns) == 1 else None
+
+
+def _time_columns(layer: QgsVectorLayer, excluded: frozenset[str]) -> list[str]:
+    """The columns `publish.time_span_columns` names for a vector layer, the fields in `excluded` left out."""
+    dates = [field.name() for field in layer.fields() if _type_number(field.type()) in _DATE_TYPES]
+    return time_span_columns(temporal_settings_columns(layer), dates, excluded)
 
 
 def temporal_settings_columns(layer: QgsVectorLayer) -> Optional[list[str]]:

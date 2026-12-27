@@ -15,8 +15,8 @@ interface Manifest { fields: string[], source: string }
 const MANIFEST_FILES = import.meta.glob(['../../spec/examples/*/example.json'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const MANIFESTS = new Map(Object.entries(MANIFEST_FILES).map(([path, text]) => [path.split('/').at(-2)!, JSON.parse(text) as Manifest]))
 const EXAMPLE_LINK = /\]\(packages\/quac\/spec\/examples\/([^/)]+)\/\)/g
-/** A field a row names in backticks: a `quac:` field, or a STAC field such as `providers`. A name followed by `links` is a link relation, such as `icon`. */
-const FIELD_NAME = /`((?:quac:)?[a-z_]+)`(?! links?\b)/g
+/** A field a row names in backticks: a `quac:` field, a Table extension field such as `table:primary_key`, or a STAC field such as `providers`. A name followed by `links` is a link relation, such as `icon`. */
+const FIELD_NAME = /`((?:quac:|table:)?[a-z_]+)`(?! links?\b)/g
 
 function section(markdown: string, heading: string): string {
   const start = markdown.indexOf(`\n## ${heading}\n`)

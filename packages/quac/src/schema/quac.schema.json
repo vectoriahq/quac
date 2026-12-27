@@ -418,7 +418,8 @@
           "minLength": 1
         },
         "quac:primary_key": {
-          "description": "The names of the fields whose values identify a feature in the layer's data, its primary key. Written from QGIS, which gives a layer's primary key, where every field of the key is among the columns.",
+          "description": "Deprecated: the Table extension's table:primary_key takes its place, and no producer writes this one. The names of the fields whose values identify a feature in the layer's data, its primary key, in the columns' order.",
+          "deprecated": true,
           "type": "array",
           "minItems": 1,
           "items": {
@@ -804,10 +805,11 @@
           "pattern": "^https://"
         },
         "quac:control": {
-          "description": "How the edit form draws the field's list of choices: buttons shows each choice as a button, and dropdown a list that opens. A field that accepts typed text stays a dropdown. Written from the layer variable named quac_control_ followed by the field's name.",
+          "description": "How the edit form draws the field's list of choices: buttons shows each choice as a button, dropdown a list that opens, and suggestions a list that also accepts typed text. Where the choices have labels, a typed label stands for its stored value, and any other text is stored as typed. A list that allows more than one value, and a field with no list of choices, are not changed by suggestions. A field that accepts typed text is not drawn as buttons. Written from the layer variable named quac_control_ followed by the field's name.",
           "enum": [
             "buttons",
-            "dropdown"
+            "dropdown",
+            "suggestions"
           ]
         },
         "quac:no_data": {

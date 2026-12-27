@@ -30,7 +30,8 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    the time span QGIS gives a made-up layer's export
    (`qgis_inputs.layer_time_span`), by its temporal settings, its one date
    column, its filter and the fields its copy leaves out, in UTC, with or
-   without geometry;
+   without geometry, and the one column it is read from
+   (`qgis_inputs.layer_primary_datetime`);
 8. a project set to export a copy of every layer, with GeoParquet and
    FlatGeobuf ticked, holding a layer outside its folder and one inside it:
    through Project ▸ Write STAC, in QGIS's task manager, and
@@ -46,7 +47,7 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    hides it at its whole extent, and drawn the same in another process, where
    the parent's style file and its document are left as they are, the
    table's Collection giving the time span of its date column as its
-   `extent.temporal`, and the table's GeoParquet copy follows the parent copy's order
+   `extent.temporal` and naming that column as its `table:primary_datetime`, and the table's GeoParquet copy follows the parent copy's order
    in row groups of `TABLE_ROW_GROUP_SIZE` rows, where this QGIS writes
    GeoParquet; and a project with an author, exported with the QUAC page's
    author tick box off, by default, and on, checking the author is named
@@ -459,7 +460,7 @@ def check_field_facts(home: Path) -> None:
     documents = [json.loads(content) for name, content in publication.files if name.endswith('.json')]
     collection = next((document for document in documents if document.get('type') == 'Collection'), {})
     columns = {column['name']: column for column in collection.get('table:columns', [])}
-    check(collection.get('quac:primary_key') == ['fid'], f"the GeoPackage layer's primary key is its feature id: {collection.get('quac:primary_key')}")
+    check(collection.get('table:primary_key') == ['fid'], f"the GeoPackage layer's primary key is its feature id: {collection.get('table:primary_key')}")
     check(columns.get('fid', {}).get('quac:filled_by_data') is True, f"the feature id is filled by the data: {columns.get('fid')}")
     check(columns.get('name', {}).get('quac:length') == 20, f"the text field holds at most 20 characters: {columns.get('name')}")
     project.clear()
@@ -476,9 +477,10 @@ def check_time_spans(home: Path) -> None:
     with geometry, gives its date column's span as a table does; Bookings
     gives none, until its temporal settings are on and name its fields: an
     instant, its start and end fields, and its date-time field, in UTC.
-    Settings that are off, or a fixed range, count as none.
+    Settings that are off, or a fixed range, count as none. Each span read
+    from one column names it (`qgis_inputs.layer_primary_datetime`).
     """
-    from quac.qgis_inputs import layer_time_span
+    from quac.qgis_inputs import layer_primary_datetime, layer_time_span
 
     home.mkdir(parents=True)
     bookings_file = write(home / 'bookings.geojson', json.dumps({'type': 'FeatureCollection', 'features': [
@@ -503,8 +505,12 @@ def check_time_spans(home: Path) -> None:
 
     span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2025-07-19T00:00:00Z'], f'Visits gives the span of its one date column: {span}')
+    column = layer_primary_datetime(visits, frozenset())
+    check(column == 'visited', f'and names that column: {column}')
     span = layer_time_span(visits, frozenset({'visited'}))
     check(span is None, f'and none where its copy leaves that column out: {span}')
+    column = layer_primary_datetime(visits, frozenset({'visited'}))
+    check(column is None, f'nor names it there: {column}')
     visits.setSubsetString('"site" = \'A\'')
     span = layer_time_span(visits, frozenset())
     check(span == ['2024-05-23T00:00:00Z', '2024-11-02T00:00:00Z'], f'and the span of the records its filter keeps: {span}')
@@ -514,6 +520,8 @@ def check_time_spans(home: Path) -> None:
 
     span = layer_time_span(bookings, frozenset())
     check(span is None, f'Bookings, with several date columns and no temporal settings, gives none: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column is None, f'and names no column: {column}')
     settings = bookings.temporalProperties()
     modes = Qgis.VectorTemporalMode
     settings.setMode(modes.FeatureDateTimeInstantFromField)
@@ -523,6 +531,8 @@ def check_time_spans(home: Path) -> None:
     settings.setIsActive(True)
     span = layer_time_span(bookings, frozenset())
     check(span == ['2025-03-10T00:00:00Z', '2025-06-30T00:00:00Z'], f'with its temporal settings on, an instant from arrived, it gives the span of arrived: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column == 'arrived', f'and names arrived: {column}')
     span = layer_time_span(bookings, frozenset({'arrived'}))
     check(span is None, f'and none where its copy leaves arrived out: {span}')
     settings.setMode(modes.FeatureDateTimeStartAndEndFromFields)
@@ -530,6 +540,8 @@ def check_time_spans(home: Path) -> None:
     settings.setEndField('arrived')
     span = layer_time_span(bookings, frozenset())
     check(span == ['2025-01-15T00:00:00Z', '2025-06-30T00:00:00Z'], f'from booked to arrived, the earliest and latest of both: {span}')
+    column = layer_primary_datetime(bookings, frozenset())
+    check(column is None, f'and with two columns names neither: {column}')
     settings.setMode(modes.FeatureDateTimeInstantFromField)
     settings.setStartField('paid')
     span = layer_time_span(bookings, frozenset())
@@ -1136,7 +1148,7 @@ def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) 
     box = page.key_lookups
     print('      tick box:', box.text(), '|', box.toolTip())
     check(not box.isChecked() and box.isEnabled() and box.text() == 'Keep rules that read another layer by a key', f'the tick box is off by default and carries its label alone: {box.text()}')
-    check(box.toolTip() == 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.', f'and its tooltip says what ticking it does: {box.toolTip()}')
+    check(box.toolTip() == 'Tick this if your app can look up a feature of another layer. QUAC then keeps the default values and constraints that need it.', f'and its tooltip says what ticking it does: {box.toolTip()}')
     check(box.parent() is page.key_lookups_row and page.key_lookups_row.parent() is page.author_row.parent() and not isinstance(page.key_lookups_row, QGroupBox), 'the tick box is in a row of its own, in no box')
     link = page.key_lookups_link
     href = link.text().split('href="', 1)[-1].split('"', 1)[0] if link is not None else ''
@@ -1265,6 +1277,8 @@ def check_parent_order(home: Path, processing: Any) -> None:
     check_thumbnail('Sites, hidden at its whole extent by its scale range', 'Sites', documents['Sites'][1], documents['Sites'][0], publish)
     visits_interval = documents['Visits'][1]['extent']['temporal']['interval']
     check(visits_interval == [['2025-01-01T00:00:00Z', '2025-12-01T00:00:00Z']], f'Visits gives the time span of its one date column as its extent.temporal: {visits_interval}')
+    primary_datetimes = {name: documents[name][1].get('table:primary_datetime') for name in ('Visits', 'Sites')}
+    check(primary_datetimes['Visits'] in [column['name'] for column in documents['Visits'][1]['table:columns']] and primary_datetimes['Sites'] is None, f'Visits names its one date column as its table:primary_datetime, and Sites none: {primary_datetimes}')
     sites_interval = documents['Sites'][1]['extent']['temporal']['interval']
     check(sites_interval == [[None, None]], f'Sites, a layer with geometry and no temporal extent in its metadata, keeps extent.temporal open: {sites_interval}')
     check('thumbnail' not in documents['Visits'][1]['assets'], 'Visits, a table with no geometry, has no thumbnail')
@@ -2142,7 +2156,7 @@ def main() -> int:
         check(page.root_file.text() == 'Parks.stac.json, with the other documents in Parks.stac/', f'the page names the root file and the folder beside it: {page.root_file.text()}')
         check('Writes on each save.' in page.status.text() and 'Last changed today at ' in page.status.text() and page.open_folder.isEnabled(), f'the page says it writes on each save, and when the catalogue last changed: {page.status.text()}')
         check(page.link_settings.isVisibleTo(page) and not page.export_settings.isVisibleTo(page), "while linking, the page shows linking's settings and hides the export's")
-        check('Publishes this project' in page.purpose.text() and 'href="https://stacspec.org/"' in page.purpose.text(), 'the page says what QUAC does, with a link to what STAC is')
+        check('Publish this project' in page.purpose.text() and 'href="https://stacspec.org/"' in page.purpose.text(), 'the page says what QUAC does, with a link to what STAC is')
         check(page.about.text().startswith(f"QUAC {read_metadata()['version']}") and 'href="https://github.com/vectoriahq/quac/issues"' in page.about.text(), f'the page gives the version and where to report a problem: {page.about.text()}')
         check('href="https://vectoria.com.au"' in page.maker.text(), 'the page says who made it, with a link')
         margins = page.layout().contentsMargins()
@@ -2152,7 +2166,7 @@ def main() -> int:
         check('Writes when you ask.' in page.status.text(), f'with writing on save off, the status line says it writes when asked: {page.status.text()}')
         page.write_on_save.setChecked(True)
         check(not page.open_in.isEnabled() and 'web address' in page.open_in.toolTip() and page.viewer_link(page._viewer) is None, f'without a web address the viewer button is off and says why: {page.open_in.toolTip()}')
-        check(page.web_address.placeholderText().startswith('Optional.') and 'work without it' in page.web_address.toolTip(), f'the web address says it is optional, and its tooltip what it is for: {page.web_address.toolTip()}')
+        check(page.web_address.placeholderText().startswith('Optional.') and 'without it' in page.web_address.toolTip(), f'the web address says it is optional, and its tooltip what it is for: {page.web_address.toolTip()}')
         page.web_address.setText('example.test/parks')
         check(not page.open_in.isEnabled(), 'an address without http or https leaves the viewer button off')
         page.web_address.setText('https://parks-catalogue.s3.amazonaws.com/catalogues/parks/')

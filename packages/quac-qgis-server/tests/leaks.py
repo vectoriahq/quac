@@ -114,7 +114,7 @@ def leak_failures(catalogue: dict[str, Any], project_text: str, server_address: 
         failures += [f'the display expression of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(collection.get('quac:display_expression') or '', field)]
         tip_expressions = _TEMPLATE_EXPRESSION.findall(collection.get('quac:map_tip') or '')
         failures += [f'the map tip of {name!r} names the hidden field {field!r}' for field in hidden if any(_mentions(expression, field) for expression in tip_expressions)]
-        failures += [f'the hidden field {field!r} is in the primary key of {name!r}' for field in collection.get('quac:primary_key') or [] if field in hidden]
+        failures += [f'the hidden field {field!r} is in the primary key of {name!r}' for field in collection.get('table:primary_key') or [] if field in hidden]
         for text in _strings(collection.get('quac:locks', {})):
             failures += [f'a lock of {name!r} names the hidden field {field!r}' for field in hidden if _mentions(text, field)]
         served_ids = {served['id'] for served in _collections(catalogue)}
@@ -171,7 +171,7 @@ def _access_failures(catalogue: dict[str, Any], access: dict[str, Any], every_st
                 failures.append(f'the field {display!r}, which the person may not see, is the display field of {collection["id"]!r}')
             failures += [
                 f'the field {field!r}, which the person may not see, is in the primary key of {collection["id"]!r}'
-                for field in collection.get('quac:primary_key') or [] if field not in answer.fields
+                for field in collection.get('table:primary_key') or [] if field not in answer.fields
             ]
         for column, relation in _value_relations(collection):
             lookup_answer = access.get(relation.get('collection'))

@@ -1186,13 +1186,13 @@ _FIELD_CONTROL_VARIABLE_PREFIX = 'quac_control_'
 def _parse_field_controls(maplayer: Element) -> dict[str, str]:
     """
     The control each field's `quac_control_<field>` variable asks for,
-    `buttons` or `dropdown`, compared without regard to case or surrounding
-    spaces. A value that names no control is left out.
+    `buttons`, `dropdown` or `suggestions`, compared without regard to case or
+    surrounding spaces. A value that names no control is left out.
     """
     controls: dict[str, str] = {}
     for field, value in _read_field_variables(maplayer, _FIELD_CONTROL_VARIABLE_PREFIX):
         control = js_trim(value).lower()
-        if control in ('buttons', 'dropdown'):
+        if control in ('buttons', 'dropdown', 'suggestions'):
             controls[field] = control
     return controls
 

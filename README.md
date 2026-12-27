@@ -2,7 +2,13 @@
 
 # QUAC
 
-QUAC (Quite Useful Additions for Catalogs) is a profile of [STAC](https://stacspec.org) 1.1.0 that adds map layer settings to a catalogue, and the tools that write and read it: a QGIS plugin that writes a project's catalogue from QGIS Desktop and serves it from QGIS Server, and a JavaScript package that writes and reads it. [What this repository holds](#what-this-repository-holds) says where each is.
+QUAC (Quite Useful Additions for Catalogs) adds map layer settings to a [STAC](https://stacspec.org) catalogue, such as styles, edit forms and related layers. A web or mobile app can then show each layer in its QGIS style, and build its edit form with the same choices and rules.
+
+QUAC is a profile of STAC 1.1.0. This repository holds:
+
+- **[The QGIS plugin](packages/quac-qgis-server/)**: with it, QGIS Server can serve your project as a STAC catalogue. You can also write a catalogue to a folder from QGIS Desktop.
+- **[The JavaScript package](packages/quac/)**: use it to write catalogues from QGIS projects and other sources, and to read them in your app.
+- **[The specification](packages/quac/spec/)**: look up each field QUAC adds, with examples.
 
 **What QUAC lets you know about a catalogue**
 
@@ -225,7 +231,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 |---|---|---|
 | `quac_icon`, for the layer | `quac:icon` | [layer-icon](packages/quac/spec/examples/layer-icon/) |
 | `quac_icon_<field>`, for a field | `quac:icon` | [column-icon](packages/quac/spec/examples/column-icon/) and [icon-other-library](packages/quac/spec/examples/icon-other-library/) |
-| `quac_control_<field>`, buttons or a dropdown | `quac:control` | [control](packages/quac/spec/examples/control/) |
+| `quac_control_<field>`, buttons, a dropdown, or a list that also accepts typed text | `quac:control` | [control](packages/quac/spec/examples/control/) |
 | `quac_no_data_<field>`, the stored value that means the field holds no value | `quac:no_data` | [no-data](packages/quac/spec/examples/no-data/) |
 | `quac_added_message`, the message once a feature is added | `quac:added_message` | [added-message](packages/quac/spec/examples/added-message/) |
 | any other whose name starts with `quac_`, other than those starting `quac_icon_`, `quac_control_` or `quac_no_data_` | `quac:variables` on the Collection | [layer-variables](packages/quac/spec/examples/layer-variables/) |
@@ -235,7 +241,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | What the data defines | QUAC field | Example |
 |---|---|---|
 | A field's comment, such as a PostgreSQL column comment | the column's `description` | |
-| The layer's primary key, a field's length and precision, and a default the data source states for a field | `quac:primary_key`, `quac:length`, `quac:precision` and `quac:filled_by_data` | [field-facts](packages/quac/spec/examples/field-facts/) |
+| The layer's primary key, a field's length and precision, and a default the data source states for a field | `table:primary_key`, `quac:length`, `quac:precision` and `quac:filled_by_data` | [field-facts](packages/quac/spec/examples/field-facts/) |
 
 The [field reference](packages/quac/spec/README.md) gives each field's full shape, and the fields that other sources, such as WFS and ArcGIS, write.
 
