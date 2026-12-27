@@ -63,8 +63,9 @@ with a stand-in for QGIS's `iface`, and saves a made-up project:
    lists the floating-point raster alone for an error limit, beside its
    range, and warns of a limit that is not a number or is too wide, and that
    the copies are LERC within the limit, WebP with an alpha band where no
-   cell changes sides, and every value kept, each lineage saying how, and a
-   new limit copies that raster alone again;
+   cell changes sides, and every value kept, each lineage saying how, that a
+   new limit copies that raster alone again, and that lossless WebP copies
+   the imagery alone again with every cell kept;
 9. where `QUAC_S3_ENDPOINT` gives an S3 emulator's address, such as
    `http://127.0.0.1:5055`, an export uploaded to a bucket on it, with
    credentials from QGIS's Authentication Manager: from the menu, into a
@@ -925,7 +926,8 @@ def check_raster_compression(home: Path, processing: Any, iface: Any, screenshot
     out an alpha band, no cell changing sides; and Zones keeps every value,
     each copy's lineage saying how. Exported again, nothing changes; with a
     new limit, Elevation alone is copied again; with none, it keeps every
-    value. Where this QGIS writes no WebP or no LERC, the page says so and the
+    value; and with imagery as lossless WebP, Aerial alone is copied again,
+    as WebP with every cell and its no-data value kept. Where this QGIS writes no WebP or no LERC, the page says so and the
     copies keep every value.
     """
     import math
@@ -971,7 +973,7 @@ def check_raster_compression(home: Path, processing: Any, iface: Any, screenshot
     ranges = {layer_id: label.text() for layer_id, label in page._ranges.items()}
     print('      imagery:', choices, '| ranges:', ranges)
     check(page.raster_settings.isVisibleTo(page) and page.imagery_quality.isVisibleTo(page) and page.imagery_quality.currentText() == 'Keep every cell value', 'the page shows the raster choices, imagery keeping every cell value by default')
-    check(choices == ['Keep every cell value', 'Smaller, with some loss: WebP at quality 75', 'Smaller, with some loss: WebP at quality 90'], f'the page offers WebP at quality 75 and 90: {choices}')
+    check(choices == ['Keep every cell value', 'Smaller, keeping every value: lossless WebP', 'Smaller, with some loss: WebP at quality 90', 'Smaller, with some loss: WebP at quality 75'], f'the page offers lossless WebP and WebP at quality 90 and 75, from the largest copy to the smallest: {choices}')
     check(page.imagery_quality.isEnabled() == webp, 'the imagery choice is on where this QGIS writes WebP')
     check(list(page.error_limits) == [layers['Elevation'].id()], f'the page lists Elevation alone for an error limit, not Aerial or Zones: {list(page.error_limits)}')
     elevation_limit = page.error_limits[layers['Elevation'].id()]
@@ -985,7 +987,7 @@ def check_raster_compression(home: Path, processing: Any, iface: Any, screenshot
     check(warning.isVisibleTo(page) and warning.text() == "More than 1% of the layer's range of values.", f'the page warns of a limit wider than 1% of the range: {warning.text()}')
     elevation_limit.setText('0.01')
     check(not warning.isVisibleTo(page), 'and says nothing of a limit of 0.01')
-    page.imagery_quality.setCurrentIndex(1)
+    page.imagery_quality.setCurrentIndex(page.imagery_quality.findData(75))
     if screenshot:
         show_whole(page)
         check(page.grab().save(str(Path(screenshot).with_name(f'{Path(screenshot).stem}-rasters.png'))), 'the page with the raster choices is saved as -rasters.png')
@@ -1062,6 +1064,24 @@ def check_raster_compression(home: Path, processing: Any, iface: Any, screenshot
         check(save(project), 'the rasters project saves, with no limit for Elevation')
         elevation_copy, elevation_data = export()['Elevation']
         check(compression_of(elevation_copy) == 'DEFLATE' and read_cells(elevation_copy) == elevation_cells and elevation_data.get('processing:lineage') == "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF.", 'with no limit, Elevation keeps every value again')
+    if webp:
+        before = made()
+        project.writeEntry('quac', 'catalogue/imagery_quality', 100)
+        check(save(project), 'the rasters project saves, with imagery as lossless WebP')
+        page = iface.factories[0].createWidget(None)
+        check(page.imagery_quality.currentData() == 100 and page.imagery_quality.currentText() == 'Smaller, keeping every value: lossless WebP', f'the page shows lossless WebP chosen: {page.imagery_quality.currentText()}')
+        page.close()
+        copies = export()
+        aerial_copy, aerial_data = copies['Aerial']
+        after = {name: (path.stat().st_mtime_ns, data['file:checksum']) for name, (path, data) in copies.items()}
+        lineage = aerial_data.get('processing:lineage', '')
+        aerial = gdal.Open(str(aerial_copy))
+        print('      Aerial, lossless:', compression_of(aerial_copy), aerial.RasterCount, aerial.GetMetadata('IMAGE_STRUCTURE').get('COMPRESSION_REVERSIBILITY'), '|', lineage)
+        check(compression_of(aerial_copy) == 'WEBP' and aerial.GetMetadata('IMAGE_STRUCTURE').get('COMPRESSION_REVERSIBILITY') == 'LOSSLESS' and lineage.endswith('compressed without loss as WebP.'), f'Aerial is written as lossless WebP, and its lineage says so: {lineage}')
+        check(aerial.RasterCount == 3 and aerial.GetRasterBand(1).GetNoDataValue() == 0, 'it keeps its three bands and its no-data value')
+        aerial = None
+        check(all(read_cells(aerial_copy, band) == colours[band - 1] for band in (1, 2, 3)), 'and every cell of Aerial is as in its source')
+        check(after['Aerial'] != before['Aerial'] and after['Elevation'] == before['Elevation'] and after['Zones'] == before['Zones'], f'Aerial alone is copied again: {before} {after}')
     project.clear()
 
 

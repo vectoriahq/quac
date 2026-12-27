@@ -100,7 +100,7 @@ from .publish import (
 )
 from .portolan import LayerMetadata, declares_portolan, portolan_gaps
 from .qgis_inputs import field_types, layer_extents, stored_project, layer_time_span, wgs84_box
-from .raster_copies import IMAGERY_QUALITIES, IMAGERY_QUALITY_KEY, MAX_Z_ERROR_PROPERTY, Compression, error_text, is_imagery, raster_compression, read_imagery_quality, read_max_z_error, takes_error_limit, wide_error
+from .raster_copies import IMAGERY_QUALITIES, IMAGERY_QUALITY_KEY, LOSSLESS_WEBP, MAX_Z_ERROR_PROPERTY, Compression, error_text, is_imagery, raster_compression, read_imagery_quality, read_max_z_error, takes_error_limit, wide_error
 from .quac_server.js_compat import js_trim
 from .quac_server.model.qgs_project import LayerContact, MetadataLink
 from .thumbnails import render_thumbnail
@@ -828,7 +828,7 @@ AUTHOR_SOURCE = "QGIS fills this in from your computer's account name. Change it
 NO_AUTHOR_NOTE = 'The project has no author. Add one under Project Properties ▸ Metadata ▸ Author.'
 # The QUAC page's choices for how a raster layer's copy is compressed (`raster_copies`).
 KEEP_EVERY_VALUE = 'Keep every cell value'
-IMAGERY_PURPOSE = 'Imagery is a raster of three colour bands, or four with transparency. WebP makes its copy much smaller, and changes its colours slightly.'
+IMAGERY_PURPOSE = 'Imagery is a raster of three colour bands, or four with transparency. Lossless WebP makes its copy smaller, keeping every value, and takes longer to export. WebP at a quality makes it much smaller, and changes its colours slightly.'
 WEBP_UNAVAILABLE = "This version of QGIS can't write WebP, so imagery keeps every cell value."
 ERROR_LIMIT_NOTE = "Floating-point rasters, such as elevation, are copied with each cell within this much of its value, in the layer's own units. Leave it blank to keep every value."
 LERC_UNAVAILABLE = "This version of QGIS can't write LERC, so these rasters keep every cell value."
@@ -838,6 +838,8 @@ WIDE_LIMIT = "More than 1% of the layer's range of values."
 
 def imagery_choice_label(quality: int) -> str:
     """An imagery quality in the QUAC page's list."""
+    if quality == LOSSLESS_WEBP:
+        return 'Smaller, keeping every value: lossless WebP'
     return f'Smaller, with some loss: WebP at quality {quality}'
 
 
@@ -1033,7 +1035,7 @@ class SettingsPage(QgsOptionsPageWidget):
       way's settings show. While exporting, where the project has a raster
       layer they apply to, the choices for how raster layers' copies are
       compressed (`raster_copies`): the project's imagery quality, keeping
-      every cell value by default or WebP at a quality, and, for each
+      every cell value by default, lossless WebP, or WebP at a quality, and, for each
       floating-point raster, beside its range of values, an error limit in
       its own units, blank by default, which keeps every value, saved as the
       layer's custom property, with a warning beside a limit that is not a
@@ -1418,7 +1420,8 @@ class SettingsPage(QgsOptionsPageWidget):
         self.imagery_quality = QComboBox()
         self.imagery_quality.addItem(KEEP_EVERY_VALUE, 0)
         chosen = read_project_imagery_quality(project)
-        for quality in sorted({*IMAGERY_QUALITIES, *([chosen] if chosen else [])}):
+        # From the largest copy to the smallest: lossless WebP, then each quality, highest first.
+        for quality in sorted({*IMAGERY_QUALITIES, *([chosen] if chosen else [])}, reverse=True):
             self.imagery_quality.addItem(imagery_choice_label(quality), quality)
         self.imagery_quality.setCurrentIndex(max(self.imagery_quality.findData(chosen if webp and chosen else 0), 0))
         self.imagery_quality.setToolTip(IMAGERY_PURPOSE if webp else WEBP_UNAVAILABLE)

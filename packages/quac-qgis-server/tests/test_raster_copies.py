@@ -29,7 +29,8 @@ class RasterCompressionTest(unittest.TestCase):
             written = compression(shape, None, None)
             self.assertEqual(written.options, LOSSLESS, shape)
             self.assertFalse(written.alpha_from_no_data)
-            self.assertIsNone(written.lossy)
+            self.assertIsNone(written.how)
+            self.assertFalse(written.lossy)
             self.assertEqual(written.lineage, LOSSLESS_LINEAGE)
 
     def test_writes_imagery_as_webp_at_the_quality_chosen(self) -> None:
@@ -37,6 +38,16 @@ class RasterCompressionTest(unittest.TestCase):
         self.assertEqual(written.options, ('COMPRESS=WEBP', 'QUALITY=75', 'BIGTIFF=IF_SAFER'))
         self.assertFalse(written.alpha_from_no_data)
         self.assertEqual(written.lineage, "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF, compressed with some loss, as WebP at quality 75.")
+
+    def test_writes_imagery_as_lossless_webp_at_100_keeping_its_no_data_value(self) -> None:
+        for shape in (RGB, RGB_NO_DATA, RGBA):
+            written = compression(shape, 100, None)
+            self.assertEqual(written.options, ('COMPRESS=WEBP', 'QUALITY=100', 'BIGTIFF=IF_SAFER'), shape)
+            self.assertFalse(written.alpha_from_no_data, shape)
+            self.assertFalse(written.lossy, shape)
+            self.assertEqual(written.lineage, "Copied from the layer's data by the QUAC plugin for QGIS, as a cloud-optimised GeoTIFF, compressed without loss as WebP.")
+        self.assertTrue(compression(RGB, 99, None).lossy)
+        self.assertEqual(compression(ELEVATION, 100, None).options, LOSSLESS)
 
     def test_turns_three_bands_no_data_into_an_alpha_band_and_keeps_a_fourth_alpha_band(self) -> None:
         written = compression(RGB_NO_DATA, 90, None)

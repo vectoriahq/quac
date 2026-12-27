@@ -723,7 +723,8 @@ def _write_cog(source: LayerSource, target: str, feedback: Any) -> Optional[str]
             feedback.setProgress(50 + 50 * done)
             return 0 if feedback.isCanceled() else 1
 
-        copied = gdal.Translate(temporary, copy_from, format='COG', creationOptions=list(compression.options), callback=progress, **({'noData': 'none'} if webp else {}))
+        # Lossy WebP keeps no no-data value, since it can turn a cell inside the area into that value; lossless WebP keeps it.
+        copied = gdal.Translate(temporary, copy_from, format='COG', creationOptions=list(compression.options), callback=progress, **({'noData': 'none'} if webp and compression.lossy else {}))
         failure = gdal.GetLastErrorMsg()
         written = copied is not None
         # Letting go of the dataset closes the file.
