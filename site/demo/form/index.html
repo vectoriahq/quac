@@ -127,7 +127,8 @@
   </header>
 
   <div class="intro">
-    <p>This page reads the demo catalogue, <a href="../catalogue.json"><code>demo/catalogue.json</code></a>, in your browser and builds the Street trees layer's edit form from its <code>quac:</code> fields with the readers in <a href="https://www.npmjs.com/package/@vectoriahq/quac"><code>@vectoriahq/quac</code></a>. Nothing on it is written for this layer: the list of species, the height's limits and warning, the field shown only for a dead tree, the date's format and its warning for a date after today all come from the catalogue, as the QGIS project set them up.</p>
+    <p>Your browser builds this form from the demo catalogue, <a href="../catalogue.json"><code>demo/catalogue.json</code></a>. The page reads the Street trees layer's <code>quac:</code> fields with <a href="https://www.npmjs.com/package/@vectoriahq/quac"><code>@vectoriahq/quac</code></a>.</p>
+    <p>Nothing on the page is written for this layer. The list of species, the height limits and the date format all come from the catalogue, and so does the field that appears only for a dead tree.</p>
     <p>Pick a tree on the map to edit it, or start a new one. The data is made up, and nothing you save leaves this page.</p>
   </div>
 
@@ -136,7 +137,7 @@
   <div class="demo">
     <section class="panel">
       <h2>Street trees</h2>
-      <p>The trees from the layer's data asset, drawn with the symbols of its default style, categorised by condition.</p>
+      <p>The trees come from the layer's data asset. The page draws them with the layer's default style, which has a symbol for each condition.</p>
       <svg id="map" role="group" aria-label="Map of the street trees"></svg>
       <ul class="legend" id="legend"></ul>
       <div class="actions">
@@ -158,18 +159,18 @@
   <div class="below">
     <section class="panel">
       <h2>What the form would save</h2>
-      <p>The record as the layer stores it: the species' code, not its name, and <code>Y</code> or <code>N</code> for heritage.</p>
+      <p>This is the record as the layer stores it. It holds the species' code instead of its name, and <code>Y</code> or <code>N</code> for heritage.</p>
       <pre id="record"></pre>
     </section>
     <section class="panel">
       <h2>Who checks what</h2>
-      <p><code>validateNewFeature</code> checks what the Collection alone can, and lists the rules it leaves to the application. This page checks those itself.</p>
+      <p><code>validateNewFeature</code> checks the rules that need only the Collection, and lists the rest for the app to check. This page checks those itself.</p>
       <ul class="checks" id="checks"></ul>
     </section>
   </div>
 
   <footer>
-    <p>The page is one HTML file with no build step: <a href="https://github.com/vectoriahq/quac/blob/main/site/demo/form/index.html">read its source</a> to see which reader gives each setting. The field reference, <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">packages/quac/spec/README.md</a>, says what each field means.</p>
+    <p>The page is one HTML file with no build step. <a href="https://github.com/vectoriahq/quac/blob/main/site/demo/form/index.html">Read its source</a> to see which reader gives each setting. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">The field reference</a> explains each field.</p>
   </footer>
 </main>
 

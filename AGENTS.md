@@ -8,6 +8,19 @@ QUAC is a STAC profile and its two implementations: `packages/quac/` (the JavaSc
 - **No links to agent sessions** in commits or pull requests. The GitHub tool that opens a pull request adds one to its description's footer, so read the description back once it is open and remove the link.
 - **No real data.** Test projects and examples use made-up data and `example.test` addresses, never a real person's name, a real organisation's data or a path from someone's computer.
 
+### Writing for readers
+
+These rules cover the website in `site/` and the opening of each README. Technical terms such as Collection and GeoParquet are fine; give an example the first time a page for QGIS users needs one.
+
+- **Use plain language and Australian English.** Aim for sentences of about 15 words, and no more than 25. Write "catalogue", and keep "Catalog" for names, such as the STAC type.
+- **Say who does what.** Make the reader, the app or QUAC the subject: "QUAC copies every layer", not "Copies every layer's data".
+- **When the reader does the action, address them.** "Tick the box and save the project", not "Save the project, with the box ticked".
+- **Put one idea in each sentence.** Split a sentence that adds another idea after a colon, "with" or an "-ing" verb. Put two or more options in a list.
+- **Start with what the reader can do or get.** Give the standard, the conditions and the limits after that.
+- **Name the thing.** "The layer's style", not "the style as you've set it up in QGIS". Things don't know or say: "a README on each layer", not "a README that says how each layer is set up".
+- **Make claims a reader can check, and cut a sentence that adds no fact.**
+- **Read it aloud.** If you wouldn't say it to a colleague, rewrite it. Don't chop it into fragments to meet a rule.
+
 ## Checks
 
 ```bash
