@@ -14,6 +14,8 @@
  * Phase 5 the inline types keep the dep tree small.
  */
 
+import type { FieldControl } from './fieldControl.ts'
+
 export const STAC_VERSION = '1.1.0' as const
 
 /** Anything STAC-shaped — Catalog, Collection, or Item. */
@@ -237,7 +239,7 @@ export interface TableColumn {
   /** Written only as `true`: the data gives the column a value of its own when a new feature leaves it empty. */
   'quac:filled_by_data'?: true
   /** The control the source asks the edit form to draw the column's choices with. */
-  'quac:control'?: 'buttons' | 'dropdown'
+  'quac:control'?: FieldControl
   /** The stored value that means the column holds no value, as text, such as `-9999`. */
   'quac:no_data'?: string
   /** Written only as `true`: the source's form puts the column's name above its value. */

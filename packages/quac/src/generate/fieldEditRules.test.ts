@@ -436,6 +436,17 @@ describe('quac:control', () => {
     expect(column(collection, 'last_edited')?.['quac:control']).toBe('dropdown')
   })
 
+  it('writes suggestions, whatever its case or surrounding spaces, and reads it back', () => {
+    const collection = collectionFor(variables(['quac_control_notes', 'quac_control_last_edited'], ['suggestions', ' Suggestions ']))
+
+    expect(column(collection, 'notes')?.['quac:control']).toBe('suggestions')
+    expect(column(collection, 'last_edited')?.['quac:control']).toBe('suggestions')
+    expect(readCollectionFieldEditRules(collection)).toEqual({
+      notes: { ...NO_RULE, control: 'suggestions' },
+      last_edited: { ...NO_RULE, control: 'suggestions' }
+    })
+  })
+
   it('writes nothing for a value that names no control', () => {
     const collection = collectionFor(variables(['quac_control_notes'], ['radio']))
 
@@ -443,7 +454,7 @@ describe('quac:control', () => {
     expect(readCollectionFieldEditRules(collection)).toEqual({})
   })
 
-  it('reads no control from a catalogue value other than buttons or dropdown', () => {
+  it('reads no control from a catalogue value that is not one of the three, spelled exactly', () => {
     const collection = { ...collectionFor(''), 'table:columns': [{ name: 'notes', 'quac:control': 'Buttons' }] } as unknown as StacCollection
 
     expect(readCollectionFieldEditRules(collection)).toEqual({})
