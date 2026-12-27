@@ -10,7 +10,7 @@ QUAC is a STAC profile and its two implementations: `packages/quac/` (the JavaSc
 
 ### Writing for readers
 
-These rules cover the website in `site/` and the opening of each README. Technical terms such as Collection and GeoParquet are fine; give an example the first time a page for QGIS users needs one.
+These rules cover the website in `site/`, the opening of each README, and the plugin's `description`, `about` and `changelog` in `packages/quac-qgis-server/quac/metadata.txt`. Technical terms such as Collection and GeoParquet are fine; give an example the first time a page for QGIS users needs one.
 
 - **Use plain language and Australian English.** Aim for sentences of about 15 words, and no more than 25. Write "catalogue", and keep "Catalog" for names, such as the STAC type.
 - **Say who does what.** Make the reader, the app or QUAC the subject: "QUAC copies every layer", not "Copies every layer's data".

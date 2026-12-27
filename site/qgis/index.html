@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QUAC for QGIS</title>
-<meta name="description" content="A QGIS plugin that publishes a project's map as a STAC catalogue that web and mobile apps can read.">
+<meta name="description" content="A QGIS plugin that publishes a project to the web as a STAC catalogue, with data in formats such as GeoParquet and PMTiles.">
 <link rel="icon" href="../quac-mark.svg" type="image/svg+xml">
 <style>
   :root {
@@ -85,7 +85,7 @@
     <h1>QUAC for QGIS</h1>
   </header>
 
-  <p class="lead">Publish a QGIS project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form.</p>
+  <p class="lead">Publish your QGIS project to the web as a catalogue of data files that people can browse, download and use in other software.</p>
 
   <div class="actions">
     <a class="button" href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/catalog.json">See an example in STAC Browser</a>
@@ -93,25 +93,19 @@
   </div>
 
   <figure>
-    <img src="settings-link.webp" width="1280" height="1818" alt="The QUAC page of Project Properties in QGIS: a status line saying the catalogue is written on each save and when it last changed, with Open folder and Open in STAC Browser buttons, then How to publish, with Link the data where it is chosen, Where, with the folder, the catalogue's name and its web address, the author tick box, greyed out since the project has no author, the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it, and a closed box headed Help others reuse this data: 3 suggestions.">
-    <figcaption>The QUAC page in Project Properties, for a made-up street-trees project.</figcaption>
+    <img src="settings-export.webp" width="1280" height="2300" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and the Upload to an S3 bucket after each export box ticked and open, with a bucket named street-trees-catalogue, then the author tick box and the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it.">
+    <figcaption>The QUAC page in Project Properties, for a made-up street-trees project. It is set to export GeoParquet and PMTiles copies, and upload them to an S3 bucket.</figcaption>
   </figure>
 
   <h2>What it does</h2>
-  <p>A QGIS project holds more than data. It also holds each layer's style and edit form, and the rules for its fields. For example, a field may offer a list of choices, or appear only when a box is ticked.</p>
-  <p>A <a href="https://stacspec.org">STAC</a> catalogue lists what data exists and where to find it. QUAC adds the project's layer settings to it. A web map or field app can then show and edit each layer without opening the project file.</p>
-  <p>The plugin writes the catalogue for you, from QGIS Desktop or QGIS Server.</p>
+  <p>QUAC turns a QGIS project into a <a href="https://stacspec.org">STAC</a> catalogue, which lists each layer and where to find its data. You can put the catalogue on ordinary web storage. People can then browse it in STAC Browser, and open files such as GeoParquet in other software.</p>
+  <p>As a bonus, the catalogue includes each layer's style, edit form and field rules. For example, a field may offer a list of choices, or appear only when a box is ticked. Apps that read QUAC can use these settings to show and edit your layers. Other software ignores them.</p>
 
   <h2>Choose how to publish</h2>
   <div class="ways">
     <div class="way">
-      <h3>Link the data where it is</h3>
-      <p class="when">For a folder you sync or serve yourself, with the project's data inside it.</p>
-      <p>QUAC writes the catalogue beside your data each time you save the project. It links to each layer's file and copies no data. It leaves out a layer whose data is in a database or outside the folder, and the QGIS message bar lists what it left out.</p>
-    </div>
-    <div class="way">
       <h3>Export a copy of every layer</h3>
-      <p class="when">For web storage, such as an S3 bucket, Cloudflare R2 or MinIO.</p>
+      <p class="when">For most projects. The copies are ready for web storage, such as an S3 bucket, Cloudflare R2 or MinIO.</p>
       <p>QUAC copies every layer's data into the catalogue's folder, including data from a database or a service that needs a sign-in. You choose the formats:</p>
       <ul>
         <li>vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles</li>
@@ -119,6 +113,11 @@
       </ul>
       <p>The folder is laid out as a <a href="https://github.com/portolan-sdi/portolan-spec">Portolan</a> catalogue, with a thumbnail, a README.md and an AGENTS.md for each layer.</p>
       <p>The next export copies only the layers that may have changed. QUAC can also upload the changed files to a bucket.</p>
+    </div>
+    <div class="way">
+      <h3>Link the data where it is</h3>
+      <p class="when">For a project that keeps its data in one folder, such as a shared cloud folder or a folder on your web server.</p>
+      <p>QUAC writes the catalogue beside your data, and can update it each time you save the project. It links to each layer's file and copies no data. It leaves out a layer whose data is in a database or outside the folder, and the QGIS message bar lists what it left out.</p>
     </div>
     <div class="way">
       <h3>Serve it from QGIS Server</h3>
@@ -133,18 +132,18 @@
     <li>Install QUAC from <strong>Plugins ▸ Manage and Install Plugins</strong>.</li>
     <li>Save your project as a <code>.qgz</code> or <code>.qgs</code> file.</li>
     <li>Open <strong>Project ▸ Properties ▸ QUAC</strong>, then choose how to publish and a folder. Choose the project's own folder, or one inside it to keep the project file out of what you share.</li>
-    <li>Tick <strong>Write the catalogue each time the project is saved</strong> and save the project. To write it only when you ask, leave the box unticked and choose <strong>Project ▸ Write STAC</strong>.</li>
+    <li>Save the project, then choose <strong>Project ▸ Write STAC</strong>. If you link the data, you can tick <strong>Write the catalogue each time the project is saved</strong> instead.</li>
     <li>Once the folder is on the web, enter its address under <strong>Where</strong>. Press <strong>Open in STAC Browser</strong> to see the catalogue there.</li>
   </ol>
   <p>For a project named <code>street-trees.qgz</code>, look for the catalogue here:</p>
   <ul>
-    <li>With linked data, open <code>street-trees.stac.json</code>. The other documents are in the <code>street-trees.stac</code> folder beside it.</li>
     <li>With an export, open <code>street-trees.stac/catalog.json</code>. Each layer's copies are in a folder of their own beside it.</li>
+    <li>With linked data, open <code>street-trees.stac.json</code>. The other documents are in the <code>street-trees.stac</code> folder beside it.</li>
   </ul>
 
   <figure>
-    <img src="settings-export.webp" width="1280" height="2300" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and the Upload to an S3 bucket after each export box ticked and open, with a bucket named street-trees-catalogue, then the author tick box and the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it.">
-    <figcaption>The settings to export GeoParquet and PMTiles copies, and to upload them to an S3 bucket after each export.</figcaption>
+    <img src="settings-link.webp" width="1280" height="1818" alt="The QUAC page of Project Properties in QGIS: a status line saying the catalogue is written on each save and when it last changed, with Open folder and Open in STAC Browser buttons, then How to publish, with Link the data where it is chosen, Where, with the folder, the catalogue's name and its web address, the author tick box, greyed out since the project has no author, the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it, and a closed box headed Help others reuse this data: 3 suggestions.">
+    <figcaption>The same page, set to link the data where it is and write the catalogue on each save.</figcaption>
   </figure>
 
   <h2>See the result</h2>
