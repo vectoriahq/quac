@@ -1,3 +1,4 @@
+import { hexColorOf } from './parseBrandColour.ts'
 import { parseDataDefinedEditable } from './parseDataDefinedEditable.ts'
 
 import type { FormLayoutItem, FormLayoutItemPlace, FormLayoutRelationItem, LayerFormLayout, RelationEditorButton } from '../model/QgsProject.ts'
@@ -37,6 +38,15 @@ import type { FormLayoutItem, FormLayoutItemPlace, FormLayoutRelationItem, Layer
  * is false. It is left out where no entry is true. A group box that shows no
  * title has no entry, collapsed or not.
  *
+ * A field's `sectionColor` gives those containers' background colours, one
+ * entry per title: the container's `backgroundColor` as `#rrggbb`, or null
+ * where it has none. It is left out where every entry is null, and a container
+ * that shows no title has no entry, coloured or not. QGIS writes
+ * `backgroundColor` as `#rrggbb` and reads it as a `QColor`, filling the
+ * container without its opacity (tested with QGIS 3.34.4), so any of Qt's hex
+ * forms is read (`hexColorOf`). A colour name, which QGIS reads but never
+ * writes there, is read as none, as is text QGIS reads no colour from.
+ *
  * A field whose `showLabel` reads as `0` (a value that is not a number reads
  * as `0`) has `showLabel` false: QGIS shows it without its label
  * (`QgsAttributeEditorElement::create`, `src/core/editform/qgsattributeeditorelement.cpp`,
@@ -44,8 +54,8 @@ import type { FormLayoutItem, FormLayoutItemPlace, FormLayoutRelationItem, Layer
  *
  * Text, HTML and spacer elements are read as `items`, in the tree's order,
  * in the same walk: each with the placed field before it as `after`, and the
- * `visibleWhen`, `section` and `sectionCollapsed` a field in its place would
- * have. A text or HTML element's text is kept as written, its expressions
+ * `visibleWhen`, `section`, `sectionCollapsed` and `sectionColor` a field in
+ * its place would have. A text or HTML element's text is kept as written, its expressions
  * unfilled (`QgsAttributeEditorTextElement::loadConfiguration` and
  * `QgsAttributeEditorHtmlElement::loadConfiguration` read the element's text).
  * Its `label` is its `name` where that is not blank and its `showLabel` reads
@@ -74,7 +84,7 @@ export function parseFormLayout(maplayer: Element): LayerFormLayout | null {
   if (!form || form.children.length === 0) return null
 
   const walk: FormWalk = { fields: [], items: [], placed: new Set(), lastField: null }
-  collectFields(form, [], [], [], walk)
+  collectFields(form, [], [], [], [], walk)
   const editable = parseDataDefinedEditable(maplayer)
   return {
     fields: walk.fields.map((field) => {
@@ -94,7 +104,7 @@ interface FormWalk {
   lastField: string | null
 }
 
-function collectFields(parent: Element, visibleWhen: string[], section: string[], sectionCollapsed: boolean[], walk: FormWalk): void {
+function collectFields(parent: Element, visibleWhen: string[], section: string[], sectionCollapsed: boolean[], sectionColor: Array<string | null>, walk: FormWalk): void {
   for (const child of Array.from(parent.children)) {
     if (child.tagName === 'attributeEditorField') {
       const name = child.getAttribute('name')?.trim()
@@ -106,6 +116,7 @@ function collectFields(parent: Element, visibleWhen: string[], section: string[]
         visibleWhen,
         ...(section.length > 0 ? { section } : {}),
         ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+        ...(sectionColor.some((color) => color !== null) ? { sectionColor } : {}),
         ...(showsLabel(child) ? {} : { showLabel: false as const })
       })
     } else if (child.tagName === 'attributeEditorContainer') {
@@ -114,14 +125,15 @@ function collectFields(parent: Element, visibleWhen: string[], section: string[]
       const inside = expression && Number.isFinite(enabled) && enabled !== 0 ? [...visibleWhen, expression] : visibleWhen
       const topLevel = parent.tagName === 'attributeEditorForm'
       const title = shownTitle(child, topLevel)
-      if (title) collectFields(child, inside, [...section, title], [...sectionCollapsed, startsCollapsed(child, topLevel)], walk)
-      else collectFields(child, inside, section, sectionCollapsed, walk)
+      if (title) collectFields(child, inside, [...section, title], [...sectionCollapsed, startsCollapsed(child, topLevel)], [...sectionColor, hexColorOf(child.getAttribute('backgroundColor') ?? '')], walk)
+      else collectFields(child, inside, section, sectionCollapsed, sectionColor, walk)
     } else {
       const place: FormLayoutItemPlace = {
         ...(walk.lastField !== null ? { after: walk.lastField } : {}),
         visibleWhen,
         ...(section.length > 0 ? { section } : {}),
-        ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {})
+        ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+        ...(sectionColor.some((color) => color !== null) ? { sectionColor } : {})
       }
       const item = readItem(child, place)
       if (item) walk.items.push(item)

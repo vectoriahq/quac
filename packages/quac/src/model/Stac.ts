@@ -218,6 +218,12 @@ export interface TableColumn {
    * title, in its order. Written only where one does.
    */
   'quac:form_section_collapsed'?: boolean[]
+  /**
+   * The background colours of `quac:form_section`'s tabs and group boxes, one
+   * entry per title, in its order: `#rrggbb` in lower case, or null for one
+   * with none. Written only where one has a colour.
+   */
+  'quac:form_section_color'?: Array<string | null>
   /** Written only as `false`: the source's form layout does not place the column. */
   'quac:in_form'?: false
   /** Written only as `false`: the source's form shows the placed column without its label. */
@@ -296,8 +302,8 @@ export interface CollectionAction {
  * places besides fields and containers (text, HTML, a spacer, a relation
  * editor or an action button), with the field in `quac:form_order` it
  * follows (`after`, absent before every field), the label the form shows for it,
- * and the `section`, `section_collapsed` and `visible_when` a column in its
- * place would have.
+ * and the `section`, `section_collapsed`, `section_color` and `visible_when` a
+ * column in its place would have.
  */
 export type CollectionFormItem = CollectionFormItemPlace & (
   | { type: 'text'; text: string }
@@ -335,6 +341,7 @@ export interface CollectionFormItemPlace {
   label?: string
   section?: string[]
   section_collapsed?: boolean[]
+  section_color?: Array<string | null>
   visible_when?: string[]
 }
 

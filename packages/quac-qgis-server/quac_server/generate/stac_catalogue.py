@@ -872,7 +872,7 @@ def _derive_table_columns(
     the icon, control and no-data value its layer variables name as
     `quac:icon`, `quac:control` and `quac:no_data`, and where the layer has a Drag and Drop Designer form,
     `quac:in_form`, `quac:visible_when`, `quac:form_section`,
-    `quac:form_section_collapsed`, `quac:editable_when` and `quac:show_label`, then the
+    `quac:form_section_collapsed`, `quac:form_section_color`, `quac:editable_when` and `quac:show_label`, then the
     QGIS Server services that hide it as `quac:qgis_server_hidden` and the
     rules the Collection leaves out as `quac:rules_left_out`. A virtual field
     is `quac:editable` false and carries its expression as `quac:computed`.
@@ -940,6 +940,8 @@ def _derive_table_columns(
                 column['quac:form_section'] = list(placed.section)
             if placed is not None and placed.section and True in placed.section_collapsed:
                 column['quac:form_section_collapsed'] = list(placed.section_collapsed)
+            if placed is not None and placed.section and any(placed.section_color):
+                column['quac:form_section_color'] = list(placed.section_color)
             if placed is not None and placed.editable_when:
                 column['quac:editable_when'] = placed.editable_when
             if placed is not None and not placed.show_label:

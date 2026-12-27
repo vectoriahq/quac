@@ -696,6 +696,8 @@ export interface FormLayoutItemPlace {
   section?: string[]
   /** As a field's `sectionCollapsed`. */
   sectionCollapsed?: boolean[]
+  /** As a field's `sectionColor`. */
+  sectionColor?: Array<string | null>
 }
 
 /** A Text Widget: text with expressions between `[%` and `%]`, as QGIS wrote it. */
@@ -775,6 +777,12 @@ export interface FormLayoutField {
    * order. Absent where none does.
    */
   sectionCollapsed?: boolean[]
+  /**
+   * The background colours of `section`'s containers, one entry per title, in
+   * its order: `#rrggbb` in lower case, or null for a container with none.
+   * Absent where none has one.
+   */
+  sectionColor?: Array<string | null>
   /** False where the form shows the field without its label. Absent where it shows it. */
   showLabel?: false
   /**

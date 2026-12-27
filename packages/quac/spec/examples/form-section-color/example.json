@@ -1,0 +1,7 @@
+{
+  "fields": [
+    "quac:form_section_color"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs"
+}

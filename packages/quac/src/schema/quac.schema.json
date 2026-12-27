@@ -434,7 +434,7 @@
           }
         },
         "quac:form_items": {
-          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML, spacers, relation editors and action buttons. Each names the field in quac:form_order it follows, and has the section, section_collapsed and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
+          "description": "The items the source's form layout places besides fields and containers, in its order: text, HTML, spacers, relation editors and action buttons. Each names the field in quac:form_order it follows, and has the section, section_collapsed, section_color and visible_when a field in its place would have. Written from a QGIS layer's Drag and Drop Designer form, only where it places one.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -770,6 +770,20 @@
           },
           "items": {
             "type": "boolean"
+          }
+        },
+        "quac:form_section_color": {
+          "description": "The background colours of quac:form_section's tabs and group boxes, one entry per title, in its order: #rrggbb in lower case, or null for one with none. Written from a Drag and Drop Designer form, only where a tab or group box around the field that shows its title has a colour.",
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "type": "string"
+          },
+          "items": {
+            "anyOf": [
+              { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+              { "type": "null" }
+            ]
           }
         },
         "quac:show_label": {
@@ -1476,6 +1490,20 @@
           },
           "items": {
             "type": "boolean"
+          }
+        },
+        "section_color": {
+          "description": "As a column's quac:form_section_color.",
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "type": "string"
+          },
+          "items": {
+            "anyOf": [
+              { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+              { "type": "null" }
+            ]
           }
         },
         "visible_when": {
