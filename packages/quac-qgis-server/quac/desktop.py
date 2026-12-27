@@ -157,9 +157,18 @@ def read_settings(project: Any) -> tuple[bool, str]:
 
 
 def read_mode(project: Any) -> str:
-    """How the project publishes: `LINK`, its data linked where it is, until `EXPORT`, every layer's data copied, is chosen."""
-    mode, _found = project.readEntry(SETTINGS_SCOPE, MODE_KEY, LINK)
-    return EXPORT if mode == EXPORT else LINK
+    """
+    How the project publishes: `EXPORT`, every layer's data copied, until
+    `LINK`, its data linked where it is, is chosen. A project with other QUAC
+    settings and no choice was set up before the plugin could export, so it
+    links its data as it did then.
+    """
+    mode, found = project.readEntry(SETTINGS_SCOPE, MODE_KEY, '')
+    if found:
+        return EXPORT if mode == EXPORT else LINK
+    _write_on_save, set_up = project.readBoolEntry(SETTINGS_SCOPE, WRITE_ON_SAVE_KEY, False)
+    _folder, folder_set = project.readEntry(SETTINGS_SCOPE, FOLDER_KEY, '')
+    return LINK if set_up or folder_set else EXPORT
 
 
 def read_formats(project: Any) -> list[str]:
