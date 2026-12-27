@@ -466,7 +466,7 @@ The items the source's form layout places besides fields and containers, in the 
 - `type`: `text`, `html`, `spacer`, `relation` or `action`.
 - `after`: the field in `quac:form_order` the item follows, the last one placed before it. Absent where it comes before every field. Several items after one field keep their order in the list.
 - `label`: the label the form shows for the item, beside a text and above HTML and a relation editor. Absent where it shows none, and never on a spacer or an action button.
-- `section`, `section_collapsed` and `visible_when`: what a column in the item's place would carry as `quac:form_section`, `quac:form_section_collapsed` and `quac:visible_when`, read in the same way. A reader shows the item while every `visible_when` expression is true.
+- `section`, `section_collapsed`, `section_color` and `visible_when`: what a column in the item's place would carry as `quac:form_section`, `quac:form_section_collapsed`, `quac:form_section_color` and `quac:visible_when`, read in the same way. A reader shows the item while every `visible_when` expression is true.
 - For `text`, `text`: the text, with QGIS expressions between `[%` and `%]`, as QGIS wrote it. A reader fills each expression for the feature, as QGIS does (`QgsExpression::replaceExpressionText`), or shows the text without them.
 - For `html`, `html`: the HTML, with QGIS expressions in `expression.evaluate("…")`, as QGIS wrote it. A producer checks none of it, so a reader shows only the markup it can show safely and never runs a script it holds.
 - For `spacer`, `line`: written only as `true`, where the spacer draws a horizontal line.
@@ -690,7 +690,7 @@ Written by: QGIS project. Stable. Example: `{"kind": "uuid", "format": "with_bra
 
 What a value is checked against before a save: `{ not_null?, unique?, expression? }`.
 
-- `not_null` is `enforced` where a blank is refused and `warn` where it is saved with a warning.
+- `not_null` is `enforced` where a blank is refused and `warn` where it is saved with a warning. In a Checkbox whose `unchecked` is empty text and that has no `allow_null`, a blank is the answer unticked, so neither strength applies to it.
 - `unique` is `enforced` where a value another feature holds is refused and `warn` where it is saved with a warning; a blank is never a duplicate.
 - `expression` is `{ expression, description?, strength }`: a QGIS expression that must be true for the record's values, the message the source gives for it, and `enforced` or `warn`. It is left out where the expression is blank or the strength is neither. It can compare the record with a feature it names in another layer, as `quac:default` says of a read by a key: `"us_level" >= attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')`. It can compare a field with `now()` or `$now`, the moment the reader checks the record in the reader's own time zone, as QGIS works `now()` out on the machine that checks it; a date compares as the start of its day, so `"planted" IS NULL OR "planted" <= now()` holds for today and fails for tomorrow (a run of QGIS 3.44 on a GeoJSON date field). Two readers in different time zones can disagree near midnight, so such a rule is better a `warn`. `now()` is read as a date where `readQgisExpression` reads it for a default value: as a side of a comparison, as the date an interval is added to or taken from, and in a branch of `if`, `CASE` or `coalesce` there.
 
@@ -732,7 +732,7 @@ Written by: QGIS project. Stable. Example: `"default"`.
 
 ### `quac:checkbox`
 
-A **Checkbox** widget (`<editWidget type="CheckBox">`): `{ checked?, unchecked?, show_stored?, allow_null? }`. `checked` and `unchecked` are the values a text field holds for ticked and unticked, from `CheckedState` and `UncheckedState`, each left out where the widget sets none; a boolean field ignores both. `show_stored` is written only as `true`, from `TextDisplayMethod` 1. `allow_null` is written only as `true`, from `AllowNullState`, where a blank is a third state. Written for every Checkbox widget, so `{}` is a plain checkbox (`QgsCheckboxConfigDlg`, `src/gui/editorwidgets/qgscheckboxconfigdlg.cpp`).
+A **Checkbox** widget (`<editWidget type="CheckBox">`): `{ checked?, unchecked?, show_stored?, allow_null? }`. `checked` and `unchecked` are the values a text field holds for ticked and unticked, from `CheckedState` and `UncheckedState`, each left out where the widget sets none; a boolean field ignores both. `unchecked` is empty text, `""`, where the project saves an empty `UncheckedState` beside a `CheckedState`: a ticked box stores `checked` and an unticked one empties the field, so a blank field reads as unticked. Where the project saves both states empty, as QGIS does for a widget nobody gave states, neither is written. `show_stored` is written only as `true`, from `TextDisplayMethod` 1. `allow_null` is written only as `true`, from `AllowNullState`, where a blank is a third state. Written for every Checkbox widget, so `{}` is a plain checkbox (`QgsCheckboxConfigDlg`, `src/gui/editorwidgets/qgscheckboxconfigdlg.cpp`).
 
 Written by: QGIS project. Stable. Example: `{"checked": "Y", "unchecked": "N", "show_stored": true, "allow_null": true}`.
 
@@ -791,6 +791,16 @@ Which of the group boxes in the field's `quac:form_section` start closed when th
 From a group box's **Collapsed** in the Drag and Drop Designer (`<attributeEditorContainer collapsed="1">`), any number other than zero setting it (`QgsAttributeEditorContainer::loadConfiguration`, `src/core/editform/qgsattributeeditorcontainer.cpp`, `qgis/QGIS@master`, read 2026-12-04). QGIS closes only a group box (`createWidgetFromDef`, `src/gui/qgsattributeform.cpp`, read 2026-12-04), so a tab's entry is always `false`. A collapsed group box that shows no title has no entry, since `quac:form_section` does not list it. **Control Collapsed by Expression** (`collapsedExpression`) is not read. Vectoria marked this field stable on 2026-12-08, as QGIS acts on a group box's **Collapsed**.
 
 Written by: QGIS project. Stable. Example: `[false, true]`.
+
+### `quac:form_section_color`
+
+The background colours of the tabs and group boxes in the field's `quac:form_section`: a list with one entry per title, in the titles' order, each a colour as `#rrggbb` in lower case, or `null` for a tab or group box with no colour of its own. Written only where at least one entry is a colour. A colour fills its whole tab or group box, the containers inside it included, up to one with a colour of its own. So at a `null` entry a reader shows the nearest colour before it in the list, or its own background where there is none.
+
+From a container's **Background color** in the Drag and Drop Designer (`<attributeEditorContainer backgroundColor="#ffff99">`). QGIS writes no attribute where none is set, and does not save the colour's transparency. It reads the attribute as a `QColor` and draws the container without transparency, so a producer reads Qt's hex forms, `#rgb`, `#rrggbb`, `#aarrggbb`, `#rrrgggbbb` and `#rrrrggggbbbb`, and leaves the opacity out. Text QGIS reads no colour from gives `null`, and so does a colour name, which QGIS reads but never saves here itself (tested with QGIS 3.34.4).
+
+A container that shows no title has no entry, since `quac:form_section` does not list it, so its colour is not written: a group box with **Show label** unticked, a container with a blank name, a row, or a tab inside another container. The entries around it stay in step with their titles.
+
+Written by: QGIS project. Experimental. Example: `[null, "#ffff99"]`.
 
 ### `quac:in_form`
 

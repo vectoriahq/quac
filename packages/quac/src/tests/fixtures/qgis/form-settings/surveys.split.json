@@ -175,6 +175,10 @@
                 "Health",
                 "When unhealthy"
               ],
+              "section_color": [
+                "#ffff99",
+                null
+              ],
               "visible_when": [
                 "\"visits\" > 0",
                 "\"healthy\" = 'no'"
@@ -332,6 +336,9 @@
               ],
               "quac:form_section": [
                 "Health"
+              ],
+              "quac:form_section_color": [
+                "#ffff99"
               ]
             },
             {
@@ -366,6 +373,11 @@
                 false,
                 false,
                 true
+              ],
+              "quac:form_section_color": [
+                "#ffff99",
+                null,
+                "#d0e8ff"
               ]
             },
             {
@@ -456,6 +468,10 @@
               "quac:form_section": [
                 "Health",
                 "When unhealthy"
+              ],
+              "quac:form_section_color": [
+                "#ffff99",
+                null
               ],
               "quac:editable_when": "\"visits\" > 0"
             },
@@ -799,6 +815,10 @@
                 "Health",
                 "When unhealthy"
               ],
+              "section_color": [
+                "#ffff99",
+                null
+              ],
               "visible_when": [
                 "\"visits\" > 0",
                 "\"healthy\" = 'no'"
@@ -956,6 +976,9 @@
               ],
               "quac:form_section": [
                 "Health"
+              ],
+              "quac:form_section_color": [
+                "#ffff99"
               ]
             },
             {
@@ -990,6 +1013,11 @@
                 false,
                 false,
                 true
+              ],
+              "quac:form_section_color": [
+                "#ffff99",
+                null,
+                "#d0e8ff"
               ]
             },
             {
@@ -1080,6 +1108,10 @@
               "quac:form_section": [
                 "Health",
                 "When unhealthy"
+              ],
+              "quac:form_section_color": [
+                "#ffff99",
+                null
               ],
               "quac:editable_when": "\"visits\" > 0"
             },

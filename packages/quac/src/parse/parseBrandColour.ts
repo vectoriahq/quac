@@ -76,6 +76,11 @@ export function brandColorOf(text: string | null | undefined): string | null {
   }
   const parts = text.split(',')
   if (parts.length >= 3) return channelsOf(parts, false)
+  return hexColorOf(text)
+}
+
+/** A colour in one of Qt's hex forms, `#rgb`, `#rrggbb`, `#aarrggbb`, `#rrrgggbbb` or `#rrrrggggbbbb`, as `#rrggbb` in lower case without its opacity, or null for any other text. */
+export function hexColorOf(text: string): string | null {
   return text.startsWith('#') ? fromHexDigits(text.slice(1)) : null
 }
 
