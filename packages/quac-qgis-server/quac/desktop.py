@@ -157,9 +157,18 @@ def read_settings(project: Any) -> tuple[bool, str]:
 
 
 def read_mode(project: Any) -> str:
-    """How the project publishes: `LINK`, its data linked where it is, until `EXPORT`, every layer's data copied, is chosen."""
-    mode, _found = project.readEntry(SETTINGS_SCOPE, MODE_KEY, LINK)
-    return EXPORT if mode == EXPORT else LINK
+    """
+    How the project publishes: `EXPORT`, every layer's data copied, until
+    `LINK`, its data linked where it is, is chosen. A project with other QUAC
+    settings and no choice was set up before the plugin could export, so it
+    links its data as it did then.
+    """
+    mode, found = project.readEntry(SETTINGS_SCOPE, MODE_KEY, '')
+    if found:
+        return EXPORT if mode == EXPORT else LINK
+    _write_on_save, set_up = project.readBoolEntry(SETTINGS_SCOPE, WRITE_ON_SAVE_KEY, False)
+    _folder, folder_set = project.readEntry(SETTINGS_SCOPE, FOLDER_KEY, '')
+    return LINK if set_up or folder_set else EXPORT
 
 
 def read_formats(project: Any) -> list[str]:
@@ -823,7 +832,7 @@ def suggestions_title(count: int) -> str:
     """The heading of the box of suggestions for the project's metadata, with how many it holds."""
     return f'Help others reuse this data: {count} suggestion{"" if count == 1 else "s"}'
 
-PURPOSE = "Publish this project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form."
+PURPOSE = "Publish this project's layers as a STAC catalogue, so people can browse, download and use the data."
 STAC_ADDRESS = 'https://stacspec.org/'
 LINK_LABEL = 'Link the data where it is'
 LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. QUAC links to the data and doesn't copy it."

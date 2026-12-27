@@ -1229,6 +1229,8 @@ def check_viewer(home: Path, iface: Any, endpoint: str, screenshot: Any) -> None
     project = QgsProject.instance()
     project.clear()
     home.mkdir(parents=True, exist_ok=True)
+    # Its catalogue in the bucket is a linked one, Viewer.stac.json.
+    project.writeEntry('quac', 'catalogue/mode', 'link')
     check(save(project, str(home / 'Viewer.qgz')), 'the viewer project saves')
     stac_browser = find_viewer('stac-browser')
     opened: list[str] = []
@@ -1750,8 +1752,8 @@ def start_processing() -> Any:
     return processing
 
 
-def save_apart(path: Path, layers: list[tuple[Path, str]], folder_setting: str = '') -> None:
-    """Saves a made-up project file holding `layers`, each a data file and a name, through a `QgsProject` of its own."""
+def save_apart(path: Path, layers: list[tuple[Path, str]], folder_setting: str = '', mode: str = '') -> None:
+    """Saves a made-up project file holding `layers`, each a data file and a name, through a `QgsProject` of its own, with the folder and the way to publish it chooses, if any."""
     project = QgsProject()
     for data, name in layers:
         added = QgsVectorLayer(str(data), name, 'ogr')
@@ -1759,6 +1761,8 @@ def save_apart(path: Path, layers: list[tuple[Path, str]], folder_setting: str =
         project.addMapLayer(added)
     if folder_setting:
         project.writeEntry('quac', 'catalogue/folder', folder_setting)
+    if mode:
+        project.writeEntry('quac', 'catalogue/mode', mode)
     assert project.write(str(path)), path
     project.clear()
 
@@ -1844,6 +1848,19 @@ def main() -> int:
         check(save(project, str(project_file)), 'the project saves with the option off')
         check(not (publish / 'Parks.stac.json').exists() and not (home / 'Parks.stac.json').exists(), 'nothing is written with the option off')
         check(iface.bar.messages == [], 'no message with the option off')
+
+        from quac.desktop import read_mode
+
+        fresh = iface.factories[0].createWidget(None)
+        check(read_mode(project) == 'export' and fresh.export.isChecked() and not fresh.link.isChecked(), 'a project never set up exports, and the page shows it')
+        fresh.close()
+        for key, value in (('catalogue/write_on_save', False), ('catalogue/folder', 'publish')):
+            earlier = QgsProject()
+            earlier.writeEntry('quac', key, value)
+            check(read_mode(earlier) == 'link', f'a project with {key} and no way to publish saved links its data')
+            earlier.writeEntry('quac', 'catalogue/mode', 'export')
+            check(read_mode(earlier) == 'export', f'and exports once it is chosen, with {key} saved')
+            earlier.clear()
 
         # 2. The option on, with publish/ chosen.
         project.writeEntry('quac', 'catalogue/write_on_save', True)
@@ -2043,7 +2060,7 @@ def main() -> int:
         sites = write(batch / 'data' / 'sites.geojson', points([{'id': 1, 'name': 'Site A'}]))
         wells = write(batch / 'data' / 'wells.geojson', points([{'id': 1, 'name': 'Well 1'}]))
         elsewhere = write(work / 'Elsewhere' / 'roads.geojson', points([{'id': 1, 'name': 'Main road'}]))
-        save_apart(batch / 'Alpha.qgz', [(sites, 'Sites')])
+        save_apart(batch / 'Alpha.qgz', [(sites, 'Sites')], mode='link')
         save_apart(batch / 'Beta.qgs', [(wells, 'Wells'), (elsewhere, 'Roads')], folder_setting='not-made')
         (batch / 'Broken.qgz').write_bytes(b'not a project')
         on_screen = (project.fileName(), sorted(project.mapLayers()), project.isDirty())
