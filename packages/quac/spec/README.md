@@ -818,7 +818,13 @@ Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"h
 
 ### `quac:control`
 
-How the edit form draws the field's list of choices: `buttons` or `dropdown`. From a layer variable named `quac_control_` followed by the field's name, held in the same lists as `quac:icon`'s, compared without regard to case or surrounding spaces; any other value writes nothing. QGIS's own form has no such setting: a Value Map is always a combo box (`src/ui/editorwidgets/qgsvaluemapconfigdlgbase.ui`, read 2026-10-26).
+How the edit form draws the field's list of choices:
+
+- `buttons` shows each choice as a button.
+- `dropdown` is a list that opens.
+- `suggestions` is a list that also accepts typed text. Where the choices have labels, a typed label stands for its stored value, and any other text is stored as typed. It changes nothing for a list that allows more than one value, such as a Value Relation with **Allow multiple selections** (`allow_multi`), or for a field with no list of choices.
+
+From a layer variable named `quac_control_` followed by the field's name, held in the same lists as `quac:icon`'s, compared without regard to case or surrounding spaces; any other value writes nothing. QGIS's own form does not read the variable: a Value Map is always a combo box (`src/ui/editorwidgets/qgsvaluemapconfigdlgbase.ui`, read 2026-10-26). With `suggestions` it stays a closed one, which takes no typed text and shows a stored value outside its list in brackets (`QgsValueMapWidgetWrapper::createWidget` and `updateValues`, `src/gui/editorwidgets/qgsvaluemapwidgetwrapper.cpp`, `qgis/QGIS@master`, read 2026-12-27).
 
 Written by: QGIS project. Experimental: the variable is QUAC's own. Example: `"buttons"`.
 
