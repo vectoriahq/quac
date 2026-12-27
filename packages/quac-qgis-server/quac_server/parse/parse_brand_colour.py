@@ -54,6 +54,11 @@ def brand_color_of(text: Optional[str]) -> Optional[str]:
     parts = text.split(',')
     if len(parts) >= 3:
         return _channels_of(parts, False)
+    return hex_color_of(text)
+
+
+def hex_color_of(text: str) -> Optional[str]:
+    """A colour in one of Qt's hex forms as `#rrggbb` in lower case, without its opacity, as `hexColorOf` reads it; None for any other text."""
     return _from_hex_digits(text[1:]) if text.startswith('#') else None
 
 
