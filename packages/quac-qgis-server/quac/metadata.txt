@@ -13,10 +13,11 @@ about=Publish your QGIS project to the web as a catalogue of data files that peo
 
     As a bonus, the catalogue includes each layer's style, edit form and field rules. Apps that read QUAC (Quite Useful Additions for Catalogs) can use them to show and edit your layers. Other software ignores them.
 changelog=0.17.0 (28 Dec 2026)
+    - A project that you haven't set up in QUAC now exports a copy of every layer. To link its data instead, choose Link the data where it is on the QUAC page. Projects with saved QUAC settings don't change.
+    - An export can now make its copies of imagery and elevation smaller. For imagery, choose lossless WebP, or WebP with some loss. For elevation, set the largest error you accept for each layer. Until you choose, QUAC keeps every value as before.
     - Apps can now show each section of a form in its background colour from the Drag and Drop Designer.
     - Apps can now offer a tick box that clears its field when you untick it. Give the Checkbox widget a Checked state, such as Y, and leave the Unchecked state empty.
     - Apps can now let you type a value that isn't in a field's list. Set the layer variable quac_control_ followed by the field's name to suggestions.
-    - QUAC's page in Project Properties lists the export first, and its wording is plainer.
     0.16.0 (23 Dec 2026)
     - QUAC copies the pictures your styles use from the project's folder, such as SVG and image markers. Each one goes beside the style that uses it.
     - Apps can now use constraints that compare a field with now(), such as a date that can't be in the future.
