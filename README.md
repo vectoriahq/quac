@@ -231,7 +231,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 |---|---|---|
 | `quac_icon`, for the layer | `quac:icon` | [layer-icon](packages/quac/spec/examples/layer-icon/) |
 | `quac_icon_<field>`, for a field | `quac:icon` | [column-icon](packages/quac/spec/examples/column-icon/) and [icon-other-library](packages/quac/spec/examples/icon-other-library/) |
-| `quac_control_<field>`, buttons or a dropdown | `quac:control` | [control](packages/quac/spec/examples/control/) |
+| `quac_control_<field>`, buttons, a dropdown, or a list that also accepts typed text | `quac:control` | [control](packages/quac/spec/examples/control/) |
 | `quac_no_data_<field>`, the stored value that means the field holds no value | `quac:no_data` | [no-data](packages/quac/spec/examples/no-data/) |
 | `quac_added_message`, the message once a feature is added | `quac:added_message` | [added-message](packages/quac/spec/examples/added-message/) |
 | any other whose name starts with `quac_`, other than those starting `quac_icon_`, `quac_control_` or `quac_no_data_` | `quac:variables` on the Collection | [layer-variables](packages/quac/spec/examples/layer-variables/) |

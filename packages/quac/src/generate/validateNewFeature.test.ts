@@ -130,6 +130,31 @@ describe('validateNewFeature', () => {
     expect(validateNewFeature(collection, { code: 'B' }).problems).toEqual([{ field: 'code', problem: 'not-a-choice' }])
   })
 
+  it('takes a value not in the list where the control is suggestions, and refuses it with any other', () => {
+    const code: TableColumn = { name: 'code', type: 'string', 'quac:values': [{ value: 'a', label: 'Ay' }] }
+    const problems = (column: TableColumn, value: unknown) => validateNewFeature(layer(column), { code: value }).problems
+
+    expect(problems({ ...code, 'quac:control': 'suggestions' }, 'typed')).toEqual([])
+    expect(problems({ ...code, 'quac:control': 'suggestions' }, 'a')).toEqual([])
+    for (const column of [code, { ...code, 'quac:control': 'buttons' as const }, { ...code, 'quac:control': 'dropdown' as const }]) {
+      expect(problems(column, 'typed')).toEqual([{ field: 'code', problem: 'not-a-choice' }])
+    }
+  })
+
+  it('still checks Not null, the type, the range and a Checkbox\'s spelling where the control is suggestions', () => {
+    const collection = layer(
+      { name: 'rating', type: 'int', 'quac:control': 'suggestions', 'quac:values': [{ value: 1, label: 'One' }], 'quac:range': { min: 1, max: 5 }, 'quac:constraints': { not_null: 'enforced' } },
+      { name: 'agree', type: 'string', 'quac:control': 'suggestions', 'quac:checkbox': { checked: 'Y', unchecked: 'N' } }
+    )
+    const problems = (values: Record<string, unknown>) => validateNewFeature(collection, values).problems
+
+    expect(problems({ rating: 4, agree: 'Y' })).toEqual([])
+    expect(problems({ rating: null })).toEqual([{ field: 'rating', problem: 'required' }])
+    expect(problems({ rating: 'four' })).toEqual([{ field: 'rating', problem: 'wrong-type' }])
+    expect(problems({ rating: 6 })).toEqual([{ field: 'rating', problem: 'out-of-range' }])
+    expect(problems({ rating: 1, agree: 'yes' })).toEqual([{ field: 'agree', problem: 'not-a-choice' }])
+  })
+
   it('refuses text that is not a Checkbox\'s spelling', () => {
     const collection = layer({ name: 'agree', type: 'string', 'quac:checkbox': { checked: 'Y', unchecked: 'N' } })
     expect(validateNewFeature(collection, { agree: 'Y' }).problems).toEqual([])

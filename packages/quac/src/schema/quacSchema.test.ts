@@ -3,6 +3,7 @@ import { Validator } from '@cfworker/json-schema'
 import { describe, expect, it } from 'vitest'
 
 import referenceDoc from '../../spec/README.md?raw'
+import { FIELD_CONTROLS } from '../model/fieldControl.ts'
 import { generateServerStacCatalogue, generateStacCatalogue, parseQgsXml } from '../index.ts'
 import everyFieldJson from './examples/every-field.json?raw'
 import schemaJson from './quac.schema.json?raw'
@@ -68,6 +69,10 @@ describe('quac.schema.json', () => {
   it.each(Object.keys(PROJECTS))('accepts the server catalogue generated from %s', (path) => {
     const catalogue: unknown = JSON.parse(JSON.stringify(generateServerStacCatalogue(parseQgsXml(PROJECTS[path]!), { serverAddress: 'https://qgis.example.com/ows' })))
     expect(errorsOf(catalogue)).toEqual([])
+  })
+
+  it('lists the same values of quac:control as the package reads', () => {
+    expect(schema.definitions.column!.properties['quac:control']).toMatchObject({ enum: [...FIELD_CONTROLS] })
   })
 
   it('accepts the example carrying every field', () => {

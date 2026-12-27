@@ -417,6 +417,7 @@
               "strength": "warn"
             }
           },
+          "quac:control": "suggestions",
           "quac:label_on_top": true,
           "quac:visible_when": [
             "\"visits\" > 0",

@@ -69,6 +69,24 @@ def _layer_collection(names: list[str], values: list[str]) -> dict:
     return generate_stac_catalogue(parse_qgs_xml(_layer_project(names, values)))['collections'][0]
 
 
+class FieldControls(unittest.TestCase):
+    def _controls(self, *values: str) -> list:
+        """What `quac:control` says of a field whose `quac_control_<field>` variable holds each value, None where it is not written."""
+        names = [f'field_{index}' for index in range(len(values))]
+        fields = ''.join(f'<field configurationFlags="NoFlag" name="{name}"/>' for name in names)
+        project = _layer_project([f'quac_control_{name}' for name in names], list(values)).replace('</maplayer>', f'<fieldConfiguration>{fields}</fieldConfiguration></maplayer>')
+        columns = generate_stac_catalogue(parse_qgs_xml(project))['collections'][0]['table:columns']
+        self.assertEqual([column['name'] for column in columns], names)
+        return [column.get('quac:control') for column in columns]
+
+    def test_writes_each_control_whatever_its_case_or_surrounding_spaces(self) -> None:
+        self.assertEqual(self._controls('buttons', 'dropdown', 'suggestions'), ['buttons', 'dropdown', 'suggestions'])
+        self.assertEqual(self._controls(' Buttons ', 'DROPDOWN', ' Suggestions '), ['buttons', 'dropdown', 'suggestions'])
+
+    def test_writes_nothing_for_a_value_that_names_no_control(self) -> None:
+        self.assertEqual(self._controls('radio', 'suggestion', ''), [None, None, None])
+
+
 class LayerQuacVariables(unittest.TestCase):
     def test_writes_each_quac_variable_as_the_layer_holds_it_in_its_order_and_no_other(self) -> None:
         collection = _layer_collection(
