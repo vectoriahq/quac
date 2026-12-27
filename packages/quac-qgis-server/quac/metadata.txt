@@ -1,11 +1,15 @@
 [general]
 name=QUAC
-description=Publishes a QGIS project's map as a STAC catalogue that web and mobile apps can read.
-about=QGIS Desktop writes the project's map as a STAC catalogue into a folder you choose, on each save or when you ask. It either links each layer's data where it is, or exports a copy in formats such as GeoParquet and PMTiles, laid out as a Portolan catalogue with a README for each layer, and can upload it to an S3 bucket. QGIS Server serves the project's catalogue on request, as SERVICE=QUAC&REQUEST=GetCatalogue.
+description=Publish a QGIS project as a STAC catalogue that web and mobile apps can read.
+about=Publish a QGIS project as a STAC catalogue, with each layer's data, style and form. A web or mobile app can then show and edit each layer without opening the project file.
 
-    QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks, so an app can show and edit each layer as the project sets it up.
+    In QGIS Desktop, choose a folder for the catalogue. QUAC writes it each time you save the project, or only when you ask. It can link to your data where it is, or export a copy in formats such as GeoParquet and PMTiles. An export is laid out as a Portolan catalogue, with a README for each layer, and QUAC can upload it to an S3 bucket.
 
-    Set it up under Project Properties, QUAC. Runs on QGIS and QGIS Server 3.40 or later, QGIS 4 included. The documentation covers every setting.
+    On QGIS Server, request SERVICE=QUAC&REQUEST=GetCatalogue to get the project's catalogue.
+
+    QUAC (Quite Useful Additions for Catalogs) is a profile of STAC. It adds the layer settings STAC has no field for, such as groups, styles, forms, field choices and edit locks.
+
+    To set it up, open Project Properties and choose QUAC. It runs on QGIS and QGIS Server 3.40 or later, including QGIS 4. The documentation covers every setting.
 changelog=0.16.0 (23 Dec 2026)
     - Pictures your styles use from the project's folder, such as SVG and image markers, are copied beside each style, so what you publish holds them.
     - Constraints that compare a field with now(), such as a date that can't be in the future, now reach apps.

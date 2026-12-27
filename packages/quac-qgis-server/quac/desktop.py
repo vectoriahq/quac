@@ -803,9 +803,9 @@ KEY_LOOKUPS_LABEL = 'Keep rules that read another layer by a key'
 # The plugin page's section that explains these rules, after its homepage (`site/qgis/index.html`).
 KEY_LOOKUPS_ANCHOR = '#rules-that-read-another-layer'
 KEY_LOOKUPS_LINK = 'About these rules'
-KEY_LOOKUPS_PURPOSE = 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.'
+KEY_LOOKUPS_PURPOSE = 'Tick this if your app can look up a feature of another layer. QUAC then keeps the default values and constraints that need it.'
 PORTOLAN_ADDRESS = 'https://portolan-sdi.org/'
-ENDPOINT_PURPOSE = 'For an S3-compatible store, such as Cloudflare R2 or MinIO, its address, such as https://storage.example.test. Empty for Amazon S3.'
+ENDPOINT_PURPOSE = 'Leave this empty for Amazon S3. For another S3-compatible store, such as Cloudflare R2 or MinIO, give its address, such as https://storage.example.test.'
 NO_FORMAT_NOTE = 'Tick a format to export.'
 NO_DATA_NOTE = "No format holds the vector layers' data."
 PORTOLAN_MARK = '✓ Portolan catalogue'
@@ -823,14 +823,14 @@ def suggestions_title(count: int) -> str:
     """The heading of the box of suggestions for the project's metadata, with how many it holds."""
     return f'Help others reuse this data: {count} suggestion{"" if count == 1 else "s"}'
 
-PURPOSE = "Publishes this project's map as a STAC catalogue, so web and mobile apps can show its layers as you've set them up here."
+PURPOSE = "Publish this project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form."
 STAC_ADDRESS = 'https://stacspec.org/'
 LINK_LABEL = 'Link the data where it is'
-LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. The data stays where it is."
+LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. QUAC links to the data and doesn't copy it."
 EXPORT_LABEL = 'Export a copy of every layer'
-EXPORT_PURPOSE = "For web storage. Copies each layer's data into the folder, read-only, in the formats you tick."
+EXPORT_PURPOSE = "For web storage. QUAC copies each layer's data into the folder in the formats you tick. The copies are read-only."
 NOT_SAVED_NOTE = 'Save the project as a .qgz or .qgs file to choose where its catalogue goes. QUAC writes a catalogue only for a project saved as a file.'
-UNSAVED_CATALOGUE = 'Named after the project once it is saved.'
+UNSAVED_CATALOGUE = 'QUAC names it after the project once you save it.'
 WRITE_NOW_PATH = f'Project ▸ {WRITE_NOW_LABEL}'
 # QGIS puts a plugin's page in a scroll area without a frame or a margin, so the
 # page keeps its own distance from the list of pages and the dialog's edges.
@@ -840,12 +840,12 @@ BOX_MARGIN = 10
 WEB_ADDRESS_HINT = 'Optional. Only for opening it in a viewer'
 # Rich text, so that Qt wraps the tooltip rather than showing it on one long line.
 WEB_ADDRESS_PURPOSE = (
-    '<p>Optional. Writing, exporting and uploading the catalogue work without it.</p>'
-    "<p>It's only needed for Open in STAC Browser: a viewer is a web app, so it opens the catalogue from the web, not from this computer. "
+    '<p>Optional. You can write, export and upload the catalogue without it.</p>'
+    "<p>You need it only for Open in STAC Browser. A viewer is a web app, so it opens the catalogue from the web, not from this computer. "
     "Give the folder's address on the web, such as https://parks-catalogue.s3.amazonaws.com/catalogues/parks after an upload. "
     'The web server or bucket must let other websites read the catalogue (CORS).</p>'
 )
-NO_WEB_ADDRESS = "Give the folder's web address under Where to open the catalogue in a viewer. A viewer is a web app, so it can't open the catalogue from this computer's disk."
+NO_WEB_ADDRESS = "To open the catalogue in a viewer, give the folder's web address under Where. A viewer is a web app, so it can't open the catalogue from this computer's disk."
 COPY_ADDRESS_LABEL = "Copy the catalogue's address"
 BUCKET_SETUP_LABEL = 'Setting up the bucket'
 MAKER = 'Vectoria'
