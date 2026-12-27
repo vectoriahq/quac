@@ -85,7 +85,7 @@
     <h1>QUAC for QGIS</h1>
   </header>
 
-  <p class="lead">Publish a QGIS project's map as a STAC catalogue that web and mobile apps can read: each layer's data, its style, and its form, as you've set them up in QGIS.</p>
+  <p class="lead">Publish a QGIS project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form.</p>
 
   <div class="actions">
     <a class="button" href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/catalog.json">See an example in STAC Browser</a>
@@ -98,25 +98,33 @@
   </figure>
 
   <h2>What it does</h2>
-  <p>A QGIS project knows more about its layers than their data: which start switched on, which can't be edited, the list of choices a field offers, the rule a value must meet, the field that appears only when another is ticked, and which inspections belong to which tree.</p>
-  <p>A <a href="https://stacspec.org">STAC</a> catalogue says what data exists and where to find it. QUAC adds those settings to it, so a web map or a field app can show and edit each layer the way the project does, without opening the project file. The plugin writes the catalogue for you, from QGIS Desktop or QGIS Server.</p>
+  <p>A QGIS project holds more than data. It also holds each layer's style and edit form, and the rules for its fields. For example, a field may offer a list of choices, or appear only when a box is ticked.</p>
+  <p>A <a href="https://stacspec.org">STAC</a> catalogue lists what data exists and where to find it. QUAC adds the project's layer settings to it. A web map or field app can then show and edit each layer without opening the project file.</p>
+  <p>The plugin writes the catalogue for you, from QGIS Desktop or QGIS Server.</p>
 
   <h2>Choose how to publish</h2>
   <div class="ways">
     <div class="way">
       <h3>Link the data where it is</h3>
       <p class="when">For a folder you sync or serve yourself, with the project's data inside it.</p>
-      <p>Each save writes the catalogue beside your data, linking each layer's file where it is. No layer's data is copied. A layer whose data sits outside the folder, or in a database, is left out, and the message bar says which.</p>
+      <p>QUAC writes the catalogue beside your data each time you save the project. It links to each layer's file and copies no data. It leaves out a layer whose data is in a database or outside the folder, and the QGIS message bar lists what it left out.</p>
     </div>
     <div class="way">
       <h3>Export a copy of every layer</h3>
       <p class="when">For web storage, such as an S3 bucket, Cloudflare R2 or MinIO.</p>
-      <p>Copies every layer's data into the catalogue's folder, wherever it's kept, a database or a service that signs in included: vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles, and rasters as cloud-optimised GeoTIFFs. The copy is laid out as a <a href="https://github.com/portolan-sdi/portolan-spec">Portolan</a> catalogue, with a thumbnail, a README.md and an AGENTS.md for each layer. A layer that hasn't changed isn't copied again, and the export can upload just the files that changed to a bucket.</p>
+      <p>QUAC copies every layer's data into the catalogue's folder, including data from a database or a service that needs a sign-in. You choose the formats:</p>
+      <ul>
+        <li>vector layers as GeoParquet, FlatGeobuf, GeoPackage, GeoJSON, CSV or PMTiles</li>
+        <li>rasters as cloud-optimised GeoTIFFs</li>
+      </ul>
+      <p>The folder is laid out as a <a href="https://github.com/portolan-sdi/portolan-spec">Portolan</a> catalogue, with a thumbnail, a README.md and an AGENTS.md for each layer.</p>
+      <p>The next export copies only the layers that may have changed. QUAC can also upload the changed files to a bucket.</p>
     </div>
     <div class="way">
       <h3>Serve it from QGIS Server</h3>
       <p class="when">For a project QGIS Server already publishes.</p>
-      <p>With the plugin installed on the server, <code>SERVICE=QUAC&amp;REQUEST=GetCatalogue</code> returns the project's catalogue, linking each layer to its WMS and WFS. It follows the server's settings, and with an access-control plugin, each person gets only the layers and fields they may read.</p>
+      <p>Install the plugin on the server, then request <code>SERVICE=QUAC&amp;REQUEST=GetCatalogue</code> to get the project's catalogue. It links each layer to its WMS and WFS.</p>
+      <p>The catalogue follows the server's settings. If the server has an access-control plugin, each person gets only the layers and fields they may read.</p>
     </div>
   </div>
 
@@ -124,23 +132,28 @@
   <ol>
     <li>Install QUAC from <strong>Plugins ▸ Manage and Install Plugins</strong>.</li>
     <li>Save your project as a <code>.qgz</code> or <code>.qgs</code> file.</li>
-    <li>Open <strong>Project ▸ Properties ▸ QUAC</strong>, choose how to publish, and choose a folder: the project's own folder, or one inside it so the project file stays out of what you share.</li>
-    <li>Save the project, with <strong>Write the catalogue each time the project is saved</strong> ticked, or choose <strong>Project ▸ Write STAC</strong>. For <code>street-trees.qgz</code>, the catalogue is <code>street-trees.stac.json</code>, with the other documents in a <code>street-trees.stac</code> folder beside it. An export puts all of it in that folder: <code>street-trees.stac/catalog.json</code>, and a folder for each layer holding its copies.</li>
-    <li>Once the folder is on the web, give its address under <strong>Where</strong>, and <strong>Open in STAC Browser</strong> opens the catalogue there.</li>
+    <li>Open <strong>Project ▸ Properties ▸ QUAC</strong>, then choose how to publish and a folder. Choose the project's own folder, or one inside it to keep the project file out of what you share.</li>
+    <li>Tick <strong>Write the catalogue each time the project is saved</strong> and save the project. To write it only when you ask, leave the box unticked and choose <strong>Project ▸ Write STAC</strong>.</li>
+    <li>Once the folder is on the web, enter its address under <strong>Where</strong>. Press <strong>Open in STAC Browser</strong> to see the catalogue there.</li>
   </ol>
+  <p>For a project named <code>street-trees.qgz</code>, look for the catalogue here:</p>
+  <ul>
+    <li>With linked data, open <code>street-trees.stac.json</code>. The other documents are in the <code>street-trees.stac</code> folder beside it.</li>
+    <li>With an export, open <code>street-trees.stac/catalog.json</code>. Each layer's copies are in a folder of their own beside it.</li>
+  </ul>
 
   <figure>
     <img src="settings-export.webp" width="1280" height="2268" alt="The QUAC page with Export a copy of every layer chosen: GeoParquet and PMTiles ticked, and the Upload to an S3 bucket after each export box ticked and open, with a bucket named street-trees-catalogue, then the author tick box and the Keep rules that read another layer by a key tick box, unticked, with an About these rules link beside it.">
-    <figcaption>Exporting GeoParquet and PMTiles copies, and uploading them to an S3 bucket after each export.</figcaption>
+    <figcaption>The settings to export GeoParquet and PMTiles copies, and to upload them to an S3 bucket after each export.</figcaption>
   </figure>
 
   <h2>See the result</h2>
-  <p>This is the made-up project's Street trees layer, published on this site and opened in STAC Browser. Beside the map are the settings QUAC adds: the field that names each tree, that the layer starts switched on and can be edited, and the order of its form's fields.</p>
+  <p>This is the demo project's Street trees layer in STAC Browser. QUAC's settings are listed beside the map. They include the field that names each tree, the order of the form's fields, and whether the layer starts switched on and can be edited.</p>
   <figure>
     <a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json"><img src="stac-browser.webp" width="1280" height="860" alt="STAC Browser showing the Street trees layer: a map with the layer's extent, its GeoJSON data and QGIS style, and a Quac section listing its display field, that it is switched on, editable and identifiable, its opacity and its form's field order."></a>
     <figcaption>STAC Browser, at browser.moregeo.it, by moreGeo. Map data © OpenStreetMap contributors.</figcaption>
   </figure>
-  <p><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json">Open it yourself</a>, or <a href="../demo/street-trees.qgs">download the QGIS project</a> and its data from <a href="https://github.com/vectoriahq/quac/tree/main/site/demo">the demo folder</a> to try the plugin on it.</p>
+  <p><a href="https://browser.moregeo.it/external/vectoriahq.github.io/quac/demo/collections/trees.json">Open the layer in STAC Browser</a>. To try the plugin on the same project, download <a href="../demo/street-trees.qgs">the QGIS project</a> and its data from <a href="https://github.com/vectoriahq/quac/tree/main/site/demo">the demo folder</a>.</p>
 
   <h2>What the catalogue holds</h2>
   <div class="holds">
@@ -181,28 +194,35 @@
   <p>The <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac/spec/README.md">field reference</a> lists every setting, with an example.</p>
 
   <h2 id="rules-that-read-another-layer">Rules that read another layer</h2>
-  <p>A field's default value or constraint can look up a feature of another layer by a key. In a Pipes layer, <code>attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')</code> fills a pipe's level with the floor level of the pit whose <code>pit_no</code> matches the pipe's <code>up_pit_no</code>, and a constraint can check the pipe against it.</p>
-  <p>An app can only use such a rule if it can look up a feature of another layer, so QUAC keeps these rules only where you tick <strong>Keep rules that read another layer by a key</strong> on its page. Unticked, the catalogue lists them as left out, so an app knows the form had a rule it isn't given. Ticked, a rule is still left out, and QUAC says so when it writes, where it reads a layer the catalogue leaves out, or, in an export, where the field it looks up by or the field it reads is one QGIS Server hides, since the copy leaves that field out.</p>
+  <p>A field's default value or constraint can use a value from another layer. For example, a pipe can take its level from the pit that it connects to:</p>
+  <p><code>attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')</code></p>
+  <p>This finds the pit whose <code>pit_no</code> matches the pipe's <code>up_pit_no</code>, and returns its floor level. A constraint can check the pipe against the same value.</p>
+  <p>Some apps can't look up another layer, so QUAC leaves these rules out by default. The catalogue lists each one, so an app can tell that the form had a rule.</p>
+  <p>If your app can look up another layer, tick <strong>Keep rules that read another layer by a key</strong> on the QUAC page. QUAC still leaves out a rule in two cases, and tells you when it writes the catalogue:</p>
+  <ul>
+    <li>The rule reads a layer that is not in the catalogue.</li>
+    <li>You are exporting, and the rule uses a field of that layer that QGIS Server hides. The exported copy leaves that field out.</li>
+  </ul>
 
   <h2>Good to know</h2>
   <ul>
-    <li><strong>A viewer opens the catalogue from the web.</strong> STAC Browser and other web apps can't read a folder on your computer, so give the folder's web address, and let other websites read it: the bucket or web server needs public reads and a CORS rule. Before it opens a viewer, QUAC checks, and where the catalogue can't be read from another website, it says why on its page. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Setting up the bucket</a> says how.</li>
-    <li><strong>A cloud folder's share link won't work.</strong> STAC software opening a share link can't follow the catalogue's links to its files. Software that reads the synced folder from disk, or a copy on web storage, can. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#limits">Limits</a> has more.</li>
-    <li><strong>Export on a schedule.</strong> The <strong>Write QUAC catalogue</strong> algorithm in the Processing Toolbox writes or exports a project's catalogue, and <code>qgis_process</code> runs it from a scheduled task. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#writing-on-demand">Writing on demand</a> shows how.</li>
-    <li><strong>Updating the plugin.</strong> An update keeps the copies an earlier export made, and the next export copies a layer again only where its data may have changed, or after a GDAL feature release, such as 3.9 to 3.10. A copy made by version 0.11.0 or earlier is copied once more.</li>
+    <li><strong>Put the catalogue on the web to view it.</strong> STAC Browser and other web apps can't read a folder on your computer. The bucket or web server must allow public reads, and it needs a CORS rule so that other websites can read it. QUAC checks this before it opens a viewer, and explains any problem on its page. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Set up the bucket</a>.</li>
+    <li><strong>A cloud folder's share link won't work.</strong> STAC software can't follow the catalogue's links from a share link. Use web storage instead, or software that reads the synced folder from disk. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#limits">Read about the limits</a>.</li>
+    <li><strong>You can export on a schedule.</strong> Run the <strong>Write QUAC catalogue</strong> algorithm with <code>qgis_process</code> from a scheduled task. The algorithm is also in the Processing Toolbox. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#writing-on-demand">Write on demand</a>.</li>
+    <li><strong>Updating the plugin keeps your exported copies.</strong> The next export copies a layer again only if its data may have changed. It also copies every layer again after a GDAL feature release, such as 3.9 to 3.10, or if version 0.11.0 or earlier made the copy.</li>
   </ul>
 
   <h2>More</h2>
   <ul>
-    <li><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md">The full documentation</a>: every setting, the folder rules, exporting, uploading, and QGIS Server.</li>
-    <li><a href="https://github.com/vectoriahq/quac/releases">Release notes</a>: the plugin's are tagged <code>quac@</code>. The QGIS Plugin Manager shows a summary of the last three.</li>
+    <li><a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md">The full documentation</a>: every setting, the folder rules, exports, uploads and QGIS Server.</li>
+    <li><a href="https://github.com/vectoriahq/quac/releases">Release notes</a>: look for the tags that start with <code>quac@</code>. The QGIS Plugin Manager also shows a summary of the last three versions.</li>
     <li><a href="https://github.com/vectoriahq/quac/issues">Report a problem or ask for a feature</a>.</li>
     <li><a href="../">QUAC</a>: the spec, the schema and the JavaScript package, for building apps that read the catalogue.</li>
   </ul>
 
   <footer>
     <a class="maker" href="https://vectoria.com.au"><svg class="vectoria-logo" viewBox="62 65 1360 894" aria-hidden="true" focusable="false"><path class="outline" d="M1291.98,65.78c-50.02,0-93.49,28.7-114.8,70.52l-142.19.44c-21.18-42.06-64.79-70.96-114.97-70.96-70.99,0-128.73,57.74-128.73,128.73,0,30.15,10.42,57.91,27.89,79.86v.03l-84.99,143.77-81.72-144.41c17.17-21.85,27.39-49.38,27.39-79.26,0-70.99-57.74-128.73-128.73-128.73-50.05,0-93.52,28.7-114.8,70.56l-129.81.4c-21.18-42.06-64.79-70.96-114.97-70.96-70.99,0-128.73,57.74-128.73,128.73s57.74,128.7,128.73,128.7c5.13,0,10.15-.3,15.11-.91l244.88,425.89c-17.74,22.02-28.33,50.02-28.33,80.44,0,70.99,57.74,128.73,128.7,128.73,53.89,0,100.17-33.29,119.32-80.4l127.45-.37c18.85,47.69,65.43,81.55,119.79,81.55,70.96,0,128.7-57.74,128.7-128.73,0-22.39-5.73-43.44-15.82-61.79l259.12-444.41h1.52c70.99,0,128.73-57.74,128.73-128.7s-57.74-128.73-128.73-128.73ZM191.53,249.01c-30.12,0-54.53-24.38-54.53-54.5s24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54-24.38,54.5-54.5,54.5ZM920.02,139.97c30.12,0,54.5,24.42,54.5,54.54s-24.38,54.5-54.5,54.5-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54ZM551.12,139.97c30.12,0,54.53,24.42,54.53,54.54s-24.42,54.5-54.53,54.5-54.5-24.38-54.5-54.5,24.38-54.54,54.5-54.54ZM551.9,883.16c-30.12,0-54.5-24.42-54.5-54.53s24.38-54.5,54.5-54.5,54.53,24.42,54.53,54.5-24.42,54.53-54.53,54.53ZM800.12,778.78l-129.37.37c-19.43-46.47-65.4-79.22-118.85-79.22-4.99,0-9.92.27-14.77.88l-245.02-426.09c9.48-11.84,16.93-25.43,21.75-40.17l114.84-.37c16.73,51.6,65.29,89.04,122.43,89.04,5.53,0,10.99-.34,16.36-1.05l245.39,433.72c-4.99,7.15-9.27,14.81-12.75,22.9ZM918.46,883.93c-30.12,0-54.53-24.42-54.53-54.53s24.42-54.5,54.53-54.5,54.5,24.38,54.5,54.5-24.38,54.53-54.5,54.53ZM954.21,705.76c-11.37-3.31-23.34-5.06-35.75-5.06-7.93,0-15.68.71-23.24,2.13l-105.49-186.4v-.03l114.74-194.13c5.09.64,10.29.94,15.55.94,57,0,105.46-37.27,122.32-88.7l127.15-.41c6.17,19.09,16.73,36.22,30.45,50.25l-245.73,421.41ZM1291.98,249.01c-30.12,0-54.53-24.38-54.53-54.5s24.42-54.54,54.53-54.54,54.53,24.42,54.53,54.54-24.42,54.5-54.53,54.5Z"/><g class="nodes"><path d="M246.04,194.51c0,30.12-24.38,54.5-54.5,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54Z"/><path d="M605.66,194.51c0,30.12-24.42,54.5-54.53,54.5s-54.5-24.38-54.5-54.5,24.38-54.54,54.5-54.54,54.53,24.42,54.53,54.54Z"/><path d="M606.43,828.62c0,30.12-24.42,54.53-54.53,54.53s-54.5-24.42-54.5-54.53,24.38-54.5,54.5-54.5,54.53,24.42,54.53,54.5Z"/><path d="M972.97,829.4c0,30.12-24.38,54.53-54.5,54.53s-54.53-24.42-54.53-54.53,24.42-54.5,54.53-54.5,54.5,24.38,54.5,54.5Z"/><path d="M974.52,194.51c0,30.12-24.38,54.5-54.5,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.5,24.42,54.5,54.54Z"/><path d="M1346.51,194.51c0,30.12-24.42,54.5-54.53,54.5s-54.53-24.38-54.53-54.5,24.42-54.54,54.53-54.54,54.53,24.42,54.53,54.54Z"/></g></svg><span>Made by Vectoria</span></a>
-    <p>The QGIS plugin is under the GNU GPL, version 2 or later, and the spec, the schema and the JavaScript package under the Apache License 2.0.</p>
+    <p>The QGIS plugin is under the GNU GPL, version 2 or later. The spec, the schema and the JavaScript package are under the Apache License 2.0.</p>
   </footer>
 </main>
 <script data-goatcounter="https://quac.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
