@@ -1224,7 +1224,7 @@ class SettingsPage(QgsOptionsPageWidget):
         how = QVBoxLayout(self.how_box)
         how.setContentsMargins(BOX_MARGIN, BOX_MARGIN, BOX_MARGIN, BOX_MARGIN)
         how.setSpacing(0)
-        for index, (radio, note, settings) in enumerate(((self.link, self.link_note, self.link_settings), (self.export, self.export_note, self.export_settings))):
+        for index, (radio, note, settings) in enumerate(((self.export, self.export_note, self.export_settings), (self.link, self.link_note, self.link_settings))):
             if index:
                 how.addSpacing(10)
             how.addWidget(radio)
