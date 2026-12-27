@@ -832,7 +832,7 @@ def suggestions_title(count: int) -> str:
     """The heading of the box of suggestions for the project's metadata, with how many it holds."""
     return f'Help others reuse this data: {count} suggestion{"" if count == 1 else "s"}'
 
-PURPOSE = "Publish this project as a STAC catalogue that web and mobile apps can read, with each layer's data, style and form."
+PURPOSE = "Publish this project's layers as a STAC catalogue, so people can browse, download and use the data."
 STAC_ADDRESS = 'https://stacspec.org/'
 LINK_LABEL = 'Link the data where it is'
 LINK_PURPOSE = "For a folder you sync or serve yourself, with the project's data inside it. QUAC links to the data and doesn't copy it."
