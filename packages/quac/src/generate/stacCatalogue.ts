@@ -1450,7 +1450,7 @@ function deriveTableColumns(
       const { checkedValue, uncheckedValue, showStoredValue, allowNull } = editRule.checkbox
       column['quac:checkbox'] = {
         ...(checkedValue ? { checked: checkedValue } : {}),
-        ...(uncheckedValue ? { unchecked: uncheckedValue } : {}),
+        ...(uncheckedValue !== null ? { unchecked: uncheckedValue } : {}),
         ...(showStoredValue ? { show_stored: true as const } : {}),
         ...(allowNull ? { allow_null: true as const } : {})
       }

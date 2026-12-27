@@ -1043,6 +1043,19 @@ function readRangeStyle(style: string | undefined): FieldRangeStyle {
 }
 
 /**
+ * A Checkbox widget's `UncheckedState`: its text, `''` where it is saved as
+ * empty text beside a Checked state, or null where it is not set. QGIS's
+ * settings page saves both states as text however little is typed
+ * (`QgsCheckBoxConfigDlg::config`, saved from QGIS 3.34.4 and 3.44.14,
+ * 2026-12-27), so an empty one beside a Checked state is a box that clears its
+ * field, and two empty ones are a widget nobody gave any states.
+ */
+function readUncheckedState(options: Map<string, string>, checkedValue: string | null): string | null {
+  if (checkedValue !== null && options.get('UncheckedState') === '') return ''
+  return readTrimmedOption(options, 'UncheckedState')
+}
+
+/**
  * Reads a Checkbox, Range or Date/Time widget's config into the field's rule.
  * QGIS writes the config as a flat `<Option type="Map">` and an untouched
  * widget writes an empty `<Option/>`, which reads as every default
@@ -1067,14 +1080,16 @@ function readWidgetOptions(
   }
 
   switch (widgetType) {
-    case 'CheckBox':
+    case 'CheckBox': {
+      const checkedValue = readTrimmedOption(options, 'CheckedState')
       ruleFor(name).checkbox = {
-        checkedValue: readTrimmedOption(options, 'CheckedState'),
-        uncheckedValue: readTrimmedOption(options, 'UncheckedState'),
+        checkedValue,
+        uncheckedValue: readUncheckedState(options, checkedValue),
         showStoredValue: options.get('TextDisplayMethod') === '1',
         allowNull: readFlag(options, 'AllowNullState', false)
       }
       return
+    }
     case 'Range': {
       const range: FieldRange = {}
       const min = number('Min')

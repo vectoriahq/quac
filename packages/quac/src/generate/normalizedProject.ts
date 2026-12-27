@@ -1619,13 +1619,18 @@ function readDefaultExpression(declared: unknown): FieldDefaultExpression | null
   return fields?.kind === 'expression' && expression ? { expression, onUpdate: fields.on_update === true } : null
 }
 
-/** A `quac:checkbox`. Any object reads as a checkbox: its members default to unset, show Yes and No, and no blank. */
+/**
+ * A `quac:checkbox`. Any object reads as a checkbox: its members default to
+ * unset, show Yes and No, and no blank. An empty `unchecked` counts only
+ * beside `checked`, where it means an unticked box empties the field.
+ */
 function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
   const fields = readObject(declared)
   if (!fields) return null
+  const checkedValue = readNonBlank(fields.checked)
   return {
-    checkedValue: readNonBlank(fields.checked),
-    uncheckedValue: readNonBlank(fields.unchecked),
+    checkedValue,
+    uncheckedValue: checkedValue !== null && fields.unchecked === '' ? '' : readNonBlank(fields.unchecked),
     showStoredValue: fields.show_stored === true,
     allowNull: fields.allow_null === true
   }

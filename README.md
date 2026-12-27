@@ -140,6 +140,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Relation Reference widget | `quac:relation_reference` | [relation-reference](packages/quac/spec/examples/relation-reference/) |
 | Range widget | `quac:range` | [range](packages/quac/spec/examples/range/) |
 | Checkbox widget | `quac:checkbox` | [checkbox](packages/quac/spec/examples/checkbox/) |
+| Checkbox widget: an empty Unchecked state | `quac:checkbox` | [checkbox-blank-unchecked](packages/quac/spec/examples/checkbox-blank-unchecked/) |
 | Date/Time widget | `quac:date_format` | [date-format](packages/quac/spec/examples/date-format/) |
 | Date/Time widget: Display Format and Calendar popup | `quac:display_format`, `quac:calendar_popup` | [display-format](packages/quac/spec/examples/display-format/) |
 | Attachment widget | `quac:attachment` | [attachment](packages/quac/spec/examples/attachment/) |

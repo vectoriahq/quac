@@ -1024,7 +1024,7 @@ def _write_edit_rule(column: dict[str, Any], rule: FieldEditRule) -> None:
         checkbox: dict[str, Any] = {}
         if rule.checkbox.checked_value:
             checkbox['checked'] = rule.checkbox.checked_value
-        if rule.checkbox.unchecked_value:
+        if rule.checkbox.unchecked_value is not None:
             checkbox['unchecked'] = rule.checkbox.unchecked_value
         if rule.checkbox.show_stored_value:
             checkbox['show_stored'] = True

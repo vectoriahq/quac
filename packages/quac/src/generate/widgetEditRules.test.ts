@@ -95,6 +95,25 @@ describe('quac:checkbox', () => {
     })
   })
 
+  it.each([
+    ['saved as empty text beside a Checked state', [option('CheckedState', 'Y'), option('UncheckedState', '')], { checked: 'Y', unchecked: '' }, { checkedValue: 'Y', uncheckedValue: '' }],
+    ['unset beside a Checked state', [option('CheckedState', 'Y'), option('UncheckedState', null)], { checked: 'Y' }, { checkedValue: 'Y', uncheckedValue: null }],
+    ['absent beside a Checked state', [option('CheckedState', 'Y')], { checked: 'Y' }, { checkedValue: 'Y', uncheckedValue: null }],
+    ['empty, as the Checked state is', [option('CheckedState', ''), option('UncheckedState', '')], {}, { checkedValue: null, uncheckedValue: null }],
+    ['set beside an empty Checked state', [option('CheckedState', ''), option('UncheckedState', 'N')], { unchecked: 'N' }, { checkedValue: null, uncheckedValue: 'N' }]
+  ])('tells an Unchecked state %s from the others', (_label, options, declared, rule) => {
+    const collection = collectionFor(widget('heritage', 'CheckBox', options))
+
+    expect(column(collection, 'heritage')?.['quac:checkbox']).toEqual(declared)
+    expect(readCollectionFieldEditRules(collection).heritage?.checkbox).toMatchObject(rule)
+  })
+
+  it('reads an empty unchecked value only beside a checked one', () => {
+    const collection = { 'table:columns': [{ name: 'a', 'quac:checkbox': { unchecked: '' } }] } as unknown as StacCollection
+
+    expect(readCollectionFieldEditRules(collection).a?.checkbox).toMatchObject({ checkedValue: null, uncheckedValue: null })
+  })
+
   it('writes nothing for a field with another widget', () => {
     const collection = collectionFor(widget('notes', 'TextEdit', null))
 

@@ -230,7 +230,7 @@ class FieldConstraintExpression:
 
 @dataclass
 class FieldCheckbox:
-    """A Checkbox widget: the values a ticked and an unticked box write to a text field, None where unset, and its two display settings."""
+    """A Checkbox widget: the values a ticked and an unticked box write to a text field, None where unset (an unticked one's is `''` where it empties the field), and its two display settings."""
 
     checked_value: Optional[str]
     unchecked_value: Optional[str]

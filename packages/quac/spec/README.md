@@ -690,7 +690,7 @@ Written by: QGIS project. Stable. Example: `{"kind": "uuid", "format": "with_bra
 
 What a value is checked against before a save: `{ not_null?, unique?, expression? }`.
 
-- `not_null` is `enforced` where a blank is refused and `warn` where it is saved with a warning.
+- `not_null` is `enforced` where a blank is refused and `warn` where it is saved with a warning. In a Checkbox whose `unchecked` is empty text and that has no `allow_null`, a blank is the answer unticked, so neither strength applies to it.
 - `unique` is `enforced` where a value another feature holds is refused and `warn` where it is saved with a warning; a blank is never a duplicate.
 - `expression` is `{ expression, description?, strength }`: a QGIS expression that must be true for the record's values, the message the source gives for it, and `enforced` or `warn`. It is left out where the expression is blank or the strength is neither. It can compare the record with a feature it names in another layer, as `quac:default` says of a read by a key: `"us_level" >= attribute(get_feature('Pits', 'pit_no', "up_pit_no"), 'floor_level')`. It can compare a field with `now()` or `$now`, the moment the reader checks the record in the reader's own time zone, as QGIS works `now()` out on the machine that checks it; a date compares as the start of its day, so `"planted" IS NULL OR "planted" <= now()` holds for today and fails for tomorrow (a run of QGIS 3.44 on a GeoJSON date field). Two readers in different time zones can disagree near midnight, so such a rule is better a `warn`. `now()` is read as a date where `readQgisExpression` reads it for a default value: as a side of a comparison, as the date an interval is added to or taken from, and in a branch of `if`, `CASE` or `coalesce` there.
 
@@ -732,7 +732,7 @@ Written by: QGIS project. Stable. Example: `"default"`.
 
 ### `quac:checkbox`
 
-A **Checkbox** widget (`<editWidget type="CheckBox">`): `{ checked?, unchecked?, show_stored?, allow_null? }`. `checked` and `unchecked` are the values a text field holds for ticked and unticked, from `CheckedState` and `UncheckedState`, each left out where the widget sets none; a boolean field ignores both. `show_stored` is written only as `true`, from `TextDisplayMethod` 1. `allow_null` is written only as `true`, from `AllowNullState`, where a blank is a third state. Written for every Checkbox widget, so `{}` is a plain checkbox (`QgsCheckboxConfigDlg`, `src/gui/editorwidgets/qgscheckboxconfigdlg.cpp`).
+A **Checkbox** widget (`<editWidget type="CheckBox">`): `{ checked?, unchecked?, show_stored?, allow_null? }`. `checked` and `unchecked` are the values a text field holds for ticked and unticked, from `CheckedState` and `UncheckedState`, each left out where the widget sets none; a boolean field ignores both. `unchecked` is empty text, `""`, where the project saves an empty `UncheckedState` beside a `CheckedState`: a ticked box stores `checked` and an unticked one empties the field, so a blank field reads as unticked. Where the project saves both states empty, as QGIS does for a widget nobody gave states, neither is written. `show_stored` is written only as `true`, from `TextDisplayMethod` 1. `allow_null` is written only as `true`, from `AllowNullState`, where a blank is a third state. Written for every Checkbox widget, so `{}` is a plain checkbox (`QgsCheckboxConfigDlg`, `src/gui/editorwidgets/qgscheckboxconfigdlg.cpp`).
 
 Written by: QGIS project. Stable. Example: `{"checked": "Y", "unchecked": "N", "show_stored": true, "allow_null": true}`.
 

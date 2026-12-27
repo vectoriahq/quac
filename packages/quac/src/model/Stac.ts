@@ -435,7 +435,7 @@ export interface TableColumnRelationReference {
 export interface TableColumnCheckbox {
   /** The value a text column holds for ticked. */
   checked?: string
-  /** The value a text column holds for unticked. */
+  /** The value a text column holds for unticked: `''`, written only beside `checked`, where an unticked box empties the field. */
   unchecked?: string
   /** Written only as `true`: the source shows the stored value rather than true and false. */
   show_stored?: true

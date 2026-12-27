@@ -914,7 +914,7 @@ export interface FieldDefaultExpression {
 export interface FieldCheckbox {
   /** The value a ticked box writes to a text field. */
   checkedValue: string | null
-  /** The value an unticked box writes to a text field. */
+  /** The value an unticked box writes to a text field: `''` where it empties the field, which only a box with a `checkedValue` has. */
   uncheckedValue: string | null
   /** True where the project shows the stored value rather than true and false. */
   showStoredValue: boolean

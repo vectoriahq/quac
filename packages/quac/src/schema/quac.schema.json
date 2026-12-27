@@ -1114,7 +1114,7 @@
         },
         "unchecked": {
           "type": "string",
-          "description": "The value a text field stores when unticked."
+          "description": "The value a text field stores when unticked. Empty text, written only beside `checked`, means an unticked box empties the field."
         },
         "show_stored": {
           "const": true,
