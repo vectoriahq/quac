@@ -50,24 +50,25 @@ FILES_UPLOADED = 'FILES_UPLOADED'
 FILES_REMOVED = 'FILES_REMOVED'
 
 HELP = (
-    'Writes a QGIS project\'s STAC catalogue, as saving the project with the QUAC option on does: '
-    'for a project Parks.qgz, Parks.stac.json, and the Parks.stac folder beside it holding the other documents and each layer\'s style.\n\n'
-    'It writes into the folder given here or, with none, the folder chosen on the project\'s QUAC page of Project Properties, '
-    'the project\'s own folder until another is chosen. It writes whether or not the project writes its catalogue on save.\n\n'
-    'It reads the project file as last saved, apart from the project open in QGIS, so it can run over many project files in batch mode, '
-    'or from the command line with qgis_process.\n\n'
-    'A layer is left out where its data file is outside the folder, where its data is held in a database, '
-    'where QGIS could not open its data (a WMS, WMTS or XYZ layer is written all the same), or where its web address holds a user name or password. '
-    'Where the project\'s QUAC page is set to export a copy of every layer, it writes the Parks.stac folder in Portolan\'s layout instead: '
-    'its root is Parks.stac/catalog.json, and each layer has a folder of its own there, holding its collection.json, a copy of its data in each format ticked on the QUAC page, its thumbnail and its style. '
-    'A layer is then not left out for where its data is. '
-    'The log names each layer left out, and what to do to include it.\n\n'
-    'An export is then uploaded to an S3 bucket, or an S3-compatible store at another endpoint, '
-    'where a bucket is given here, or where the QUAC page turns an upload on and none is given here. '
-    'A bucket given here goes with the folder, endpoint and credentials given here, and none of the QUAC page\'s. '
-    'Only the files that changed since the last upload are uploaded, and files the catalogue no longer names are removed. '
-    'The credentials are an "AWS S3" configuration in QGIS\'s Authentication Manager. '
-    'Where the upload fails, the export is left as written, and the next run uploads what was missed.'
+    'Writes the STAC catalogue of a QGIS project, as QUAC does when you save the project. '
+    'For a project named Parks.qgz, it writes Parks.stac.json, and a Parks.stac folder beside it with the other documents and each layer\'s style.\n\n'
+    'Give a folder here, or leave it empty to use the folder chosen on the QUAC page of Project Properties. '
+    'If none is chosen there, QUAC uses the project\'s own folder. '
+    'The algorithm writes the catalogue even if the project is not set to write it on each save.\n\n'
+    'The algorithm reads the project file as you last saved it, not the project open in QGIS. '
+    'So you can run it over many project files in batch mode, or from the command line with qgis_process.\n\n'
+    'QUAC leaves out a layer if its data file is outside the folder, if its data is in a database, or if its web address holds a user name or password. '
+    'It also leaves out a layer that QGIS could not open, except a WMS, WMTS or XYZ layer. '
+    'The log lists each layer left out, and what to do to include it.\n\n'
+    'If the QUAC page is set to export a copy of every layer, QUAC writes the Parks.stac folder in Portolan\'s layout instead, starting from Parks.stac/catalog.json. '
+    'Each layer has a folder of its own there, with its collection.json, thumbnail and style, and a copy of its data in each format ticked on the QUAC page. '
+    'An export includes layers whose data is outside the folder or in a database.\n\n'
+    'QUAC can then upload the export to an S3 bucket, or to an S3-compatible store at another endpoint. '
+    'Give a bucket here, or leave it empty to use the upload settings on the QUAC page. '
+    'If you give a bucket here, QUAC also takes the folder, endpoint and credentials from here, and ignores the ones on the QUAC page. '
+    'For the credentials, choose an "AWS S3" configuration from QGIS\'s Authentication Manager.\n\n'
+    'QUAC uploads only the files that changed since the last upload, and removes files that are no longer in the catalogue. '
+    'If the upload fails, the export stays in its folder, and the next run uploads what was missed.'
 )
 
 
@@ -135,7 +136,7 @@ class WriteCatalogue(QgsProcessingAlgorithm):
             _flag('ProcessingFileParameterBehavior', 'Folder', 'Folder'),
             optional=True,
         ))
-        for name, description in ((UPLOAD_BUCKET, 'S3 bucket to upload an export to (empty: as the QUAC page says)'), (UPLOAD_FOLDER, 'Folder in the bucket'), (UPLOAD_ENDPOINT, 'Endpoint of an S3-compatible store (empty: Amazon S3)')):
+        for name, description in ((UPLOAD_BUCKET, "S3 bucket to upload an export to (empty: the QUAC page's upload settings)"), (UPLOAD_FOLDER, 'Folder in the bucket'), (UPLOAD_ENDPOINT, 'Endpoint of an S3-compatible store (empty: Amazon S3)')):
             self.addParameter(QgsProcessingParameterString(name, description, optional=True))
         self.addParameter(QgsProcessingParameterAuthConfig(UPLOAD_CREDENTIALS, 'Credentials for the bucket', optional=True))
         self.addOutput(QgsProcessingOutputFile(ROOT_FILE, 'Root file'))

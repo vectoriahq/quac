@@ -2,7 +2,7 @@
 
 # QUAC
 
-QUAC (Quite Useful Additions for Catalogs) adds map layer settings to a [STAC](https://stacspec.org) catalogue, such as styles, edit forms and related layers. Web and mobile apps can use these settings to show your layers and edit forms the way you designed them in QGIS.
+QUAC (Quite Useful Additions for Catalogs) adds map layer settings to a [STAC](https://stacspec.org) catalogue, such as styles, edit forms and related layers. A web or mobile app can then show each layer in its QGIS style, and build its edit form with the same choices and rules.
 
 QUAC is a profile of STAC 1.1.0. This repository holds:
 

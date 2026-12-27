@@ -193,7 +193,7 @@ _NEXT_STEPS = {
     NOT_A_FILE: 'To include a layer held in a database, save its data as a file in the chosen folder.',
     HOLDS_CREDENTIALS: 'To include a web layer, give it an address without a user name or password.',
     NOT_OPENED: 'To include a layer QGIS could not open, fix its data source in QGIS and save again.',
-    COPY_FAILED: 'The QUAC tab of the Log Messages panel says why each copy failed.',
+    COPY_FAILED: 'To see why each copy failed, open the QUAC tab of the Log Messages panel.',
 }
 
 # The kinds of source written as a web map link, which a reader contacts itself: written whether or not QGIS opened the layer.

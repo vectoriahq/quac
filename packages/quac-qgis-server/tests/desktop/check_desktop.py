@@ -930,7 +930,7 @@ def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) 
     box = page.key_lookups
     print('      tick box:', box.text(), '|', box.toolTip())
     check(not box.isChecked() and box.isEnabled() and box.text() == 'Keep rules that read another layer by a key', f'the tick box is off by default and carries its label alone: {box.text()}')
-    check(box.toolTip() == 'Keeps default values and constraints that look up a feature of another layer, for apps that can read them.', f'and its tooltip says what ticking it does: {box.toolTip()}')
+    check(box.toolTip() == 'Tick this if your app can look up a feature of another layer. QUAC then keeps the default values and constraints that need it.', f'and its tooltip says what ticking it does: {box.toolTip()}')
     check(box.parent() is page.key_lookups_row and page.key_lookups_row.parent() is page.author_row.parent() and not isinstance(page.key_lookups_row, QGroupBox), 'the tick box is in a row of its own, in no box')
     link = page.key_lookups_link
     href = link.text().split('href="', 1)[-1].split('"', 1)[0] if link is not None else ''
@@ -1938,7 +1938,7 @@ def main() -> int:
         check(page.root_file.text() == 'Parks.stac.json, with the other documents in Parks.stac/', f'the page names the root file and the folder beside it: {page.root_file.text()}')
         check('Writes on each save.' in page.status.text() and 'Last changed today at ' in page.status.text() and page.open_folder.isEnabled(), f'the page says it writes on each save, and when the catalogue last changed: {page.status.text()}')
         check(page.link_settings.isVisibleTo(page) and not page.export_settings.isVisibleTo(page), "while linking, the page shows linking's settings and hides the export's")
-        check('Publishes this project' in page.purpose.text() and 'href="https://stacspec.org/"' in page.purpose.text(), 'the page says what QUAC does, with a link to what STAC is')
+        check('Publish this project' in page.purpose.text() and 'href="https://stacspec.org/"' in page.purpose.text(), 'the page says what QUAC does, with a link to what STAC is')
         check(page.about.text().startswith(f"QUAC {read_metadata()['version']}") and 'href="https://github.com/vectoriahq/quac/issues"' in page.about.text(), f'the page gives the version and where to report a problem: {page.about.text()}')
         check('href="https://vectoria.com.au"' in page.maker.text(), 'the page says who made it, with a link')
         margins = page.layout().contentsMargins()
@@ -1948,7 +1948,7 @@ def main() -> int:
         check('Writes when you ask.' in page.status.text(), f'with writing on save off, the status line says it writes when asked: {page.status.text()}')
         page.write_on_save.setChecked(True)
         check(not page.open_in.isEnabled() and 'web address' in page.open_in.toolTip() and page.viewer_link(page._viewer) is None, f'without a web address the viewer button is off and says why: {page.open_in.toolTip()}')
-        check(page.web_address.placeholderText().startswith('Optional.') and 'work without it' in page.web_address.toolTip(), f'the web address says it is optional, and its tooltip what it is for: {page.web_address.toolTip()}')
+        check(page.web_address.placeholderText().startswith('Optional.') and 'without it' in page.web_address.toolTip(), f'the web address says it is optional, and its tooltip what it is for: {page.web_address.toolTip()}')
         page.web_address.setText('example.test/parks')
         check(not page.open_in.isEnabled(), 'an address without http or https leaves the viewer button off')
         page.web_address.setText('https://parks-catalogue.s3.amazonaws.com/catalogues/parks/')

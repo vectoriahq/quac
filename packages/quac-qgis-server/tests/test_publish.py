@@ -1058,7 +1058,7 @@ class AnExport(unittest.TestCase):
     def test_names_a_layer_whose_copy_failed(self) -> None:
         publication = copy_plan(parks_project(), copies=every_copy('parks_1', 'playgrounds_2', 'kinds_4'), failures={'trails_3'})
         self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.COPY_FAILED)])
-        self.assertIn('The QUAC tab of the Log Messages panel says why each copy failed.', publish.message(publication)[1])
+        self.assertIn('To see why each copy failed, open the QUAC tab of the Log Messages panel.', publish.message(publication)[1])
 
     def test_removes_a_linked_catalogue_in_the_folder(self) -> None:
         styles = {layer_id: publish.LayerStyle('default', QML) for layer_id in PARKS_LAYERS}
