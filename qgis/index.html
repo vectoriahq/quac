@@ -203,6 +203,21 @@
     <li>You are exporting, and the rule uses a field of that layer that QGIS Server hides. The exported copy leaves that field out.</li>
   </ul>
 
+  <h2 id="smaller-raster-copies">Smaller raster copies</h2>
+  <p>You can make the copies of imagery and elevation smaller. Choose under <strong>Rasters</strong>, below the export's formats. Until you choose, an export keeps every cell value.</p>
+  <h3>Imagery</h3>
+  <p>Imagery is a raster with three colour bands, or four with transparency. Choose one of these for the whole project:</p>
+  <ul>
+    <li><strong>Lossless WebP</strong> keeps every value. The copy is smaller, but the export takes longer.</li>
+    <li><strong>WebP at quality 90 or 75</strong> makes a much smaller copy. Its colours change slightly.</li>
+  </ul>
+  <p>With WebP at a quality, cells outside the imagery's area stay transparent.</p>
+  <h3>Elevation and other floating-point rasters</h3>
+  <p>Give each raster a limit for how far a cell may move from its value. The limit is in the layer's units, so 0.01 is a centimetre for a layer in metres.</p>
+  <p>QUAC shows each raster's range of values beside its box. It warns you of a limit wider than 1% of that range. Leave the box blank to keep every value. QUAC saves the limit with the layer.</p>
+  <h3>Every other raster</h3>
+  <p>QUAC keeps every value of any other raster, such as a raster of classes. Each copy's lineage says how QUAC compressed it. You can read the lineage in the layer's README and its catalogue entry. When you change a choice, the next export copies only the rasters it changes.</p>
+
   <h2>Good to know</h2>
   <ul>
     <li><strong>Put the catalogue on the web to view it.</strong> STAC Browser and other web apps can't read a folder on your computer. The bucket or web server must allow public reads, and it needs a CORS rule so that other websites can read it. QUAC checks this before it opens a viewer, and explains any problem on its page. <a href="https://github.com/vectoriahq/quac/blob/main/packages/quac-qgis-server/README.md#setting-up-the-bucket">Set up the bucket</a>.</li>
