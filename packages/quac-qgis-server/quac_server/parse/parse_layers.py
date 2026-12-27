@@ -947,9 +947,12 @@ def _read_widget_options(
         return value if is_finite(value) else None
 
     if widget_type == 'CheckBox':
+        checked_value = _read_trimmed_option(options, 'CheckedState')
+        # Empty text beside a Checked state is a box that clears its field; two empty states are a widget nobody gave any.
+        clears = checked_value is not None and options.get('UncheckedState') == ''
         rule_for(name).checkbox = FieldCheckbox(
-            checked_value=_read_trimmed_option(options, 'CheckedState'),
-            unchecked_value=_read_trimmed_option(options, 'UncheckedState'),
+            checked_value=checked_value,
+            unchecked_value='' if clears else _read_trimmed_option(options, 'UncheckedState'),
             show_stored_value=options.get('TextDisplayMethod') == '1',
             allow_null=_read_flag(options, 'AllowNullState', False),
         )

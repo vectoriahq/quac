@@ -272,6 +272,83 @@ describe('quac:form_section_collapsed', () => {
   })
 })
 
+describe('quac:form_section_color', () => {
+  function boxXml(name: string, attributes: string, children: string): string {
+    return `<attributeEditorContainer columnCount="1" name="${name}" ${attributes} visibilityExpression="" visibilityExpressionEnabled="0">${children}</attributeEditorContainer>`
+  }
+
+  it('gives the colours of the tabs and group boxes around a field, one entry per title, null where one has none', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Site', 'type="Tab" backgroundColor="#ffff99"', fieldXml('asset_id')
+        + boxXml('Access', 'type="GroupBox"', fieldXml('condition')
+          + boxXml('Gate', 'type="GroupBox" backgroundColor="#d0e8ff"', fieldXml('notes'))))
+      + boxXml('Repairs', 'type="Tab"', fieldXml('repair_notes') + boxXml('Removal', 'type="GroupBox" backgroundColor="#ff0000"', fieldXml('removed_on'))))
+
+    expect(column(collection, 'asset_id')['quac:form_section_color']).toEqual(['#ffff99'])
+    expect(column(collection, 'condition')['quac:form_section_color']).toEqual(['#ffff99', null])
+    expect(column(collection, 'notes')['quac:form_section_color']).toEqual(['#ffff99', null, '#d0e8ff'])
+    expect(column(collection, 'repair_notes')).not.toHaveProperty('quac:form_section_color')
+    expect(column(collection, 'removed_on')['quac:form_section_color']).toEqual([null, '#ff0000'])
+    const fields = readCollectionFormLayout(JSON.parse(JSON.stringify(collection)) as StacCollection)?.fields
+    expect(fields?.map((field) => field.sectionColor)).toEqual([['#ffff99'], ['#ffff99', null], ['#ffff99', null, '#d0e8ff'], undefined, [null, '#ff0000']])
+  })
+
+  it('leaves out the colour of a container that shows no title, and keeps the rest in step with their titles', () => {
+    const collection = collectionFor('tablayout',
+      boxXml('Untitled', 'type="GroupBox" showLabel="0" backgroundColor="#ffff99"', fieldXml('asset_id') + boxXml('Inner', 'type="GroupBox" backgroundColor="#d0e8ff"', fieldXml('condition')))
+      + boxXml('Tab', 'type="Tab" backgroundColor="#ff0000"',
+        boxXml('Row', 'type="Row" backgroundColor="#ffff99"', fieldXml('notes'))
+        + boxXml('Nested tab', 'type="Tab" backgroundColor="#ffff99"', fieldXml('repair_notes'))
+        + boxXml('', 'type="GroupBox" backgroundColor="#ffff99"', fieldXml('removed_on'))))
+
+    expect(column(collection, 'asset_id')).not.toHaveProperty('quac:form_section_color')
+    expect(column(collection, 'condition')).toMatchObject({ 'quac:form_section': ['Inner'], 'quac:form_section_color': ['#d0e8ff'] })
+    for (const name of ['notes', 'repair_notes', 'removed_on']) {
+      expect(column(collection, name)).toMatchObject({ 'quac:form_section': ['Tab'], 'quac:form_section_color': ['#ff0000'] })
+    }
+  })
+
+  // What QGIS 3.34.4 reads each as: the hex forms as these colours, the name as yellow, and the rest as no colour.
+  it.each([
+    ['#FFFF99', '#ffff99'], ['#ff9', '#ffff99'], ['#80ff0000', '#ff0000'], ['#00ff0000', '#ff0000'], ['#ffffff999', '#ffff99'], ['#ffffffff9999', '#ffff99'],
+    ['yellow', null], ['', null], ['#ffff9', null], ['#ggg', null], ['ffff99', null], [' #ffff99', null], ['#ffff99 ', null], ['255,255,153,255', null]
+  ])('reads backgroundColor="%s" as %s', (written, color) => {
+    const collection = collectionFor('tablayout', boxXml('Site', `type="Tab" backgroundColor="${written}"`, fieldXml('asset_id')))
+
+    expect(column(collection, 'asset_id')['quac:form_section_color']).toEqual(color === null ? undefined : [color])
+  })
+
+  it('gives the colours around an item, as a field\'s', () => {
+    const box = boxXml('Repair', 'type="GroupBox" backgroundColor="#ffff99"', textXml('', '0', 'x'))
+    const collection = collectionFor('tablayout', fieldXml('asset_id') + boxXml('Asset', 'type="Tab"', textXml('', '0', 'y') + box))
+
+    expect(collection['quac:form_items']).toEqual([
+      { type: 'text', after: 'asset_id', section: ['Asset'], text: 'y' },
+      { type: 'text', after: 'asset_id', section: ['Asset', 'Repair'], section_color: [null, '#ffff99'], text: 'x' }
+    ])
+    expect(readCollectionFormLayout(collection)?.items?.map((item) => item.sectionColor)).toEqual([undefined, [null, '#ffff99']])
+  })
+
+  it('keeps each entry beside its title when a catalogue holds a blank title or a value that is not a colour', () => {
+    const collection = {
+      'quac:form_order': ['a', 'b', 'c', 'd'],
+      'table:columns': [
+        { name: 'a', 'quac:form_section': ['', 'Site', 'Access'], 'quac:form_section_color': ['#ff0000', null, '#FFFF99'] },
+        { name: 'b', 'quac:form_section': ['Site'], 'quac:form_section_color': ['yellow'] },
+        { name: 'c', 'quac:form_section': ['Site'], 'quac:form_section_color': '#ffff99' },
+        { name: 'd', 'quac:form_section': ['Site', 'Access'], 'quac:form_section_color': ['#ffff99'] }
+      ]
+    } as unknown as StacCollection
+
+    expect(readCollectionFormLayout(collection)?.fields).toEqual([
+      { name: 'a', visibleWhen: [], section: ['Site', 'Access'], sectionColor: [null, '#ffff99'] },
+      { name: 'b', visibleWhen: [], section: ['Site'] },
+      { name: 'c', visibleWhen: [], section: ['Site'] },
+      { name: 'd', visibleWhen: [], section: ['Site', 'Access'], sectionColor: ['#ffff99', null] }
+    ])
+  })
+})
+
 describe('readCollectionFormLayout', () => {
   it('round trips the order, the chains and the unplaced columns', () => {
     const collection = collectionFor('tablayout', fieldXml('notes') + REPAIR_BOX + fieldXml('asset_id'))

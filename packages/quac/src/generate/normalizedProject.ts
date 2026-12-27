@@ -664,6 +664,7 @@ function formItemToJson(item: FormLayoutItem): CollectionFormItem {
     ...(item.label !== undefined ? { label: item.label } : {}),
     ...(item.section?.length ? { section: [...item.section] } : {}),
     ...(item.section?.length && item.sectionCollapsed?.includes(true) ? { section_collapsed: [...item.sectionCollapsed] } : {}),
+    ...(item.section?.length && item.sectionColor?.some((color) => color !== null) ? { section_color: [...item.sectionColor] } : {}),
     ...(item.visibleWhen.length > 0 ? { visible_when: [...item.visibleWhen] } : {})
   }
   if (item.type === 'text') return { ...place, type: 'text', text: item.text }
@@ -761,7 +762,11 @@ export function readCataloguePrintLayouts(catalog: StacCatalog): PrintLayoutTemp
 
 /** The top-level Catalog's `quac:brand_color`, as `#rrggbb` in lower case, or null where it has none or it is not that form. */
 export function readCatalogueBrandColor(catalog: StacCatalog): string | null {
-  const value: unknown = catalog[QUAC_BRAND_COLOR_FIELD]
+  return readHexColor(catalog[QUAC_BRAND_COLOR_FIELD])
+}
+
+/** A `#rrggbb` colour in lower case, or null for any other value. */
+function readHexColor(value: unknown): string | null {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
 }
 
@@ -1490,8 +1495,8 @@ export interface CollectionFormLayout extends LayerFormLayout {
 
 /**
  * The form layout the source declared, counterpart of the `quac:form_order`,
- * `quac:visible_when`, `quac:in_form`, `quac:editable_when`, `quac:form_section` and
- * `quac:form_section_collapsed` writes in `stacCatalogue.ts`. Null for
+ * `quac:visible_when`, `quac:in_form`, `quac:editable_when`, `quac:form_section`,
+ * `quac:form_section_collapsed` and `quac:form_section_color` writes in `stacCatalogue.ts`. Null for
  * a Collection with no `quac:form_order`, whose form places every field.
  *
  * A placed field's `visibleWhen` is its column's `quac:visible_when`, with a
@@ -1501,14 +1506,17 @@ export interface CollectionFormLayout extends LayerFormLayout {
  * and its `section` its column's `quac:form_section`, read as `visibleWhen` is
  * and left out when it holds no title. Its `sectionCollapsed` has one entry
  * per title kept, true where `quac:form_section_collapsed` holds `true` at
- * the title's place, and is left out where none is.
+ * the title's place, and is left out where none is. Its `sectionColor` has one
+ * entry per title kept, the colour `quac:form_section_color` holds at the
+ * title's place as `#rrggbb` in lower case, null where it holds none or text
+ * that is not that form, and is left out where every entry is null.
  * Its `showLabel` is false where its column says `quac:show_label: false`.
  * A column is unplaced only when it says `quac:in_form: false` and the
  * order does not list it.
  *
  * Its `items` are `quac:form_items`, in their order, read as a column's
- * `visible_when`, `section` and `section_collapsed` are, with a blank `label`
- * left out. An entry is left out where it is not an object, its `type` is not
+ * `visible_when`, `section`, `section_collapsed` and `section_color` are, with
+ * a blank `label` left out. An entry is left out where it is not an object, its `type` is not
  * one this reader knows, its `text` or `html` is not text, or its `after` names
  * no field in the order; a relation editor where its `relation` is blank or its
  * `buttons` is not a list, whose names it keeps where they are QGIS's, in
@@ -1533,7 +1541,7 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
     fields.push({
       name,
       visibleWhen,
-      ...readSection(columns.get(name)?.['quac:form_section'], columns.get(name)?.['quac:form_section_collapsed']),
+      ...readSection(columns.get(name)?.['quac:form_section'], columns.get(name)?.['quac:form_section_collapsed'], columns.get(name)?.['quac:form_section_color']),
       ...(columns.get(name)?.['quac:show_label'] === false ? { showLabel: false as const } : {}),
       ...(editableWhen ? { editableWhen } : {})
     })
@@ -1544,17 +1552,23 @@ export function readCollectionFormLayout(collection: StacCollection): Collection
   return { fields, ...(items.length > 0 ? { items } : {}), unplaced }
 }
 
-/** A `quac:form_section` and `quac:form_section_collapsed` as `section` and `sectionCollapsed`, each left out where it holds nothing. */
-function readSection(titles: unknown, closed: unknown): Pick<FormLayoutField, 'section' | 'sectionCollapsed'> {
+/** A `quac:form_section`, `quac:form_section_collapsed` and `quac:form_section_color` as `section`, `sectionCollapsed` and `sectionColor`, each left out where it holds nothing. */
+function readSection(titles: unknown, closed: unknown, colors: unknown): Pick<FormLayoutField, 'section' | 'sectionCollapsed' | 'sectionColor'> {
   const section: string[] = []
   const sectionCollapsed: boolean[] = []
+  const sectionColor: Array<string | null> = []
   for (const [index, entry] of (Array.isArray(titles) ? titles : []).entries()) {
     const title = readNonBlank(entry)
     if (!title) continue
     section.push(title)
     sectionCollapsed.push(Array.isArray(closed) && closed[index] === true)
+    sectionColor.push(Array.isArray(colors) ? readHexColor(colors[index]) : null)
   }
-  return { ...(section.length > 0 ? { section } : {}), ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}) }
+  return {
+    ...(section.length > 0 ? { section } : {}),
+    ...(sectionCollapsed.includes(true) ? { sectionCollapsed } : {}),
+    ...(sectionColor.some((color) => color !== null) ? { sectionColor } : {})
+  }
 }
 
 /** The relation editor's buttons, in QGIS's order (`QgsRelationEditorWidget::Button`). */
@@ -1574,7 +1588,7 @@ function readFormItems(declared: unknown, placed: ReadonlySet<string>, actionIds
       ...(after ? { after } : {}),
       ...(label ? { label } : {}),
       visibleWhen,
-      ...readSection(fields.section, fields.section_collapsed)
+      ...readSection(fields.section, fields.section_collapsed, fields.section_color)
     }
     if (fields.type === 'text' && typeof fields.text === 'string') return [{ type: 'text', ...place, text: fields.text }]
     if (fields.type === 'html' && typeof fields.html === 'string') return [{ type: 'html', ...place, html: fields.html }]
@@ -1619,13 +1633,18 @@ function readDefaultExpression(declared: unknown): FieldDefaultExpression | null
   return fields?.kind === 'expression' && expression ? { expression, onUpdate: fields.on_update === true } : null
 }
 
-/** A `quac:checkbox`. Any object reads as a checkbox: its members default to unset, show Yes and No, and no blank. */
+/**
+ * A `quac:checkbox`. Any object reads as a checkbox: its members default to
+ * unset, show Yes and No, and no blank. An empty `unchecked` counts only
+ * beside `checked`, where it means an unticked box empties the field.
+ */
 function readColumnCheckbox(declared: unknown): FieldCheckbox | null {
   const fields = readObject(declared)
   if (!fields) return null
+  const checkedValue = readNonBlank(fields.checked)
   return {
-    checkedValue: readNonBlank(fields.checked),
-    uncheckedValue: readNonBlank(fields.unchecked),
+    checkedValue,
+    uncheckedValue: checkedValue !== null && fields.unchecked === '' ? '' : readNonBlank(fields.unchecked),
     showStoredValue: fields.show_stored === true,
     allowNull: fields.allow_null === true
   }

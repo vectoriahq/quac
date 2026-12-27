@@ -1,7 +1,7 @@
 import { declaredColumns, readCollectionComputedFields, readCollectionFieldEditRules, readCollectionFieldTypes, readCollectionFieldValues } from './normalizedProject.ts'
 
 import type { FieldControl } from '../model/fieldControl.ts'
-import type { FieldRange, FieldUuidFormat } from '../model/QgsProject.ts'
+import type { FieldCheckbox, FieldRange, FieldUuidFormat } from '../model/QgsProject.ts'
 import type { StacCollection } from '../model/Stac.ts'
 
 /**
@@ -10,7 +10,8 @@ import type { StacCollection } from '../model/Stac.ts'
  * - `unknown-field`: the layer has no such field;
  * - `not-fillable`: the field is read-only, the form never shows it, or the
  *   form layout does not place it, so nobody filling in the form could set it;
- * - `required`: the field enforces Not null and is blank;
+ * - `required`: the field enforces Not null and is blank, unless it is a
+ *   Checkbox whose unticked value is empty, where a blank is the answer unticked;
  * - `wrong-type`: the value is not of the field's type;
  * - `not-a-choice`: the field restricts its values to a list, or is a
  *   Checkbox with its own spelling, and the value is not one of them. A list
@@ -100,7 +101,7 @@ export function validateNewFeature(collection: StacCollection, properties: Prope
     for (const ruleName of uncheckedRules(column, type, rule?.unique === 'enforced', rule?.dateFormat)) unchecked.push({ field, rule: ruleName })
 
     if (blank) {
-      if (rule?.notNull === 'enforced') problems.push({ field, problem: 'required' })
+      if (rule?.notNull === 'enforced' && !isUntickedBlank(value, rule.checkbox)) problems.push({ field, problem: 'required' })
       continue
     }
     const problem = !hasType(value, type, rule?.dateFormat)
@@ -233,6 +234,15 @@ function hasType(value: unknown, type: string | undefined, dateFormat: string | 
 }
 
 /**
+ * Whether a blank value is a Checkbox's answer for unticked: its unticked
+ * value is empty text, which QGIS's Not null accepts. Where the box allows
+ * NULL, only text is that answer, since NULL is its third state.
+ */
+function isUntickedBlank(value: unknown, checkbox: FieldCheckbox | null | undefined): boolean {
+  return checkbox?.uncheckedValue === '' && (!checkbox.allowNull || typeof value === 'string')
+}
+
+/**
  * Whether a value is one of the field's listed values, or one of its
  * Checkbox's spellings; true where it has neither. A list drawn as
  * `suggestions` also accepts typed text, so it refuses no value.
@@ -241,7 +251,7 @@ function isAChoice(
   value: unknown,
   listed: readonly { value: string | number }[] | undefined,
   control: FieldControl | null | undefined,
-  checkbox: { checkedValue: string | null, uncheckedValue: string | null } | null | undefined
+  checkbox: FieldCheckbox | null | undefined
 ): boolean {
   if (listed && listed.length > 0 && control !== 'suggestions') return listed.some((choice) => String(choice.value) === String(value))
   if (checkbox?.checkedValue != null && checkbox.uncheckedValue != null && typeof value !== 'boolean') {

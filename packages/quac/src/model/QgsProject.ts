@@ -696,6 +696,8 @@ export interface FormLayoutItemPlace {
   section?: string[]
   /** As a field's `sectionCollapsed`. */
   sectionCollapsed?: boolean[]
+  /** As a field's `sectionColor`. */
+  sectionColor?: Array<string | null>
 }
 
 /** A Text Widget: text with expressions between `[%` and `%]`, as QGIS wrote it. */
@@ -775,6 +777,12 @@ export interface FormLayoutField {
    * order. Absent where none does.
    */
   sectionCollapsed?: boolean[]
+  /**
+   * The background colours of `section`'s containers, one entry per title, in
+   * its order: `#rrggbb` in lower case, or null for a container with none.
+   * Absent where none has one.
+   */
+  sectionColor?: Array<string | null>
   /** False where the form shows the field without its label. Absent where it shows it. */
   showLabel?: false
   /**
@@ -914,7 +922,7 @@ export interface FieldDefaultExpression {
 export interface FieldCheckbox {
   /** The value a ticked box writes to a text field. */
   checkedValue: string | null
-  /** The value an unticked box writes to a text field. */
+  /** The value an unticked box writes to a text field: `''` where it empties the field, which only a box with a `checkedValue` has. */
   uncheckedValue: string | null
   /** True where the project shows the stored value rather than true and false. */
   showStoredValue: boolean

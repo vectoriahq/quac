@@ -268,12 +268,12 @@
           <attributeEditorField index="5" name="surveyed_on" showLabel="1"/>
           <attributeEditorField index="9" name="kind" showLabel="1"/>
         </attributeEditorContainer>
-        <attributeEditorContainer name="Health" columnCount="1" groupBox="0" visibilityExpressionEnabled="1" visibilityExpression="&quot;visits&quot; > 0">
+        <attributeEditorContainer name="Health" columnCount="1" groupBox="0" backgroundColor="#ffff99" visibilityExpressionEnabled="1" visibilityExpression="&quot;visits&quot; > 0">
           <attributeEditorField index="8" name="healthy" showLabel="1"/>
           <attributeEditorContainer name="When unhealthy" columnCount="1" groupBox="1" visibilityExpressionEnabled="1" visibilityExpression=" &quot;healthy&quot; = 'no' ">
             <attributeEditorField index="15" name="condition" showLabel="1"/>
             <attributeEditorHtmlElement name="How to judge" showLabel="1" horizontalStretch="0" verticalStretch="0">&lt;p>Judge &lt;script>document.write(expression.evaluate("\"kind\""))&lt;/script> sites by their leaves.&lt;/p></attributeEditorHtmlElement>
-            <attributeEditorContainer name="Notes" columnCount="1" groupBox="1" collapsed="1" visibilityExpressionEnabled="0" visibilityExpression="&quot;condition&quot; = 'poor'">
+            <attributeEditorContainer name="Notes" columnCount="1" groupBox="1" backgroundColor="#d0e8ff" collapsed="1" visibilityExpressionEnabled="0" visibilityExpression="&quot;condition&quot; = 'poor'">
               <attributeEditorField index="10" name="notes" showLabel="1"/>
             </attributeEditorContainer>
           </attributeEditorContainer>

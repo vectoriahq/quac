@@ -161,6 +161,20 @@ describe('validateNewFeature', () => {
     expect(validateNewFeature(collection, { agree: 'yes' }).problems).toEqual([{ field: 'agree', problem: 'not-a-choice' }])
   })
 
+  it('takes a blank as unticked in a Checkbox whose unticked value is empty, where Not null is enforced too', () => {
+    const notNull = { not_null: 'enforced' as const }
+    const blank = layer({ name: 'agree', type: 'string', 'quac:checkbox': { checked: 'Y', unchecked: '' }, 'quac:constraints': notNull })
+    for (const values of [{ agree: 'Y' }, { agree: '' }, { agree: null }, {}]) expect(validateNewFeature(blank, values).problems).toEqual([])
+    expect(validateNewFeature(blank, { agree: 'N' }).problems).toEqual([{ field: 'agree', problem: 'not-a-choice' }])
+
+    const allowsNull = layer({ name: 'agree', type: 'string', 'quac:checkbox': { checked: 'Y', unchecked: '', allow_null: true }, 'quac:constraints': notNull })
+    expect(validateNewFeature(allowsNull, { agree: '' }).problems).toEqual([])
+    expect(validateNewFeature(allowsNull, { agree: null }).problems).toEqual([{ field: 'agree', problem: 'required' }])
+
+    const spelt = layer({ name: 'agree', type: 'string', 'quac:checkbox': { checked: 'Y', unchecked: 'N' }, 'quac:constraints': notNull })
+    expect(validateNewFeature(spelt, {}).problems).toEqual([{ field: 'agree', problem: 'required' }])
+  })
+
   it('refuses a number outside the field\'s range', () => {
     const collection = layer({ name: 'rating', type: 'int', 'quac:range': { min: 1, max: 5 } })
     expect(validateNewFeature(collection, { rating: 6 }).problems).toEqual([{ field: 'rating', problem: 'out-of-range' }])

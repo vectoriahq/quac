@@ -425,6 +425,8 @@ def _form_item_to_json(item: FormLayoutItem) -> dict[str, Any]:
         written['section'] = list(item.section)
     if item.section and True in item.section_collapsed:
         written['section_collapsed'] = list(item.section_collapsed)
+    if item.section and any(item.section_color):
+        written['section_color'] = list(item.section_color)
     if item.visible_when:
         written['visible_when'] = list(item.visible_when)
     if item.type == 'text':

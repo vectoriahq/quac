@@ -8,6 +8,7 @@ from xml.etree.ElementTree import Element  # nosec B405
 
 from ..js_compat import is_finite, js_parse_int, js_trim
 from ..model.qgs_project import FormLayoutField, FormLayoutItem, LayerFormLayout
+from .parse_brand_colour import hex_color_of
 from .parse_data_defined_editable import parse_data_defined_editable
 from .xml_text import direct_child, text_content
 
@@ -38,13 +39,19 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
     than zero. QGIS closes only a group box, so a tab's entry is False. It is
     empty where no entry is True.
 
+    A field's `section_color` gives those containers' background colours, one
+    entry per title: the container's `backgroundColor` as `#rrggbb`, read from
+    any of Qt's hex forms without its opacity, or None where it has none, a
+    colour name, or text QGIS reads no colour from. It is empty where every
+    entry is None.
+
     A field whose `showLabel` reads as 0 (a value that is not a number reads as
     0) has `show_label` False: QGIS shows it without its label.
 
     Text, HTML and spacer elements are read as `items`, in the tree's order, in
     the same walk: each with the placed field before it as `after`, and the
-    `visible_when`, `section` and `section_collapsed` a field in its place
-    would have. A text's or HTML's content is the element's text as QGIS reads
+    `visible_when`, `section`, `section_collapsed` and `section_color` a field
+    in its place would have. A text's or HTML's content is the element's text as QGIS reads
     it, its expressions unfilled. Its `label` is its `name` where that is not
     blank and its `showLabel` reads as non-zero or is absent. A spacer has no
     label, and draws a line where its `drawLine` is a number other than zero.
@@ -64,7 +71,7 @@ def parse_form_layout(maplayer: Element) -> Optional[LayerFormLayout]:
         return None
 
     walk = _FormWalk()
-    _collect_fields(form, [], [], [], walk)
+    _collect_fields(form, [], [], [], [], walk)
     editable = parse_data_defined_editable(maplayer)
     for field in walk.fields:
         field.editable_when = editable.get(field.name)
@@ -81,7 +88,7 @@ class _FormWalk:
         self.last_field: Optional[str] = None
 
 
-def _collect_fields(parent: Element, visible_when: list[str], section: list[str], section_collapsed: list[bool], walk: _FormWalk) -> None:
+def _collect_fields(parent: Element, visible_when: list[str], section: list[str], section_collapsed: list[bool], section_color: list[Optional[str]], walk: _FormWalk) -> None:
     for child in parent:
         if child.tag == 'attributeEditorField':
             name = js_trim(child.get('name') or '')
@@ -89,7 +96,7 @@ def _collect_fields(parent: Element, visible_when: list[str], section: list[str]
                 continue
             walk.placed.add(name)
             walk.last_field = name
-            walk.fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section, section_collapsed=section_collapsed if True in section_collapsed else [], show_label=_shows_label(child)))
+            walk.fields.append(FormLayoutField(name=name, visible_when=visible_when, section=section, section_collapsed=section_collapsed if True in section_collapsed else [], section_color=section_color if any(section_color) else [], show_label=_shows_label(child)))
         elif child.tag == 'attributeEditorContainer':
             expression = js_trim(child.get('visibilityExpression') or '')
             enabled = js_parse_int(child.get('visibilityExpressionEnabled') or '')
@@ -97,9 +104,9 @@ def _collect_fields(parent: Element, visible_when: list[str], section: list[str]
             top_level = parent.tag == 'attributeEditorForm'
             title = _shown_title(child, top_level)
             if title:
-                _collect_fields(child, inside, [*section, title], [*section_collapsed, _starts_collapsed(child, top_level)], walk)
+                _collect_fields(child, inside, [*section, title], [*section_collapsed, _starts_collapsed(child, top_level)], [*section_color, hex_color_of(child.get('backgroundColor') or '')], walk)
             else:
-                _collect_fields(child, inside, section, section_collapsed, walk)
+                _collect_fields(child, inside, section, section_collapsed, section_color, walk)
         else:
             item = _read_item(child)
             if item is not None:
@@ -107,6 +114,7 @@ def _collect_fields(parent: Element, visible_when: list[str], section: list[str]
                 item.visible_when = visible_when
                 item.section = section
                 item.section_collapsed = section_collapsed if True in section_collapsed else []
+                item.section_color = section_color if any(section_color) else []
                 walk.items.append(item)
 
 

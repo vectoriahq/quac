@@ -230,7 +230,7 @@ class FieldConstraintExpression:
 
 @dataclass
 class FieldCheckbox:
-    """A Checkbox widget: the values a ticked and an unticked box write to a text field, None where unset, and its two display settings."""
+    """A Checkbox widget: the values a ticked and an unticked box write to a text field, None where unset (an unticked one's is `''` where it empties the field), and its two display settings."""
 
     checked_value: Optional[str]
     unchecked_value: Optional[str]
@@ -293,7 +293,9 @@ class FormLayoutField:
     A field the Drag and Drop Designer form places: the visibility expressions
     of the containers around it, outermost first, the expression behind its
     data-defined Editable property, None where it has none, and the titles QGIS
-    shows for the tabs and group boxes around it, outermost first.
+    shows for the tabs and group boxes around it, outermost first, with, one
+    entry per title, which start closed and their background colours as
+    `#rrggbb`, None for one with none.
     """
 
     name: str
@@ -301,6 +303,7 @@ class FormLayoutField:
     editable_when: Optional[str] = None
     section: list[str] = field(default_factory=list)
     section_collapsed: list[bool] = field(default_factory=list)
+    section_color: list[Optional[str]] = field(default_factory=list)
     # False where the form shows the field without its label.
     show_label: bool = True
 
@@ -312,7 +315,7 @@ class FormLayoutItem:
     as `QgsProject.ts`'s `FormLayoutItem` holds it: `type` is `text`, `html` or
     `spacer`; `after` the placed field before it, None where it comes before
     every field; `label` the label QGIS shows for it, None where it shows none;
-    `visible_when`, `section` and `section_collapsed` as a field's; `text` a
+    `visible_when`, `section`, `section_collapsed` and `section_color` as a field's; `text` a
     text's or an HTML's content as written, and `line` whether a spacer draws a
     horizontal line. `type` is also `relation` for a relation editor and
     `action` for an action button.
@@ -324,6 +327,7 @@ class FormLayoutItem:
     label: Optional[str] = None
     section: list[str] = field(default_factory=list)
     section_collapsed: list[bool] = field(default_factory=list)
+    section_color: list[Optional[str]] = field(default_factory=list)
     text: str = ''
     line: bool = False
     # A relation editor's relation id, buttons left on by QGIS's names, second relation of a many-to-many link,
