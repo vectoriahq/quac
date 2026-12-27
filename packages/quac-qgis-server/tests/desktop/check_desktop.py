@@ -1229,6 +1229,8 @@ def check_viewer(home: Path, iface: Any, endpoint: str, screenshot: Any) -> None
     project = QgsProject.instance()
     project.clear()
     home.mkdir(parents=True, exist_ok=True)
+    # Its catalogue in the bucket is a linked one, Viewer.stac.json.
+    project.writeEntry('quac', 'catalogue/mode', 'link')
     check(save(project, str(home / 'Viewer.qgz')), 'the viewer project saves')
     stac_browser = find_viewer('stac-browser')
     opened: list[str] = []
