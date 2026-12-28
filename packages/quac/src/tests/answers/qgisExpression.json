@@ -35865,6 +35865,287 @@
       "isCondition": true
     }
   ],
+  "keyLines": [
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          }
+        ]
+      },
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          }
+        ],
+        "fromCrs": "EPSG:7844",
+        "toCrs": "EPSG:4326"
+      },
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') AND \"area\" = attribute(@parent, 'my_area')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          },
+          {
+            "field": "area",
+            "parentField": "my_area"
+          }
+        ],
+        "fromCrs": "EPSG:7844",
+        "toCrs": "EPSG:4326"
+      },
+      "isRead": false
+    },
+    {
+      "expression": "make_line(closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry), $geometry)",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          }
+        ]
+      },
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate(layer:=' Lots ', aggregate:='collect', expression:=$geometry, filter:=\"num\" = attribute(@parent, 'num') AND \"area\" = attribute(@parent, 'my_area')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+      "line": {
+        "layer": "Lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          },
+          {
+            "field": "area",
+            "parentField": "my_area"
+          }
+        ],
+        "fromCrs": "EPSG:7844",
+        "toCrs": "EPSG:4326"
+      },
+      "isRead": false
+    },
+    {
+      "expression": "MAKE_LINE($geometry,Closest_Point(aggregate('lots', 'COLLECT', $geometry, \"num\" = attribute(@parent, 'num')),$geometry))",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          }
+        ]
+      },
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, ((\"num\" = attribute(@parent, 'num')) AND (attribute(@parent, 'my_area') = \"area\"))), $geometry))",
+      "line": {
+        "layer": "lots",
+        "keys": [
+          {
+            "field": "num",
+            "parentField": "num"
+          },
+          {
+            "field": "area",
+            "parentField": "my_area"
+          }
+        ]
+      },
+      "isRead": false
+    },
+    {
+      "expression": "aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326')",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, $geometry)",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry), $geometry)",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line(array($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point($geometry, aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'))))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), geometry(@parent)))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), start_point($geometry)))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line(start_point($geometry), closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'min', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'concatenate', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', centroid($geometry), \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', \"num\", \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', geometry(@parent), \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') AND \"open\" = 1), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') OR \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, intersects($geometry, geometry(@parent))), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate(' ', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate(\"layer\", 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'), ''), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'), order_by:=\"num\"), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), ' EPSG:7844', 'EPSG:4326'), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', '4326'), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', @layer_crs), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(transform(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326'), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)) || 1",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "if(1 = 1, make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)), NULL)",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry, closest_point(overlay_nearest('lots', $geometry), $geometry))",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "make_line($geometry",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "",
+      "line": null,
+      "isRead": false
+    },
+    {
+      "expression": "\"num\"",
+      "line": null,
+      "isRead": true
+    }
+  ],
   "literals": [
     {
       "text": "it''s",

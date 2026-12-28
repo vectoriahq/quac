@@ -1,0 +1,7 @@
+# A style that draws a line to a feature of another layer
+
+**The QGIS setting:** **Categorized** chosen on the Symbology tab of the Meters layer's Layer Properties, with **Value** set to the field `use`. Each category's marker symbol has a **Geometry Generator** beneath its Simple Marker, of type LineString, with the expression `make_line($geometry, closest_point(transform(aggregate(layer:='Lots', aggregate:='collect', expression:=$geometry, filter:="lot_no" = attribute(@parent, 'lot_no') AND "area_code" = attribute(@parent, 'area_code')), 'EPSG:7844', 'EPSG:4326'), $geometry))`. Its own line symbol is a dashed line. Meters holds points in `EPSG:4326`, and Lots polygons in `EPSG:7844`.
+
+**What the project file holds:** in each `<symbol type="marker">`, a `<layer class="GeometryGenerator">` with the expression as its `geometryModifier`, `Line` as its `SymbolType`, and the line's `<symbol type="line">` inside it.
+
+**What the catalogue says:** nothing of the line itself. The style's file holds the generator as QGIS saved it, and the Meters Collection's style asset carries `quac:categorised_field: "use"`, as any categorised style's does. `readStyleKeyLines` reads one line from the file, since both categories draw the same one: `{ layer: "Lots", keys: [{ field: "lot_no", parentField: "lot_no" }, { field: "area_code", parentField: "area_code" }], fromCrs: "EPSG:7844", toCrs: "EPSG:4326" }`. A reader draws it from each meter to the nearest point of the lots that hold both its keys, and no line where there are none.

@@ -8,6 +8,8 @@ import { decodeAssetPath } from '../model/stacHref.ts'
 import { collectCollectionStyles } from '../model/stacStyles.ts'
 import { collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { parseQgsXml } from '../parse/parseQgsXml.ts'
+import { readStyleKeyLines } from '../parse/parseStyle.ts'
+import keyLineProject from '../../spec/examples/style-key-line/project.qgs?raw'
 import annotationsXml from '../tests/fixtures/qgis/geometry-sublayers/annotations.qgs?raw'
 import graffitiXml from '../tests/fixtures/qgis/graffiti/graffiti.qgs?raw'
 
@@ -55,6 +57,15 @@ describe('generateCatalogueFiles', () => {
       return copy
     }
     expect(withoutStyleHrefs(catalogue)).toEqual(withoutStyleHrefs(generateStacCatalogue(project, [], { projectPath: 'graffiti.qgs' })))
+  })
+
+  it('keeps a line to another layer\'s features in the style file, as the project wrote it', () => {
+    const { files } = generateCatalogueFiles(parseQgsXml(keyLineProject), [], { projectPath: 'meters.qgs' })
+    const [style, ...others] = files.filter((file) => file.path.endsWith('.qml'))
+    expect(others).toEqual([])
+    const expression = parsedStyle(style!.text).querySelector('Option[name="geometryModifier"]')!.getAttribute('value')!
+    expect(keyLineProject).toContain(expression.replaceAll('"', '&quot;'))
+    expect(readStyleKeyLines(style!.text)).toMatchObject([{ layer: 'Lots', fromCrs: 'EPSG:7844', toCrs: 'EPSG:4326' }])
   })
 
   it('writes each named style as a style file the catalogue points at', () => {

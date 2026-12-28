@@ -1,6 +1,8 @@
 import { writeLayoutTemplate, writeXmlElement } from './parsePrintLayouts.ts'
+import { readKeyLine } from './qgisExpression.ts'
 import { devLog } from '../util/devLog.ts'
 
+import type { KeyLine } from './qgisExpression.ts'
 import type { FieldValueMapEntry, LayerStyle } from '../model/QgsProject.ts'
 
 /**
@@ -193,6 +195,46 @@ export function readActiveStyleCategories(maplayer: Element): FieldValueMapEntry
     if (label) entries.push({ value, label })
   }
   return entries
+}
+
+/** The renderers whose symbols `readStyleKeyLines` reads: each keeps every symbol it draws with under its `<symbols>`. */
+const SYMBOL_RENDERERS = new Set(['singleSymbol', 'categorizedSymbol', 'graduatedSymbol', 'RuleRenderer'])
+
+/**
+ * Each distinct `KeyLine` a style's marker symbols draw, in the order the
+ * style holds them, so an application knows which layers and fields to have
+ * ready before it draws. `styleXml` is a QGIS style document (`.qml`), such as
+ * `LayerStyle.styleDocument`, or a `<renderer-v2>` alone, such as
+ * `LayerStyle.rendererV2RawXml`. Empty where it draws none or cannot be read.
+ *
+ * A `KeyLine` is read from a symbol layer of class `GeometryGenerator`
+ * directly in a marker symbol of a single, categorised, graduated or
+ * rule-based style, where it is ticked, its `SymbolType` is `Line`, its
+ * `units` are map units, as they are where it saves none, and `readKeyLine`
+ * reads its `geometryModifier`. In any other unit QGIS gives the expression the
+ * feature's point in that unit, not in the layer's coordinates. A category or
+ * rule that is unticked still counts, since a reader may offer to tick it.
+ */
+export function readStyleKeyLines(styleXml: string): KeyLine[] {
+  const doc = new DOMParser().parseFromString(styleXml, 'text/xml')
+  const root = doc.querySelector('parsererror') ? null : doc.documentElement
+  const renderer = root?.tagName === 'renderer-v2' ? root : root && directChild(root, 'renderer-v2')
+  if (!renderer || !SYMBOL_RENDERERS.has(renderer.getAttribute('type') ?? '')) return []
+  const lines = new Map<string, KeyLine>()
+  for (const layer of renderer.querySelectorAll(':scope > symbols > symbol[type="marker"] > layer[class="GeometryGenerator"]')) {
+    if (layer.getAttribute('enabled') === '0' || symbolLayerSetting(layer, 'SymbolType') !== 'Line') continue
+    if ((symbolLayerSetting(layer, 'units') ?? 'MapUnit') !== 'MapUnit') continue
+    const line = readKeyLine(symbolLayerSetting(layer, 'geometryModifier') ?? '')
+    if (line) lines.set(JSON.stringify(line), line)
+  }
+  return [...lines.values()]
+}
+
+/** A symbol layer's own setting: an `<Option name value>` in its `<Option type="Map">`, or the `<prop k v>` of an older project. Null where it saves none. */
+function symbolLayerSetting(layer: Element, name: string): string | null {
+  for (const option of layer.querySelectorAll(':scope > Option > Option')) if (option.getAttribute('name') === name) return option.getAttribute('value')
+  for (const prop of layer.querySelectorAll(':scope > prop')) if (prop.getAttribute('k') === name) return prop.getAttribute('v')
+  return null
 }
 
 /**

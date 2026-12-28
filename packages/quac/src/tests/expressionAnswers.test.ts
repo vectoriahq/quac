@@ -12,14 +12,17 @@ import {
   readCurrentValueFields,
   readExpressionFields,
   readKeyAggregates,
+  readKeyLine,
   readKeyLookups,
   readLayerLookups,
   readQgisExpression,
   unescapeStringLiteral
 } from '../parse/qgisExpression.ts'
 import { formatQtDateTime, isFormattableQtDatePattern, qtDatePart, readQtDateTime, splitQtDatePattern } from '../parse/qtDateFormat.ts'
+import { readStyleKeyLines } from '../parse/parseStyle.ts'
 import { compileQtRegex, replaceQtRegex } from '../parse/qtRegex.ts'
 import { readSqlFeatureTest } from '../parse/sqlFeatureFilter.ts'
+import keyLineProject from '../../spec/examples/style-key-line/project.qgs?raw'
 
 import type { FeatureFilterDialect } from '../model/featureFilter.ts'
 import type { MeasureFactors } from '../parse/parseMeasurement.ts'
@@ -563,6 +566,51 @@ describe('qgisExpression', () => {
     "concat('a', 1e21, 1e-7, 0.1)", "concat(-0, 100, 2.50)"
   ]
 
+  /** Read by `readKeyLine`: the forms it reads, then ones it does not. */
+  const keyLineExpressions = [
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+    "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') AND \"area\" = attribute(@parent, 'my_area')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+    "make_line(closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry), $geometry)",
+    "make_line($geometry, closest_point(transform(aggregate(layer:=' Lots ', aggregate:='collect', expression:=$geometry, filter:=\"num\" = attribute(@parent, 'num') AND \"area\" = attribute(@parent, 'my_area')), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+    "MAKE_LINE($geometry,Closest_Point(aggregate('lots', 'COLLECT', $geometry, \"num\" = attribute(@parent, 'num')),$geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, ((\"num\" = attribute(@parent, 'num')) AND (attribute(@parent, 'my_area') = \"area\"))), $geometry))",
+    "aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'))",
+    "transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326')",
+    "closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)",
+    "make_line($geometry, aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')))",
+    "make_line($geometry, $geometry)",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry), $geometry)",
+    "make_line(array($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)))",
+    "make_line($geometry, closest_point($geometry, aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'))))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), geometry(@parent)))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), start_point($geometry)))",
+    "make_line(start_point($geometry), closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'min', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'concatenate', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', centroid($geometry), \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', \"num\", \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', geometry(@parent), \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') AND \"open\" = 1), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num') OR \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, intersects($geometry, geometry(@parent))), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry), $geometry))",
+    "make_line($geometry, closest_point(aggregate(' ', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate(\"layer\", 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'), ''), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num'), order_by:=\"num\"), $geometry))",
+    "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), ' EPSG:7844', 'EPSG:4326'), $geometry))",
+    "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', '4326'), $geometry))",
+    "make_line($geometry, closest_point(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', @layer_crs), $geometry))",
+    "make_line($geometry, closest_point(transform(transform(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), 'EPSG:7844', 'EPSG:4326'), 'EPSG:7844', 'EPSG:4326'), $geometry))",
+    "make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)) || 1",
+    "if(1 = 1, make_line($geometry, closest_point(aggregate('lots', 'collect', $geometry, \"num\" = attribute(@parent, 'num')), $geometry)), NULL)",
+    "make_line($geometry, closest_point(overlay_nearest('lots', $geometry), $geometry))",
+    "make_line($geometry",
+    "",
+    "\"num\"",
+  ]
+
   const unescaped = ["it''s", "a\\'b", "a\\nb\\tc\\\\d\\qe", 'a\\', '\\\\\\', "''''", 'plain', '\\\n', '\\😀']
 
   /** The reads of an expression under each set of options, those that read it alike given once with the names of their options. */
@@ -626,8 +674,39 @@ describe('qgisExpression', () => {
       qgisConditionToFilter('"a" = 1'), { name: 'custom', fnName: 'qgis_condition', args: 'x' }, { name: 'custom', fnName: 'other', args: [] },
       { name: 'other', fnName: 'qgis_condition', args: [] }, null, 'qgis_condition', [], { name: 'custom', fnName: 'qgis_condition', args: [] }
     ].map((filter) => ({ filter, isCondition: isQgisConditionFilter(filter) }))
+    const keyLines = keyLineExpressions.map((expression) => ({ expression, line: readKeyLine(expression), isRead: Object.values(OPTIONS).some((options) => readQgisExpression(expression, options) !== null) }))
     const literals = unescaped.map((text) => ({ text, unescaped: unescapeStringLiteral(text) }))
-    await expect(saved({ options: OPTIONS, expressions: answers, conditionFilters, literals, scales: scaleAnswers() })).toMatchFileSnapshot('./answers/qgisExpression.json')
+    await expect(saved({ options: OPTIONS, expressions: answers, conditionFilters, keyLines, literals, scales: scaleAnswers() })).toMatchFileSnapshot('./answers/qgisExpression.json')
+  })
+})
+
+describe('parseStyle', () => {
+  const renderer = keyLineProject.slice(keyLineProject.indexOf('<renderer-v2'), keyLineProject.indexOf('</renderer-v2>') + '</renderer-v2>'.length)
+  const document = (xml: string) => `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>\n<qgis version="3.34.4">${xml}</qgis>`
+  const styles = {
+    'a renderer alone': renderer,
+    'a style document': document(renderer),
+    'two lines': document(renderer.replace("'Lots'", "'Blocks'")),
+    'a rule-based style': document(renderer.replace('type="categorizedSymbol"', 'type="RuleRenderer"')),
+    'a single symbol': document(renderer.replace('type="categorizedSymbol"', 'type="singleSymbol"')),
+    'a graduated style': document(renderer.replace('type="categorizedSymbol"', 'type="graduatedSymbol"')),
+    'settings saved as prop': document(renderer.replace(/<Option type="QString" name="([^"]*)" value="([^"]*)"\/>/g, '<prop k="$1" v="$2"/>').replace(/<Option type="Map">|<\/Option>/g, '')),
+    'no units saved': document(renderer.replaceAll('<Option type="QString" name="units" value="MapUnit"/>', '')),
+    'one symbol layer unticked': document(renderer.replace('GeometryGenerator" enabled="1"', 'GeometryGenerator" enabled="0"').replace("'Lots'", "'Blocks'")),
+    'units of millimetres': document(renderer.replaceAll('value="MapUnit"', 'value="MM"')),
+    'a generator of polygons': document(renderer.replaceAll('name="SymbolType" value="Line"', 'name="SymbolType" value="Fill"')),
+    'another generator': document(renderer.replaceAll('make_line(', 'make_arc(')),
+    'a line symbol': document(renderer.replaceAll('type="marker"', 'type="line"')),
+    'another renderer': document(renderer.replace('type="categorizedSymbol"', 'type="heatmapRenderer"')),
+    'a renderer inside another': document(`<renderer-v2 type="pointDisplacement">${renderer}</renderer-v2>`),
+    'no renderer': document(''),
+    'XML that does not parse': document(renderer).replace('</symbols>', ''),
+    'no text': ''
+  }
+
+  it('saves its answers', async () => {
+    const answers = Object.entries(styles).map(([name, style]) => ({ name, style, lines: readStyleKeyLines(style) }))
+    await expect(saved(answers)).toMatchFileSnapshot('./answers/parseStyle.json')
   })
 })
 
