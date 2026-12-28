@@ -105,6 +105,8 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   z: [1, 1],
   transform: [3, 3],
   distance: [2, 2],
+  make_line: [2, 2],
+  closest_point: [2, 2],
   layer_property: [2, 2],
   start_point: [1, 1],
   end_point: [1, 1],
@@ -339,6 +341,9 @@ const LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'agg
  * (`readParentDistance`).
  */
 const PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
+
+/** The functions that draw a `KeyLine`, which only `readKeyLine` reads. */
+const KEY_LINE_CALLS = ['make_line', 'closest_point']
 
 /** The `aggregate` kinds this reader takes, which the caller works out (`QgsAggregateCalculator::aggregates`). */
 export const LOOKUP_AGGREGATES = ['count', 'min', 'max', 'concatenate'] as const
@@ -699,23 +704,20 @@ export function readQgisExpression(
   expression: string,
   options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: KeyAggregateForms, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
 ): ExpressionNode | null {
-  const tokens = tokenizeExpression(expression)
-  if (!tokens || tokens.length === 0) return null
-
-  const read = readOr(tokens, 0)
-  if (!read || read.next !== tokens.length) return null
-  const coordinates = findCoordinateCalls(read.node)
+  const root = readTree(expression)
+  if (!root || findCalls(root, ...KEY_LINE_CALLS).length > 0) return null
+  const coordinates = findCoordinateCalls(root)
   if (coordinates.length > 0 && (!options.coordinates || !coordinates.every(isReadableCoordinate))) return null
-  if (findCalls(read.node, ...LOOKUPS, ...KEY_LOOKUP_CALLS).some((call) => findCoordinateCalls(call).length > 0)) return null
+  if (findCalls(root, ...LOOKUPS, ...KEY_LOOKUP_CALLS).some((call) => findCoordinateCalls(call).length > 0)) return null
   const keyAggregates = typeof options.keyAggregates === 'object' ? options.keyAggregates : options.keyAggregates === true ? {} : null
-  const distances = findCalls(read.node, 'distance')
+  const distances = findCalls(root, 'distance')
   if (distances.length > 0) {
-    const measured = keyAggregates?.distance === true ? findCalls(read.node, 'aggregate').map(readMeasuredDistance) : []
+    const measured = keyAggregates?.distance === true ? findCalls(root, 'aggregate').map(readMeasuredDistance) : []
     if (!distances.every((call) => measured.includes(call))) return null
   }
   // The rest is checked with each coordinate and each distance set aside: the
   // shapes, the coordinate systems and `@layer` in them are read above.
-  const parsed = { node: setAside(withoutCoordinates(read.node), (node) => distances.includes(node as CallNode), { kind: 'number', value: 0 }) }
+  const parsed = { node: setAside(withoutCoordinates(root), (node) => distances.includes(node as CallNode), { kind: 'number', value: 0 }) }
   // A Value Relation's filter may test the form's shape against each lookup
   // record's (`FORM_SHAPE_INTERSECTS`); the caller answers that test, so the
   // rest is checked without it.
@@ -746,15 +748,23 @@ export function readQgisExpression(
   if (findCalls(parsed.node, 'make_interval').some((call) => !addedIntervals.has(call))) return null
 
   const geometryCalls = findCalls(parsed.node, ...Object.keys(GEOMETRY_VALUES))
-  if (geometryCalls.length === 0) return read.node
+  if (geometryCalls.length === 0) return root
   if (!options.geometry) return null
-  if (options.geometry === true) return read.node
+  if (options.geometry === true) return root
   for (const call of geometryCalls) {
     const factor = options.geometry[GEOMETRY_VALUES[call.name]!]
     if (factor === null) return null
     call.factor = factor
   }
-  return read.node
+  return root
+}
+
+/** An expression's tree, before anything in it is checked against what a caller can answer. Null where it does not parse, or calls a function this module does not know. */
+function readTree(expression: string): ExpressionNode | null {
+  const tokens = tokenizeExpression(expression)
+  if (!tokens || tokens.length === 0) return null
+  const read = readOr(tokens, 0)
+  return read && read.next === tokens.length ? read.node : null
 }
 
 /**
@@ -1339,6 +1349,11 @@ function isKeyAggregate(call: CallNode): boolean {
 /** A coordinate system's code, an authority and a name such as `EPSG:7899`. QGIS knows none with a space around it. */
 const CRS_CODE = /^[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_.]+$/
 
+/** Whether a node is a coordinate system's code written as text. */
+function isCrsCode(node: ExpressionNode | undefined): node is ExpressionNode & { kind: 'text' } {
+  return node?.kind === 'text' && CRS_CODE.test(node.value)
+}
+
 /**
  * The coordinate system a distance from the other layer's feature to the
  * record is measured in: C of
@@ -1351,7 +1366,7 @@ function readParentDistance(node: ExpressionNode): string | null {
   const systems = node.args.map((arg) => {
     if (arg.kind !== 'call' || arg.name !== 'transform') return null
     const [, from, to] = arg.args
-    return from?.kind === 'text' && CRS_CODE.test(from.value) && to?.kind === 'text' && CRS_CODE.test(to.value) ? to.value : null
+    return isCrsCode(from) && isCrsCode(to) ? to.value : null
   })
   const [first, second] = node.args.map((arg) => (arg.kind === 'call' ? arg.args[0] : undefined))
   if (!(isRecordShape(first) && isParentShape(second)) && !(isParentShape(first) && isRecordShape(second))) return null
@@ -1465,6 +1480,78 @@ export function readKeyAggregates(node: ExpressionNode): KeyAggregate[] {
     lookups.set(lookup.key, lookup)
   }
   return [...lookups.values()]
+}
+
+/**
+ * A line from a feature's own point to the nearest point of the features of
+ * another layer that hold its keys, which a marker symbol draws with a
+ * **Geometry Generator** of type LineString (`readKeyLine`): `layer`, named by
+ * its name or its QGIS id, and `keys`, each pair of fields its filter compares,
+ * matched as a `KeyAggregate`'s are. `fromCrs` and `toCrs` are the coordinate
+ * systems of the `transform` around the other layer's shapes, as written, such
+ * as `EPSG:7844`; neither is there where the expression has no `transform`.
+ *
+ * The line is in the coordinate system of the layer the style is on. So
+ * `toCrs` is meant to be that system, and `fromCrs` the other layer's, and
+ * with neither the two layers are meant to share one. This reader does not
+ * know the layers' systems, so a caller compares them. Where they do not
+ * agree, QGIS draws a line to the wrong place, with no error.
+ *
+ * What QGIS 3.34.4 gives, from a run on memory layers:
+ *
+ * - One line for each feature, to the one nearest point, however many
+ *   features hold the keys and where they overlap. The point is on the edge
+ *   of a polygon.
+ * - The nearest is by the coordinates as they stand in the layer's own system.
+ *   In `EPSG:4326` that is degrees: at 37° south a polygon 0.009° away
+ *   to the south (999 m) was taken before one 0.0095° away to the east (845 m).
+ * - A feature inside a polygon gives a line of no length, from its point to
+ *   the same point. A square cap draws that as a dot the width of the line,
+ *   and a flat or a round one draws nothing.
+ * - No line is drawn where no feature holds the keys, a key is NULL, the
+ *   feature has no geometry or an empty one, or no feature found has a shape.
+ *   The symbol's other layers are drawn as ever. A feature found with no
+ *   geometry beside one that has it is passed over.
+ * - No line is drawn for a multipoint, even one of a single point, since
+ *   `make_line` takes points.
+ * - An unknown system in `transform` leaves the shapes as they are.
+ */
+export interface KeyLine {
+  layer: string
+  keys: readonly KeyPair[]
+  fromCrs?: string
+  toCrs?: string
+}
+
+/**
+ * The `KeyLine` a Geometry Generator's expression draws, written
+ * `make_line($geometry, closest_point(transform(aggregate('layer', 'collect', $geometry, filter), 'A', 'B'), $geometry))`,
+ * with `make_line`'s two points either way round, with the `transform` or
+ * without it, and with a filter `readParentKeys` reads. Null for any other
+ * expression. `collect`, which gives shapes rather than values, is read
+ * nowhere else.
+ */
+export function readKeyLine(expression: string): KeyLine | null {
+  const root = readTree(expression)
+  if (root?.kind !== 'call' || root.name !== 'make_line') return null
+  const [first, second] = root.args
+  const nearest = isRecordShape(first) ? second : isRecordShape(second) ? first : undefined
+  if (nearest?.kind !== 'call' || nearest.name !== 'closest_point' || !isRecordShape(nearest.args[1])) return null
+  const shapes = nearest.args[0]!
+  if (shapes.kind !== 'call' || shapes.name !== 'transform') return readCollectedByKey(shapes)
+  const [collected, from, to] = shapes.args
+  const found = readCollectedByKey(collected!)
+  return found && isCrsCode(from) && isCrsCode(to) ? { ...found, fromCrs: from.value, toCrs: to.value } : null
+}
+
+/** The layer and keys of `aggregate('layer', 'collect', $geometry, filter)` with a filter by a key, or null for any other node. */
+function readCollectedByKey(node: ExpressionNode): { layer: string, keys: KeyPair[] } | null {
+  if (node.kind !== 'call' || node.name !== 'aggregate') return null
+  const { layer, aggregate, expression, filter, concatenator, order_by } = lookupArguments(node)
+  const keys = readParentKeys(filter!)
+  if (!keys || layer!.kind !== 'text' || !layer!.value.trim() || !isRecordShape(expression)) return null
+  if (aggregate!.kind !== 'text' || aggregate!.value.toLowerCase() !== 'collect') return null
+  return concatenator!.kind === 'null' && order_by!.kind === 'null' ? { layer: layer!.value.trim(), keys } : null
 }
 
 /**

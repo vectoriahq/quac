@@ -16,6 +16,7 @@ from quac_server.parse.qgis_expression import (
     read_expression_fields,
     evaluate_scale,
     read_key_aggregates,
+    read_key_line,
     read_key_lookups,
     read_layer_lookups,
     read_qgis_expression,
@@ -74,6 +75,13 @@ class QgisExpressionAgrees(unittest.TestCase):
                     self.assertEqual(value, case['value'])
                 else:
                     self.assertTrue(math.isclose(value, case['value'], rel_tol=1e-12, abs_tol=1e-12), (value, case['value']))
+
+    def test_reads_each_line_to_another_layers_features(self) -> None:
+        self.assertTrue(any(case['line'] for case in ANSWERS['keyLines']))
+        for case in ANSWERS['keyLines']:
+            with self.subTest(expression=case['expression']):
+                self.assertEqual(as_json(read_key_line(case['expression'])), case['line'])
+                self.assertEqual(any(read_qgis_expression(case['expression'], **options) is not None for options in OPTIONS.values()), case['isRead'])
 
     def test_writes_each_condition_as_a_filter(self) -> None:
         hectares = OPTIONS['hectares']['geometry']

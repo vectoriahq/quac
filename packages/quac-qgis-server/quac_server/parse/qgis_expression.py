@@ -98,6 +98,8 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'z': (1, 1),
     'transform': (3, 3),
     'distance': (2, 2),
+    'make_line': (2, 2),
+    'closest_point': (2, 2),
     'layer_property': (2, 2),
     'start_point': (1, 1),
     'end_point': (1, 1),
@@ -302,6 +304,9 @@ LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'aggregate
 # What `aggregate` reads the filter `intersects($geometry, geometry(@parent))` through, which stand nowhere else. `@parent` also stands once for each pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and `$geometry` once each in its `distance`, which is checked apart (`_read_parent_distance`).
 PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
+# The functions that draw a `KeyLine`, which only `read_key_line` reads.
+KEY_LINE_CALLS = ['make_line', 'closest_point']
+
 # The `aggregate` kinds this reader takes, which the caller works out (`QgsAggregateCalculator::aggregates`).
 LOOKUP_AGGREGATES = ('count', 'min', 'max', 'concatenate')
 
@@ -315,6 +320,13 @@ LayerLookup = dict[str, Any]
 # `parentField`, `keys`, `aggregate` and `expression`, and `distance` where the
 # expression is a distance to the record.
 KeyAggregate = dict[str, Any]
+
+
+# A line from a feature's own point to the nearest point of the features of
+# another layer that hold its keys, as the JavaScript's `KeyLine` describes
+# it: `layer` and `keys`, and `fromCrs` and `toCrs` where the expression has a
+# `transform`.
+KeyLine = dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -412,14 +424,9 @@ def read_qgis_expression(
     `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `key_aggregates` (True, or the `KeyAggregateForms`), `scales`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
-    tokens = _tokenize_expression(expression)
-    if not tokens:
+    root = _read_tree(expression)
+    if root is None or _find_calls(root, *KEY_LINE_CALLS):
         return None
-
-    read = _read_or(tokens, 0)
-    if not read or read[1] != len(tokens):
-        return None
-    root = read[0]
     found_coordinates = _find_coordinate_calls(root)
     if found_coordinates and (not coordinates or not all(_is_readable_coordinate(call) for call in found_coordinates)):
         return None
@@ -485,6 +492,15 @@ def read_qgis_expression(
             return None
         call['factor'] = factor
     return root
+
+
+def _read_tree(expression: str) -> Optional[ExpressionNode]:
+    """An expression's tree, before anything in it is checked against what a caller can answer. None where it does not parse, or calls a function this module does not know."""
+    tokens = _tokenize_expression(expression)
+    if not tokens:
+        return None
+    read = _read_or(tokens, 0)
+    return read[0] if read and read[1] == len(tokens) else None
 
 
 def evaluate_scale(
@@ -1126,6 +1142,11 @@ def _is_key_aggregate(call: ExpressionNode) -> bool:
 _CRS_CODE = re.compile(r'[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_.]+')
 
 
+def _is_crs_code(node: ExpressionNode) -> bool:
+    """Whether a node is a coordinate system's code written as text."""
+    return node['kind'] == 'text' and _CRS_CODE.fullmatch(node['value']) is not None
+
+
 def _read_parent_distance(node: ExpressionNode) -> Optional[str]:
     """
     The coordinate system a distance from the other layer's feature to the
@@ -1140,9 +1161,8 @@ def _read_parent_distance(node: ExpressionNode) -> Optional[str]:
     for arg in node['args']:
         if arg['kind'] != 'call' or arg['name'] != 'transform':
             return None
-        for system in arg['args'][1:]:
-            if system['kind'] != 'text' or not _CRS_CODE.fullmatch(system['value']):
-                return None
+        if not all(_is_crs_code(system) for system in arg['args'][1:]):
+            return None
         systems.append(arg['args'][2]['value'])
     first, second = (_arg(arg, 0) for arg in node['args'])
     if not (_is_record_shape(first) and _is_parent_shape(second)) and not (_is_parent_shape(first) and _is_record_shape(second)):
@@ -1260,6 +1280,46 @@ def read_key_aggregates(node: ExpressionNode) -> list[KeyAggregate]:
         lookup = _to_key_aggregate(call)
         found[lookup['key']] = lookup
     return list(found.values())
+
+
+def read_key_line(expression: str) -> Optional[KeyLine]:
+    """
+    The `KeyLine` a Geometry Generator's expression draws, written
+    `make_line($geometry, closest_point(transform(aggregate('layer', 'collect', $geometry, filter), 'A', 'B'), $geometry))`,
+    with `make_line`'s two points either way round, with the `transform` or
+    without it, and with a filter `_read_parent_keys` reads. None for any other
+    expression.
+    """
+    root = _read_tree(expression)
+    if root is None or root['kind'] != 'call' or root['name'] != 'make_line':
+        return None
+    first, second = root['args']
+    nearest = second if _is_record_shape(first) else first if _is_record_shape(second) else None
+    if nearest is None or nearest['kind'] != 'call' or nearest['name'] != 'closest_point' or not _is_record_shape(nearest['args'][1]):
+        return None
+    shapes = nearest['args'][0]
+    if shapes['kind'] != 'call' or shapes['name'] != 'transform':
+        return _read_collected_by_key(shapes)
+    collected, from_crs, to_crs = shapes['args']
+    found = _read_collected_by_key(collected)
+    if found is None or not _is_crs_code(from_crs) or not _is_crs_code(to_crs):
+        return None
+    return {**found, 'fromCrs': from_crs['value'], 'toCrs': to_crs['value']}
+
+
+def _read_collected_by_key(node: ExpressionNode) -> Optional[KeyLine]:
+    """The layer and keys of `aggregate('layer', 'collect', $geometry, filter)` with a filter by a key, or None for any other node."""
+    if node['kind'] != 'call' or node['name'] != 'aggregate':
+        return None
+    args = _lookup_arguments(node)
+    keys = _read_parent_keys(args['filter'])
+    if keys is None or args['layer']['kind'] != 'text' or not js_trim(args['layer']['value']) or not _is_record_shape(args['expression']):
+        return None
+    if args['aggregate']['kind'] != 'text' or args['aggregate']['value'].lower() != 'collect':
+        return None
+    if args['concatenator']['kind'] != 'null' or args['order_by']['kind'] != 'null':
+        return None
+    return {'layer': js_trim(args['layer']['value']), 'keys': keys}
 
 
 def _are_key_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:

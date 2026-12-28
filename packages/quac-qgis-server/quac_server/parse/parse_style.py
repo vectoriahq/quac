@@ -4,15 +4,18 @@ Each style keeps its name, whether it is the one applied, and the field a
 categorised or graduated renderer classifies by, not the renderer's XML: the
 QGIS Desktop part writes each layer's current style as a QML file of its own
 (`quac/publish.py`), a departure recorded in `port-exemptions.json`.
+`read_style_key_lines` reads such a file's text.
 """
 
 from __future__ import annotations
 
 from typing import Optional
-from xml.etree.ElementTree import Element  # nosec B405
+from xml.etree import ElementTree  # nosec B405
+from xml.etree.ElementTree import Element, ParseError  # nosec B405
 
-from ..js_compat import js_trim
+from ..js_compat import js_json_stringify, js_trim
 from ..model.qgs_project import FieldValueMapEntry, LayerStyle
+from .qgis_expression import KeyLine, read_key_line
 from .xml_text import direct_child, first_descendant
 
 
@@ -75,6 +78,47 @@ def read_active_style_categories(maplayer: Element) -> Optional[list[FieldValueM
         if label:
             entries.append(FieldValueMapEntry(value=value, label=label))
     return entries
+
+
+# The renderers whose symbols `read_style_key_lines` reads: each keeps every symbol it draws with under its `<symbols>`.
+_SYMBOL_RENDERERS = ('singleSymbol', 'categorizedSymbol', 'graduatedSymbol', 'RuleRenderer')
+
+
+def read_style_key_lines(style_xml: str) -> list[KeyLine]:
+    """
+    Each distinct `KeyLine` a style's marker symbols draw, in the order the
+    style holds them, from a QGIS style document or a `<renderer-v2>` alone, as
+    the JavaScript's `readStyleKeyLines` reads them. Empty where it draws none
+    or cannot be read.
+    """
+    try:
+        root = ElementTree.fromstring(style_xml)  # nosec B314
+    except ParseError:
+        return []
+    renderer = root if root.tag == 'renderer-v2' else direct_child(root, 'renderer-v2')
+    if renderer is None or renderer.get('type') not in _SYMBOL_RENDERERS:
+        return []
+    lines: dict[str, KeyLine] = {}
+    for layer in renderer.findall('./symbols/symbol[@type="marker"]/layer[@class="GeometryGenerator"]'):
+        if layer.get('enabled') == '0' or _symbol_layer_setting(layer, 'SymbolType') != 'Line':
+            continue
+        if _symbol_layer_setting(layer, 'units') not in (None, 'MapUnit'):
+            continue
+        line = read_key_line(_symbol_layer_setting(layer, 'geometryModifier') or '')
+        if line is not None:
+            lines.setdefault(js_json_stringify(line), line)
+    return list(lines.values())
+
+
+def _symbol_layer_setting(layer: Element, name: str) -> Optional[str]:
+    """A symbol layer's own setting: an `<Option name value>` in its `<Option type="Map">`, or the `<prop k v>` of an older project. None where it saves none."""
+    for option in layer.findall('./Option/Option'):
+        if option.get('name') == name:
+            return option.get('value')
+    for prop in layer.findall('./prop'):
+        if prop.get('k') == name:
+            return prop.get('v')
+    return None
 
 
 def _capture_maplayer_renderer(maplayer: Element, tag: str) -> Optional[Element]:

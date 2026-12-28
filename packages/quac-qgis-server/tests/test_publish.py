@@ -27,6 +27,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from quac_server.generate.stac_catalogue import is_project_relative_folder
 from quac_server.model.stac_projection import PROJECTION_EXTENSION as PROJECTION
+from quac_server.parse.parse_style import read_style_key_lines
 
 from .declared import FIXTURES, QUAC_PACKAGE
 from .installed_plugin import installed_module
@@ -558,6 +559,16 @@ class Styles(unittest.TestCase):
         publication = plan(project, styles={'same': publish.LayerStyle('default', QML), 'SAME': publish.LayerStyle('default', QML)})
         styles = sorted(name for name, _data in publication.files if name.endswith('.qml'))
         self.assertEqual(len({name.lower() for name in styles}), 2)
+
+    def test_keeps_a_line_to_another_layers_features_as_qgis_wrote_it(self) -> None:
+        project = (QUAC_PACKAGE / 'spec' / 'examples' / 'style-key-line' / 'project.qgs').read_text(encoding='utf-8')
+        qml = f"<qgis version=\"3.34.4\">{project[project.index('<renderer-v2'):project.index('</renderer-v2>')]}</renderer-v2></qgis>".encode('utf-8')
+        # The style names a layer, Lots, that the project does not hold.
+        publication = plan(parks_project(), styles={'parks_1': publish.LayerStyle('default', qml)})
+        [written] = [data for name, data in publication.files if name.endswith('.qml')]
+        self.assertEqual(written, qml)
+        self.assertEqual([line['layer'] for line in read_style_key_lines(written.decode('utf-8'))], ['Lots'])
+        self.assertEqual(publication.skipped_styles, [])
 
     def test_leaves_out_a_style_that_names_a_folder_on_this_computer(self) -> None:
         qml = b'<qgis><prop k="name" v="/work/Parks Project/symbols/tree.svg"/></qgis>'

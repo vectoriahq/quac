@@ -1,0 +1,113 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Style key line" version="3.44.8-Solothurn">
+  <title>Style key line</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="meters_1" name="Meters" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="lots_1" name="Lots" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>meters_1</id>
+      <datasource>./meters_1.gpkg</datasource>
+      <layername>Meters</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="lot_no"/>
+        <field configurationFlags="NoFlag" name="area_code"/>
+        <field configurationFlags="NoFlag" name="use"/>
+      </fieldConfiguration>
+      <map-layer-style-manager current="By use">
+        <map-layer-style name="By use"/>
+      </map-layer-style-manager>
+      <renderer-v2 type="categorizedSymbol" attr="use" forceraster="0" symbollevels="0" enableorderby="0">
+        <categories>
+          <category value="home" label="Home" symbol="0" render="true" type="string"/>
+          <category value="farm" label="Farm" symbol="1" render="true" type="string"/>
+        </categories>
+        <symbols>
+          <symbol type="marker" name="0" alpha="1" clip_to_extent="1" force_rhr="0">
+            <layer class="GeometryGenerator" enabled="1" locked="0" pass="0">
+              <Option type="Map">
+                <Option type="QString" name="SymbolType" value="Line"/>
+                <Option type="QString" name="geometryModifier" value="make_line($geometry, closest_point(transform(aggregate(layer:='Lots', aggregate:='collect', expression:=$geometry, filter:=&quot;lot_no&quot; = attribute(@parent, 'lot_no') AND &quot;area_code&quot; = attribute(@parent, 'area_code')), 'EPSG:7844', 'EPSG:4326'), $geometry))"/>
+                <Option type="QString" name="units" value="MapUnit"/>
+              </Option>
+              <symbol type="line" name="@0@0" alpha="1" clip_to_extent="1" force_rhr="0">
+                <layer class="SimpleLine" enabled="1" locked="0" pass="0">
+                  <Option type="Map">
+                    <Option type="QString" name="capstyle" value="flat"/>
+                    <Option type="QString" name="line_color" value="224,49,49,255"/>
+                    <Option type="QString" name="line_style" value="dash"/>
+                    <Option type="QString" name="line_width" value="0.8"/>
+                    <Option type="QString" name="line_width_unit" value="MM"/>
+                  </Option>
+                </layer>
+              </symbol>
+            </layer>
+            <layer class="SimpleMarker" enabled="1" locked="0" pass="0">
+              <Option type="Map">
+                <Option type="QString" name="color" value="224,49,49,255"/>
+                <Option type="QString" name="name" value="circle"/>
+                <Option type="QString" name="size" value="4"/>
+                <Option type="QString" name="size_unit" value="MM"/>
+              </Option>
+            </layer>
+          </symbol>
+          <symbol type="marker" name="1" alpha="1" clip_to_extent="1" force_rhr="0">
+            <layer class="GeometryGenerator" enabled="1" locked="0" pass="0">
+              <Option type="Map">
+                <Option type="QString" name="SymbolType" value="Line"/>
+                <Option type="QString" name="geometryModifier" value="make_line($geometry, closest_point(transform(aggregate(layer:='Lots', aggregate:='collect', expression:=$geometry, filter:=&quot;lot_no&quot; = attribute(@parent, 'lot_no') AND &quot;area_code&quot; = attribute(@parent, 'area_code')), 'EPSG:7844', 'EPSG:4326'), $geometry))"/>
+                <Option type="QString" name="units" value="MapUnit"/>
+              </Option>
+              <symbol type="line" name="@1@0" alpha="1" clip_to_extent="1" force_rhr="0">
+                <layer class="SimpleLine" enabled="1" locked="0" pass="0">
+                  <Option type="Map">
+                    <Option type="QString" name="capstyle" value="flat"/>
+                    <Option type="QString" name="line_color" value="47,158,68,255"/>
+                    <Option type="QString" name="line_style" value="dash"/>
+                    <Option type="QString" name="line_width" value="0.8"/>
+                    <Option type="QString" name="line_width_unit" value="MM"/>
+                  </Option>
+                </layer>
+              </symbol>
+            </layer>
+            <layer class="SimpleMarker" enabled="1" locked="0" pass="0">
+              <Option type="Map">
+                <Option type="QString" name="color" value="47,158,68,255"/>
+                <Option type="QString" name="name" value="circle"/>
+                <Option type="QString" name="size" value="4"/>
+                <Option type="QString" name="size_unit" value="MM"/>
+              </Option>
+            </layer>
+          </symbol>
+        </symbols>
+      </renderer-v2>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>lots_1</id>
+      <datasource>./lots_1.gpkg</datasource>
+      <layername>Lots</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:7844</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="lot_no"/>
+        <field configurationFlags="NoFlag" name="area_code"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>
