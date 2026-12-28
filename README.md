@@ -180,7 +180,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | Display tab: Display Name, a single field | `quac:display_field` | [display-field](packages/quac/spec/examples/display-field/) |
 | Display tab: Display Name, an expression | `quac:display_expression` | [display-expression](packages/quac/spec/examples/display-expression/) |
 | Display tab: HTML Map Tip, with Enable Map Tips | `quac:map_tip` | [map-tip](packages/quac/spec/examples/map-tip/) |
-| Symbology tab: a Categorized style | `quac:categorised_field` | [categorised-field](packages/quac/spec/examples/categorised-field/) |
+| Symbology tab: a Categorized style | `quac:categorised_field` | [categorised-field](packages/quac/spec/examples/categorised-field/), [style-key-line](packages/quac/spec/examples/style-key-line/) |
 | Symbology tab: Opacity | `quac:opacity` | [opacity](packages/quac/spec/examples/opacity/) |
 | Rendering tab: Scale Dependent Visibility | `quac:min_scale` and `quac:max_scale` | [scale-range](packages/quac/spec/examples/scale-range/) |
 | Digitizing tab: Geometry precision, Remove duplicate nodes, Geometry checks and Topology checks, with the Gap check's Allowed Gaps | `quac:geometry_options` | [geometry-options](packages/quac/spec/examples/geometry-options/) |
