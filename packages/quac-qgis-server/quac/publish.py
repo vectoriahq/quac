@@ -141,7 +141,7 @@ from .quac_server.parse.geometry_siblings import find_geometry_siblings, read_si
 from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.project_properties import property_bool, property_child, read_property_block
-from .quac_server.parse.qgis_expression import read_key_lookups, read_qgis_expression
+from .quac_server.parse.qgis_expression import read_expression_fields, read_key_aggregates, read_key_lookups, read_qgis_expression
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
 from .readme import AGENTS_REL, README_REL, place_documentation
@@ -161,7 +161,7 @@ FORMATS_KEY = 'catalogue/formats'
 # from the project file, where QGIS saves it as `<properties><quac><catalogue><publish_author>` (`parse_qgs_xml`).
 PUBLISH_AUTHOR_KEY = 'catalogue/publish_author'
 # Whether the catalogue keeps a field's default or constraint expression that reads another layer by a key
-# (`attribute(get_feature(…), …)`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
+# (`attribute(get_feature(…), …)`, or an `aggregate` with the filter `"field" = attribute(@parent, 'field')`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
 # the project file, where QGIS saves it as `<properties><quac><catalogue><key_lookups>` (`keeps_key_lookups`).
 KEY_LOOKUPS_KEY = 'catalogue/key_lookups'
 
@@ -443,9 +443,10 @@ def keeps_key_lookups(xml_text: str) -> bool:
 
 
 def _parse_project(project_file_name: str, project_bytes: bytes) -> Any:
-    """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`)."""
+    """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`), an `aggregate` by a key among them."""
     xml_text = read_project_xml(project_file_name, project_bytes)
-    return parse_qgs_xml(xml_text, key_lookups=keeps_key_lookups(xml_text))
+    keeps = keeps_key_lookups(xml_text)
+    return parse_qgs_xml(xml_text, key_lookups=keeps, key_aggregates=keeps)
 
 
 def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
@@ -966,24 +967,23 @@ def _lookup_collections(project: Any) -> dict[str, str]:
 
 def _reads_hidden_key_field(expression: Any, copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str]) -> bool:
     """
-    Whether an expression reads another layer by a key (`attribute(get_feature(…), …)`)
-    whose key field or field read is one the layer's copy leaves out, as a
-    field QGIS Server excludes, so the lookup would find nothing in the export.
+    Whether an expression reads another layer by a key (`attribute(get_feature(…), …)`,
+    or an `aggregate` with a filter by a key) whose key field or a field read
+    is one the layer's copy leaves out, as a field QGIS Server excludes, so
+    the lookup would find nothing in the export.
     """
     # QGIS takes a function's name in any case, as `read_qgis_expression` does.
-    if not isinstance(expression, str) or 'get_feature' not in expression.lower():
+    if not isinstance(expression, str) or not any(name in expression.lower() for name in ('get_feature', 'aggregate')):
         return False
     node = read_qgis_expression(
         expression, current_value=True, represent_value=True, geometry=True, aggregates=True, lookups=True,
-        key_lookups=True, scales=True, variables=True, coordinates=True, dates=True,
+        key_lookups=True, key_aggregates=True, scales=True, variables=True, coordinates=True, dates=True,
     )
     if node is None:
         return False
-    for lookup in read_key_lookups(node):
-        hidden = copied_hidden.get(lookup_collections.get(lookup['layer'], ''), set())
-        if lookup['field'] in hidden or lookup['attribute'] in hidden:
-            return True
-    return False
+    reads = [(lookup['layer'], [lookup['field'], lookup['attribute']]) for lookup in read_key_lookups(node)]
+    reads += [(lookup['layer'], [lookup['field'], *read_expression_fields(lookup['expression'])]) for lookup in read_key_aggregates(node)]
+    return any(not copied_hidden.get(lookup_collections.get(layer, ''), set()).isdisjoint(fields) for layer, fields in reads)
 
 
 def _without_hidden_key_lookups(column: dict[str, Any], copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str], title: str, publication: Publication) -> dict[str, Any]:
