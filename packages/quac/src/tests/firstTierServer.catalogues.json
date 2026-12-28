@@ -1914,6 +1914,91 @@
       }
     ]
   },
+  "key-shape-test": {
+    "type": "Catalog",
+    "id": "key-shape-test",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Changes",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Changes",
+        "summaries": {
+          "quac:geometry_type": [
+            "No geometry"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "parcel_pfi",
+            "quac:constraints": {
+              "expression": {
+                "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+                "description": "The parcel does not hold the address point",
+                "strength": "warn"
+              }
+            }
+          },
+          {
+            "name": "meets_parcel",
+            "quac:editable": false,
+            "quac:computed": {
+              "expression": "intersects(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Collection",
+        "id": "Address points",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Address points",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      },
+      {
+        "type": "Collection",
+        "id": "Parcels",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Parcels",
+        "summaries": {
+          "quac:geometry_type": [
+            "Polygon"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
   "label-on-top": {
     "type": "Catalog",
     "id": "label-on-top",

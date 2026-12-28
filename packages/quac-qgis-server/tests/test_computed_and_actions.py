@@ -322,5 +322,20 @@ class KeyAggregates(unittest.TestCase):
         self.assertEqual((column['quac:default']['kind'], column['quac:default']['on_update']), ('expression', True))
 
 
+class KeyShapeTests(unittest.TestCase):
+    """A test of two features found by a key, kept only where the caller asks for it."""
+
+    def test_is_left_out_of_a_constraint_and_listed_for_a_virtual_field_unless_the_caller_asks(self) -> None:
+        for options in ({}, {'key_lookups': True, 'key_aggregates': KeyAggregateForms(several_keys=True, distance=True)}):
+            changes = collections_of(xml_of('key-shape-test'), **options)[0]
+            self.assertNotIn('quac:constraints', column_of(changes, 'parcel_pfi'))
+            self.assertEqual([rule['rule'] for rule in column_of(changes, 'parcel_pfi')['quac:rules_left_out']], ['constraint'])
+            self.assertEqual([rule['rule'] for rule in column_of(changes, 'meets_parcel')['quac:rules_left_out']], ['computed'])
+        changes = collections_of(xml_of('key-shape-test'), key_shape_tests=True)[0]
+        self.assertEqual(column_of(changes, 'parcel_pfi')['quac:constraints']['expression']['strength'], 'warn')
+        self.assertNotIn('quac:rules_left_out', column_of(changes, 'parcel_pfi'))
+        self.assertNotIn('quac:rules_left_out', column_of(changes, 'meets_parcel'))
+
+
 if __name__ == '__main__':
     unittest.main()

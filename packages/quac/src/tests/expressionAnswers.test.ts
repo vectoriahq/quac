@@ -14,6 +14,7 @@ import {
   readKeyAggregates,
   readKeyLine,
   readKeyLookups,
+  readKeyShapeTests,
   readLayerLookups,
   readQgisExpression,
   unescapeStringLiteral
@@ -32,7 +33,7 @@ import type { MeasureFactors } from '../parse/parseMeasurement.ts'
  * `answers/<module>.json`: the inputs and the JavaScript's outputs, which the
  * Python port's tests in `packages/quac-qgis-server/tests/` read and match.
  * The inputs hold every case of the modules' own tests (`qgisExpression.test.ts`,
- * `layerLookups.test.ts`, `keyLookups.test.ts`, `keyAggregates.test.ts`, `scales.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
+ * `layerLookups.test.ts`, `keyLookups.test.ts`, `keyAggregates.test.ts`, `keyShapeTests.test.ts`, `scales.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
  * `formLayout.test.ts`), and further ones for each form the modules' comments
  * name. A change that moves an answer shows as a diff of the file; the
  * Python's tests then fail until the Python gives the same answer.
@@ -339,6 +340,7 @@ describe('qgisExpression', () => {
     keyAggregates: { keyAggregates: true },
     severalKeys: { keyAggregates: { severalKeys: true } },
     keyDistances: { keyAggregates: { distance: true } },
+    keyShapeTests: { keyShapeTests: true },
     scales: { scales: true },
     constraints: { geometry: true, lookups: true, dates: true },
     constraintsWithKeyLookups: { geometry: true, lookups: true, keyLookups: true, dates: true },
@@ -346,9 +348,11 @@ describe('qgisExpression', () => {
     constraintsWithKeyAggregates: { geometry: true, lookups: true, keyLookups: true, keyAggregates: true, dates: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
-    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: { severalKeys: true, distance: true }, scales: true, variables: true, coordinates: true, dates: true }
+    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: { severalKeys: true, distance: true }, keyShapeTests: true, scales: true, variables: true, coordinates: true, dates: true }
   }
 
+  const POINT = "geometry(get_feature('Address points', 'pfi', \"address_pfi\"))"
+  const PARCEL = "geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"))"
   const expressions = [
     // qgisExpression.test.ts
     '@cloud_useremail', "'x' || @mm_user_email", '@mm_user_email', '@Cloud_UserEmail', "coalesce(@cloud_useremail, 'unknown')",
@@ -459,6 +463,16 @@ describe('qgisExpression', () => {
     "attribute(get_feature('Pits', 'pit_no', maximum(\"n\")), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', attribute(get_feature('Pipes', 'id', \"id\"), 'pit')), 'floor_level')",
     "attribute(get_feature('Pits', 'pit_no', array_first(overlay_nearest('Pits', \"pit_no\"))), 'floor_level')", "array_first(overlay_within('zones', attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level')))",
     "maximum(attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level'))", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), '')",
+    // keyShapeTests.test.ts
+    `within(${POINT}, ${PARCEL})`, `INTERSECTS(${PARCEL}, ${POINT})`, `NOT within(${POINT}, ${PARCEL})`, `within(${POINT}, ${PARCEL}) OR within(${POINT}, ${PARCEL.replace('"parcel_pfi"', '"other"')})`,
+    "within(geometry(get_feature(layer:=' Lots ', attribute:='lot', value:=upper(\"a\") || '-1')), geometry(get_feature('Lots', 'lot', \"b\")))",
+    `if(within(${POINT}, ${PARCEL}), attribute(get_feature('Parcels', 'parcel_pfi', "parcel_pfi"), 'spi'), aggregate('links', 'count', "p", "p" = attribute(@parent, 'q')))`,
+    `within(transform(${POINT}, 'EPSG:4326', 'EPSG:7844'), ${PARCEL})`, `within($geometry, ${PARCEL})`, `intersects($geometry, ${PARCEL})`, `within(${POINT}, geometry(@parent))`,
+    'within($geometry, geometry(@parent))', 'within("a", "b")', '"within" = 1', `within(get_feature('Address points', 'pfi', "a"), ${PARCEL})`, POINT, `within(${POINT})`,
+    `within(${PARCEL}, geometry(get_feature("layer", 'pfi', "a")))`, `within(${PARCEL}, geometry(get_feature('Points', 'pfi', NULL)))`, `within(${PARCEL}, geometry(get_feature('Points', 'pfi', @cloud_useremail)))`,
+    `within(${PARCEL}, geometry(get_feature('Points', 'pfi', $x)))`, `within(${PARCEL}, geometry(get_feature('Points', 'pfi', now())))`, `within(${PARCEL}, geometry(get_feature('Points', 'pfi', regexp_replace("a", "b", ''))))`,
+    `within(${PARCEL}, geometry(get_feature('Points', 'pfi', attribute(get_feature('Links', 'id', "a"), 'pfi'))))`, `maximum(within(${POINT}, ${PARCEL}))`, `array_first(overlay_within('zones', within(${POINT}, ${PARCEL})))`,
+    `aggregate('links', 'count', within(${POINT}, ${PARCEL}), "p" = attribute(@parent, 'q'))`, `attribute(get_feature('Links', 'id', within(${POINT}, ${PARCEL})), 'pfi')`,
     // keyAggregates.test.ts
     "aggregate(layer:='Parcel links', aggregate:='count', expression:=\"parcel_pfi\", filter:=\"property_pfi\" = attribute(@parent, 'here_property'))",
     "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here'))",
@@ -618,6 +632,7 @@ describe('qgisExpression', () => {
     const reads: Array<{ options: string[], read: unknown, text: string }> = []
     for (const [name, options] of Object.entries(OPTIONS)) {
       const node = readQgisExpression(expression, options)
+      const shapeTests = node ? readKeyShapeTests(node) : []
       const read = node && {
         node,
         geoStyler: expressionToGeoStylerFunction(node),
@@ -626,7 +641,8 @@ describe('qgisExpression', () => {
         currentValueFields: readCurrentValueFields(node),
         lookups: readLayerLookups(node),
         keyLookups: readKeyLookups(node),
-        keyAggregates: readKeyAggregates(node)
+        keyAggregates: readKeyAggregates(node),
+        ...(shapeTests.length > 0 ? { keyShapeTests: shapeTests } : {})
       }
       const text = JSON.stringify(read)
       const same = reads.find((entry) => entry.text === text)

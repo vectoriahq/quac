@@ -1,0 +1,64 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Key shape test" version="3.44.8-Solothurn">
+  <title>Key shape test</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:7844</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="changes_1" name="Changes" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="address_points_1" name="Address points" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="parcels_1" name="Parcels" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="No geometry" wkbType="NoGeometry">
+      <id>changes_1</id>
+      <datasource>./changes_1.gpkg</datasource>
+      <layername>Changes</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="address_pfi"/>
+        <field configurationFlags="NoFlag" name="parcel_pfi"/>
+        <field configurationFlags="NoFlag" name="meets_parcel"/>
+      </fieldConfiguration>
+      <constraints>
+        <constraint field="parcel_pfi" constraints="4" notnull_strength="0" unique_strength="0" exp_strength="2"/>
+      </constraints>
+      <constraintExpressions>
+        <constraint field="parcel_pfi" exp="within(geometry(get_feature('Address points', 'pfi', &quot;address_pfi&quot;)), geometry(get_feature('Parcels', 'parcel_pfi', &quot;parcel_pfi&quot;)))" desc="The parcel does not hold the address point"/>
+      </constraintExpressions>
+      <expressionfields>
+        <field name="meets_parcel" expression="intersects(geometry(get_feature('Address points', 'pfi', &quot;address_pfi&quot;)), geometry(get_feature('Parcels', 'parcel_pfi', &quot;parcel_pfi&quot;)))" type="2" typeName="integer" length="-1" precision="0" subType="0" comment=""/>
+      </expressionfields>
+    </maplayer>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>address_points_1</id>
+      <datasource>./address_points_1.gpkg</datasource>
+      <layername>Address points</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:7844</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="pfi"/>
+      </fieldConfiguration>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>parcels_1</id>
+      <datasource>./parcels_1.gpkg</datasource>
+      <layername>Parcels</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:7844</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="parcel_pfi"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

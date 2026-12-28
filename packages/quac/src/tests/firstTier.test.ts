@@ -43,6 +43,8 @@ interface ExampleManifest {
   keyLookups?: boolean
   /** For a QGIS project: read with aggregates of another layer's features found by a key kept, `true` or the forms kept (`ParseOptions`). */
   keyAggregates?: KeyAggregateForms
+  /** For a QGIS project: read with tests of two features found by a key kept (`ParseOptions`). */
+  keyShapeTests?: boolean
   /** For a QGIS Server: what QGIS gives for each field beyond the project's text, by layer id and field name. */
   fieldTypes?: Record<string, Record<string, QgisFieldType>>
 }
@@ -94,8 +96,8 @@ function essentials(catalog: StacCatalog, catalogFields: readonly string[] = [])
   return out
 }
 
-function parseOptions({ keyLookups = false, keyAggregates = false }: ExampleManifest): ParseOptions {
-  return { keyLookups, keyAggregates }
+function parseOptions({ keyLookups = false, keyAggregates = false, keyShapeTests = false }: ExampleManifest): ParseOptions {
+  return { keyLookups, keyAggregates, keyShapeTests }
 }
 
 function generate(manifest: ExampleManifest, input: string): StacCatalog {
