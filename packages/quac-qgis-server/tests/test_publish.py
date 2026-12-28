@@ -1892,6 +1892,8 @@ class CatalogueFacts(unittest.TestCase):
 # A default and a constraint that read the Pits layer by a key, as `quac:default` and `quac:constraints` in the field reference say.
 KEY_DEFAULT = "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
 KEY_CONSTRAINT = "\"us_level\" >= attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), 'floor_level')"
+# A default that counts the pits a pipe's key finds.
+KEY_AGGREGATE = "aggregate('Pits', 'count', \"floor_level\", \"pit_no\" = attribute(@parent, 'up_pit_no'))"
 KEEP_KEY_LOOKUPS = '<quac><catalogue><key_lookups type="int">1</key_lookups></catalogue></quac>'
 
 
@@ -2007,6 +2009,25 @@ class KeyLookups(unittest.TestCase):
         publication = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson'), pipes_layer=pipes(default=default)))
         self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'])
         self.assertIn(publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'), publication.dropped_settings)
+
+    def test_treats_an_aggregate_of_the_features_a_key_finds_as_it_does_the_other_reads_by_a_key(self) -> None:
+        def ds_level(publication) -> dict[str, Any]:
+            return pipe_columns(publication)['ds_level']
+
+        counts = pipes(default=KEY_AGGREGATE)
+        self.assertEqual(ds_level(plan(pipes_project(keep=False, pipes_layer=counts)))['quac:rules_left_out'], [{'rule': 'default', 'text': KEY_AGGREGATE}])
+        copies = every_copy('pipes_6', 'pits_5')
+        for publication in (plan(pipes_project(pipes_layer=counts)), copy_plan(pipes_project(pipes_layer=counts), copies=copies)):
+            self.assertEqual(ds_level(publication)['quac:default'], {'kind': 'expression', 'expression': KEY_AGGREGATE, 'on_update': False})
+
+        elsewhere = plan(pipes_project(pits_layer=pits('../Shared data/pits.geojson'), pipes_layer=counts))
+        self.assertNotIn('quac:default', ds_level(elsewhere))
+        self.assertIn(publish.DroppedSetting('Pipes', 'ds_level', 'quac:default', 'Pits'), elsewhere.dropped_settings)
+        for hidden in ('floor_level', 'pit_no'):
+            for default in (KEY_AGGREGATE, KEY_AGGREGATE.replace('aggregate(', 'AGGREGATE(')):
+                publication = copy_plan(pipes_project(pits_layer=pits(hidden=(hidden,)), pipes_layer=pipes(default=default)), copies=copies)
+                self.assertNotIn('quac:default', ds_level(publication), (hidden, default))
+                self.assertIn(publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'), publication.dropped_for_hidden_fields)
 
     def test_keeps_a_rule_reading_an_excluded_field_where_the_data_is_linked(self) -> None:
         # Linking writes no copy, so the layer's data keeps every field.

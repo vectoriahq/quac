@@ -1,0 +1,48 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Key aggregate" version="3.44.8-Solothurn">
+  <title>Key aggregate</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="properties_1" name="Properties" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="parcel_links_1" name="Parcel links" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>properties_1</id>
+      <datasource>./properties_1.geojson</datasource>
+      <layername>Properties</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="property_pfi"/>
+        <field configurationFlags="NoFlag" name="parcel_count"/>
+      </fieldConfiguration>
+      <defaults>
+        <default field="parcel_count" expression="aggregate(layer:='Parcel links', aggregate:='count', expression:=&quot;parcel_pfi&quot;, filter:=&quot;property_pfi&quot; = attribute(@parent, 'property_pfi'))" applyOnUpdate="0"/>
+      </defaults>
+    </maplayer>
+    <maplayer type="vector" geometry="No geometry" wkbType="NoGeometry">
+      <id>parcel_links_1</id>
+      <datasource>./parcel_links_1.geojson</datasource>
+      <layername>Parcel links</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="property_pfi"/>
+        <field configurationFlags="NoFlag" name="parcel_pfi"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

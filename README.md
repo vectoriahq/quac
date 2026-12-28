@@ -153,7 +153,7 @@ Each setting below has an example under [`packages/quac/spec/examples/`](package
 | A widget, default or constraint expression QUAC does not read, a Value Relation whose lookup layer is not in the catalogue, or a Relation Reference with no relation for its field | `quac:rules_left_out` | [rules-left-out](packages/quac/spec/examples/rules-left-out/) |
 | UUID Generator widget | `quac:editable` and `quac:default` | |
 | Constraints | `quac:constraints` | [constraints](packages/quac/spec/examples/constraints/), [constraint-expression](packages/quac/spec/examples/constraint-expression/), [key-lookup](packages/quac/spec/examples/key-lookup/) |
-| Default value | `quac:default` | [default](packages/quac/spec/examples/default/) |
+| Default value | `quac:default` | [default](packages/quac/spec/examples/default/), [key-aggregate](packages/quac/spec/examples/key-aggregate/) |
 | Editable, unticked | `quac:editable` | [column-editable](packages/quac/spec/examples/column-editable/) |
 | Reuse Last Entered Value | `quac:reuse_last_value` | [reuse-last-value](packages/quac/spec/examples/reuse-last-value/) |
 | Hide Form on Add Feature or Show Form on Add Feature | `quac:form_on_add` | [form-on-add](packages/quac/spec/examples/form-on-add/) |

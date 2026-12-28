@@ -11,6 +11,7 @@ import {
   qgisConditionToFilter,
   readCurrentValueFields,
   readExpressionFields,
+  readKeyAggregates,
   readKeyLookups,
   readLayerLookups,
   readQgisExpression,
@@ -28,7 +29,7 @@ import type { MeasureFactors } from '../parse/parseMeasurement.ts'
  * `answers/<module>.json`: the inputs and the JavaScript's outputs, which the
  * Python port's tests in `packages/quac-qgis-server/tests/` read and match.
  * The inputs hold every case of the modules' own tests (`qgisExpression.test.ts`,
- * `layerLookups.test.ts`, `keyLookups.test.ts`, `scales.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
+ * `layerLookups.test.ts`, `keyLookups.test.ts`, `keyAggregates.test.ts`, `scales.test.ts`, `sqlFeatureFilter.test.ts` and the expression in
  * `formLayout.test.ts`), and further ones for each form the modules' comments
  * name. A change that moves an answer shows as a diff of the file; the
  * Python's tests then fail until the Python gives the same answer.
@@ -332,13 +333,15 @@ describe('qgisExpression', () => {
     noAreaUnit: { geometry: noArea, aggregates: true },
     lookups: { lookups: true },
     keyLookups: { keyLookups: true },
+    keyAggregates: { keyAggregates: true },
     scales: { scales: true },
     constraints: { geometry: true, lookups: true, dates: true },
     constraintsWithKeyLookups: { geometry: true, lookups: true, keyLookups: true, dates: true },
     defaultsWithKeyLookups: { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true },
+    constraintsWithKeyAggregates: { geometry: true, lookups: true, keyLookups: true, keyAggregates: true, dates: true },
     defaults: { geometry: true, aggregates: true, lookups: true, variables: true, coordinates: true, dates: true },
     noVariables: { geometry: true, aggregates: true, lookups: true },
-    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, scales: true, variables: true, coordinates: true, dates: true }
+    all: { currentValue: true, representValue: true, geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: true, scales: true, variables: true, coordinates: true, dates: true }
   }
 
   const expressions = [
@@ -451,6 +454,55 @@ describe('qgisExpression', () => {
     "attribute(get_feature('Pits', 'pit_no', maximum(\"n\")), 'floor_level')", "attribute(get_feature('Pits', 'pit_no', attribute(get_feature('Pipes', 'id', \"id\"), 'pit')), 'floor_level')",
     "attribute(get_feature('Pits', 'pit_no', array_first(overlay_nearest('Pits', \"pit_no\"))), 'floor_level')", "array_first(overlay_within('zones', attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level')))",
     "maximum(attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level'))", "attribute(get_feature('Pits', 'pit_no', \"up_pit_no\"), '')",
+    // keyAggregates.test.ts
+    "aggregate(layer:='Parcel links', aggregate:='count', expression:=\"parcel_pfi\", filter:=\"property_pfi\" = attribute(@parent, 'here_property'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", attribute(@parent, 'here') = \"key\")",
+    "aggregate('links', 'count', \"parcel\", key = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", (\"key\") = (attribute(@parent, 'here')))",
+    "aggregate(' links ', 'CONCATENATE', upper(\"parcel\"), \"key\" = attribute(@parent, 'here'), ', ')",
+    "if(aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')) = 1, aggregate('links', 'max', \"parcel\", \"key\" = attribute(@parent, 'here')), \"own\")",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')) + aggregate('links', 'count', \"parcel\", intersects($geometry, geometry(@parent)))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')) > attribute(get_feature('Pits', 'pit_no', \"n\"), 'floor_level')",
+    "aggregate('links', 'min', now(), \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'min', \"n\" * 2, \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = \"here\")",
+    "aggregate('links', 'count', \"parcel\", \"key\" = 'A')",
+    "aggregate('links', 'count', \"parcel\", attribute(@parent, 'here') = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" != attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" >= attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" LIKE attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" IS attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" IN (attribute(@parent, 'here')))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here') AND \"open\" = 1)",
+    "aggregate('links', 'count', \"parcel\", NOT \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", upper(\"key\") = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = to_int(attribute(@parent, 'here')))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here') = 1)",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, \"here\"))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, ''))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@PARENT, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute('here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute($currentfeature, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@feature, 'here'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(get_feature('a', 'b', \"c\"), 'd'))",
+    "aggregate('links', 'count', \"parcel\", \"key\" = geometry(@parent))",
+    "aggregate('links', 'count', \"parcel\", intersects($geometry, geometry(@PARENT)))",
+    "aggregate('links', 'sum', \"n\", \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', NULL, \"key\" = attribute(@parent, 'here'))",
+    "aggregate(\"layer\", 'count', \"parcel\", \"key\" = attribute(@parent, 'here'))",
+    "aggregate(' ', 'count', \"parcel\", \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'concatenate', \"parcel\", \"key\" = attribute(@parent, 'here'), \"sep\")",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here'), order_by:=\"n\")",
+    "aggregate('links', 'count', $area, \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', @cloud_useremail, \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', attribute(@parent, 'here'), \"key\" = attribute(@parent, 'here'))",
+    "aggregate('links', 'count', aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')), \"key\" = attribute(@parent, 'here'))",
+    "maximum(aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')))",
+    "attribute(@parent, 'here')",
+    "\"key\" = attribute(@parent, 'here')",
+    "aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here')) || attribute(@parent, 'here')",
+    "attribute(get_feature('Pits', 'pit_no', aggregate('links', 'count', \"parcel\", \"key\" = attribute(@parent, 'here'))), 'floor_level')",
     // scales.test.ts
     'coalesce(scale_linear("flow", 0, 500, 1, 10), 0)', 'coalesce(scale_polynomial("flow", 0, 500, 1, 10, 0.57), 0)', 'coalesce(scale_exp("flow", 0, 500, 1, 10, 0.5), 0)',
     'scale_exponential("flow", 0, 500, 1, 10, 2)', 'SCALE_LINEAR("flow" * 2, "low", "high", 1, 10)', 'scale_linear("flow", 0, 500, 1)', 'scale_linear("flow", 0, 500, 1, 10, 2)',
@@ -474,7 +526,8 @@ describe('qgisExpression', () => {
         fields: readExpressionFields(node),
         currentValueFields: readCurrentValueFields(node),
         lookups: readLayerLookups(node),
-        keyLookups: readKeyLookups(node)
+        keyLookups: readKeyLookups(node),
+        keyAggregates: readKeyAggregates(node)
       }
       const text = JSON.stringify(read)
       const same = reads.find((entry) => entry.text === text)

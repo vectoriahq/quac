@@ -268,5 +268,23 @@ class KeyLookups(unittest.TestCase):
         })
 
 
+class KeyAggregates(unittest.TestCase):
+    COUNT = 'aggregate(layer:=\'Parcel links\', aggregate:=\'count\', expression:="parcel_pfi", filter:="property_pfi" = attribute(@parent, \'property_pfi\'))'
+
+    def test_are_left_out_unless_the_caller_asks_for_them(self) -> None:
+        for options in ({}, {'key_lookups': True}):
+            with self.subTest(options=options):
+                self.assertEqual(column_of(collections_of(xml_of('key-aggregate'), **options)[0], 'parcel_count'), {
+                    'name': 'parcel_count',
+                    'quac:rules_left_out': [{'rule': 'default', 'text': self.COUNT}],
+                })
+
+    def test_are_kept_where_the_caller_asks_for_them(self) -> None:
+        self.assertEqual(column_of(collections_of(xml_of('key-aggregate'), key_aggregates=True)[0], 'parcel_count'), {
+            'name': 'parcel_count',
+            'quac:default': {'kind': 'expression', 'expression': self.COUNT, 'on_update': False},
+        })
+
+
 if __name__ == '__main__':
     unittest.main()
