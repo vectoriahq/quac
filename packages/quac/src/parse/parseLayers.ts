@@ -85,13 +85,18 @@ import type { KeyAggregateForms } from './qgisExpression.ts'
  * more pairs joined by `AND`, and `{ distance: true }` a distance from the
  * feature to the record, so a reader is given only the forms it can answer.
  *
- * Both also say what the reader can work out for a virtual field. Its
+ * `keyShapeTests` keeps one that asks whether a feature of one layer lies
+ * within, or meets, a feature of another, each found by a key
+ * (`KeyShapeTest`), apart from the other two in the same way.
+ *
+ * All three also say what the reader can work out for a virtual field. Its
  * expression is written either way, and listed in `fieldRulesLeftOut` only
  * where `readQgisExpression` cannot read it with these and `geometry`.
  */
 export interface ParseOptions {
   keyLookups?: boolean
   keyAggregates?: KeyAggregateForms
+  keyShapeTests?: boolean
 }
 
 export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [], options: ParseOptions = {}): LayerEntry[] {
@@ -226,9 +231,9 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   const virtualFields = parseVirtualFields(maplayer)
   if (virtualFields.length > 0) layer.virtualFields = virtualFields
   // A reader works a computed column out with `readQgisExpression`'s geometry, and the reads by a key the caller says it answers, so one it cannot read is listed as left out, and still written.
-  const { keyLookups, keyAggregates } = options
+  const { keyLookups, keyAggregates, keyShapeTests } = options
   for (const field of virtualFields) {
-    if (!readQgisExpression(field.expression, { geometry: true, keyLookups, keyAggregates })) (fieldRulesLeftOut[field.name] ??= []).push({ rule: 'computed', text: field.expression })
+    if (!readQgisExpression(field.expression, { geometry: true, keyLookups, keyAggregates, keyShapeTests })) (fieldRulesLeftOut[field.name] ??= []).push({ rule: 'computed', text: field.expression })
   }
   if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
   const actions = parseActions(maplayer)
@@ -887,13 +892,13 @@ const NOW_EXPRESSIONS = new Set(['now()', '$now', 'to_date(now())', 'to_datetime
  * as a `defaultExpression` where only `readQgisExpression` does, and otherwise
  * left out. A constraint expression follows the same rule, and is read with its
  * reads of another layer by geometry (`LayerLookup`). Either is read with
- * its reads of another layer by a key only where the caller says `keyLookups`
- * or `keyAggregates` (`ParseOptions`). A field the
+ * its reads of another layer by a key only where the caller says `keyLookups`,
+ * `keyAggregates` or `keyShapeTests` (`ParseOptions`). A field the
  * `<editable>` block does not list is editable. A field with none of these
  * settings is absent from the returned map.
  */
 function parseFieldEditRules(maplayer: Element, note: NoteSink, options: ParseOptions): Record<string, FieldEditRule> {
-  const { keyLookups = false, keyAggregates = false } = options
+  const { keyLookups = false, keyAggregates = false, keyShapeTests = false } = options
   const result = nameRecord<FieldEditRule>()
   const ruleFor = (name: string): FieldEditRule => {
     result[name] ??= { readOnly: false, defaultValue: null, notNull: null, unique: null, hidden: false, reuseLastValue: false, duplicatePolicy: null }
@@ -911,7 +916,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, options: ParseOp
     const onUpdate = node.getAttribute('applyOnUpdate') === '1'
     const defaultValue = parseDefaultExpression(expression, onUpdate)
     if (defaultValue) ruleFor(name).defaultValue = defaultValue
-    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups, keyAggregates, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
+    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups, keyAggregates, keyShapeTests, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
     else note('default', name, expression.trim())
   }
 
@@ -992,7 +997,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, options: ParseOp
     const written = constraintExpressions.get(name)
     const strength = constraintStrength(node.getAttribute('exp_strength'))
     if (constraints & 4 && written && strength) {
-      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups, keyAggregates, dates: true })) {
+      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups, keyAggregates, keyShapeTests, dates: true })) {
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression

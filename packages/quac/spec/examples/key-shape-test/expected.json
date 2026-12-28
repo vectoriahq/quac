@@ -1,0 +1,67 @@
+{
+  "type": "Catalog",
+  "id": "key-shape-test",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "changes_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Changes",
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "parcel_pfi",
+          "quac:constraints": {
+            "expression": {
+              "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+              "description": "The parcel does not hold the address point",
+              "strength": "warn"
+            }
+          }
+        },
+        {
+          "name": "meets_parcel",
+          "quac:editable": false,
+          "quac:computed": {
+            "expression": "intersects(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))"
+          }
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "id": "address_points_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Address points",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      }
+    },
+    {
+      "type": "Collection",
+      "id": "parcels_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Parcels",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      }
+    }
+  ]
+}

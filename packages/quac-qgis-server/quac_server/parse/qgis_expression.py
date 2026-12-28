@@ -93,6 +93,7 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'aggregate': (3, 6),
     'geometry': (1, 1),
     'intersects': (2, 2),
+    'within': (2, 2),
     'x': (1, 1),
     'y': (1, 1),
     'z': (1, 1),
@@ -252,13 +253,13 @@ def _without_coordinates(node: ExpressionNode) -> ExpressionNode:
     checks that do not look inside one. Nodes holding none are kept as they
     are, so a `$area` found in the result is the one in the expression.
     """
-    return _set_aside(node, _is_coordinate_call, {'kind': 'null'})
+    return _set_aside(node, _is_coordinate_call, lambda _node: {'kind': 'null'})
 
 
-def _set_aside(node: ExpressionNode, is_set_aside: Callable[[ExpressionNode], bool], read_as: ExpressionNode) -> ExpressionNode:
-    """The tree with each node `is_set_aside` picks out read as `read_as`, for the checks that would refuse it."""
+def _set_aside(node: ExpressionNode, is_set_aside: Callable[[ExpressionNode], bool], read_as: Callable[[ExpressionNode], ExpressionNode]) -> ExpressionNode:
+    """The tree with each node `is_set_aside` picks out read as what `read_as` gives for it, for the checks that would refuse it."""
     if is_set_aside(node):
-        return read_as
+        return read_as(node)
     children = _child_nodes(node)
     replaced = [_set_aside(child, is_set_aside, read_as) for child in children]
     if all(child is children[index] for index, child in enumerate(replaced)):
@@ -301,7 +302,7 @@ NAMED_PARAMETERS: dict[str, dict[str, Any]] = {
 # The calls that read another layer of the project: a `LayerLookup`, or for an `aggregate` with a filter by a key a `KeyAggregate`.
 LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'aggregate']
 
-# What `aggregate` reads the filter `intersects($geometry, geometry(@parent))` through, which stand nowhere else. `@parent` also stands once for each pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and `$geometry` once each in its `distance`, which is checked apart (`_read_parent_distance`).
+# What `aggregate` reads the filter `intersects($geometry, geometry(@parent))` through, which stand nowhere else. `@parent` also stands once for each pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and `$geometry` once each in its `distance`, which is checked apart (`_read_parent_distance`). The `intersects` and `geometry` of a `KeyShapeTest` are set aside first.
 PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
 # The functions that draw a `KeyLine`, which only `read_key_line` reads.
@@ -355,6 +356,18 @@ KeyLookup = dict[str, str]
 
 # The `fnName` of the GeoStyler `custom` function that stands for a `KeyLookup`, with its `key` and the value to look up as its arguments.
 KEY_LOOKUP = 'key_lookup'
+
+# The calls of a `KeyShapeTest`. `within` is read nowhere else.
+KEY_SHAPE_TEST_CALLS = ['within', 'intersects']
+
+# Whether a feature of one layer lies within, or meets, a feature of another,
+# each found by a key, as the JavaScript's `KeyShapeTest` describes it: `key`,
+# `predicate`, and `shapes`, the two in the order written, each its `key`,
+# `layer` and `field` (the JavaScript's `KeyShape`).
+KeyShapeTest = dict[str, Any]
+
+# The `fnName` of the GeoStyler `custom` function that stands for a `KeyShapeTest`, with its `key` and the two values to look up as its arguments.
+KEY_SHAPE_TEST = 'key_shape_test'
 
 # The functions that take a date as their first argument, where `now()` may stand.
 DATE_TAKERS = ['format_date', 'year', 'month', 'day', 'week', 'day_of_week', 'hour', 'minute', 'second']
@@ -410,6 +423,7 @@ def read_qgis_expression(
     lookups: bool = False,
     key_lookups: bool = False,
     key_aggregates: Union[bool, KeyAggregateForms] = False,
+    key_shape_tests: bool = False,
     scales: bool = False,
     variables: bool = False,
     coordinates: bool = False,
@@ -421,7 +435,7 @@ def read_qgis_expression(
     `CASE` and calls to the functions above. None for any other expression.
     The keyword arguments are the JavaScript's options, and say what the
     caller can answer: `current_value`, `represent_value`, `geometry` (True, or the project's
-    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `key_aggregates` (True, or the `KeyAggregateForms`), `scales`, `variables`, `coordinates` and `dates`.
+    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `key_aggregates` (True, or the `KeyAggregateForms`), `key_shape_tests`, `scales`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
     root = _read_tree(expression)
@@ -438,8 +452,18 @@ def read_qgis_expression(
         measured = [_read_measured_distance(call) for call in _find_calls(root, 'aggregate')] if forms is not None and forms.distance else []
         if not all(any(call is found for found in measured) for call in distances):
             return None
+    shape_tests = [call for call in _find_calls(root, *KEY_SHAPE_TEST_CALLS) if _is_key_shape_test(call)]
+    if shape_tests and (not key_shape_tests or not all(_is_readable_key_shape_test(call) for call in shape_tests)):
+        return None
+    if any(_is_key_shape_test(inner) for call in _find_calls(root, *LOOKUPS, *AGGREGATES, 'get_feature') for inner in _find_calls(call, *KEY_SHAPE_TEST_CALLS)):
+        return None
     # The rest is checked with each coordinate and each distance set aside: the shapes, the coordinate systems and `@layer` in them are read above.
-    parsed = _set_aside(_without_coordinates(root), lambda node: any(node is call for call in distances), {'kind': 'number', 'value': 0})
+    parsed = _set_aside(_without_coordinates(root), lambda node: any(node is call for call in distances), lambda _node: {'kind': 'number', 'value': 0})
+    # A test of two features found by a key is checked above, apart from what its two values hold.
+    if shape_tests:
+        parsed = _set_aside(parsed, _is_key_shape_test, lambda node: {'kind': 'call', 'name': 'concat', 'args': _key_shape_values(node)})
+    if _find_calls(parsed, 'within'):
+        return None
     if _find_calls(parsed, *FEATURE_COORDINATES, 'transform', 'layer_property', *LINE_POINTS):
         return None
     if not current_value and _find_calls(parsed, 'current_value'):
@@ -1330,7 +1354,8 @@ def _are_key_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:
     `get_feature` is the feature an `attribute` reads, and each `get_feature`
     names its layer and its key field in text and gives a value that reads
     only the record's own fields. An `attribute` of `@parent` is set aside:
-    `_are_lookups_readable` checks it.
+    `_are_lookups_readable` checks it. So is each `KeyShapeTest`, which
+    `_is_readable_key_shape_test` checks.
     """
     features = _find_calls(root, 'get_feature')
     attributes = [call for call in _find_calls(root, 'attribute') if _read_parent_field(call) is None]
@@ -1343,25 +1368,35 @@ def _are_key_lookups_readable(root: ExpressionNode, allowed: bool) -> bool:
 
 def _is_readable_key_lookup(call: ExpressionNode) -> bool:
     feature, attribute = _arg(call, 0), _arg(call, 1)
-    if feature is None or feature['kind'] != 'call' or feature['name'] != 'get_feature':
-        return False
-    if attribute is None or attribute['kind'] != 'text' or not attribute['value']:
-        return False
+    return (_is_feature_by_key(feature) and _is_readable_feature_by_key(feature)
+            and attribute is not None and attribute['kind'] == 'text' and attribute['value'] != '')
+
+
+def _is_feature_by_key(node: Optional[ExpressionNode]) -> bool:
+    return node is not None and node['kind'] == 'call' and node['name'] == 'get_feature'
+
+
+def _is_readable_feature_by_key(feature: ExpressionNode) -> bool:
+    """Whether a `get_feature` names its layer and its key field in text and gives a value that reads only the record's own fields."""
     layer, field, value = _arg(feature, 0), _arg(feature, 1), _arg(feature, 2)
     return (layer is not None and layer['kind'] == 'text' and js_trim(layer['value']) != ''
             and field is not None and field['kind'] == 'text' and field['value'] != ''
             and value is not None and value['kind'] != 'null' and _reads_target_fields_only(value))
 
 
+def _key_of_feature(feature: ExpressionNode) -> dict[str, str]:
+    """The layer and key field a readable `get_feature` names."""
+    layer, field = _arg(feature, 0), _arg(feature, 1)
+    return {
+        'layer': js_trim(layer['value']) if layer is not None and layer['kind'] == 'text' else '',
+        'field': field['value'] if field is not None and field['kind'] == 'text' else '',
+    }
+
+
 def _to_key_lookup(call: ExpressionNode) -> KeyLookup:
     """The `KeyLookup` a readable `attribute(get_feature(…), …)` makes."""
     feature, attribute = call['args'][0], call['args'][1]
-    layer, field = _arg(feature, 0), _arg(feature, 1)
-    lookup = {
-        'layer': js_trim(layer['value']) if layer is not None and layer['kind'] == 'text' else '',
-        'field': field['value'] if field is not None and field['kind'] == 'text' else '',
-        'attribute': attribute['value'] if attribute['kind'] == 'text' else '',
-    }
+    lookup = {**_key_of_feature(feature), 'attribute': attribute['value'] if attribute['kind'] == 'text' else ''}
     return {'key': js_json_stringify(lookup), **lookup}
 
 
@@ -1373,6 +1408,46 @@ def read_key_lookups(node: ExpressionNode) -> list[KeyLookup]:
             continue
         lookup = _to_key_lookup(call)
         found[lookup['key']] = lookup
+    return list(found.values())
+
+
+def _is_key_shape_test(node: ExpressionNode) -> bool:
+    """Whether a node is `within` or `intersects` of two features, each `geometry(get_feature(…))`: `KeyShapeTest`."""
+    return (node['kind'] == 'call' and node['name'] in KEY_SHAPE_TEST_CALLS
+            and all(arg['kind'] == 'call' and arg['name'] == 'geometry' and _is_feature_by_key(_arg(arg, 0)) for arg in node['args']))
+
+
+def _key_shape_features(test: ExpressionNode) -> list[ExpressionNode]:
+    """The two `get_feature` calls of a `KeyShapeTest`."""
+    return [shape['args'][0] for shape in test['args']]
+
+
+def _is_readable_key_shape_test(test: ExpressionNode) -> bool:
+    return all(_is_readable_feature_by_key(feature) for feature in _key_shape_features(test))
+
+
+def _key_shape_values(test: ExpressionNode) -> list[ExpressionNode]:
+    """The two values a `KeyShapeTest` looks up."""
+    return [feature['args'][2] for feature in _key_shape_features(test)]
+
+
+def _to_key_shape_test(call: ExpressionNode) -> KeyShapeTest:
+    """The `KeyShapeTest` a readable call makes."""
+    shapes = [_key_of_feature(feature) for feature in _key_shape_features(call)]
+    return {
+        'key': js_json_stringify({'predicate': call['name'], 'shapes': shapes}),
+        'predicate': call['name'],
+        'shapes': [{'key': js_json_stringify(shape), **shape} for shape in shapes],
+    }
+
+
+def read_key_shape_tests(node: ExpressionNode) -> list[KeyShapeTest]:
+    """The tests of two features found by a key in an expression `read_qgis_expression` read with `key_shape_tests`, one per distinct function, layers and key fields."""
+    found: dict[str, KeyShapeTest] = {}
+    for call in _find_calls(node, *KEY_SHAPE_TEST_CALLS):
+        if _is_key_shape_test(call):
+            test = _to_key_shape_test(call)
+            found[test['key']] = test
     return list(found.values())
 
 
@@ -1478,6 +1553,8 @@ def expression_to_geo_styler_function(node: ExpressionNode) -> Any:
     # A call.
     if _is_coordinate_call(node):
         return _coordinate_function(node)
+    if _is_key_shape_test(node):
+        return {'name': 'custom', 'fnName': KEY_SHAPE_TEST, 'args': [_to_key_shape_test(node)['key'], *(expression_to_geo_styler_function(value) for value in _key_shape_values(node))]}
     variable = _variable_name(node)
     if variable is not None:
         return {'name': 'custom', 'fnName': EXPRESSION_VARIABLE, 'args': [variable]}

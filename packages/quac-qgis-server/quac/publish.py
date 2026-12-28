@@ -141,7 +141,7 @@ from .quac_server.parse.geometry_siblings import find_geometry_siblings, read_si
 from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.project_properties import property_bool, property_child, read_property_block
-from .quac_server.parse.qgis_expression import KeyAggregateForms, read_expression_fields, read_key_aggregates, read_key_lookups, read_qgis_expression
+from .quac_server.parse.qgis_expression import KeyAggregateForms, read_expression_fields, read_key_aggregates, read_key_lookups, read_key_shape_tests, read_qgis_expression
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
 from .readme import AGENTS_REL, README_REL, place_documentation
@@ -161,7 +161,7 @@ FORMATS_KEY = 'catalogue/formats'
 # from the project file, where QGIS saves it as `<properties><quac><catalogue><publish_author>` (`parse_qgs_xml`).
 PUBLISH_AUTHOR_KEY = 'catalogue/publish_author'
 # Whether the catalogue keeps a field's default or constraint expression that reads another layer by a key
-# (`attribute(get_feature(…), …)`, or an `aggregate` with the filter `"field" = attribute(@parent, 'field')`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
+# (`attribute(get_feature(…), …)`, an `aggregate` with the filter `"field" = attribute(@parent, 'field')`, or `within` or `intersects` of two `geometry(get_feature(…))`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
 # the project file, where QGIS saves it as `<properties><quac><catalogue><key_lookups>` (`keeps_key_lookups`).
 KEY_LOOKUPS_KEY = 'catalogue/key_lookups'
 # Every form of an `aggregate` with a filter by a key, which the setting keeps: several pairs joined by `AND`, and a distance to the record, among them.
@@ -445,10 +445,10 @@ def keeps_key_lookups(xml_text: str) -> bool:
 
 
 def _parse_project(project_file_name: str, project_bytes: bytes) -> Any:
-    """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`), an `aggregate` by a key among them."""
+    """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`), an `aggregate` by a key and a test of two features found by a key among them."""
     xml_text = read_project_xml(project_file_name, project_bytes)
     keeps = keeps_key_lookups(xml_text)
-    return parse_qgs_xml(xml_text, key_lookups=keeps, key_aggregates=EVERY_KEY_AGGREGATE if keeps else False)
+    return parse_qgs_xml(xml_text, key_lookups=keeps, key_aggregates=EVERY_KEY_AGGREGATE if keeps else False, key_shape_tests=keeps)
 
 
 def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
@@ -971,20 +971,22 @@ def _lookup_collections(project: Any) -> dict[str, str]:
 def _key_reads(expression: Any) -> list[tuple[str, list[str]]]:
     """
     Each layer an expression reads by a key (`attribute(get_feature(…), …)`,
-    or an `aggregate` with a filter by a key), as the expression names it,
-    with that layer's fields it reads: each key field, and each field read.
+    an `aggregate` with a filter by a key, or either shape of a `within` or
+    `intersects`), as the expression names it, with that layer's fields it reads:
+    each key field, and each field read.
     """
     # QGIS takes a function's name in any case, as `read_qgis_expression` does.
     if not isinstance(expression, str) or not any(name in expression.lower() for name in ('get_feature', 'aggregate')):
         return []
     node = read_qgis_expression(
         expression, current_value=True, represent_value=True, geometry=True, aggregates=True, lookups=True,
-        key_lookups=True, key_aggregates=EVERY_KEY_AGGREGATE, scales=True, variables=True, coordinates=True, dates=True,
+        key_lookups=True, key_aggregates=EVERY_KEY_AGGREGATE, key_shape_tests=True, scales=True, variables=True, coordinates=True, dates=True,
     )
     if node is None:
         return []
     reads = [(lookup['layer'], [lookup['field'], lookup['attribute']]) for lookup in read_key_lookups(node)]
     reads += [(lookup['layer'], [*(pair['field'] for pair in lookup['keys']), *read_expression_fields(lookup['expression'])]) for lookup in read_key_aggregates(node)]
+    reads += [(shape['layer'], [shape['field']]) for test in read_key_shape_tests(node) for shape in test['shapes']]
     return reads
 
 

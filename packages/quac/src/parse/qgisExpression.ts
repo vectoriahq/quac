@@ -100,6 +100,7 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   aggregate: [3, 6],
   geometry: [1, 1],
   intersects: [2, 2],
+  within: [2, 2],
   x: [1, 1],
   y: [1, 1],
   z: [1, 1],
@@ -278,9 +279,9 @@ function withoutCoordinates(node: ExpressionNode): ExpressionNode {
   return setAside(node, isCoordinateCall)
 }
 
-/** The tree with each node `isSetAside` picks out read as `readAs`, NULL unless it is given, for the checks that would refuse it. */
-function setAside(node: ExpressionNode, isSetAside: (node: ExpressionNode) => boolean, readAs: ExpressionNode = { kind: 'null' }): ExpressionNode {
-  if (isSetAside(node)) return readAs
+/** The tree with each node `isSetAside` picks out read as what `readAs` gives for it, NULL unless it is given, for the checks that would refuse it. */
+function setAside(node: ExpressionNode, isSetAside: (node: ExpressionNode) => boolean, readAs: (node: ExpressionNode) => ExpressionNode = () => ({ kind: 'null' })): ExpressionNode {
+  if (isSetAside(node)) return readAs(node)
   const children = childNodes(node)
   const replaced = children.map((child) => setAside(child, isSetAside, readAs))
   if (replaced.every((child, index) => child === children[index])) return node
@@ -338,7 +339,8 @@ const LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'agg
  * through, which stand nowhere else. `@parent` also stands once for each
  * pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and
  * `$geometry` once each in its `distance`, which is checked apart
- * (`readParentDistance`).
+ * (`readParentDistance`). The `intersects` and `geometry` of a `KeyShapeTest`
+ * are set aside first.
  */
 const PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
@@ -539,6 +541,75 @@ export interface KeyLookup {
  */
 export const KEY_LOOKUP = 'key_lookup'
 
+/** The calls of a `KeyShapeTest`. `within` is read nowhere else. */
+const KEY_SHAPE_TEST_CALLS = ['within', 'intersects']
+
+/**
+ * The shape of one feature of another layer found by a key, written
+ * `geometry(get_feature('layer', 'field', value))`: of the first feature of
+ * `layer`, named by its name or its QGIS id, whose `field` equals a value
+ * worked out from the record, as for a `KeyLookup`. `key` tells one from
+ * another, and those that differ only in the value share one.
+ */
+export interface KeyShape {
+  key: string
+  layer: string
+  field: string
+}
+
+/**
+ * Whether a feature of one layer lies within, or meets, a feature of another,
+ * or of the same one, each found by a key, written
+ * `within(geometry(get_feature('layer', 'field', value)), geometry(get_feature('other', 'field', value)))`,
+ * or the same with `intersects`. `shapes` are the two, in the order written:
+ * `within` asks whether the first lies within the second. `key` tells one test
+ * from another; tests that differ only in the values share one.
+ *
+ * What QGIS 3.34.4 gives, from a run on memory layers, and on GeoJSON and
+ * GeoPackage for the NULL key:
+ *
+ * - 1 or 0, and NULL where either shape is missing: a key that finds nothing,
+ *   a layer or key field that is not found, or a feature with no geometry.
+ *   None of these is an error. So `NOT within(…)` is NULL there too, and
+ *   `if(within(…), 'yes', 'no')` is `'no'`.
+ * - The feature is the first that holds the key. Where that one has no
+ *   geometry the answer is NULL, even with a second one that has it.
+ * - A NULL key finds the first feature whose own field is NULL, and nothing
+ *   where every feature has a value.
+ * - A point on the polygon's edge, at one of its corners or on the edge of a
+ *   hole is not `within` it, and `intersects` it. A point in a hole does
+ *   neither. A shape is `within` itself.
+ * - An empty shape, such as `POINT EMPTY`, is not the same as no geometry: it
+ *   gives 0 for both.
+ * - The coordinates are compared as they stand. A point inside the polygon
+ *   gave 0 for both where the two layers were in different coordinate
+ *   systems, with no error.
+ *
+ * A `transform` around either shape is not read. In the same run it gave the
+ * right answer for a point inside or outside, and an unknown system gave 0
+ * with no error. A point on an edge gave 1 for `within` once both shapes were
+ * taken from `EPSG:4326` to `EPSG:7899`, since only the corners are moved and
+ * the line between them is straight in either system.
+ *
+ * So a test is meant for two layers in one coordinate system. This reader does
+ * not know the layers' systems, so a caller compares them, and answers only
+ * where they are the same.
+ */
+export interface KeyShapeTest {
+  key: string
+  predicate: 'within' | 'intersects'
+  shapes: readonly [KeyShape, KeyShape]
+}
+
+/**
+ * The `fnName` of the GeoStyler `custom` function that stands for a
+ * `KeyShapeTest`. Its arguments are the test's `key` and the GeoStyler
+ * functions of the two values to look up, in the order of its `shapes`. The
+ * evaluator works the values out for the record and asks its caller for the
+ * answer to that key and those values: 1, 0 or null.
+ */
+export const KEY_SHAPE_TEST = 'key_shape_test'
+
 /** The functions that take a date as their first argument, where `now()` may stand. */
 const DATE_TAKERS = ['format_date', 'year', 'month', 'day', 'week', 'day_of_week', 'hour', 'minute', 'second']
 
@@ -689,6 +760,14 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * `get_feature` anywhere else, and `attribute` of the record itself are not
  * read. See `areKeyLookupsReadable`.
  *
+ * `within` and `intersects` of two features, each found by a key,
+ * `within(geometry(get_feature('layer', 'field', value)), geometry(get_feature('other', 'field', value)))`,
+ * are read only where the caller says `keyShapeTests`, whatever it says of
+ * `keyLookups`: the caller then answers each `KeyShapeTest` for the two values
+ * the record gives (a default value, a constraint, a virtual field). Each
+ * `get_feature` follows the rules above. A test cannot stand inside another
+ * read of a layer, and `within` of anything else is not read.
+ *
  * `scale_linear`, `scale_polynomial` and `scale_exponential` are read only
  * where the caller says `scales`: the caller then works each one out as
  * `evaluateScale` does (a data-defined size or width). `scale_exp` is read as
@@ -702,7 +781,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: KeyAggregateForms, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: KeyAggregateForms, keyShapeTests?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
 ): ExpressionNode | null {
   const root = readTree(expression)
   if (!root || findCalls(root, ...KEY_LINE_CALLS).length > 0) return null
@@ -715,13 +794,19 @@ export function readQgisExpression(
     const measured = keyAggregates?.distance === true ? findCalls(root, 'aggregate').map(readMeasuredDistance) : []
     if (!distances.every((call) => measured.includes(call))) return null
   }
+  const shapeTests = findCalls(root, ...KEY_SHAPE_TEST_CALLS).filter(isKeyShapeTest)
+  if (shapeTests.length > 0 && (!options.keyShapeTests || !shapeTests.every(isReadableKeyShapeTest))) return null
+  if (findCalls(root, ...LOOKUPS, ...AGGREGATES, 'get_feature').some((call) => findCalls(call, ...KEY_SHAPE_TEST_CALLS).some(isKeyShapeTest))) return null
   // The rest is checked with each coordinate and each distance set aside: the
   // shapes, the coordinate systems and `@layer` in them are read above.
-  const parsed = { node: setAside(withoutCoordinates(root), (node) => distances.includes(node as CallNode), { kind: 'number', value: 0 }) }
+  const parsed = { node: setAside(withoutCoordinates(root), (node) => distances.includes(node as CallNode), () => ({ kind: 'number', value: 0 })) }
   // A Value Relation's filter may test the form's shape against each lookup
   // record's (`FORM_SHAPE_INTERSECTS`); the caller answers that test, so the
   // rest is checked without it.
   if (options.formShape) parsed.node = setAside(parsed.node, isFormShapeIntersects)
+  // A test of two features found by a key is checked above, apart from what its two values hold.
+  if (shapeTests.length > 0) parsed.node = setAside(parsed.node, isKeyShapeTest, (node) => ({ kind: 'call', name: 'concat', args: keyShapeValues(node as CallNode) }))
+  if (findCalls(parsed.node, 'within').length > 0) return null
   if (findCalls(parsed.node, ...FEATURE_COORDINATES, 'transform', 'layer_property', ...Object.keys(LINE_POINTS)).length > 0) return null
   if (!options.currentValue && findCalls(parsed.node, 'current_value').length > 0) return null
   const representValueCalls = findCalls(parsed.node, 'represent_value')
@@ -1560,7 +1645,8 @@ function readCollectedByKey(node: ExpressionNode): { layer: string, keys: KeyPai
  * names a field in text and reads a `get_feature`, every `get_feature` is the
  * feature an `attribute` reads, and each `get_feature` names its layer and its
  * key field in text and gives a value that reads only the record's own fields.
- * An `attribute` of `@parent` is set aside: `areLookupsReadable` checks it.
+ * An `attribute` of `@parent` is set aside: `areLookupsReadable` checks it. So
+ * is each `KeyShapeTest`, which `isReadableKeyShapeTest` checks.
  */
 function areKeyLookupsReadable(root: ExpressionNode, allowed: boolean): boolean {
   const features = findCalls(root, 'get_feature')
@@ -1572,23 +1658,31 @@ function areKeyLookupsReadable(root: ExpressionNode, allowed: boolean): boolean 
 
 function isReadableKeyLookup(call: CallNode): boolean {
   const [feature, attribute] = call.args
-  if (feature?.kind !== 'call' || feature.name !== 'get_feature') return false
-  if (attribute?.kind !== 'text' || !attribute.value) return false
+  return isFeatureByKey(feature) && isReadableFeatureByKey(feature) && attribute?.kind === 'text' && attribute.value !== ''
+}
+
+function isFeatureByKey(node: ExpressionNode | undefined): node is CallNode {
+  return node?.kind === 'call' && node.name === 'get_feature'
+}
+
+/** Whether a `get_feature` names its layer and its key field in text and gives a value that reads only the record's own fields. */
+function isReadableFeatureByKey(feature: CallNode): boolean {
   const [layer, field, value] = feature.args
   return layer?.kind === 'text' && layer.value.trim() !== ''
     && field?.kind === 'text' && field.value !== ''
     && value !== undefined && value.kind !== 'null' && readsTargetFieldsOnly(value)
 }
 
+/** The layer and key field a readable `get_feature` names. */
+function keyOfFeature(feature: CallNode): { layer: string, field: string } {
+  const [layer, field] = feature.args
+  return { layer: layer?.kind === 'text' ? layer.value.trim() : '', field: field?.kind === 'text' ? field.value : '' }
+}
+
 /** The `KeyLookup` a readable `attribute(get_feature(…), …)` makes. */
 function toKeyLookup(call: CallNode): KeyLookup {
   const [feature, attribute] = call.args as [CallNode, ExpressionNode]
-  const [layer, field] = feature.args
-  const lookup: Omit<KeyLookup, 'key'> = {
-    layer: layer?.kind === 'text' ? layer.value.trim() : '',
-    field: field?.kind === 'text' ? field.value : '',
-    attribute: attribute.kind === 'text' ? attribute.value : ''
-  }
+  const lookup: Omit<KeyLookup, 'key'> = { ...keyOfFeature(feature), attribute: attribute.kind === 'text' ? attribute.value : '' }
   return { key: JSON.stringify(lookup), ...lookup }
 }
 
@@ -1604,6 +1698,51 @@ export function readKeyLookups(node: ExpressionNode): KeyLookup[] {
     lookups.set(lookup.key, lookup)
   }
   return [...lookups.values()]
+}
+
+/** Whether a node is `within` or `intersects` of two features, each `geometry(get_feature(…))`: `KeyShapeTest`. */
+function isKeyShapeTest(node: ExpressionNode): boolean {
+  return node.kind === 'call' && KEY_SHAPE_TEST_CALLS.includes(node.name)
+    && node.args.every((arg) => arg.kind === 'call' && arg.name === 'geometry' && isFeatureByKey(arg.args[0]))
+}
+
+/** The two `get_feature` calls of a `KeyShapeTest`. */
+function keyShapeFeatures(test: CallNode): CallNode[] {
+  return test.args.map((shape) => (shape as CallNode).args[0] as CallNode)
+}
+
+function isReadableKeyShapeTest(test: CallNode): boolean {
+  return keyShapeFeatures(test).every(isReadableFeatureByKey)
+}
+
+/** The two values a `KeyShapeTest` looks up. */
+function keyShapeValues(test: CallNode): ExpressionNode[] {
+  return keyShapeFeatures(test).map((feature) => feature.args[2]!)
+}
+
+/** The `KeyShapeTest` a readable call makes. */
+function toKeyShapeTest(call: CallNode): KeyShapeTest {
+  const predicate = call.name as KeyShapeTest['predicate']
+  const shapes = keyShapeFeatures(call).map(keyOfFeature)
+  return {
+    key: JSON.stringify({ predicate, shapes }),
+    predicate,
+    shapes: shapes.map((shape) => ({ key: JSON.stringify(shape), ...shape })) as [KeyShape, KeyShape]
+  }
+}
+
+/**
+ * The tests of two features found by a key in an expression
+ * `readQgisExpression` read with `keyShapeTests`, one per distinct function,
+ * layers and key fields.
+ */
+export function readKeyShapeTests(node: ExpressionNode): KeyShapeTest[] {
+  const tests = new Map<string, KeyShapeTest>()
+  for (const call of findCalls(node, ...KEY_SHAPE_TEST_CALLS).filter(isKeyShapeTest)) {
+    const test = toKeyShapeTest(call)
+    tests.set(test.key, test)
+  }
+  return [...tests.values()]
 }
 
 /** The calls to any of the named functions at or under a node. */
@@ -1715,6 +1854,7 @@ export function expressionToGeoStylerFunction(node: ExpressionNode): unknown {
     case 'call': {
       if (isCoordinateCall(node)) return coordinateFunction(node as CallNode)
       if (isFormShapeIntersects(node)) return { name: 'custom', fnName: FORM_SHAPE_INTERSECTS, args: [] }
+      if (isKeyShapeTest(node)) return { name: 'custom', fnName: KEY_SHAPE_TEST, args: [toKeyShapeTest(node).key, ...keyShapeValues(node).map(expressionToGeoStylerFunction)] }
       const variable = variableName(node)
       if (variable !== null) return { name: 'custom', fnName: EXPRESSION_VARIABLE, args: [variable] }
       const point = variableName(node.args[0])

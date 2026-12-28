@@ -42,6 +42,9 @@
         "distance": true
       }
     },
+    "keyShapeTests": {
+      "keyShapeTests": true
+    },
     "scales": {
       "scales": true
     },
@@ -96,6 +99,7 @@
         "severalKeys": true,
         "distance": true
       },
+      "keyShapeTests": true,
       "scales": true,
       "variables": true,
       "coordinates": true,
@@ -119,6 +123,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -174,6 +179,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -246,6 +252,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -301,6 +308,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -356,6 +364,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -428,6 +437,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -459,6 +469,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -490,6 +501,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -521,6 +533,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -583,6 +596,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -662,6 +676,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -724,6 +739,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -788,6 +804,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -819,6 +836,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -877,6 +895,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -935,6 +954,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1010,6 +1030,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1074,6 +1095,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1152,6 +1174,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1231,6 +1254,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1320,6 +1344,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1351,6 +1376,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1382,6 +1408,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1413,6 +1440,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1444,6 +1472,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1475,6 +1504,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1506,6 +1536,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1537,6 +1568,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1607,6 +1639,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1694,6 +1727,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1778,6 +1812,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1863,6 +1898,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1894,6 +1930,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1925,6 +1962,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1956,6 +1994,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -1987,6 +2026,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -2018,6 +2058,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -2049,6 +2090,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -2301,6 +2343,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -2514,6 +2557,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -2604,6 +2648,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -2707,6 +2752,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -2810,6 +2856,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -2914,6 +2961,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3016,6 +3064,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3140,6 +3189,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3171,6 +3221,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3202,6 +3253,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3233,6 +3285,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3264,6 +3317,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3295,6 +3349,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3325,6 +3380,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3433,6 +3489,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3546,6 +3603,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3659,6 +3717,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3772,6 +3831,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -3863,6 +3923,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3894,6 +3955,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3925,6 +3987,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3956,6 +4019,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -3987,6 +4051,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4018,6 +4083,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4048,6 +4114,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -4239,6 +4306,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4270,6 +4338,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4389,6 +4458,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4513,6 +4583,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4642,6 +4713,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4740,6 +4812,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4844,6 +4917,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4875,6 +4949,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -4904,6 +4979,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -5032,6 +5108,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5136,6 +5213,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5191,6 +5269,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5246,6 +5325,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5301,6 +5381,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5356,6 +5437,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5387,6 +5469,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5442,6 +5525,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5497,6 +5581,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5528,6 +5613,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5600,6 +5686,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5672,6 +5759,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5744,6 +5832,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5816,6 +5905,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5870,6 +5960,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5924,6 +6015,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -5979,6 +6071,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6034,6 +6127,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6089,6 +6183,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6144,6 +6239,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6199,6 +6295,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6230,6 +6327,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6285,6 +6383,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6340,6 +6439,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6395,6 +6495,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6450,6 +6551,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6505,6 +6607,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6560,6 +6663,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6615,6 +6719,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6670,6 +6775,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6725,6 +6831,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6756,6 +6863,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6811,6 +6919,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6842,6 +6951,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -6932,6 +7042,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7004,6 +7115,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7076,6 +7188,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7107,6 +7220,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7242,6 +7356,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7273,6 +7388,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7304,6 +7420,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7335,6 +7452,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7366,6 +7484,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7397,6 +7516,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7428,6 +7548,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7500,6 +7621,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7598,6 +7720,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7629,6 +7752,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7660,6 +7784,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7767,6 +7892,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7874,6 +8000,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -7981,6 +8108,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8088,6 +8216,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8169,6 +8298,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8224,6 +8354,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8279,6 +8410,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8372,6 +8504,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8491,6 +8624,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8603,6 +8737,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8729,6 +8864,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8810,6 +8946,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8908,6 +9045,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -8989,6 +9127,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9105,6 +9244,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9213,6 +9353,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9451,6 +9592,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9611,6 +9753,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9735,6 +9878,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9859,6 +10003,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -9957,6 +10102,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10055,6 +10201,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10153,6 +10300,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10251,6 +10399,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10431,6 +10580,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10462,6 +10612,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10493,6 +10644,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10597,6 +10749,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10628,6 +10781,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10731,6 +10885,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10849,6 +11004,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10968,6 +11124,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -10999,6 +11156,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11103,6 +11261,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11222,6 +11381,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11326,6 +11486,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11445,6 +11606,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11560,6 +11722,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11676,6 +11839,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11770,6 +11934,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11801,6 +11966,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11832,6 +11998,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -11940,6 +12107,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12063,6 +12231,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12094,6 +12263,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12125,6 +12295,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12156,6 +12327,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12187,6 +12359,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12218,6 +12391,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12249,6 +12423,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12280,6 +12455,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12352,6 +12528,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12383,6 +12560,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12414,6 +12592,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12445,6 +12624,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12476,6 +12656,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12507,6 +12688,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12538,6 +12720,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12569,6 +12752,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12600,6 +12784,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12737,6 +12922,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12960,6 +13146,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -12991,6 +13178,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13022,6 +13210,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13053,6 +13242,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13084,6 +13274,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13230,6 +13421,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13261,6 +13453,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13354,6 +13547,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13447,6 +13641,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13540,6 +13735,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13633,6 +13829,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13726,6 +13923,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13757,6 +13955,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13788,6 +13987,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13819,6 +14019,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -13970,6 +14171,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14066,6 +14268,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14097,6 +14300,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14223,6 +14427,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14359,6 +14564,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14390,6 +14596,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14512,6 +14719,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14608,6 +14816,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14711,6 +14920,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14742,6 +14952,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14845,6 +15056,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -14955,6 +15167,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15058,6 +15271,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15161,6 +15375,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15287,6 +15502,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15397,6 +15613,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15493,6 +15710,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15572,6 +15790,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15668,6 +15887,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15778,6 +15998,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -15881,6 +16102,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16003,6 +16225,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16099,6 +16322,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16195,6 +16419,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16298,6 +16523,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16401,6 +16627,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16504,6 +16731,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16623,6 +16851,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16691,6 +16920,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16722,6 +16952,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16753,6 +16984,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16784,6 +17016,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16815,6 +17048,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16846,6 +17080,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16877,6 +17112,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16908,6 +17144,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16939,6 +17176,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -16970,6 +17208,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17000,6 +17239,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17067,6 +17307,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17146,6 +17387,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17177,6 +17419,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17208,6 +17451,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17239,6 +17483,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17270,6 +17515,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17301,6 +17547,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17331,6 +17578,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17417,6 +17665,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17534,6 +17783,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17663,6 +17913,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17780,6 +18031,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17881,6 +18133,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17966,6 +18219,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -17997,6 +18251,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18027,6 +18282,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18169,6 +18425,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18236,6 +18493,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18304,6 +18562,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18335,6 +18594,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18366,6 +18626,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18396,6 +18657,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18476,6 +18738,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -18568,6 +18831,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -18662,6 +18926,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -18690,6 +18955,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -18807,6 +19073,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -18925,6 +19192,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -19051,6 +19319,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -19183,6 +19452,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -19359,6 +19629,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -19580,6 +19851,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19611,6 +19883,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19714,6 +19987,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19824,6 +20098,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19855,6 +20130,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19886,6 +20162,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19917,6 +20194,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -19948,6 +20226,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20051,6 +20330,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20150,6 +20430,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20249,6 +20530,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20280,6 +20562,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20372,6 +20655,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20464,6 +20748,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -20517,6 +20802,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -20570,6 +20856,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20601,6 +20888,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20719,6 +21007,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20880,6 +21169,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -20976,6 +21266,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21072,6 +21363,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21168,6 +21460,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21264,6 +21557,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21360,6 +21654,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21456,6 +21751,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21487,6 +21783,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21518,6 +21815,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21682,6 +21980,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -21846,6 +22145,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22026,6 +22326,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22155,6 +22456,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22361,6 +22663,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22392,6 +22695,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22423,6 +22727,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22454,6 +22759,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22485,6 +22791,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22649,6 +22956,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22680,6 +22988,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22711,6 +23020,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22875,6 +23185,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -22986,6 +23297,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23091,6 +23403,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23168,6 +23481,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23258,6 +23572,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -23289,6 +23604,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23363,6 +23679,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23493,6 +23810,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23602,6 +23920,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23711,6 +24030,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -23848,6 +24168,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -23879,6 +24200,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -23910,6 +24232,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -23941,6 +24264,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -23972,6 +24296,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24003,6 +24328,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -24097,6 +24423,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "noVariables"
           ],
@@ -24197,6 +24524,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24300,6 +24628,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24331,6 +24660,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24362,6 +24692,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24472,6 +24803,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24503,6 +24835,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24534,6 +24867,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24637,6 +24971,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -24667,6 +25002,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -24779,6 +25115,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -24895,6 +25232,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -25014,6 +25352,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25045,6 +25384,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25076,6 +25416,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25107,6 +25448,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25138,6 +25480,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25169,6 +25512,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25200,6 +25544,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25231,6 +25576,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25261,6 +25607,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -25438,6 +25785,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25469,6 +25817,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25499,6 +25848,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -25601,6 +25951,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25632,6 +25983,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25662,6 +26014,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -25798,6 +26151,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25829,6 +26183,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25860,6 +26215,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25891,6 +26247,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25922,6 +26279,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25953,6 +26311,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -25983,6 +26342,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales"
           ],
           "read": null
@@ -26085,6 +26445,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -26116,6 +26477,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -26146,6 +26508,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26239,6 +26602,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26352,6 +26716,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26445,6 +26810,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26566,6 +26932,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26710,6 +27077,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26862,6 +27230,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "defaults",
@@ -26984,6 +27353,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27015,6 +27385,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27046,6 +27417,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27077,6 +27449,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27108,6 +27481,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27139,6 +27513,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27170,6 +27545,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27201,6 +27577,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27232,6 +27609,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27263,6 +27641,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27294,6 +27673,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27325,6 +27705,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27356,6 +27737,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27387,6 +27769,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27418,6 +27801,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27449,6 +27833,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27480,6 +27865,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27511,6 +27897,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27542,6 +27929,1830 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "keyShapeTests",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "within",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Address points"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "pfi"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "address_pfi"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Parcels"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "parcel_pfi"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "parcel_pfi"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "key_shape_test",
+              "args": [
+                "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                {
+                  "name": "property",
+                  "args": [
+                    "address_pfi"
+                  ]
+                },
+                {
+                  "name": "property",
+                  "args": [
+                    "parcel_pfi"
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "address_pfi",
+              "parcel_pfi"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": [],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                "predicate": "within",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Address points\",\"field\":\"pfi\"}",
+                    "layer": "Address points",
+                    "field": "pfi"
+                  },
+                  {
+                    "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}",
+                    "layer": "Parcels",
+                    "field": "parcel_pfi"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "INTERSECTS(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Address points', 'pfi', \"address_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "keyShapeTests",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "intersects",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Parcels"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "parcel_pfi"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "parcel_pfi"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Address points"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "pfi"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "address_pfi"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "key_shape_test",
+              "args": [
+                "{\"predicate\":\"intersects\",\"shapes\":[{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"},{\"layer\":\"Address points\",\"field\":\"pfi\"}]}",
+                {
+                  "name": "property",
+                  "args": [
+                    "parcel_pfi"
+                  ]
+                },
+                {
+                  "name": "property",
+                  "args": [
+                    "address_pfi"
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "parcel_pfi",
+              "address_pfi"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": [],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"intersects\",\"shapes\":[{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"},{\"layer\":\"Address points\",\"field\":\"pfi\"}]}",
+                "predicate": "intersects",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}",
+                    "layer": "Parcels",
+                    "field": "parcel_pfi"
+                  },
+                  {
+                    "key": "{\"layer\":\"Address points\",\"field\":\"pfi\"}",
+                    "layer": "Address points",
+                    "field": "pfi"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "NOT within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "keyShapeTests",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "not",
+              "arg": {
+                "kind": "call",
+                "name": "within",
+                "args": [
+                  {
+                    "kind": "call",
+                    "name": "geometry",
+                    "args": [
+                      {
+                        "kind": "call",
+                        "name": "get_feature",
+                        "args": [
+                          {
+                            "kind": "text",
+                            "value": "Address points"
+                          },
+                          {
+                            "kind": "text",
+                            "value": "pfi"
+                          },
+                          {
+                            "kind": "field",
+                            "name": "address_pfi"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "call",
+                    "name": "geometry",
+                    "args": [
+                      {
+                        "kind": "call",
+                        "name": "get_feature",
+                        "args": [
+                          {
+                            "kind": "text",
+                            "value": "Parcels"
+                          },
+                          {
+                            "kind": "text",
+                            "value": "parcel_pfi"
+                          },
+                          {
+                            "kind": "field",
+                            "name": "parcel_pfi"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "geoStyler": {
+              "name": "not",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "key_shape_test",
+                  "args": [
+                    "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                    {
+                      "name": "property",
+                      "args": [
+                        "address_pfi"
+                      ]
+                    },
+                    {
+                      "name": "property",
+                      "args": [
+                        "parcel_pfi"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "address_pfi",
+              "parcel_pfi"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": [],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                "predicate": "within",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Address points\",\"field\":\"pfi\"}",
+                    "layer": "Address points",
+                    "field": "pfi"
+                  },
+                  {
+                    "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}",
+                    "layer": "Parcels",
+                    "field": "parcel_pfi"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"))) OR within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"other\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "keyShapeTests",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "logic",
+              "op": "or",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "within",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Address points"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "address_pfi"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Parcels"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "parcel_pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "parcel_pfi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "within",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Address points"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "address_pfi"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Parcels"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "parcel_pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "other"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "any",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "key_shape_test",
+                  "args": [
+                    "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                    {
+                      "name": "property",
+                      "args": [
+                        "address_pfi"
+                      ]
+                    },
+                    {
+                      "name": "property",
+                      "args": [
+                        "parcel_pfi"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "custom",
+                  "fnName": "key_shape_test",
+                  "args": [
+                    "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                    {
+                      "name": "property",
+                      "args": [
+                        "address_pfi"
+                      ]
+                    },
+                    {
+                      "name": "property",
+                      "args": [
+                        "other"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "address_pfi",
+              "parcel_pfi",
+              "other"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": [],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                "predicate": "within",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Address points\",\"field\":\"pfi\"}",
+                    "layer": "Address points",
+                    "field": "pfi"
+                  },
+                  {
+                    "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}",
+                    "layer": "Parcels",
+                    "field": "parcel_pfi"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature(layer:=' Lots ', attribute:='lot', value:=upper(\"a\") || '-1')), geometry(get_feature('Lots', 'lot', \"b\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "keyShapeTests",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "within",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": " Lots "
+                        },
+                        {
+                          "kind": "text",
+                          "value": "lot"
+                        },
+                        {
+                          "kind": "call",
+                          "name": "||",
+                          "args": [
+                            {
+                              "kind": "call",
+                              "name": "upper",
+                              "args": [
+                                {
+                                  "kind": "field",
+                                  "name": "a"
+                                }
+                              ]
+                            },
+                            {
+                              "kind": "text",
+                              "value": "-1"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "geometry",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Lots"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "lot"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "key_shape_test",
+              "args": [
+                "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Lots\",\"field\":\"lot\"},{\"layer\":\"Lots\",\"field\":\"lot\"}]}",
+                {
+                  "name": "custom",
+                  "fnName": "||",
+                  "args": [
+                    {
+                      "name": "strToUpperCase",
+                      "args": [
+                        {
+                          "name": "property",
+                          "args": [
+                            "a"
+                          ]
+                        }
+                      ]
+                    },
+                    "-1"
+                  ]
+                },
+                {
+                  "name": "property",
+                  "args": [
+                    "b"
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "a",
+              "b"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": [],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Lots\",\"field\":\"lot\"},{\"layer\":\"Lots\",\"field\":\"lot\"}]}",
+                "predicate": "within",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Lots\",\"field\":\"lot\"}",
+                    "layer": "Lots",
+                    "field": "lot"
+                  },
+                  {
+                    "key": "{\"layer\":\"Lots\",\"field\":\"lot\"}",
+                    "layer": "Lots",
+                    "field": "lot"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "if(within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"))), attribute(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"), 'spi'), aggregate('links', 'count', \"p\", \"p\" = attribute(@parent, 'q')))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables"
+          ],
+          "read": null
+        },
+        {
+          "options": [
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "call",
+              "name": "if",
+              "args": [
+                {
+                  "kind": "call",
+                  "name": "within",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Address points"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "address_pfi"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "call",
+                      "name": "geometry",
+                      "args": [
+                        {
+                          "kind": "call",
+                          "name": "get_feature",
+                          "args": [
+                            {
+                              "kind": "text",
+                              "value": "Parcels"
+                            },
+                            {
+                              "kind": "text",
+                              "value": "parcel_pfi"
+                            },
+                            {
+                              "kind": "field",
+                              "name": "parcel_pfi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "attribute",
+                  "args": [
+                    {
+                      "kind": "call",
+                      "name": "get_feature",
+                      "args": [
+                        {
+                          "kind": "text",
+                          "value": "Parcels"
+                        },
+                        {
+                          "kind": "text",
+                          "value": "parcel_pfi"
+                        },
+                        {
+                          "kind": "field",
+                          "name": "parcel_pfi"
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "text",
+                      "value": "spi"
+                    }
+                  ]
+                },
+                {
+                  "kind": "call",
+                  "name": "aggregate",
+                  "args": [
+                    {
+                      "kind": "text",
+                      "value": "links"
+                    },
+                    {
+                      "kind": "text",
+                      "value": "count"
+                    },
+                    {
+                      "kind": "field",
+                      "name": "p"
+                    },
+                    {
+                      "kind": "compare",
+                      "op": "=",
+                      "left": {
+                        "kind": "field",
+                        "name": "p"
+                      },
+                      "right": {
+                        "kind": "call",
+                        "name": "attribute",
+                        "args": [
+                          {
+                            "kind": "call",
+                            "name": "@parent",
+                            "args": []
+                          },
+                          {
+                            "kind": "text",
+                            "value": "q"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "geoStyler": {
+              "name": "custom",
+              "fnName": "if",
+              "args": [
+                {
+                  "name": "custom",
+                  "fnName": "key_shape_test",
+                  "args": [
+                    "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                    {
+                      "name": "property",
+                      "args": [
+                        "address_pfi"
+                      ]
+                    },
+                    {
+                      "name": "property",
+                      "args": [
+                        "parcel_pfi"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "custom",
+                  "fnName": "key_lookup",
+                  "args": [
+                    "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\",\"attribute\":\"spi\"}",
+                    {
+                      "name": "property",
+                      "args": [
+                        "parcel_pfi"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "custom",
+                  "fnName": "aggregate",
+                  "args": [
+                    "count",
+                    "",
+                    {
+                      "name": "custom",
+                      "fnName": "layer_lookup",
+                      "args": [
+                        "{\"layer\":\"links\",\"field\":\"p\",\"parentField\":\"q\",\"keys\":[{\"field\":\"p\",\"parentField\":\"q\"}],\"aggregate\":\"count\",\"expression\":{\"kind\":\"field\",\"name\":\"p\"}}"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "template": null,
+            "fields": [
+              "address_pfi",
+              "parcel_pfi",
+              "q"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [
+              {
+                "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\",\"attribute\":\"spi\"}",
+                "layer": "Parcels",
+                "field": "parcel_pfi",
+                "attribute": "spi"
+              }
+            ],
+            "keyAggregates": [
+              {
+                "key": "{\"layer\":\"links\",\"field\":\"p\",\"parentField\":\"q\",\"keys\":[{\"field\":\"p\",\"parentField\":\"q\"}],\"aggregate\":\"count\",\"expression\":{\"kind\":\"field\",\"name\":\"p\"}}",
+                "layer": "links",
+                "field": "p",
+                "parentField": "q",
+                "keys": [
+                  {
+                    "field": "p",
+                    "parentField": "q"
+                  }
+                ],
+                "aggregate": "count",
+                "expression": {
+                  "kind": "field",
+                  "name": "p"
+                }
+              }
+            ],
+            "keyShapeTests": [
+              {
+                "key": "{\"predicate\":\"within\",\"shapes\":[{\"layer\":\"Address points\",\"field\":\"pfi\"},{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}]}",
+                "predicate": "within",
+                "shapes": [
+                  {
+                    "key": "{\"layer\":\"Address points\",\"field\":\"pfi\"}",
+                    "layer": "Address points",
+                    "field": "pfi"
+                  },
+                  {
+                    "key": "{\"layer\":\"Parcels\",\"field\":\"parcel_pfi\"}",
+                    "layer": "Parcels",
+                    "field": "parcel_pfi"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(transform(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), 'EPSG:4326', 'EPSG:7844'), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within($geometry, geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "intersects($geometry, geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(@parent))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within($geometry, geometry(@parent))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(\"a\", \"b\")",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "\"within\" = 1",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": {
+            "node": {
+              "kind": "compare",
+              "op": "=",
+              "left": {
+                "kind": "field",
+                "name": "within"
+              },
+              "right": {
+                "kind": "number",
+                "value": 1
+              }
+            },
+            "geoStyler": {
+              "name": "equalTo",
+              "args": [
+                {
+                  "name": "property",
+                  "args": [
+                    "within"
+                  ]
+                },
+                1
+              ]
+            },
+            "template": null,
+            "fields": [
+              "within"
+            ],
+            "currentValueFields": [],
+            "lookups": [],
+            "keyLookups": [],
+            "keyAggregates": []
+          }
+        }
+      ],
+      "condition": {
+        "name": "custom",
+        "fnName": "qgis_condition",
+        "args": [
+          {
+            "name": "equalTo",
+            "args": [
+              {
+                "name": "property",
+                "args": [
+                  "within"
+                ]
+              },
+              1
+            ]
+          }
+        ]
+      },
+      "conditionInHectares": {
+        "name": "custom",
+        "fnName": "qgis_condition",
+        "args": [
+          {
+            "name": "equalTo",
+            "args": [
+              {
+                "name": "property",
+                "args": [
+                  "within"
+                ]
+              },
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "expression": "within(get_feature('Address points', 'pfi', \"a\"), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "geometry(get_feature('Address points', 'pfi', \"address_pfi\"))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature(\"layer\", 'pfi', \"a\")))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', NULL)))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', @cloud_useremail)))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', $x)))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', now())))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', regexp_replace(\"a\", \"b\", ''))))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "within(geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")), geometry(get_feature('Points', 'pfi', attribute(get_feature('Links', 'id', \"a\"), 'pfi'))))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "maximum(within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"))))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "array_first(overlay_within('zones', within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "aggregate('links', 'count', within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\"))), \"p\" = attribute(@parent, 'q'))",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
+            "scales",
+            "constraints",
+            "constraintsWithKeyLookups",
+            "defaultsWithKeyLookups",
+            "constraintsWithKeyAggregates",
+            "defaults",
+            "noVariables",
+            "all"
+          ],
+          "read": null
+        }
+      ],
+      "condition": null,
+      "conditionInHectares": null
+    },
+    {
+      "expression": "attribute(get_feature('Links', 'id', within(geometry(get_feature('Address points', 'pfi', \"address_pfi\")), geometry(get_feature('Parcels', 'parcel_pfi', \"parcel_pfi\")))), 'pfi')",
+      "reads": [
+        {
+          "options": [
+            "none",
+            "currentValue",
+            "representValue",
+            "geometry",
+            "hectares",
+            "noAreaUnit",
+            "lookups",
+            "keyLookups",
+            "keyAggregates",
+            "severalKeys",
+            "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27570,6 +29781,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27695,6 +29907,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27814,6 +30027,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -27933,6 +30147,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28052,6 +30267,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28171,6 +30387,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28306,6 +30523,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28538,6 +30756,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28734,6 +30953,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28911,6 +31131,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -28939,6 +31160,7 @@
             "noAreaUnit",
             "lookups",
             "keyLookups",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29077,6 +31299,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29108,6 +31331,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29139,6 +31363,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29170,6 +31395,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29201,6 +31427,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29232,6 +31459,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29263,6 +31491,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29294,6 +31523,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29325,6 +31555,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29356,6 +31587,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29387,6 +31619,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29418,6 +31651,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29449,6 +31683,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29480,6 +31715,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29511,6 +31747,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29542,6 +31779,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29573,6 +31811,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29604,6 +31843,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29635,6 +31875,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29666,6 +31907,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29697,6 +31939,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29728,6 +31971,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29759,6 +32003,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29790,6 +32035,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29821,6 +32067,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29852,6 +32099,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29883,6 +32131,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29914,6 +32163,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29945,6 +32195,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -29976,6 +32227,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30007,6 +32259,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30038,6 +32291,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30069,6 +32323,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30100,6 +32355,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30131,6 +32387,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30162,6 +32419,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30193,6 +32451,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30223,6 +32482,7 @@
             "keyLookups",
             "keyAggregates",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30376,6 +32636,7 @@
             "keyLookups",
             "keyAggregates",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30529,6 +32790,7 @@
             "keyLookups",
             "keyAggregates",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30716,6 +32978,7 @@
             "keyLookups",
             "keyAggregates",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30897,6 +33160,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30928,6 +33192,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30959,6 +33224,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -30990,6 +33256,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31021,6 +33288,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31052,6 +33320,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31083,6 +33352,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31114,6 +33384,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31144,6 +33415,7 @@
             "keyLookups",
             "keyAggregates",
             "severalKeys",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31359,6 +33631,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31607,6 +33880,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -31855,6 +34129,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -32103,6 +34378,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -32133,6 +34409,7 @@
             "keyLookups",
             "keyAggregates",
             "severalKeys",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -32348,6 +34625,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -32631,6 +34909,7 @@
             "keyLookups",
             "keyAggregates",
             "severalKeys",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -32862,6 +35141,7 @@
             "keyLookups",
             "keyAggregates",
             "severalKeys",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33211,6 +35491,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33502,6 +35783,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33533,6 +35815,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33564,6 +35847,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33595,6 +35879,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33626,6 +35911,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33657,6 +35943,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33688,6 +35975,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33719,6 +36007,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33750,6 +36039,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33781,6 +36071,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33812,6 +36103,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33843,6 +36135,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33874,6 +36167,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33905,6 +36199,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33936,6 +36231,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33967,6 +36263,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -33998,6 +36295,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34029,6 +36327,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34060,6 +36359,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34091,6 +36391,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34122,6 +36423,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34153,6 +36455,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34184,6 +36487,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34215,6 +36519,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34246,6 +36551,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34277,6 +36583,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34308,6 +36615,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34339,6 +36647,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "constraints",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
@@ -34443,6 +36752,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "constraints",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
@@ -34552,6 +36862,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "constraints",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
@@ -34661,6 +36972,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "constraints",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
@@ -34753,6 +37065,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "constraints",
             "constraintsWithKeyLookups",
             "defaultsWithKeyLookups",
@@ -34866,6 +37179,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34897,6 +37211,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34928,6 +37243,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34959,6 +37275,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -34990,6 +37307,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35021,6 +37339,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35093,6 +37412,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35179,6 +37499,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35272,6 +37593,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35375,6 +37697,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35505,6 +37828,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35626,6 +37950,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",
@@ -35723,6 +38048,7 @@
             "keyAggregates",
             "severalKeys",
             "keyDistances",
+            "keyShapeTests",
             "scales",
             "constraints",
             "constraintsWithKeyLookups",

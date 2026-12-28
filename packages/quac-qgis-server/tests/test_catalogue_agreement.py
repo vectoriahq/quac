@@ -103,8 +103,8 @@ def shown(catalog: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _project_of(path: Path, key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False) -> QgsProject:
-    return parse_qgs_xml(read_project_xml(path.name, path.read_bytes()), key_lookups=key_lookups, key_aggregates=key_aggregates)
+def _project_of(path: Path, key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False, key_shape_tests: bool = False) -> QgsProject:
+    return parse_qgs_xml(read_project_xml(path.name, path.read_bytes()), key_lookups=key_lookups, key_aggregates=key_aggregates, key_shape_tests=key_shape_tests)
 
 
 def _initial_view(project: QgsProject, manifest: dict[str, Any]) -> Optional[BoundingBox]:
@@ -138,7 +138,7 @@ class CatalogueAgreesWithTheJavaScript(unittest.TestCase):
         for folder, manifest in _qgis_examples():
             with self.subTest(example=folder.name):
                 expected = json.loads((folder / 'expected.json').read_text(encoding='utf-8'))
-                project = _project_of(folder / manifest['input'], manifest.get('keyLookups', False), key_aggregates_of(manifest.get('keyAggregates', False)))
+                project = _project_of(folder / manifest['input'], manifest.get('keyLookups', False), key_aggregates_of(manifest.get('keyAggregates', False)), manifest.get('keyShapeTests', False))
                 self.assertEqual(shown(generate_stac_catalogue(project, initial_view=_initial_view(project, manifest))), shown(expected))
                 checked += 1
         self.assertGreater(checked, 0)

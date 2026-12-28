@@ -14,6 +14,7 @@ import computedPrecisionXml from '../../spec/examples/computed-precision/project
 import keyAggregateDistanceXml from '../../spec/examples/key-aggregate-distance/project.qgs?raw'
 import keyAggregateXml from '../../spec/examples/key-aggregate/project.qgs?raw'
 import keyLookupXml from '../../spec/examples/key-lookup/project.qgs?raw'
+import keyShapeTestXml from '../../spec/examples/key-shape-test/project.qgs?raw'
 
 import type { StacCollection, TableColumn } from '../model/Stac.ts'
 
@@ -409,6 +410,39 @@ describe('a default that works out the distance to the features found by two key
       const column = servedColumn(inLots(keyAggregateDistanceXml, (lots) => hide(lots, field)))
       expect(column['quac:default'], field).toBeUndefined()
       expect(column['quac:rules_left_out'], field).toEqual([{ rule: 'default' }])
+    }
+  })
+})
+
+describe('a test of two features found by a key', () => {
+  const asDefault = keyShapeTestXml.replace('<constraints>', `<defaults>${/<field name="meets_parcel" (expression="[^"]*")/.exec(keyShapeTestXml)![1]!.replace(/^/, '<default field="parcel_pfi" applyOnUpdate="1" ')}/></defaults><constraints>`)
+  const served = (xml: string) => servedOf(xml, { keyShapeTests: true }).find((collection) => collection.id === 'Changes')!
+
+  it('is left out of a constraint and a default, and listed for a virtual field, unless the caller asks for it', () => {
+    for (const options of [undefined, { keyLookups: true, keyAggregates: { severalKeys: true, distance: true } }]) {
+      const [changes] = collectionsOf(asDefault, options)
+      const parcel = columnOf(changes!, 'parcel_pfi')
+      expect([parcel['quac:default'], parcel['quac:constraints']]).toEqual([undefined, undefined])
+      expect(parcel['quac:rules_left_out']).toMatchObject([{ rule: 'default' }, { rule: 'constraint', strength: 'warn' }])
+      expect(columnOf(changes!, 'meets_parcel')['quac:rules_left_out']).toMatchObject([{ rule: 'computed' }])
+    }
+    const [changes] = collectionsOf(asDefault, { keyShapeTests: true })
+    const parcel = columnOf(changes!, 'parcel_pfi')
+    expect(parcel['quac:default']).toMatchObject({ kind: 'expression', on_update: true })
+    expect(parcel['quac:constraints']).toMatchObject({ expression: { strength: 'warn' } })
+    expect([parcel['quac:rules_left_out'], columnOf(changes!, 'meets_parcel')['quac:rules_left_out']]).toEqual([undefined, undefined])
+  })
+
+  it('is left out of a QGIS Server catalogue where either layer hides its key field or is not served', () => {
+    expect(columnOf(served(asDefault), 'parcel_pfi')['quac:constraints']).toBeDefined()
+    const inLayer = (id: string, change: (layer: string) => string) => {
+      const at = asDefault.indexOf(`<id>${id}</id>`)
+      return asDefault.slice(0, at) + change(asDefault.slice(at))
+    }
+    for (const xml of [inLayer('address_points_1', (layer) => hide(layer, 'pfi')), inLayer('parcels_1', (layer) => hide(layer, 'parcel_pfi')), asDefault.replaceAll("'Parcels'", "'Blocks'")]) {
+      const parcel = columnOf(served(xml), 'parcel_pfi')
+      expect([parcel['quac:default'], parcel['quac:constraints']]).toEqual([undefined, undefined])
+      expect(parcel['quac:rules_left_out']).toMatchObject([{ rule: 'default' }, { rule: 'constraint' }])
     }
   })
 })

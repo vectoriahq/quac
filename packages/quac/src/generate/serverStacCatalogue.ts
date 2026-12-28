@@ -7,7 +7,7 @@ import { declareQuacExtension, QUAC_SCHEMA_URL } from '../model/quacExtension.ts
 import { PROJECTION_EXTENSION } from '../model/stacProjection.ts'
 import { catalogueFolder, collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '../model/stacWms.ts'
-import { readExpressionFields, readKeyAggregates, readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
+import { readExpressionFields, readKeyAggregates, readKeyLookups, readKeyShapeTests, readQgisExpression } from '../parse/qgisExpression.ts'
 
 import type { BoundingBox, LayerEntry, QgsProject } from '../model/QgsProject.ts'
 import type { CollectionGeometryOptions, StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
@@ -511,11 +511,12 @@ function serveActions(collection: StacCollection, hidden: Set<string>): void {
 function readsUnservedKey(expression: unknown, context: HiddenFieldContext): boolean {
   // QGIS takes a function's name in any case, as `readQgisExpression` does.
   if (typeof expression !== 'string' || !/get_feature|aggregate/i.test(expression)) return false
-  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: { severalKeys: true, distance: true }, variables: true, coordinates: true, dates: true })
+  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: { severalKeys: true, distance: true }, keyShapeTests: true, variables: true, coordinates: true, dates: true })
   if (!node) return false
   const reads = [
     ...readKeyLookups(node).map(({ layer, field, attribute }) => ({ layer, fields: [field, attribute] })),
-    ...readKeyAggregates(node).map(({ layer, keys, expression: value }) => ({ layer, fields: [...keys.map((pair) => pair.field), ...readExpressionFields(value)] }))
+    ...readKeyAggregates(node).map(({ layer, keys, expression: value }) => ({ layer, fields: [...keys.map((pair) => pair.field), ...readExpressionFields(value)] })),
+    ...readKeyShapeTests(node).flatMap(({ shapes }) => shapes.map(({ layer, field }) => ({ layer, fields: [field] })))
   ]
   return reads.some(({ layer, fields }) => {
     const layerId = context.layerIdOf?.(layer) ?? null

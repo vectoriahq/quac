@@ -18,6 +18,7 @@ from quac_server.parse.qgis_expression import (
     read_key_aggregates,
     read_key_line,
     read_key_lookups,
+    read_key_shape_tests,
     read_layer_lookups,
     read_qgis_expression,
     unescape_string_literal,
@@ -26,7 +27,7 @@ from quac_server.parse.qgis_expression import (
 from .answers import as_json, key_aggregates_of, load
 
 ANSWERS = load('qgisExpression')
-_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'keyAggregates': 'key_aggregates', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
+_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'keyAggregates': 'key_aggregates', 'keyShapeTests': 'key_shape_tests', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
 
 
 def keywords_of(options: dict[str, Any]) -> dict[str, Any]:
@@ -44,6 +45,7 @@ OPTIONS = {name: keywords_of(options) for name, options in ANSWERS['options'].it
 
 def read(expression: str, options: dict[str, Any]) -> Any:
     node = read_qgis_expression(expression, **options)
+    shape_tests = read_key_shape_tests(node) if node else []
     return node and {
         'node': node,
         'geoStyler': expression_to_geo_styler_function(node),
@@ -53,6 +55,7 @@ def read(expression: str, options: dict[str, Any]) -> Any:
         'lookups': read_layer_lookups(node),
         'keyLookups': read_key_lookups(node),
         'keyAggregates': read_key_aggregates(node),
+        **({'keyShapeTests': shape_tests} if shape_tests else {}),
     }
 
 

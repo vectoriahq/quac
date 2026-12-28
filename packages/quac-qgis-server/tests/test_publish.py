@@ -2055,6 +2055,18 @@ class KeyLookups(unittest.TestCase):
             self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'], hidden)
             self.assertIn(publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'), publication.dropped_for_hidden_fields)
 
+    def test_treats_a_test_of_two_features_found_by_a_key_as_one_by_a_key(self) -> None:
+        test = "if(within(geometry(get_feature('Pits', 'pit_no', \"up_pit_no\")), geometry(get_feature('Pits', 'floor_level', \"us_level\"))), 1, 0)"
+        layer = pipes(default=test)
+        copies = every_copy('pipes_6', 'pits_5')
+        self.assertEqual(pipe_columns(plan(pipes_project(keep=False, pipes_layer=layer)))['ds_level']['quac:rules_left_out'], [{'rule': 'default', 'text': test}])
+        for publication in (plan(pipes_project(pipes_layer=layer)), copy_plan(pipes_project(pipes_layer=layer), copies=copies)):
+            self.assertEqual(pipe_columns(publication)['ds_level']['quac:default']['expression'], test)
+        for hidden in ('pit_no', 'floor_level'):
+            publication = copy_plan(pipes_project(pits_layer=pits(hidden=(hidden,)), pipes_layer=layer), copies=copies)
+            self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'], hidden)
+            self.assertIn(publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'), publication.dropped_for_hidden_fields)
+
     def test_lists_a_virtual_field_reading_by_a_key_only_where_no_reader_of_the_catalogue_could_work_it_out(self) -> None:
         copies = every_copy('pipes_6', 'pits_5')
         elsewhere = pits('../Shared data/pits.geojson')
