@@ -1,0 +1,49 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Key aggregate distance" version="3.44.8-Solothurn">
+  <title>Key aggregate distance</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer id="meters_1" name="Meters" checked="Qt::Checked" expanded="1"/>
+    <layer-tree-layer id="lots_1" name="Lots" checked="Qt::Checked" expanded="1"/>
+  </layer-tree-group>
+  <projectlayers>
+    <maplayer type="vector" geometry="Point" wkbType="Point">
+      <id>meters_1</id>
+      <datasource>./meters_1.gpkg</datasource>
+      <layername>Meters</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="lot_no"/>
+        <field configurationFlags="NoFlag" name="area_code"/>
+        <field configurationFlags="NoFlag" name="lot_distance"/>
+      </fieldConfiguration>
+      <defaults>
+        <default field="lot_distance" expression="aggregate(layer:='Lots', aggregate:='min', expression:=distance(transform($geometry, 'EPSG:7844', 'EPSG:7899'), transform(geometry(@parent), 'EPSG:4326', 'EPSG:7899')), filter:=&quot;lot_no&quot; = attribute(@parent, 'lot_no') AND &quot;area_code&quot; = attribute(@parent, 'area_code'))" applyOnUpdate="1"/>
+      </defaults>
+    </maplayer>
+    <maplayer type="vector" geometry="Polygon" wkbType="Polygon">
+      <id>lots_1</id>
+      <datasource>./lots_1.gpkg</datasource>
+      <layername>Lots</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:7844</authid>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="lot_no"/>
+        <field configurationFlags="NoFlag" name="area_code"/>
+      </fieldConfiguration>
+    </maplayer>
+  </projectlayers>
+</qgis>

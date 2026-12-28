@@ -8,9 +8,11 @@ import { stacErrors } from './stacSchemas.ts'
 import schemaJson from '../schema/quac.schema.json?raw'
 
 import type { QgisFieldType } from '../generate/serverStacCatalogue.ts'
+import type { KeyAggregateForms } from '../index.ts'
 import type { ArcgisLayerSet } from '../model/arcgis.ts'
 import type { StacCatalog, StacCollection } from '../model/Stac.ts'
 import type { WfsCapabilities } from '../model/wfs.ts'
+import type { ParseOptions } from '../parse/parseLayers.ts'
 
 /**
  * The first tier of QUAC's fixtures: one small example per field, under
@@ -39,8 +41,8 @@ interface ExampleManifest {
   canvasAsInitialView?: boolean
   /** For a QGIS project: read with reads of another layer by a key kept (`ParseOptions`). */
   keyLookups?: boolean
-  /** For a QGIS project: read with aggregates of another layer's features found by a key kept (`ParseOptions`). */
-  keyAggregates?: boolean
+  /** For a QGIS project: read with aggregates of another layer's features found by a key kept, `true` or the forms kept (`ParseOptions`). */
+  keyAggregates?: KeyAggregateForms
   /** For a QGIS Server: what QGIS gives for each field beyond the project's text, by layer id and field name. */
   fieldTypes?: Record<string, Record<string, QgisFieldType>>
 }
@@ -92,7 +94,7 @@ function essentials(catalog: StacCatalog, catalogFields: readonly string[] = [])
   return out
 }
 
-function parseOptions({ keyLookups = false, keyAggregates = false }: ExampleManifest): { keyLookups: boolean, keyAggregates: boolean } {
+function parseOptions({ keyLookups = false, keyAggregates = false }: ExampleManifest): ParseOptions {
   return { keyLookups, keyAggregates }
 }
 

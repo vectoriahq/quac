@@ -1,0 +1,44 @@
+{
+  "type": "Catalog",
+  "id": "key-aggregate-distance",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "meters_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Meters",
+      "summaries": {
+        "quac:geometry_type": [
+          "Point"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "lot_distance",
+          "quac:default": {
+            "kind": "expression",
+            "expression": "aggregate(layer:='Lots', aggregate:='min', expression:=distance(transform($geometry, 'EPSG:7844', 'EPSG:7899'), transform(geometry(@parent), 'EPSG:4326', 'EPSG:7899')), filter:=\"lot_no\" = attribute(@parent, 'lot_no') AND \"area_code\" = attribute(@parent, 'area_code'))",
+            "on_update": true
+          }
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "id": "lots_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Lots",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      }
+    }
+  ]
+}

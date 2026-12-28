@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
 from typing import Any, Callable, Optional, Union
 
 from ..js_compat import JS_SPACE, js_json_stringify, js_number, js_number_string, js_trim
@@ -96,6 +97,7 @@ QGIS_ONLY_FUNCTIONS: dict[str, tuple[float, float]] = {
     'y': (1, 1),
     'z': (1, 1),
     'transform': (3, 3),
+    'distance': (2, 2),
     'layer_property': (2, 2),
     'start_point': (1, 1),
     'end_point': (1, 1),
@@ -248,10 +250,15 @@ def _without_coordinates(node: ExpressionNode) -> ExpressionNode:
     checks that do not look inside one. Nodes holding none are kept as they
     are, so a `$area` found in the result is the one in the expression.
     """
-    if _is_coordinate_call(node):
-        return {'kind': 'null'}
+    return _set_aside(node, _is_coordinate_call, {'kind': 'null'})
+
+
+def _set_aside(node: ExpressionNode, is_set_aside: Callable[[ExpressionNode], bool], read_as: ExpressionNode) -> ExpressionNode:
+    """The tree with each node `is_set_aside` picks out read as `read_as`, for the checks that would refuse it."""
+    if is_set_aside(node):
+        return read_as
     children = _child_nodes(node)
-    replaced = [_without_coordinates(child) for child in children]
+    replaced = [_set_aside(child, is_set_aside, read_as) for child in children]
     if all(child is children[index] for index, child in enumerate(replaced)):
         return node
     remaining = iter(replaced)
@@ -292,7 +299,7 @@ NAMED_PARAMETERS: dict[str, dict[str, Any]] = {
 # The calls that read another layer of the project: a `LayerLookup`, or for an `aggregate` with a filter by a key a `KeyAggregate`.
 LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'aggregate']
 
-# What `aggregate` reads the filter `intersects($geometry, geometry(@parent))` through, which stand nowhere else. `@parent` also stands once in the filter by a key of a `KeyAggregate`.
+# What `aggregate` reads the filter `intersects($geometry, geometry(@parent))` through, which stand nowhere else. `@parent` also stands once for each pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and `$geometry` once each in its `distance`, which is checked apart (`_read_parent_distance`).
 PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
 # The `aggregate` kinds this reader takes, which the caller works out (`QgsAggregateCalculator::aggregates`).
@@ -305,8 +312,24 @@ LayerLookup = dict[str, Any]
 
 # One `aggregate` of the features of another layer that hold a key, as the
 # JavaScript's `KeyAggregate` describes it: `key`, `layer`, `field`,
-# `parentField`, `aggregate` and `expression`.
+# `parentField`, `keys`, `aggregate` and `expression`, and `distance` where the
+# expression is a distance to the record.
 KeyAggregate = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class KeyAggregateForms:
+    """
+    The forms of a `KeyAggregate` a caller can answer beyond one pair of fields
+    and an expression over the other layer's own fields, as the JavaScript's
+    `KeyAggregateForms` describes them: `several_keys`, a filter of two or more
+    pairs joined by `AND`; and `distance`, a distance to the record. True in
+    place of one is neither.
+    """
+
+    several_keys: bool = False
+    distance: bool = False
+
 
 # The `fnName` of the GeoStyler `custom` function that stands for a `LayerLookup` or a `KeyAggregate`, with its `key` as its one argument.
 LAYER_LOOKUP = 'layer_lookup'
@@ -374,7 +397,7 @@ def read_qgis_expression(
     aggregates: bool = False,
     lookups: bool = False,
     key_lookups: bool = False,
-    key_aggregates: bool = False,
+    key_aggregates: Union[bool, KeyAggregateForms] = False,
     scales: bool = False,
     variables: bool = False,
     coordinates: bool = False,
@@ -386,7 +409,7 @@ def read_qgis_expression(
     `CASE` and calls to the functions above. None for any other expression.
     The keyword arguments are the JavaScript's options, and say what the
     caller can answer: `current_value`, `represent_value`, `geometry` (True, or the project's
-    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `key_aggregates`, `scales`, `variables`, `coordinates` and `dates`.
+    `MeasureFactors`), `aggregates`, `lookups`, `key_lookups`, `key_aggregates` (True, or the `KeyAggregateForms`), `scales`, `variables`, `coordinates` and `dates`.
     The JavaScript's comment on `readQgisExpression` says what each one reads.
     """
     tokens = _tokenize_expression(expression)
@@ -402,8 +425,14 @@ def read_qgis_expression(
         return None
     if any(_find_coordinate_calls(call) for call in _find_calls(root, *LOOKUPS, *KEY_LOOKUP_CALLS)):
         return None
-    # The rest is checked with each coordinate set aside: its shape, its coordinate systems and `@layer` are read above.
-    parsed = _without_coordinates(root)
+    forms = key_aggregates if isinstance(key_aggregates, KeyAggregateForms) else KeyAggregateForms() if key_aggregates is True else None
+    distances = _find_calls(root, 'distance')
+    if distances:
+        measured = [_read_measured_distance(call) for call in _find_calls(root, 'aggregate')] if forms is not None and forms.distance else []
+        if not all(any(call is found for found in measured) for call in distances):
+            return None
+    # The rest is checked with each coordinate and each distance set aside: the shapes, the coordinate systems and `@layer` in them are read above.
+    parsed = _set_aside(_without_coordinates(root), lambda node: any(node is call for call in distances), {'kind': 'number', 'value': 0})
     if _find_calls(parsed, *FEATURE_COORDINATES, 'transform', 'layer_property', *LINE_POINTS):
         return None
     if not current_value and _find_calls(parsed, 'current_value'):
@@ -432,7 +461,7 @@ def read_qgis_expression(
     if any(id(call) not in dated_nows for call in _find_calls(parsed, 'now')):
         return None
 
-    if not _are_lookups_readable(parsed, lookups is True, key_aggregates is True):
+    if not _are_lookups_readable(parsed, lookups is True, forms is not None, forms is not None and forms.several_keys):
         return None
     if not _are_key_lookups_readable(parsed, key_lookups is True):
         return None
@@ -986,17 +1015,25 @@ def _find_added_intervals(node: ExpressionNode) -> list[ExpressionNode]:
 ARRAY_READERS = ('array_first', 'array_get', 'array_contains')
 
 
-def _are_lookups_readable(root: ExpressionNode, allowed: bool, key_aggregates_allowed: bool) -> bool:
+def _are_lookups_readable(root: ExpressionNode, allowed: bool, key_aggregates_allowed: bool, several_keys_allowed: bool) -> bool:
     """
     Whether an expression's reads of other layers are ones the caller can
     answer: with `allowed` false, it holds none but a `KeyAggregate`, and with
-    `key_aggregates_allowed` false none of those. The JavaScript's comment on
+    `key_aggregates_allowed` false none of those, or with
+    `several_keys_allowed` false none with more than one pair. The JavaScript's comment on
     `areLookupsReadable` lists the forms read.
     """
     found = _find_calls(root, *LOOKUPS)
     if not found:
         return not _find_calls(root, *ARRAY_READERS, *PARENT_GEOMETRY_CALLS)
-    if not all((key_aggregates_allowed if _is_key_aggregate(call) else allowed) and _is_readable_lookup(call) for call in found):
+    key_filters = [keys for keys in map(_read_key_filter, found) if keys is not None]
+    if key_filters and not key_aggregates_allowed:
+        return False
+    if any(len(keys) > 1 for keys in key_filters) and not several_keys_allowed:
+        return False
+    if len(key_filters) < len(found) and not allowed:
+        return False
+    if not all(_is_readable_lookup(call) for call in found):
         return False
     overlays = [call for call in found if call['name'] != 'aggregate']
     readers = _find_calls(root, *ARRAY_READERS)
@@ -1006,8 +1043,7 @@ def _are_lookups_readable(root: ExpressionNode, allowed: bool, key_aggregates_al
         return False
     if any(reader['name'] == 'array_get' and not _is_whole_number(_arg(reader, 1)) for reader in readers):
         return False
-    key_aggregates = len([call for call in found if _is_key_aggregate(call)])
-    filter_calls = (len(found) - len(overlays) - key_aggregates) * len(PARENT_GEOMETRY_CALLS) + key_aggregates
+    filter_calls = (len(found) - len(overlays) - len(key_filters)) * len(PARENT_GEOMETRY_CALLS) + sum(len(keys) for keys in key_filters)
     return len(_find_calls(root, *PARENT_GEOMETRY_CALLS)) == filter_calls
 
 
@@ -1031,17 +1067,18 @@ def _reads_target_fields_only(node: ExpressionNode) -> bool:
             and not _find_variables(node))
 
 
+def _is_parent_shape(node: Optional[ExpressionNode]) -> bool:
+    """Whether a node is `geometry(@parent)`, the shape of the record an `aggregate` is worked out for."""
+    inner = _arg(node, 0)
+    return (node is not None and node['kind'] == 'call' and node['name'] == 'geometry'
+            and inner is not None and inner['kind'] == 'call' and inner['name'] == '@parent')
+
+
 def _is_parent_intersects_filter(node: ExpressionNode) -> bool:
     if node['kind'] != 'call' or node['name'] != 'intersects':
         return False
-
-    def is_parent_shape(arg: Optional[ExpressionNode]) -> bool:
-        inner = _arg(arg, 0)
-        return (arg is not None and arg['kind'] == 'call' and arg['name'] == 'geometry'
-                and inner is not None and inner['kind'] == 'call' and inner['name'] == '@parent')
-
     first, second = _arg(node, 0), _arg(node, 1)
-    return (_is_record_shape(first) and is_parent_shape(second)) or (is_parent_shape(first) and _is_record_shape(second))
+    return (_is_record_shape(first) and _is_parent_shape(second)) or (_is_parent_shape(first) and _is_record_shape(second))
 
 
 def _read_parent_field(node: ExpressionNode) -> Optional[str]:
@@ -1054,18 +1091,72 @@ def _read_parent_field(node: ExpressionNode) -> Optional[str]:
     return field['value'] if field is not None and field['kind'] == 'text' and field['value'] else None
 
 
-def _read_parent_key_filter(node: ExpressionNode) -> Optional[dict[str, str]]:
-    """The two fields an `aggregate` filter by a key compares, `"field" = attribute(@parent, 'parentField')` either way round, or None for any other filter."""
+def _read_parent_keys(node: ExpressionNode) -> Optional[list[dict[str, str]]]:
+    """
+    Each pair of fields an `aggregate` filter by a key compares, in its order:
+    `"field" = attribute(@parent, 'parentField')`, either way round, or two or
+    more of them joined by `AND`. None for a filter that holds anything else.
+    """
+    if node['kind'] == 'logic' and node['op'] == 'and':
+        pairs: list[dict[str, str]] = []
+        for arg in node['args']:
+            found = _read_parent_keys(arg)
+            if found is None:
+                return None
+            pairs += found
+        return pairs
     if node['kind'] != 'compare' or node['op'] != '=':
         return None
     own, parent = (node['left'], node['right']) if node['left']['kind'] == 'field' else (node['right'], node['left'])
     parent_field = _read_parent_field(parent)
-    return {'field': own['name'], 'parentField': parent_field} if own['kind'] == 'field' and parent_field is not None else None
+    return [{'field': own['name'], 'parentField': parent_field}] if own['kind'] == 'field' and parent_field is not None else None
+
+
+def _read_key_filter(call: ExpressionNode) -> Optional[list[dict[str, str]]]:
+    """The pairs of an `aggregate` with a filter by a key, or None for any other call."""
+    return _read_parent_keys(_lookup_arguments(call)['filter']) if call['name'] == 'aggregate' else None
 
 
 def _is_key_aggregate(call: ExpressionNode) -> bool:
     """Whether a call is an `aggregate` with a filter by a key: `KeyAggregate`."""
-    return call['name'] == 'aggregate' and _read_parent_key_filter(_lookup_arguments(call)['filter']) is not None
+    return _read_key_filter(call) is not None
+
+
+# A coordinate system's code, an authority and a name such as `EPSG:7899`. QGIS knows none with a space around it.
+_CRS_CODE = re.compile(r'[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_.]+')
+
+
+def _read_parent_distance(node: ExpressionNode) -> Optional[str]:
+    """
+    The coordinate system a distance from the other layer's feature to the
+    record is measured in: C of
+    `distance(transform($geometry, 'A', 'C'), transform(geometry(@parent), 'B', 'C'))`,
+    either argument first. None for any other node, one whose two shapes are
+    taken to systems written differently among them.
+    """
+    if node['kind'] != 'call' or node['name'] != 'distance':
+        return None
+    systems = []
+    for arg in node['args']:
+        if arg['kind'] != 'call' or arg['name'] != 'transform':
+            return None
+        for system in arg['args'][1:]:
+            if system['kind'] != 'text' or not _CRS_CODE.fullmatch(system['value']):
+                return None
+        systems.append(arg['args'][2]['value'])
+    first, second = (_arg(arg, 0) for arg in node['args'])
+    if not (_is_record_shape(first) and _is_parent_shape(second)) and not (_is_parent_shape(first) and _is_record_shape(second)):
+        return None
+    return systems[0] if systems[0] == systems[1] else None
+
+
+def _read_measured_distance(call: ExpressionNode) -> Optional[ExpressionNode]:
+    """The `distance` a `count`, `min` or `max` with a filter by a key works out, where `_read_parent_distance` reads it, or None."""
+    args = _lookup_arguments(call)
+    if not _is_key_aggregate(call) or _read_parent_distance(args['expression']) is None:
+        return None
+    # QGIS 3.34.4 gives an error for `concatenate` of a distance.
+    return args['expression'] if args['aggregate']['kind'] == 'text' and args['aggregate']['value'].lower() != 'concatenate' else None
 
 
 # The values of `sort_by_intersection_size` that QGIS takes: `des` for the largest overlap first, `asc` for the smallest.
@@ -1084,7 +1175,7 @@ def _is_readable_lookup(call: ExpressionNode) -> bool:
         aggregate = args['aggregate']
         return (aggregate['kind'] == 'text'
                 and aggregate['value'].lower() in LOOKUP_AGGREGATES
-                and (_is_parent_intersects_filter(args['filter']) or _read_parent_key_filter(args['filter']) is not None)
+                and (_is_parent_intersects_filter(args['filter']) or _is_key_aggregate(call))
                 and args['concatenator']['kind'] in ('null', 'text')
                 and args['order_by']['kind'] == 'null')
     is_readable_overlay = ((args['filter']['kind'] == 'null' or _reads_target_fields_only(args['filter']))
@@ -1147,11 +1238,15 @@ def read_layer_lookups(node: ExpressionNode) -> list[LayerLookup]:
 def _to_key_aggregate(call: ExpressionNode) -> KeyAggregate:
     """The `KeyAggregate` a readable `aggregate` with a filter by a key makes."""
     args = _lookup_arguments(call)
+    keys = _read_parent_keys(args['filter']) or []
+    crs = _read_parent_distance(args['expression'])
     lookup: dict[str, Any] = {
         'layer': js_trim(args['layer']['value']) if args['layer']['kind'] == 'text' else '',
-        **(_read_parent_key_filter(args['filter']) or {}),
+        **keys[0],
+        'keys': keys,
         'aggregate': args['aggregate']['value'].lower() if args['aggregate']['kind'] == 'text' else 'count',
         'expression': args['expression'],
+        **({} if crs is None else {'distance': {'crs': crs}}),
     }
     return {'key': js_json_stringify(lookup), **lookup}
 
@@ -1245,9 +1340,10 @@ def read_current_value_fields(node: ExpressionNode) -> Optional[list[str]]:
 
 
 def read_expression_fields(node: ExpressionNode) -> list[str]:
-    """The fields an expression names, each once, in the order it first names them. An `aggregate` with a filter by a key names the record's field it looks up, and none of the other layer's."""
-    if node['kind'] == 'call' and _is_key_aggregate(node):
-        return [_to_key_aggregate(node)['parentField']]
+    """The fields an expression names, each once, in the order it first names them. An `aggregate` with a filter by a key names each of the record's fields it looks up, and none of the other layer's."""
+    keys = _read_key_filter(node) if node['kind'] == 'call' else None
+    if keys is not None:
+        return list(dict.fromkeys(pair['parentField'] for pair in keys))
     own = [node['name']] if node['kind'] == 'field' else []
     names = own + [name for child in _child_nodes(node) for name in read_expression_fields(child)]
     return list(dict.fromkeys(names))

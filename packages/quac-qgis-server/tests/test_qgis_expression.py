@@ -22,7 +22,7 @@ from quac_server.parse.qgis_expression import (
     unescape_string_literal,
 )
 
-from .answers import as_json, load
+from .answers import as_json, key_aggregates_of, load
 
 ANSWERS = load('qgisExpression')
 _KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'keyAggregates': 'key_aggregates', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
@@ -33,6 +33,8 @@ def keywords_of(options: dict[str, Any]) -> dict[str, Any]:
     out = {_KEYWORDS[name]: value for name, value in options.items()}
     if isinstance(out.get('geometry'), dict):
         out['geometry'] = MeasureFactors(area=out['geometry']['area'], distance=out['geometry']['distance'])
+    if 'key_aggregates' in out:
+        out['key_aggregates'] = key_aggregates_of(out['key_aggregates'])
     return out
 
 

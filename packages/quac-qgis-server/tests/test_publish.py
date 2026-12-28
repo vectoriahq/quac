@@ -2029,6 +2029,39 @@ class KeyLookups(unittest.TestCase):
                 self.assertNotIn('quac:default', ds_level(publication), (hidden, default))
                 self.assertIn(publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'), publication.dropped_for_hidden_fields)
 
+    def test_treats_an_aggregate_by_two_keys_and_a_distance_as_one_by_a_key(self) -> None:
+        nearest = (
+            "aggregate('Pits', 'min', distance(transform($geometry, 'EPSG:4326', 'EPSG:7899'), transform(geometry(@parent), 'EPSG:4326', 'EPSG:7899')), "
+            "\"pit_no\" = attribute(@parent, 'up_pit_no') AND \"floor_level\" = attribute(@parent, 'us_level'))"
+        )
+        layer = pipes(default=nearest)
+        copies = every_copy('pipes_6', 'pits_5')
+        self.assertEqual(pipe_columns(plan(pipes_project(keep=False, pipes_layer=layer)))['ds_level']['quac:rules_left_out'], [{'rule': 'default', 'text': nearest}])
+        for publication in (plan(pipes_project(pipes_layer=layer)), copy_plan(pipes_project(pipes_layer=layer), copies=copies)):
+            self.assertEqual(pipe_columns(publication)['ds_level']['quac:default']['expression'], nearest)
+        for hidden in ('pit_no', 'floor_level'):
+            publication = copy_plan(pipes_project(pits_layer=pits(hidden=(hidden,)), pipes_layer=layer), copies=copies)
+            self.assertNotIn('quac:default', pipe_columns(publication)['ds_level'], hidden)
+            self.assertIn(publish.DroppedForHiddenField('Pipes', 'the default value of field ds_level'), publication.dropped_for_hidden_fields)
+
+    def test_lists_a_virtual_field_reading_by_a_key_only_where_no_reader_of_the_catalogue_could_work_it_out(self) -> None:
+        copies = every_copy('pipes_6', 'pits_5')
+        elsewhere = pits('../Shared data/pits.geojson')
+        for expression in (KEY_DEFAULT, KEY_AGGREGATE):
+            layer = with_layer_parts(pipes(), f'<expressionfields><field name="floor" expression={quoteattr(expression)} type="6" typeName="double precision" length="-1" precision="0" subType="0" comment=""/></expressionfields>')
+            listed = [{'rule': 'computed', 'text': expression}]
+            for publication, expected in (
+                (plan(pipes_project(keep=False, pipes_layer=layer)), listed),
+                (plan(pipes_project(pipes_layer=layer)), None),
+                (copy_plan(pipes_project(pipes_layer=layer), copies=copies), None),
+                (plan(pipes_project(pits_layer=elsewhere, pipes_layer=layer)), listed),
+                (plan(pipes_project(keep=False, pits_layer=elsewhere, pipes_layer=layer)), listed),
+                (copy_plan(pipes_project(pits_layer=pits(hidden=('floor_level',)), pipes_layer=layer), copies=copies), listed),
+            ):
+                floor = pipe_columns(publication)['floor']
+                self.assertEqual(floor['quac:computed'], {'expression': expression})
+                self.assertEqual(floor.get('quac:rules_left_out'), expected)
+
     def test_keeps_a_rule_reading_an_excluded_field_where_the_data_is_linked(self) -> None:
         # Linking writes no copy, so the layer's data keeps every field.
         publication = plan(pipes_project(pits_layer=pits(hidden=('floor_level',))))

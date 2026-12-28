@@ -1,0 +1,11 @@
+{
+  "fields": [
+    "quac:default"
+  ],
+  "source": "qgis-project",
+  "input": "project.qgs",
+  "keyAggregates": {
+    "severalKeys": true,
+    "distance": true
+  }
+}

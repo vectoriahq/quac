@@ -141,7 +141,7 @@ from .quac_server.parse.geometry_siblings import find_geometry_siblings, read_si
 from .quac_server.parse.parse_data_source import wfs_source_signs_in
 from .quac_server.parse.parse_qgs_xml import parse_qgs_xml
 from .quac_server.parse.project_properties import property_bool, property_child, read_property_block
-from .quac_server.parse.qgis_expression import read_expression_fields, read_key_aggregates, read_key_lookups, read_qgis_expression
+from .quac_server.parse.qgis_expression import KeyAggregateForms, read_expression_fields, read_key_aggregates, read_key_lookups, read_qgis_expression
 from .quac_server.parse.read_project_file import read_project_xml
 from .quac_server.util.catalogue_file_formats import CATALOGUE_FILE_FORMATS, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE, declared_media_type_for_file
 from .readme import AGENTS_REL, README_REL, place_documentation
@@ -164,6 +164,8 @@ PUBLISH_AUTHOR_KEY = 'catalogue/publish_author'
 # (`attribute(get_feature(…), …)`, or an `aggregate` with the filter `"field" = attribute(@parent, 'field')`), off by default, which leaves each in `quac:rules_left_out`. The catalogue reads it from
 # the project file, where QGIS saves it as `<properties><quac><catalogue><key_lookups>` (`keeps_key_lookups`).
 KEY_LOOKUPS_KEY = 'catalogue/key_lookups'
+# Every form of an `aggregate` with a filter by a key, which the setting keeps: several pairs joined by `AND`, and a distance to the record, among them.
+EVERY_KEY_AGGREGATE = KeyAggregateForms(several_keys=True, distance=True)
 
 # The root Catalog's file name in an export's folder, which Portolan names (PORTO-CORE-001).
 EXPORT_ROOT_FILE_NAME = 'catalog.json'
@@ -446,7 +448,7 @@ def _parse_project(project_file_name: str, project_bytes: bytes) -> Any:
     """The saved project, read with the reads of another layer by a key it asks the catalogue to keep (`keeps_key_lookups`), an `aggregate` by a key among them."""
     xml_text = read_project_xml(project_file_name, project_bytes)
     keeps = keeps_key_lookups(xml_text)
-    return parse_qgs_xml(xml_text, key_lookups=keeps, key_aggregates=keeps)
+    return parse_qgs_xml(xml_text, key_lookups=keeps, key_aggregates=EVERY_KEY_AGGREGATE if keeps else False)
 
 
 def _collection_folders(catalogue: dict[str, Any], children_folder: str, child_folders: Optional[FolderNames] = None) -> dict[str, str]:
@@ -682,6 +684,7 @@ def plan_publication(
                     column = {**column, 'quac:value_relation': _choices_without_hidden_extras(relation, copied_hidden.get(relation.get('collection'), set()))}
                 column = _without_unwritten_lookups(column, unwritten, title, publication)
                 column = _without_hidden_key_lookups(column, copied_hidden, lookup_collections, title, publication)
+                column = _with_unanswered_computed(column, unwritten, copied_hidden, lookup_collections)
                 _note_local_folder(column, layers_by_id.get(collection['id']), title, publication)
                 kept.append(with_field_type(column, types.get(column['name']), project_comments))
             collection['table:columns'] = kept
@@ -965,25 +968,51 @@ def _lookup_collections(project: Any) -> dict[str, str]:
     return found
 
 
-def _reads_hidden_key_field(expression: Any, copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str]) -> bool:
+def _key_reads(expression: Any) -> list[tuple[str, list[str]]]:
     """
-    Whether an expression reads another layer by a key (`attribute(get_feature(…), …)`,
-    or an `aggregate` with a filter by a key) whose key field or a field read
-    is one the layer's copy leaves out, as a field QGIS Server excludes, so
-    the lookup would find nothing in the export.
+    Each layer an expression reads by a key (`attribute(get_feature(…), …)`,
+    or an `aggregate` with a filter by a key), as the expression names it,
+    with that layer's fields it reads: each key field, and each field read.
     """
     # QGIS takes a function's name in any case, as `read_qgis_expression` does.
     if not isinstance(expression, str) or not any(name in expression.lower() for name in ('get_feature', 'aggregate')):
-        return False
+        return []
     node = read_qgis_expression(
         expression, current_value=True, represent_value=True, geometry=True, aggregates=True, lookups=True,
-        key_lookups=True, key_aggregates=True, scales=True, variables=True, coordinates=True, dates=True,
+        key_lookups=True, key_aggregates=EVERY_KEY_AGGREGATE, scales=True, variables=True, coordinates=True, dates=True,
     )
     if node is None:
-        return False
+        return []
     reads = [(lookup['layer'], [lookup['field'], lookup['attribute']]) for lookup in read_key_lookups(node)]
-    reads += [(lookup['layer'], [lookup['field'], *read_expression_fields(lookup['expression'])]) for lookup in read_key_aggregates(node)]
-    return any(not copied_hidden.get(lookup_collections.get(layer, ''), set()).isdisjoint(fields) for layer, fields in reads)
+    reads += [(lookup['layer'], [*(pair['field'] for pair in lookup['keys']), *read_expression_fields(lookup['expression'])]) for lookup in read_key_aggregates(node)]
+    return reads
+
+
+def _reads_hidden_key_field(expression: Any, copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str]) -> bool:
+    """
+    Whether an expression reads another layer by a key through a field the
+    layer's copy leaves out, as a field QGIS Server excludes, so the lookup
+    would find nothing in the export.
+    """
+    return any(not copied_hidden.get(lookup_collections.get(layer, ''), set()).isdisjoint(fields) for layer, fields in _key_reads(expression))
+
+
+def _with_unanswered_computed(column: dict[str, Any], unwritten: dict[str, str], copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str]) -> dict[str, Any]:
+    """
+    The column with its `quac:computed` expression listed in
+    `quac:rules_left_out` where it reads, by a key, a layer not written or a
+    field that layer's copy leaves out: no reader of the catalogue can work it
+    out, whatever the project asks to keep. The expression stays, as it does
+    for any `computed` rule.
+    """
+    computed = column.get('quac:computed')
+    expression = computed.get('expression') if isinstance(computed, dict) else None
+    listed = column.get('quac:rules_left_out') or []
+    if any(rule.get('rule') == 'computed' for rule in listed):
+        return column
+    if not (any(layer in unwritten for layer, _fields in _key_reads(expression)) or _reads_hidden_key_field(expression, copied_hidden, lookup_collections)):
+        return column
+    return {**column, 'quac:rules_left_out': [*listed, {'rule': 'computed', 'text': expression}]}
 
 
 def _without_hidden_key_lookups(column: dict[str, Any], copied_hidden: dict[str, set[str]], lookup_collections: dict[str, str], title: str, publication: Publication) -> dict[str, Any]:

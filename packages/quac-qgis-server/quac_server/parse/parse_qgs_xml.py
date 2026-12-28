@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import Optional
+from typing import Optional, Union
 from xml.etree import ElementTree  # nosec B405
 from xml.etree.ElementTree import Element  # nosec B405
 
@@ -21,17 +21,19 @@ from .parse_project_variables import parse_project_variables
 from .parse_qfield_sync import parse_initial_active_layer_id, parse_wfs_transaction_layers
 from .parse_relations import parse_project_relations
 from .parse_wms_publishing import parse_wms_crs_list, parse_wms_publishing, parse_wms_service_abstract
+from .qgis_expression import KeyAggregateForms
 from .project_properties import property_bool, property_child, read_property_block
 from .xml_text import direct_child, direct_child_text, first_descendant, text_content
 
 
-def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False, key_aggregates: bool = False) -> QgsProject:
+def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False) -> QgsProject:
     """
     Reads a `.qgs` file's text. Raises ValueError where the XML cannot be read
     or has no `<qgis>` root. `key_lookups` and `key_aggregates` are the
     JavaScript's `ParseOptions`: they keep a default value or a constraint
     expression that reads another layer by a key, or that works out an
-    `aggregate` of the features found by one, which is otherwise left out.
+    `aggregate` of the features found by one (True, or the
+    `KeyAggregateForms`), which is otherwise left out.
 
     The text is a project file its author saved, read where QGIS Server or
     QGIS Desktop opened it, and Python's XML reader resolves no external
