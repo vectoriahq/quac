@@ -39,6 +39,8 @@ interface ExampleManifest {
   canvasAsInitialView?: boolean
   /** For a QGIS project: read with reads of another layer by a key kept (`ParseOptions`). */
   keyLookups?: boolean
+  /** For a QGIS project: read with aggregates of another layer's features found by a key kept (`ParseOptions`). */
+  keyAggregates?: boolean
   /** For a QGIS Server: what QGIS gives for each field beyond the project's text, by layer id and field name. */
   fieldTypes?: Record<string, Record<string, QgisFieldType>>
 }
@@ -90,8 +92,8 @@ function essentials(catalog: StacCatalog, catalogFields: readonly string[] = [])
   return out
 }
 
-function parseOptions(manifest: ExampleManifest): { keyLookups?: boolean } {
-  return manifest.keyLookups ? { keyLookups: true } : {}
+function parseOptions({ keyLookups = false, keyAggregates = false }: ExampleManifest): { keyLookups: boolean, keyAggregates: boolean } {
+  return { keyLookups, keyAggregates }
 }
 
 function generate(manifest: ExampleManifest, input: string): StacCatalog {

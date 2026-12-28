@@ -62,8 +62,8 @@ from .qgis_expression import read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
 
 
-def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False) -> list[LayerEntry]:
-    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read. `key_lookups` keeps a default or constraint expression that reads another layer by a key (the JavaScript's `ParseOptions`)."""
+def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False, key_aggregates: bool = False) -> list[LayerEntry]:
+    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read. `key_lookups` keeps a default or constraint expression that reads another layer by a key, and `key_aggregates` one that works out an `aggregate` of the features found by one (the JavaScript's `ParseOptions`)."""
     project_layers = first_descendant(qgis_root, 'projectlayers')
     if project_layers is None:
         return []
@@ -77,7 +77,7 @@ def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False) -> li
         if node.tag != 'maplayer':
             continue
         try:
-            layer = _parse_map_layer(node, photo_settings, key_lookups)
+            layer = _parse_map_layer(node, photo_settings, key_lookups, key_aggregates)
         except Exception:  # noqa: BLE001 - as the JavaScript, one bad layer does not take down the project
             layer = None
         if layer is not None:
@@ -94,7 +94,7 @@ class _ProjectPhotoSettings:
     max_short_side: Optional[int]
 
 
-def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, key_lookups: bool = False) -> Optional[LayerEntry]:
+def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, key_lookups: bool = False, key_aggregates: bool = False) -> Optional[LayerEntry]:
     id_element = first_descendant(maplayer, 'id')
     layer_id = js_trim(text_content(id_element)) if id_element is not None else ''
     name_element = first_descendant(maplayer, 'layername')
@@ -109,7 +109,7 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
     field_value_maps = _parse_field_value_maps(maplayer)
     left_out: dict[str, list[FieldRuleLeftOut]] = {}
     _note_unread_widgets(maplayer, field_value_relations, field_attachments, field_value_maps, left_out)
-    field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups)
+    field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups, key_aggregates)
     virtual_fields = _parse_virtual_fields(maplayer)
     # A reader works a computed column out with `read_qgis_expression`'s geometry alone, so one it cannot read is listed as left out, and still written.
     for virtual_field in virtual_fields:
@@ -771,7 +771,7 @@ _NOW_EXPRESSIONS = ('now()', '$now', 'to_date(now())', 'to_datetime(now())')
 _SPACES = re.compile(f'[{JS_SPACE}]+')
 
 
-def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]], key_lookups: bool = False) -> dict[str, FieldEditRule]:
+def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]], key_lookups: bool = False, key_aggregates: bool = False) -> dict[str, FieldEditRule]:
     """
     The Attributes Form settings the catalogue records for every field, keyed
     by field name, from the layer's own `<fieldConfiguration>`, `<defaults>`,
@@ -783,7 +783,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
     constraint expression is kept only where `read_qgis_expression` reads it,
     with its reads of another layer by geometry, and otherwise added to
     `left_out` with its strength. Either is read with
-    its reads of another layer by a key only where `key_lookups` is given. A field the
+    its reads of another layer by a key only where `key_lookups` or `key_aggregates` is given. A field the
     `<editable>` block does not list is editable. A field with none of these
     settings is absent.
     """
@@ -803,7 +803,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
         default_value = _parse_default_expression(expression, on_update)
         if default_value:
             rule_for(name).default_value = default_value
-        elif read_qgis_expression(expression, geometry=True, aggregates=True, lookups=True, key_lookups=key_lookups, variables=True, coordinates=True, dates=True):
+        elif read_qgis_expression(expression, geometry=True, aggregates=True, lookups=True, key_lookups=key_lookups, key_aggregates=key_aggregates, variables=True, coordinates=True, dates=True):
             rule_for(name).default_expression = FieldDefaultExpression(expression=js_trim(expression), on_update=on_update)
         else:
             left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='default', text=js_trim(expression)))
@@ -866,7 +866,7 @@ def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRul
         written = constraint_expressions.get(name)
         strength = _constraint_strength(node.get('exp_strength'))
         if mask & 4 and written and strength:
-            if read_qgis_expression(written[0], geometry=True, lookups=True, key_lookups=key_lookups, dates=True):
+            if read_qgis_expression(written[0], geometry=True, lookups=True, key_lookups=key_lookups, key_aggregates=key_aggregates, dates=True):
                 rule_for(name).constraint_expression = FieldConstraintExpression(expression=written[0], strength=strength, description=written[1] or None)
             else:
                 left_out.setdefault(name, []).append(FieldRuleLeftOut(rule='constraint', text=written[0], strength=strength))

@@ -1744,6 +1744,62 @@
       }
     ]
   },
+  "key-aggregate": {
+    "type": "Catalog",
+    "id": "key-aggregate",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Properties",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Properties",
+        "summaries": {
+          "quac:geometry_type": [
+            "Polygon"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "parcel_count",
+            "quac:default": {
+              "kind": "expression",
+              "expression": "aggregate(layer:='Parcel links', aggregate:='count', expression:=\"parcel_pfi\", filter:=\"property_pfi\" = attribute(@parent, 'property_pfi'))",
+              "on_update": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "Collection",
+        "id": "Parcel links",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Parcel links",
+        "summaries": {
+          "quac:geometry_type": [
+            "No geometry"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
   "key-lookup": {
     "type": "Catalog",
     "id": "key-lookup",

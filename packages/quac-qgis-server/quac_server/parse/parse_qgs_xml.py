@@ -25,12 +25,13 @@ from .project_properties import property_bool, property_child, read_property_blo
 from .xml_text import direct_child, direct_child_text, first_descendant, text_content
 
 
-def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False) -> QgsProject:
+def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False, key_aggregates: bool = False) -> QgsProject:
     """
     Reads a `.qgs` file's text. Raises ValueError where the XML cannot be read
-    or has no `<qgis>` root. `key_lookups` is the JavaScript's `ParseOptions`:
-    it keeps a default value or a constraint expression that reads another
-    layer by a key, which is otherwise left out.
+    or has no `<qgis>` root. `key_lookups` and `key_aggregates` are the
+    JavaScript's `ParseOptions`: they keep a default value or a constraint
+    expression that reads another layer by a key, or that works out an
+    `aggregate` of the features found by one, which is otherwise left out.
 
     The text is a project file its author saved, read where QGIS Server or
     QGIS Desktop opened it, and Python's XML reader resolves no external
@@ -50,7 +51,7 @@ def parse_qgs_xml(xml_text: str, *, key_lookups: bool = False) -> QgsProject:
     layer_tree = parse_legend_tree(qgis_root)
     # Visibility flows from the layer tree, where the checked state is stored, not from the maplayer itself.
     visibility_by_layer_id = collect_layer_visibility(layer_tree)
-    layers = [dataclasses.replace(layer, is_visible=visibility_by_layer_id.get(layer.id, True)) for layer in parse_project_layers(qgis_root, key_lookups=key_lookups)]
+    layers = [dataclasses.replace(layer, is_visible=visibility_by_layer_id.get(layer.id, True)) for layer in parse_project_layers(qgis_root, key_lookups=key_lookups, key_aggregates=key_aggregates)]
 
     return QgsProject(
         qgis_version=qgis_root.get('version') or None,

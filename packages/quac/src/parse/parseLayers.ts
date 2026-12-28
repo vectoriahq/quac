@@ -74,9 +74,16 @@ import type {
  * out, as any expression the reader cannot read is, and listed in the field's
  * `fieldRulesLeftOut`: an application that checks a constraint or fills a
  * default from the catalogue then meets none it cannot work out.
+ *
+ * `keyAggregates` keeps one that works out an `aggregate` of another layer's
+ * features found by a key, with the filter
+ * `"field" = attribute(@parent, 'field')` (`KeyAggregate`), in the same way. It
+ * is apart from `keyLookups` because a reader can answer either without the
+ * other.
  */
 export interface ParseOptions {
   keyLookups?: boolean
+  keyAggregates?: boolean
 }
 
 export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [], options: ParseOptions = {}): LayerEntry[] {
@@ -193,7 +200,7 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
     fieldValueRelations,
     ...(Object.keys(fieldRelationReferences).length > 0 ? { fieldRelationReferences } : {}),
     fieldAttachments,
-    fieldEditRules: parseFieldEditRules(maplayer, note, options.keyLookups === true),
+    fieldEditRules: parseFieldEditRules(maplayer, note, options),
     icon: parseLayerIcon(maplayer),
     addedMessage: parseAddedMessage(maplayer),
     geometryOptions: parseGeometryOptions(maplayer),
@@ -872,11 +879,12 @@ const NOW_EXPRESSIONS = new Set(['now()', '$now', 'to_date(now())', 'to_datetime
  * left out. A constraint expression follows the same rule, and is read with its
  * reads of another layer by geometry (`LayerLookup`). Either is read with
  * its reads of another layer by a key only where the caller says `keyLookups`
- * (`ParseOptions`). A field the
+ * or `keyAggregates` (`ParseOptions`). A field the
  * `<editable>` block does not list is editable. A field with none of these
  * settings is absent from the returned map.
  */
-function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: boolean): Record<string, FieldEditRule> {
+function parseFieldEditRules(maplayer: Element, note: NoteSink, options: ParseOptions): Record<string, FieldEditRule> {
+  const { keyLookups = false, keyAggregates = false } = options
   const result = nameRecord<FieldEditRule>()
   const ruleFor = (name: string): FieldEditRule => {
     result[name] ??= { readOnly: false, defaultValue: null, notNull: null, unique: null, hidden: false, reuseLastValue: false, duplicatePolicy: null }
@@ -894,7 +902,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     const onUpdate = node.getAttribute('applyOnUpdate') === '1'
     const defaultValue = parseDefaultExpression(expression, onUpdate)
     if (defaultValue) ruleFor(name).defaultValue = defaultValue
-    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
+    else if (readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups, keyAggregates, variables: true, coordinates: true, dates: true })) ruleFor(name).defaultExpression = { expression: expression.trim(), onUpdate }
     else note('default', name, expression.trim())
   }
 
@@ -975,7 +983,7 @@ function parseFieldEditRules(maplayer: Element, note: NoteSink, keyLookups: bool
     const written = constraintExpressions.get(name)
     const strength = constraintStrength(node.getAttribute('exp_strength'))
     if (constraints & 4 && written && strength) {
-      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups, dates: true })) {
+      if (readQgisExpression(written.expression, { geometry: true, lookups: true, keyLookups, keyAggregates, dates: true })) {
         const expression: FieldConstraintExpression = { expression: written.expression, strength }
         if (written.description) expression.description = written.description
         ruleFor(name).constraintExpression = expression

@@ -1,0 +1,44 @@
+{
+  "type": "Catalog",
+  "id": "key-aggregate",
+  "collections": [
+    {
+      "type": "Collection",
+      "id": "properties_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Properties",
+      "summaries": {
+        "quac:geometry_type": [
+          "Polygon"
+        ]
+      },
+      "table:columns": [
+        {
+          "name": "parcel_count",
+          "quac:default": {
+            "kind": "expression",
+            "expression": "aggregate(layer:='Parcel links', aggregate:='count', expression:=\"parcel_pfi\", filter:=\"property_pfi\" = attribute(@parent, 'property_pfi'))",
+            "on_update": false
+          }
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "id": "parcel_links_1",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "quac:qgis_server_wms_name": "Parcel links",
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      }
+    }
+  ]
+}

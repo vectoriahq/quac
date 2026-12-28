@@ -11,6 +11,7 @@ import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import actionsXml from '../../spec/examples/actions/project.qgs?raw'
 import computedXml from '../../spec/examples/computed/project.qgs?raw'
 import computedPrecisionXml from '../../spec/examples/computed-precision/project.qgs?raw'
+import keyAggregateXml from '../../spec/examples/key-aggregate/project.qgs?raw'
 import keyLookupXml from '../../spec/examples/key-lookup/project.qgs?raw'
 
 import type { StacCollection, TableColumn } from '../model/Stac.ts'
@@ -332,6 +333,39 @@ describe('a constraint that reads another layer by geometry', () => {
   })
 })
 
+describe('a default that works out an aggregate of the features found by a key', () => {
+  const COUNT = 'aggregate(layer:=\'Parcel links\', aggregate:=\'count\', expression:="parcel_pfi", filter:="property_pfi" = attribute(@parent, \'property_pfi\'))'
+  const servedColumn = (xml: string) => columnOf(servedOf(xml, { keyAggregates: true }).find((collection) => collection.id === 'Properties')!, 'parcel_count')
+
+  it('is left out unless the caller asks for key aggregates, which key lookups are not', () => {
+    for (const options of [undefined, { keyLookups: true }]) {
+      const [properties] = collectionsOf(keyAggregateXml, options)
+      expect(columnOf(properties!, 'parcel_count')).toEqual({ name: 'parcel_count', 'quac:rules_left_out': [{ rule: 'default', text: COUNT }] })
+      expect(parseQgsXml(keyAggregateXml, options).notes?.map((note) => [note.field, note.reason])).toEqual([['parcel_count', 'default']])
+    }
+  })
+
+  it('stays in a QGIS Server catalogue while the layer it names is served with each field it reads', () => {
+    expect(servedColumn(keyAggregateXml)['quac:default']).toEqual({ kind: 'expression', expression: COUNT, on_update: false })
+    expect(servedColumn(keyAggregateXml.replace('layer:=\'Parcel links\'', 'layer:=\'parcel_links_1\''))['quac:default']).toBeDefined()
+  })
+
+  it.each([
+    ['hides a field its expression reads', (xml: string) => hide(xml, 'parcel_pfi')],
+    ['hides the key field', (xml: string) => {
+      const at = xml.indexOf('<id>parcel_links_1</id>')
+      return xml.slice(0, at) + hide(xml.slice(at), 'property_pfi')
+    }],
+    ['hides a field its expression reads, written in upper case', (xml: string) => hide(xml, 'parcel_pfi').replace('aggregate(layer', 'AGGREGATE(layer')],
+    ['is left out of WMS', (xml: string) => xml.replace('</qgis>', '<properties><WMSRestrictedLayers type="QStringList"><value>Parcel links</value></WMSRestrictedLayers></properties></qgis>')],
+    ['is not in the project', (xml: string) => xml.replace('layer:=\'Parcel links\'', 'layer:=\'Links\'')]
+  ])('is left out of a QGIS Server catalogue where the layer it names %s', (_name, change) => {
+    const column = servedColumn(change(keyAggregateXml))
+    expect(column['quac:default']).toBeUndefined()
+    expect(column['quac:rules_left_out']).toEqual([{ rule: 'default' }])
+  })
+})
+
 describe('a constraint or default that reads another layer by a key', () => {
   const asDefault = keyLookupXml.replace('<constraints>', '<defaults><default field="us_level" expression="attribute(get_feature(\'Pits\', \'pit_no\', &quot;up_pit_no&quot;), \'floor_level\')" applyOnUpdate="0"/></defaults><constraints>')
 
@@ -378,6 +412,12 @@ describe('a constraint or default that reads another layer by a key', () => {
     expect(column['quac:constraints']).toBeUndefined()
     expect(column['quac:default']).toBeUndefined()
     expect(column['quac:rules_left_out']).toEqual([{ rule: 'default' }, { rule: 'constraint', strength: 'enforced' }])
+  })
+
+  it('is left out of a QGIS Server catalogue that hides the field read where its functions are in upper case', () => {
+    const upper = hide(keyLookupXml, 'floor_level').replace('attribute(get_feature(', 'ATTRIBUTE(GET_FEATURE(')
+    const pipes = servedOf(upper, { keyLookups: true }).find((collection) => collection.id === 'Pipes')!
+    expect(columnOf(pipes, 'us_level')['quac:constraints']).toBeUndefined()
   })
 
   it('is left out by withoutHiddenFields where the caller cannot say which layer a name means', () => {

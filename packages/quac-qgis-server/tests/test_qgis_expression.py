@@ -15,6 +15,7 @@ from quac_server.parse.qgis_expression import (
     read_current_value_fields,
     read_expression_fields,
     evaluate_scale,
+    read_key_aggregates,
     read_key_lookups,
     read_layer_lookups,
     read_qgis_expression,
@@ -24,7 +25,7 @@ from quac_server.parse.qgis_expression import (
 from .answers import as_json, load
 
 ANSWERS = load('qgisExpression')
-_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
+_KEYWORDS = {'currentValue': 'current_value', 'representValue': 'represent_value', 'geometry': 'geometry', 'aggregates': 'aggregates', 'lookups': 'lookups', 'keyLookups': 'key_lookups', 'keyAggregates': 'key_aggregates', 'scales': 'scales', 'variables': 'variables', 'coordinates': 'coordinates', 'dates': 'dates'}
 
 
 def keywords_of(options: dict[str, Any]) -> dict[str, Any]:
@@ -48,6 +49,7 @@ def read(expression: str, options: dict[str, Any]) -> Any:
         'currentValueFields': read_current_value_fields(node),
         'lookups': read_layer_lookups(node),
         'keyLookups': read_key_lookups(node),
+        'keyAggregates': read_key_aggregates(node),
     }
 
 

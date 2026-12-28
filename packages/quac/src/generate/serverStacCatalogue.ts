@@ -7,7 +7,7 @@ import { declareQuacExtension, QUAC_SCHEMA_URL } from '../model/quacExtension.ts
 import { PROJECTION_EXTENSION } from '../model/stacProjection.ts'
 import { catalogueFolder, collectCatalogueCollections } from '../model/stacTreeWalk.ts'
 import { chooseWmsCrs, WEB_MAP_LINKS_EXTENSION, WMS_REQUEST_PARAMETERS } from '../model/stacWms.ts'
-import { readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
+import { readExpressionFields, readKeyAggregates, readKeyLookups, readQgisExpression } from '../parse/qgisExpression.ts'
 
 import type { BoundingBox, LayerEntry, QgsProject } from '../model/QgsProject.ts'
 import type { CollectionGeometryOptions, StacAsset, StacCatalog, StacCollection, StacLink, TableColumn, TableColumnRuleLeftOut } from '../model/Stac.ts'
@@ -364,7 +364,7 @@ export interface HiddenFieldContext {
   /**
    * The project layer id of the layer an expression names by its id or its
    * name, or null where the project has none: the layer a read by a key looks
-   * in (`KeyLookup`). Without it no such layer is found.
+   * in (`KeyLookup`, `KeyAggregate`). Without it no such layer is found.
    */
   layerIdOf?: (layer: string) => string | null
   /**
@@ -505,18 +505,23 @@ function serveActions(collection: StacCollection, hidden: Set<string>): void {
 /**
  * Whether an expression reads another layer by a key that a served catalogue
  * cannot answer: the layer is not found or not served, or it hides the key
- * field or the field read. An expression with no such read, or one
+ * field or a field read. An expression with no such read, or one
  * `readQgisExpression` cannot read, does not.
  */
 function readsUnservedKey(expression: unknown, context: HiddenFieldContext): boolean {
-  if (typeof expression !== 'string' || !expression.includes('get_feature')) return false
-  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, variables: true, coordinates: true, dates: true })
+  // QGIS takes a function's name in any case, as `readQgisExpression` does.
+  if (typeof expression !== 'string' || !/get_feature|aggregate/i.test(expression)) return false
+  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: true, variables: true, coordinates: true, dates: true })
   if (!node) return false
-  return readKeyLookups(node).some((lookup) => {
-    const layerId = context.layerIdOf?.(lookup.layer) ?? null
+  const reads = [
+    ...readKeyLookups(node).map(({ layer, field, attribute }) => ({ layer, fields: [field, attribute] })),
+    ...readKeyAggregates(node).map(({ layer, field, expression: value }) => ({ layer, fields: [field, ...readExpressionFields(value)] }))
+  ]
+  return reads.some(({ layer, fields }) => {
+    const layerId = context.layerIdOf?.(layer) ?? null
     if (layerId === null || !context.servedId(layerId)) return true
     const lookupHidden = context.hiddenOf(layerId)
-    return lookupHidden.has(lookup.field) || lookupHidden.has(lookup.attribute)
+    return fields.some((name) => lookupHidden.has(name))
   })
 }
 

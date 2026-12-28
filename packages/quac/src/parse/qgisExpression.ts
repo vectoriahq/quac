@@ -327,12 +327,13 @@ const NAMED_PARAMETERS: Record<string, { names: string[], omitted: ExpressionNod
   get_feature: { names: ['layer', 'attribute', 'value'], omitted: { kind: 'null' } }
 }
 
-/** The calls that read another layer of the project: `LayerLookup`. */
+/** The calls that read another layer of the project: a `LayerLookup`, or for an `aggregate` with a filter by a key a `KeyAggregate`. */
 const LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'aggregate']
 
 /**
  * What `aggregate` reads the filter `intersects($geometry, geometry(@parent))`
- * through, which stand nowhere else.
+ * through, which stand nowhere else. `@parent` also stands once in the filter
+ * by a key of a `KeyAggregate`.
  */
 const PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
@@ -366,9 +367,50 @@ export interface LayerLookup {
 }
 
 /**
+ * One `aggregate` of the features of another layer that hold a key, written
+ * `aggregate('layer', 'count', expression, "field" = attribute(@parent, 'parentField'))`,
+ * the `=` either way round: the features of `layer`, named by its name or its
+ * QGIS id, whose `field` equals the `parentField` of the record the expression
+ * is worked out for, each giving the value of `expression`. The answer is the
+ * list of those values, as for a `LayerLookup`, a NULL among them given as
+ * null; the `aggregate` function around the read works its `aggregate` out
+ * from the list. `aggregate` and `expression` are here so that a caller can
+ * ask a server for no more than they need. `key` tells one read from another,
+ * and holds no value of a record: an answer is for the record it was asked for.
+ *
+ * What QGIS 3.34.4 gives, from a run on memory layers, GeoJSON and GeoPackage:
+ *
+ * - A `parentField` that is NULL finds no feature, even one whose `field` is
+ *   NULL, where `get_feature` finds one (`KeyLookup`). An empty text finds an
+ *   empty text.
+ * - Two texts are equal where they are the same text, so `'7'` is not `'07'`.
+ *   A number and a text are compared as numbers, so 7 finds `'7'`, `'07'` and
+ *   `'7.0'`, and a text that is no number finds no number.
+ * - With no feature found, `count` is 0 and the others are NULL
+ *   (`concatenate` is an empty text where `expression` is not a lone field).
+ * - `count` counts every feature found where `expression` is a field of text
+ *   or dates, one whose value is NULL included, and leaves out the NULL ones
+ *   where it is a field of numbers. For any other expression the first value
+ *   that is not NULL decides: text or a date counts the NULL ones too, a
+ *   number leaves them out, and where every value is NULL the count is 0.
+ * - Neither layer needs a geometry. A field is found by its name in any case,
+ *   and a layer by its exact name or id; a layer that is not found, or an
+ *   `expression` naming a field that is not, is an evaluation error. A `field`
+ *   or `parentField` that is not found is NULL.
+ */
+export interface KeyAggregate {
+  key: string
+  layer: string
+  field: string
+  parentField: string
+  aggregate: typeof LOOKUP_AGGREGATES[number]
+  expression: ExpressionNode
+}
+
+/**
  * The `fnName` of the GeoStyler `custom` function that stands for a
- * `LayerLookup`, with its `key` as its one argument. The evaluator is handed
- * the answers before it starts.
+ * `LayerLookup` or a `KeyAggregate`, with its `key` as its one argument. The
+ * evaluator is handed the answers before it starts.
  */
 export const LAYER_LOOKUP = 'layer_lookup'
 
@@ -504,6 +546,13 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * each `LayerLookup` before it evaluates (a default value, a constraint). See
  * `areLookupsReadable` for the forms read.
  *
+ * An `aggregate` whose filter is one field of the other layer, `=` and
+ * `attribute(@parent, 'field')`, either way round, is read only where the
+ * caller says `keyAggregates`, whatever it says of `lookups`: the caller then
+ * answers each `KeyAggregate` before it evaluates (a default value, a
+ * constraint). `$currentfeature` and `@feature` in the filter are the other
+ * layer's feature, not the record's, so neither stands for `@parent`.
+ *
  * `current_value` is read only where the caller says `currentValue`: the
  * caller then supplies the form's values (a Value Relation's filter), or reads
  * the expression where there is no form, which gives NULL (a label, a style
@@ -581,7 +630,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -616,7 +665,7 @@ export function readQgisExpression(
   const datedNows = new Set(findDatedNows(parsed.node, options.dates === true, options.dates === true))
   if (findCalls(parsed.node, 'now').some((call) => !datedNows.has(call))) return null
 
-  if (!areLookupsReadable(parsed.node, options.lookups === true)) return null
+  if (!areLookupsReadable(parsed.node, options.lookups === true, options.keyAggregates === true)) return null
   if (!areKeyLookupsReadable(parsed.node, options.keyLookups === true)) return null
   if (!options.scales && findCalls(parsed.node, ...SCALES).length > 0) return null
 
@@ -964,8 +1013,7 @@ function readTerm(tokens: ExpressionToken[], index: number): Read {
     }
     // `@parent` is read inside an `aggregate` filter, and any other variable
     // where the caller says `variables`. A variable keeps its spelling, since
-    // QGIS looks one up by its exact name.
-    if (word === '@parent') return { node: { kind: 'call', name: word, args: [] }, next: index + 1 }
+    // QGIS looks one up by its exact name: `@PARENT` is not `@parent`.
     if (word.startsWith('@')) return { node: { kind: 'call', name: token.value, args: [] }, next: index + 1 }
     if (word === 'true' || word === 'false') return { node: { kind: 'boolean', value: word === 'true' }, next: index + 1 }
     if (word === 'null') return { node: { kind: 'null' }, next: index + 1 }
@@ -1123,28 +1171,31 @@ const ARRAY_READERS = ['array_first', 'array_get', 'array_contains']
 
 /**
  * Whether an expression's reads of other layers are ones the caller can answer.
- * With `allowed` false, it holds none. Otherwise each `overlay_within`,
+ * With `allowed` false, it holds none but a `KeyAggregate`, and with
+ * `keyAggregatesAllowed` false none of those. Otherwise each `overlay_within`,
  * `overlay_intersects` or `overlay_nearest` gives an expression and is the array that
  * `array_first` or a whole-number `[index]` reads, or that `array_contains`
  * searches; each `aggregate` is a
  * `count`, `min`, `max` or `concatenate` of the features its filter
- * `intersects($geometry, geometry(@parent))` keeps, with no `order_by`; the
- * layer is named in text; the target's expression and filter read only the
- * target's fields; and `array_first`, `array_get`, `array_contains` and the
- * calls of that filter stand nowhere else.
+ * `intersects($geometry, geometry(@parent))`, or its filter by a key
+ * (`readParentKeyFilter`), keeps, with no `order_by`; the layer is named in
+ * text; the target's expression and filter read only the target's fields; and
+ * `array_first`, `array_get`, `array_contains` and the calls of those filters
+ * stand nowhere else.
  */
-function areLookupsReadable(root: ExpressionNode, allowed: boolean): boolean {
+function areLookupsReadable(root: ExpressionNode, allowed: boolean, keyAggregatesAllowed: boolean): boolean {
   const lookups = findCalls(root, ...LOOKUPS)
   if (lookups.length === 0) {
     return findCalls(root, ...ARRAY_READERS, ...PARENT_GEOMETRY_CALLS).length === 0
   }
-  if (!allowed || !lookups.every(isReadableLookup)) return false
+  if (!lookups.every((call) => (isKeyAggregate(call) ? keyAggregatesAllowed : allowed) && isReadableLookup(call))) return false
   const overlays: ExpressionNode[] = lookups.filter((call) => call.name !== 'aggregate')
   const readers = findCalls(root, ...ARRAY_READERS)
   if (readers.length !== overlays.length) return false
   if (!readers.every((reader) => overlays.includes(reader.args[0]!))) return false
   if (readers.some((reader) => reader.name === 'array_get' && !isWholeNumber(reader.args[1]))) return false
-  const filterCalls = lookups.filter((call) => call.name === 'aggregate').length * PARENT_GEOMETRY_CALLS.length
+  const keyAggregates = lookups.filter(isKeyAggregate).length
+  const filterCalls = (lookups.length - overlays.length - keyAggregates) * PARENT_GEOMETRY_CALLS.length + keyAggregates
   return findCalls(root, ...PARENT_GEOMETRY_CALLS).length === filterCalls
 }
 
@@ -1173,6 +1224,26 @@ function isParentIntersectsFilter(node: ExpressionNode): boolean {
   return (isRecordShape(first) && isParentShape(second)) || (isParentShape(first) && isRecordShape(second))
 }
 
+/** The field a node reads of the record an `aggregate` is worked out for, written `attribute(@parent, 'field')`, or null for any other node. */
+function readParentField(node: ExpressionNode): string | null {
+  if (node.kind !== 'call' || node.name !== 'attribute') return null
+  const [feature, field] = node.args
+  return feature?.kind === 'call' && feature.name === '@parent' && field?.kind === 'text' && field.value ? field.value : null
+}
+
+/** The two fields an `aggregate` filter by a key compares, `"field" = attribute(@parent, 'parentField')` either way round, or null for any other filter. */
+function readParentKeyFilter(node: ExpressionNode): { field: string, parentField: string } | null {
+  if (node.kind !== 'compare' || node.op !== '=') return null
+  const [own, parent] = node.left.kind === 'field' ? [node.left, node.right] : [node.right, node.left]
+  const parentField = readParentField(parent)
+  return own.kind === 'field' && parentField !== null ? { field: own.name, parentField } : null
+}
+
+/** Whether a call is an `aggregate` with a filter by a key: `KeyAggregate`. */
+function isKeyAggregate(call: CallNode): boolean {
+  return call.name === 'aggregate' && readParentKeyFilter(lookupArguments(call).filter!) !== null
+}
+
 function isReadableLookup(call: ExpressionNode & { kind: 'call' }): boolean {
   const args = lookupArguments(call)
   const layer = args.layer!
@@ -1183,7 +1254,7 @@ function isReadableLookup(call: ExpressionNode & { kind: 'call' }): boolean {
     const aggregate = args.aggregate!
     return aggregate.kind === 'text'
       && (LOOKUP_AGGREGATES as readonly string[]).includes(aggregate.value.toLowerCase())
-      && isParentIntersectsFilter(args.filter!)
+      && (isParentIntersectsFilter(args.filter!) || readParentKeyFilter(args.filter!) !== null)
       && (args.concatenator!.kind === 'null' || args.concatenator!.kind === 'text')
       && args.order_by!.kind === 'null'
   }
@@ -1231,12 +1302,40 @@ function toLayerLookup(call: ExpressionNode & { kind: 'call' }): LayerLookup {
 
 /**
  * The reads of other layers in an expression `readQgisExpression` read with
- * `lookups`, one per distinct read.
+ * `lookups`, one per distinct read. An `aggregate` with a filter by a key is
+ * none of these: `readKeyAggregates` gives it.
  */
 export function readLayerLookups(node: ExpressionNode): LayerLookup[] {
   const lookups = new Map<string, LayerLookup>()
   for (const call of findCalls(node, ...LOOKUPS)) {
+    if (isKeyAggregate(call)) continue
     const lookup = toLayerLookup(call)
+    lookups.set(lookup.key, lookup)
+  }
+  return [...lookups.values()]
+}
+
+/** The `KeyAggregate` a readable `aggregate` with a filter by a key makes. */
+function toKeyAggregate(call: CallNode): KeyAggregate {
+  const { layer, aggregate, expression, filter } = lookupArguments(call)
+  const lookup: Omit<KeyAggregate, 'key'> = {
+    layer: layer!.kind === 'text' ? layer!.value.trim() : '',
+    ...readParentKeyFilter(filter!)!,
+    aggregate: (aggregate!.kind === 'text' ? aggregate!.value.toLowerCase() : 'count') as KeyAggregate['aggregate'],
+    expression: expression!
+  }
+  return { key: JSON.stringify(lookup), ...lookup }
+}
+
+/**
+ * The aggregates of other layers' features found by a key in an expression
+ * `readQgisExpression` read with `keyAggregates`, one per distinct read.
+ */
+export function readKeyAggregates(node: ExpressionNode): KeyAggregate[] {
+  const lookups = new Map<string, KeyAggregate>()
+  for (const call of findCalls(node, 'aggregate')) {
+    if (!isKeyAggregate(call)) continue
+    const lookup = toKeyAggregate(call)
     lookups.set(lookup.key, lookup)
   }
   return [...lookups.values()]
@@ -1248,10 +1347,11 @@ export function readLayerLookups(node: ExpressionNode): LayerLookup[] {
  * names a field in text and reads a `get_feature`, every `get_feature` is the
  * feature an `attribute` reads, and each `get_feature` names its layer and its
  * key field in text and gives a value that reads only the record's own fields.
+ * An `attribute` of `@parent` is set aside: `areLookupsReadable` checks it.
  */
 function areKeyLookupsReadable(root: ExpressionNode, allowed: boolean): boolean {
   const features = findCalls(root, 'get_feature')
-  const attributes = findCalls(root, 'attribute')
+  const attributes = findCalls(root, 'attribute').filter((call) => readParentField(call) === null)
   if (features.length === 0 && attributes.length === 0) return true
   if (!allowed || attributes.length !== features.length) return false
   return attributes.every(isReadableKeyLookup)
@@ -1286,6 +1386,7 @@ function toKeyLookup(call: CallNode): KeyLookup {
 export function readKeyLookups(node: ExpressionNode): KeyLookup[] {
   const lookups = new Map<string, KeyLookup>()
   for (const call of findCalls(node, 'attribute')) {
+    if (readParentField(call) !== null) continue
     const lookup = toKeyLookup(call)
     lookups.set(lookup.key, lookup)
   }
@@ -1320,9 +1421,11 @@ export function readCurrentValueFields(node: ExpressionNode): string[] | null {
 
 /**
  * The fields an expression names, each once, in the order it first names
- * them.
+ * them. An `aggregate` with a filter by a key names the record's field it
+ * looks up, and none of the other layer's.
  */
 export function readExpressionFields(node: ExpressionNode): string[] {
+  if (node.kind === 'call' && isKeyAggregate(node)) return [toKeyAggregate(node).parentField]
   const own = node.kind === 'field' ? [node.name] : []
   return [...new Set([...own, ...childNodes(node).flatMap(readExpressionFields)])]
 }
@@ -1402,15 +1505,7 @@ export function expressionToGeoStylerFunction(node: ExpressionNode): unknown {
       if (variable !== null) return { name: 'custom', fnName: EXPRESSION_VARIABLE, args: [variable] }
       const point = variableName(node.args[0])
       if (POINT_PARTS.includes(node.name) && point !== null) return { name: 'custom', fnName: EXPRESSION_VARIABLE, args: [point, node.name] }
-      const args = node.args.map(expressionToGeoStylerFunction)
-      if (node.name === 'concat') return { name: 'strConcat', args }
-      if (node.name === '||') return { name: 'custom', fnName: '||', args }
-      if (Object.hasOwn(GEOMETRY_VALUES, node.name)) return { name: 'custom', fnName: node.name, args: [node.factor ?? null] }
-      if (node.name === 'overlay_within' || node.name === 'overlay_intersects' || node.name === 'overlay_nearest') return { name: 'custom', fnName: LAYER_LOOKUP, args: [toLayerLookup(node).key] }
-      if (node.name === 'attribute') {
-        const value = (node.args[0] as CallNode).args[2]!
-        return { name: 'custom', fnName: KEY_LOOKUP, args: [toKeyLookup(node).key, expressionToGeoStylerFunction(value)] }
-      }
+      // Before the arguments are converted: a filter by a key holds an `attribute(@parent, …)`, which is no function of its own.
       if (node.name === 'aggregate') {
         const { aggregate, concatenator } = lookupArguments(node)
         return {
@@ -1419,9 +1514,18 @@ export function expressionToGeoStylerFunction(node: ExpressionNode): unknown {
           args: [
             aggregate!.kind === 'text' ? aggregate!.value.toLowerCase() : null,
             concatenator!.kind === 'text' ? concatenator!.value : '',
-            { name: 'custom', fnName: LAYER_LOOKUP, args: [toLayerLookup(node).key] }
+            { name: 'custom', fnName: LAYER_LOOKUP, args: [(isKeyAggregate(node) ? toKeyAggregate(node) : toLayerLookup(node)).key] }
           ]
         }
+      }
+      const args = node.args.map(expressionToGeoStylerFunction)
+      if (node.name === 'concat') return { name: 'strConcat', args }
+      if (node.name === '||') return { name: 'custom', fnName: '||', args }
+      if (Object.hasOwn(GEOMETRY_VALUES, node.name)) return { name: 'custom', fnName: node.name, args: [node.factor ?? null] }
+      if (node.name === 'overlay_within' || node.name === 'overlay_intersects' || node.name === 'overlay_nearest') return { name: 'custom', fnName: LAYER_LOOKUP, args: [toLayerLookup(node).key] }
+      if (node.name === 'attribute') {
+        const value = (node.args[0] as CallNode).args[2]!
+        return { name: 'custom', fnName: KEY_LOOKUP, args: [toKeyLookup(node).key, expressionToGeoStylerFunction(value)] }
       }
       if (Object.hasOwn(QGIS_ONLY_FUNCTIONS, node.name)) return { name: 'custom', fnName: node.name, args }
       return { name: ONE_ARGUMENT_FUNCTIONS[node.name]!, args }
