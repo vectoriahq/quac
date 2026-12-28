@@ -39,6 +39,7 @@ import type {
   ServerHiddenFields,
   VirtualField
 } from '../model/QgsProject.ts'
+import type { KeyAggregateForms } from './qgisExpression.ts'
 
 /**
  * Parses the <projectlayers> block into a list of LayerEntry. Annotation
@@ -79,11 +80,18 @@ import type {
  * features found by a key, with the filter
  * `"field" = attribute(@parent, 'field')` (`KeyAggregate`), in the same way. It
  * is apart from `keyLookups` because a reader can answer either without the
- * other.
+ * other. `true` keeps one with a filter of one pair and an expression over the
+ * other layer's fields; `{ severalKeys: true }` also keeps a filter of two or
+ * more pairs joined by `AND`, and `{ distance: true }` a distance from the
+ * feature to the record, so a reader is given only the forms it can answer.
+ *
+ * Both also say what the reader can work out for a virtual field. Its
+ * expression is written either way, and listed in `fieldRulesLeftOut` only
+ * where `readQgisExpression` cannot read it with these and `geometry`.
  */
 export interface ParseOptions {
   keyLookups?: boolean
-  keyAggregates?: boolean
+  keyAggregates?: KeyAggregateForms
 }
 
 export function parseProjectLayers(qgisRoot: Element, notes: ProjectNote[] = [], options: ParseOptions = {}): LayerEntry[] {
@@ -217,9 +225,10 @@ function parseMapLayer(maplayer: Element, notes: ProjectNote[], photoSettings: P
   }
   const virtualFields = parseVirtualFields(maplayer)
   if (virtualFields.length > 0) layer.virtualFields = virtualFields
-  // A reader works a computed column out with `readQgisExpression`'s geometry alone, so one it cannot read is listed as left out, and still written.
+  // A reader works a computed column out with `readQgisExpression`'s geometry, and the reads by a key the caller says it answers, so one it cannot read is listed as left out, and still written.
+  const { keyLookups, keyAggregates } = options
   for (const field of virtualFields) {
-    if (!readQgisExpression(field.expression, { geometry: true })) (fieldRulesLeftOut[field.name] ??= []).push({ rule: 'computed', text: field.expression })
+    if (!readQgisExpression(field.expression, { geometry: true, keyLookups, keyAggregates })) (fieldRulesLeftOut[field.name] ??= []).push({ rule: 'computed', text: field.expression })
   }
   if (Object.keys(fieldRulesLeftOut).length > 0) layer.fieldRulesLeftOut = fieldRulesLeftOut
   const actions = parseActions(maplayer)

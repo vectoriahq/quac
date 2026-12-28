@@ -504,18 +504,18 @@ function serveActions(collection: StacCollection, hidden: Set<string>): void {
 
 /**
  * Whether an expression reads another layer by a key that a served catalogue
- * cannot answer: the layer is not found or not served, or it hides the key
+ * cannot answer: the layer is not found or not served, or it hides a key
  * field or a field read. An expression with no such read, or one
  * `readQgisExpression` cannot read, does not.
  */
 function readsUnservedKey(expression: unknown, context: HiddenFieldContext): boolean {
   // QGIS takes a function's name in any case, as `readQgisExpression` does.
   if (typeof expression !== 'string' || !/get_feature|aggregate/i.test(expression)) return false
-  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: true, variables: true, coordinates: true, dates: true })
+  const node = readQgisExpression(expression, { geometry: true, aggregates: true, lookups: true, keyLookups: true, keyAggregates: { severalKeys: true, distance: true }, variables: true, coordinates: true, dates: true })
   if (!node) return false
   const reads = [
     ...readKeyLookups(node).map(({ layer, field, attribute }) => ({ layer, fields: [field, attribute] })),
-    ...readKeyAggregates(node).map(({ layer, field, expression: value }) => ({ layer, fields: [field, ...readExpressionFields(value)] }))
+    ...readKeyAggregates(node).map(({ layer, keys, expression: value }) => ({ layer, fields: [...keys.map((pair) => pair.field), ...readExpressionFields(value)] }))
   ]
   return reads.some(({ layer, fields }) => {
     const layerId = context.layerIdOf?.(layer) ?? null

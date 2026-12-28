@@ -1744,6 +1744,62 @@
       }
     ]
   },
+  "key-aggregate-distance": {
+    "type": "Catalog",
+    "id": "key-aggregate-distance",
+    "collections": [
+      {
+        "type": "Collection",
+        "id": "Meters",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Meters",
+        "summaries": {
+          "quac:geometry_type": [
+            "Point"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ],
+        "table:columns": [
+          {
+            "name": "lot_distance",
+            "quac:default": {
+              "kind": "expression",
+              "expression": "aggregate(layer:='Lots', aggregate:='min', expression:=distance(transform($geometry, 'EPSG:7844', 'EPSG:7899'), transform(geometry(@parent), 'EPSG:4326', 'EPSG:7899')), filter:=\"lot_no\" = attribute(@parent, 'lot_no') AND \"area_code\" = attribute(@parent, 'area_code'))",
+              "on_update": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "Collection",
+        "id": "Lots",
+        "quac:visibility_checked": true,
+        "quac:editable": false,
+        "quac:identifiable": true,
+        "quac:opacity": 1,
+        "quac:qgis_server_wms_name": "Lots",
+        "summaries": {
+          "quac:geometry_type": [
+            "Polygon"
+          ]
+        },
+        "links": [
+          {
+            "rel": "wms",
+            "quac:wms_crs": "EPSG:3857"
+          }
+        ]
+      }
+    ]
+  },
   "key-aggregate": {
     "type": "Catalog",
     "id": "key-aggregate",

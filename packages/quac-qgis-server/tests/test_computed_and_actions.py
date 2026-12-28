@@ -16,6 +16,8 @@ from quac_server.generate.server_stac_catalogue import generate_server_stac_cata
 from quac_server.generate.stac_catalogue import generate_stac_catalogue
 from quac_server.model.qgs_project import FieldRuleLeftOut, LayerAction, VirtualField
 
+from quac_server.parse.qgis_expression import KeyAggregateForms
+
 from .declared import QUAC_PACKAGE
 
 EXAMPLES = QUAC_PACKAGE / 'spec' / 'examples'
@@ -141,8 +143,33 @@ class ComputedRulesLeftOut(unittest.TestCase):
             grade = column_of(collections_of(with_grade(expression))[0], 'grade')
             self.assertEqual(grade['quac:computed'], {'expression': expression}, expression)
             self.assertEqual(grade['quac:rules_left_out'], [{'rule': 'computed', 'text': expression}], expression)
-        # Keeping key lookups for defaults and constraints does not make a computed column's readable.
-        self.assertEqual(column_of(collections_of(with_grade(KEY_DEFAULT), key_lookups=True)[0], 'grade')['quac:rules_left_out'], [{'rule': 'computed', 'text': KEY_DEFAULT}])
+
+    def test_do_not_list_an_expression_that_reads_by_a_key_in_a_form_the_caller_answers(self) -> None:
+        one = 'aggregate(\'Pits\', \'max\', "floor_level", "pit_no" = attribute(@parent, \'up_pit_no\'))'
+        several = one.replace('))', ') AND "area" = attribute(@parent, \'area\'))')
+        distance = one.replace('"floor_level"', "distance(transform($geometry, 'EPSG:4326', 'EPSG:7899'), transform(geometry(@parent), 'EPSG:4326', 'EPSG:7899'))")
+
+        def listed(**options: Any) -> list[str]:
+            found = []
+            for expression in (KEY_DEFAULT, one, several, distance):
+                grade = column_of(collections_of(with_grade(expression), **options)[0], 'grade')
+                self.assertEqual(grade['quac:computed'], {'expression': expression})
+                if 'quac:rules_left_out' in grade:
+                    self.assertEqual(grade['quac:rules_left_out'], [{'rule': 'computed', 'text': expression}])
+                    found.append(expression)
+            return found
+
+        every = KeyAggregateForms(several_keys=True, distance=True)
+        self.assertEqual(listed(), [KEY_DEFAULT, one, several, distance])
+        self.assertEqual(listed(key_lookups=True), [one, several, distance])
+        self.assertEqual(listed(key_aggregates=True), [KEY_DEFAULT, several, distance])
+        self.assertEqual(listed(key_aggregates=KeyAggregateForms(several_keys=True)), [KEY_DEFAULT, distance])
+        self.assertEqual(listed(key_lookups=True, key_aggregates=every), [])
+        # Every other expression a computed column cannot use is listed as before.
+        for expression in UNREADABLE_COMPUTED:
+            if expression != KEY_DEFAULT:
+                grade = column_of(collections_of(with_grade(expression), key_lookups=True, key_aggregates=every)[0], 'grade')
+                self.assertEqual(grade['quac:rules_left_out'], [{'rule': 'computed', 'text': expression}], expression)
 
     def test_list_none_for_an_expression_a_reader_can_read(self) -> None:
         self.assertEqual(parse_qgs_xml(xml_of('computed')).layers[0].field_rules_left_out, {})
@@ -284,6 +311,15 @@ class KeyAggregates(unittest.TestCase):
             'name': 'parcel_count',
             'quac:default': {'kind': 'expression', 'expression': self.COUNT, 'on_update': False},
         })
+
+    def test_are_kept_with_two_keys_or_a_distance_only_where_the_caller_asks_for_both(self) -> None:
+        for forms in (False, True, KeyAggregateForms(several_keys=True), KeyAggregateForms(distance=True)):
+            with self.subTest(forms=forms):
+                column = column_of(collections_of(xml_of('key-aggregate-distance'), key_aggregates=forms)[0], 'lot_distance')
+                self.assertNotIn('quac:default', column)
+                self.assertEqual([rule['rule'] for rule in column['quac:rules_left_out']], ['default'])
+        column = column_of(collections_of(xml_of('key-aggregate-distance'), key_aggregates=KeyAggregateForms(several_keys=True, distance=True))[0], 'lot_distance')
+        self.assertEqual((column['quac:default']['kind'], column['quac:default']['on_update']), ('expression', True))
 
 
 if __name__ == '__main__':

@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Union
 from xml.etree.ElementTree import Element  # nosec B405
 
 import base64
@@ -58,12 +58,12 @@ from .parse_form_layout import parse_form_layout
 from .parse_mergin import parse_mergin_photo_naming, parse_mergin_photo_short_side
 from .parse_qfield_sync import parse_qfield_sync_attachment_naming, parse_qfield_sync_locks, parse_qfield_sync_max_image_size
 from .parse_style import parse_layer_styles, read_active_style_categories
-from .qgis_expression import read_qgis_expression, unescape_string_literal
+from .qgis_expression import KeyAggregateForms, read_qgis_expression, unescape_string_literal
 from .xml_text import children_of_kind, direct_child, direct_child_text, first_descendant, text_content
 
 
-def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False, key_aggregates: bool = False) -> list[LayerEntry]:
-    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read. `key_lookups` keeps a default or constraint expression that reads another layer by a key, and `key_aggregates` one that works out an `aggregate` of the features found by one (the JavaScript's `ParseOptions`)."""
+def parse_project_layers(qgis_root: Element, *, key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False) -> list[LayerEntry]:
+    """Parses the `<projectlayers>` block into a list of layers, skipping a `<maplayer>` with no id, or one that fails to read. `key_lookups` keeps a default or constraint expression that reads another layer by a key, and `key_aggregates` one that works out an `aggregate` of the features found by one, in the forms it says (the JavaScript's `ParseOptions`)."""
     project_layers = first_descendant(qgis_root, 'projectlayers')
     if project_layers is None:
         return []
@@ -94,7 +94,7 @@ class _ProjectPhotoSettings:
     max_short_side: Optional[int]
 
 
-def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, key_lookups: bool = False, key_aggregates: bool = False) -> Optional[LayerEntry]:
+def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False) -> Optional[LayerEntry]:
     id_element = first_descendant(maplayer, 'id')
     layer_id = js_trim(text_content(id_element)) if id_element is not None else ''
     name_element = first_descendant(maplayer, 'layername')
@@ -111,9 +111,9 @@ def _parse_map_layer(maplayer: Element, photo_settings: _ProjectPhotoSettings, k
     _note_unread_widgets(maplayer, field_value_relations, field_attachments, field_value_maps, left_out)
     field_edit_rules = _parse_field_edit_rules(maplayer, left_out, key_lookups, key_aggregates)
     virtual_fields = _parse_virtual_fields(maplayer)
-    # A reader works a computed column out with `read_qgis_expression`'s geometry alone, so one it cannot read is listed as left out, and still written.
+    # A reader works a computed column out with `read_qgis_expression`'s geometry, and the reads by a key the caller says it answers, so one it cannot read is listed as left out, and still written.
     for virtual_field in virtual_fields:
-        if read_qgis_expression(virtual_field.expression, geometry=True) is None:
+        if read_qgis_expression(virtual_field.expression, geometry=True, key_lookups=key_lookups, key_aggregates=key_aggregates) is None:
             left_out.setdefault(virtual_field.name, []).append(FieldRuleLeftOut(rule='computed', text=virtual_field.expression))
     return LayerEntry(
         id=layer_id,
@@ -771,7 +771,7 @@ _NOW_EXPRESSIONS = ('now()', '$now', 'to_date(now())', 'to_datetime(now())')
 _SPACES = re.compile(f'[{JS_SPACE}]+')
 
 
-def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]], key_lookups: bool = False, key_aggregates: bool = False) -> dict[str, FieldEditRule]:
+def _parse_field_edit_rules(maplayer: Element, left_out: dict[str, list[FieldRuleLeftOut]], key_lookups: bool = False, key_aggregates: Union[bool, KeyAggregateForms] = False) -> dict[str, FieldEditRule]:
     """
     The Attributes Form settings the catalogue records for every field, keyed
     by field name, from the layer's own `<fieldConfiguration>`, `<defaults>`,

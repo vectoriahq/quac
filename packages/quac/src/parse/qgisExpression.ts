@@ -104,6 +104,7 @@ const QGIS_ONLY_FUNCTIONS: Record<string, [min: number, max: number]> = {
   y: [1, 1],
   z: [1, 1],
   transform: [3, 3],
+  distance: [2, 2],
   layer_property: [2, 2],
   start_point: [1, 1],
   end_point: [1, 1],
@@ -275,11 +276,11 @@ function withoutCoordinates(node: ExpressionNode): ExpressionNode {
   return setAside(node, isCoordinateCall)
 }
 
-/** The tree with each node `isSetAside` picks out read as NULL, for the checks that would refuse it. */
-function setAside(node: ExpressionNode, isSetAside: (node: ExpressionNode) => boolean): ExpressionNode {
-  if (isSetAside(node)) return { kind: 'null' }
+/** The tree with each node `isSetAside` picks out read as `readAs`, NULL unless it is given, for the checks that would refuse it. */
+function setAside(node: ExpressionNode, isSetAside: (node: ExpressionNode) => boolean, readAs: ExpressionNode = { kind: 'null' }): ExpressionNode {
+  if (isSetAside(node)) return readAs
   const children = childNodes(node)
-  const replaced = children.map((child) => setAside(child, isSetAside))
+  const replaced = children.map((child) => setAside(child, isSetAside, readAs))
   if (replaced.every((child, index) => child === children[index])) return node
   const next = (() => {
     let index = 0
@@ -332,8 +333,10 @@ const LOOKUPS = ['overlay_within', 'overlay_intersects', 'overlay_nearest', 'agg
 
 /**
  * What `aggregate` reads the filter `intersects($geometry, geometry(@parent))`
- * through, which stand nowhere else. `@parent` also stands once in the filter
- * by a key of a `KeyAggregate`.
+ * through, which stand nowhere else. `@parent` also stands once for each
+ * pair in the filter by a key of a `KeyAggregate`, and `geometry(@parent)` and
+ * `$geometry` once each in its `distance`, which is checked apart
+ * (`readParentDistance`).
  */
 const PARENT_GEOMETRY_CALLS = ['intersects', 'geometry', '$geometry', '@parent']
 
@@ -367,11 +370,29 @@ export interface LayerLookup {
 }
 
 /**
+ * The forms of a `KeyAggregate` a caller can answer. `true` is one pair of
+ * fields and an `expression` over the other layer's own fields. An object is
+ * that and each form it says: `severalKeys`, a filter of two or more pairs
+ * joined by `AND`; and `distance`, an `expression` that is a distance to the
+ * record (`KeyAggregate`'s `keys` and `distance`).
+ */
+export type KeyAggregateForms = boolean | { severalKeys?: boolean, distance?: boolean }
+
+/** A field of the other layer and the record's field it equals, from a `KeyAggregate`'s filter. */
+export interface KeyPair {
+  field: string
+  parentField: string
+}
+
+/**
  * One `aggregate` of the features of another layer that hold a key, written
  * `aggregate('layer', 'count', expression, "field" = attribute(@parent, 'parentField'))`,
  * the `=` either way round: the features of `layer`, named by its name or its
  * QGIS id, whose `field` equals the `parentField` of the record the expression
- * is worked out for, each giving the value of `expression`. The answer is the
+ * is worked out for, each giving the value of `expression`. A filter may hold
+ * several such pairs joined by `AND`, and a feature is then found where every
+ * pair is equal: `keys` is each pair, in the filter's order, and `field` and
+ * `parentField` are the first. The answer is the
  * list of those values, as for a `LayerLookup`, a NULL among them given as
  * null; the `aggregate` function around the read works its `aggregate` out
  * from the list. `aggregate` and `expression` are here so that a caller can
@@ -385,7 +406,10 @@ export interface LayerLookup {
  *   empty text.
  * - Two texts are equal where they are the same text, so `'7'` is not `'07'`.
  *   A number and a text are compared as numbers, so 7 finds `'7'`, `'07'` and
- *   `'7.0'`, and a text that is no number finds no number.
+ *   `'7.0'`, and a text that is no number finds no number. A GeoPackage's text field
+ *   is the exception: the number 7 finds only `'7'` there.
+ * - Each of several pairs is matched by the rules above, so a NULL in any one
+ *   of the record's fields finds no feature.
  * - With no feature found, `count` is 0 and the others are NULL
  *   (`concatenate` is an empty text where `expression` is not a lone field).
  * - `count` counts every feature found where `expression` is a field of text
@@ -397,14 +421,50 @@ export interface LayerLookup {
  *   and a layer by its exact name or id; a layer that is not found, or an
  *   `expression` naming a field that is not, is an evaluation error. A `field`
  *   or `parentField` that is not found is NULL.
+ *
+ * `distance` is there where `expression` is a distance from the other layer's
+ * feature to the record, written
+ * `distance(transform($geometry, 'A', 'C'), transform(geometry(@parent), 'B', 'C'))`,
+ * either argument first, for a `count`, `min` or `max`. `crs` is C as written,
+ * such as `EPSG:7899`. The answer is then one number for each feature found:
+ * the shortest distance between the two shapes, each with its vertices taken
+ * to C and joined there by straight lines, measured on C's plane and in C's
+ * units, not over the ellipsoid. It is 0 where they touch or one holds the
+ * other, and null where the feature or the record has no geometry.
+ * `expression` is the `distance` call as read, and holds A and B, the systems
+ * the project says the feature's and the record's shapes are in. It is there
+ * to be looked at, such as to tell whether A and B are the layers' own, and is
+ * not evaluated: it names no field, and `expressionToGeoStylerFunction` does
+ * not write it.
+ *
+ * This reader knows no coordinate system, only that C is a code. A caller that
+ * does not know C cannot answer, and a geographic C, such as `EPSG:4326`, gives
+ * degrees. What the same runs of QGIS 3.34.4 give for a distance:
+ *
+ * - `min` is 0 for a record inside a polygon found, and NULL where no feature
+ *   is found, the record has no geometry, or no feature found has one. A
+ *   feature with no geometry beside one that has it is passed over.
+ * - `count` counts the features found that have a geometry, and is 0 for a
+ *   record with none.
+ * - An empty shape, such as `POINT EMPTY`, is not the same as no geometry: it
+ *   gave 0 for the record and -1 for the feature. A missing geometry can be
+ *   saved in a GeoPackage as an empty one, so a caller gives null for either.
+ * - `transform` with a system QGIS does not know, one written with a space
+ *   around it among them, leaves the shape as it is, with no error, so an
+ *   unknown C gives a distance in the units of A and B, and an unknown A or B
+ *   a number that means nothing. So does an A or a B that is not the layer's.
+ * - `distance($geometry, geometry(@parent))`, with no `transform`, measures
+ *   the coordinates as they stand, in degrees for a layer in `EPSG:4326`, and
+ *   between two systems where the layers differ. The expression does not say
+ *   the units, so it is not read.
  */
-export interface KeyAggregate {
+export interface KeyAggregate extends KeyPair {
   key: string
   layer: string
-  field: string
-  parentField: string
+  keys: readonly KeyPair[]
   aggregate: typeof LOOKUP_AGGREGATES[number]
   expression: ExpressionNode
+  distance?: { crs: string }
 }
 
 /**
@@ -552,6 +612,13 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  * answers each `KeyAggregate` before it evaluates (a default value, a
  * constraint). `$currentfeature` and `@feature` in the filter are the other
  * layer's feature, not the record's, so neither stands for `@parent`.
+ * `keyAggregates` as an object reads two more forms, each only where it is
+ * said (`KeyAggregateForms`): with `severalKeys`, a filter of two or more such
+ * pairs joined by `AND`, in any brackets; and with `distance`, a `count`,
+ * `min` or `max` of the distance from the other layer's feature to the record,
+ * `distance(transform($geometry, 'A', 'C'), transform(geometry(@parent), 'B', 'C'))`,
+ * either argument first, where each system is a code written as text and C is
+ * written the same both times. `distance` is read nowhere else.
  *
  * `current_value` is read only where the caller says `currentValue`: the
  * caller then supplies the form's values (a Value Relation's filter), or reads
@@ -630,7 +697,7 @@ export function isQgisConditionFilter(filter: unknown): filter is { name: 'custo
  */
 export function readQgisExpression(
   expression: string,
-  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: boolean, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
+  options: { currentValue?: boolean, representValue?: boolean, geometry?: true | MeasureFactors, aggregates?: boolean, lookups?: boolean, keyLookups?: boolean, keyAggregates?: KeyAggregateForms, scales?: boolean, variables?: boolean, coordinates?: boolean, dates?: boolean, formShape?: boolean } = {}
 ): ExpressionNode | null {
   const tokens = tokenizeExpression(expression)
   if (!tokens || tokens.length === 0) return null
@@ -640,9 +707,15 @@ export function readQgisExpression(
   const coordinates = findCoordinateCalls(read.node)
   if (coordinates.length > 0 && (!options.coordinates || !coordinates.every(isReadableCoordinate))) return null
   if (findCalls(read.node, ...LOOKUPS, ...KEY_LOOKUP_CALLS).some((call) => findCoordinateCalls(call).length > 0)) return null
-  // The rest is checked with each coordinate set aside: its shape, its
-  // coordinate systems and `@layer` are read above.
-  const parsed = { node: withoutCoordinates(read.node) }
+  const keyAggregates = typeof options.keyAggregates === 'object' ? options.keyAggregates : options.keyAggregates === true ? {} : null
+  const distances = findCalls(read.node, 'distance')
+  if (distances.length > 0) {
+    const measured = keyAggregates?.distance === true ? findCalls(read.node, 'aggregate').map(readMeasuredDistance) : []
+    if (!distances.every((call) => measured.includes(call))) return null
+  }
+  // The rest is checked with each coordinate and each distance set aside: the
+  // shapes, the coordinate systems and `@layer` in them are read above.
+  const parsed = { node: setAside(withoutCoordinates(read.node), (node) => distances.includes(node as CallNode), { kind: 'number', value: 0 }) }
   // A Value Relation's filter may test the form's shape against each lookup
   // record's (`FORM_SHAPE_INTERSECTS`); the caller answers that test, so the
   // rest is checked without it.
@@ -665,7 +738,7 @@ export function readQgisExpression(
   const datedNows = new Set(findDatedNows(parsed.node, options.dates === true, options.dates === true))
   if (findCalls(parsed.node, 'now').some((call) => !datedNows.has(call))) return null
 
-  if (!areLookupsReadable(parsed.node, options.lookups === true, options.keyAggregates === true)) return null
+  if (!areLookupsReadable(parsed.node, options.lookups === true, keyAggregates !== null, keyAggregates?.severalKeys === true)) return null
   if (!areKeyLookupsReadable(parsed.node, options.keyLookups === true)) return null
   if (!options.scales && findCalls(parsed.node, ...SCALES).length > 0) return null
 
@@ -1172,30 +1245,34 @@ const ARRAY_READERS = ['array_first', 'array_get', 'array_contains']
 /**
  * Whether an expression's reads of other layers are ones the caller can answer.
  * With `allowed` false, it holds none but a `KeyAggregate`, and with
- * `keyAggregatesAllowed` false none of those. Otherwise each `overlay_within`,
+ * `keyAggregatesAllowed` false none of those, or with `severalKeysAllowed`
+ * false none with more than one pair. Otherwise each `overlay_within`,
  * `overlay_intersects` or `overlay_nearest` gives an expression and is the array that
  * `array_first` or a whole-number `[index]` reads, or that `array_contains`
  * searches; each `aggregate` is a
  * `count`, `min`, `max` or `concatenate` of the features its filter
  * `intersects($geometry, geometry(@parent))`, or its filter by a key
- * (`readParentKeyFilter`), keeps, with no `order_by`; the layer is named in
+ * (`readParentKeys`), keeps, with no `order_by`; the layer is named in
  * text; the target's expression and filter read only the target's fields; and
  * `array_first`, `array_get`, `array_contains` and the calls of those filters
  * stand nowhere else.
  */
-function areLookupsReadable(root: ExpressionNode, allowed: boolean, keyAggregatesAllowed: boolean): boolean {
+function areLookupsReadable(root: ExpressionNode, allowed: boolean, keyAggregatesAllowed: boolean, severalKeysAllowed: boolean): boolean {
   const lookups = findCalls(root, ...LOOKUPS)
   if (lookups.length === 0) {
     return findCalls(root, ...ARRAY_READERS, ...PARENT_GEOMETRY_CALLS).length === 0
   }
-  if (!lookups.every((call) => (isKeyAggregate(call) ? keyAggregatesAllowed : allowed) && isReadableLookup(call))) return false
+  const keyFilters = lookups.map(readKeyFilter).filter((keys) => keys !== null)
+  if (keyFilters.length > 0 && !keyAggregatesAllowed) return false
+  if (keyFilters.some((keys) => keys.length > 1) && !severalKeysAllowed) return false
+  if (keyFilters.length < lookups.length && !allowed) return false
+  if (!lookups.every(isReadableLookup)) return false
   const overlays: ExpressionNode[] = lookups.filter((call) => call.name !== 'aggregate')
   const readers = findCalls(root, ...ARRAY_READERS)
   if (readers.length !== overlays.length) return false
   if (!readers.every((reader) => overlays.includes(reader.args[0]!))) return false
   if (readers.some((reader) => reader.name === 'array_get' && !isWholeNumber(reader.args[1]))) return false
-  const keyAggregates = lookups.filter(isKeyAggregate).length
-  const filterCalls = (lookups.length - overlays.length - keyAggregates) * PARENT_GEOMETRY_CALLS.length + keyAggregates
+  const filterCalls = (lookups.length - overlays.length - keyFilters.length) * PARENT_GEOMETRY_CALLS.length + keyFilters.flat().length
   return findCalls(root, ...PARENT_GEOMETRY_CALLS).length === filterCalls
 }
 
@@ -1215,11 +1292,13 @@ function readsTargetFieldsOnly(node: ExpressionNode): boolean {
     && findVariables(node).length === 0
 }
 
+/** Whether a node is `geometry(@parent)`, the shape of the record an `aggregate` is worked out for. */
+function isParentShape(node: ExpressionNode | undefined): boolean {
+  return node?.kind === 'call' && node.name === 'geometry' && node.args[0]?.kind === 'call' && node.args[0].name === '@parent'
+}
+
 function isParentIntersectsFilter(node: ExpressionNode): boolean {
   if (node.kind !== 'call' || node.name !== 'intersects') return false
-  const isRecordShape = (arg: ExpressionNode | undefined) => arg?.kind === 'call' && arg.name === '$geometry'
-  const isParentShape = (arg: ExpressionNode | undefined) => arg?.kind === 'call' && arg.name === 'geometry'
-    && arg.args[0]?.kind === 'call' && arg.args[0].name === '@parent'
   const [first, second] = node.args
   return (isRecordShape(first) && isParentShape(second)) || (isParentShape(first) && isRecordShape(second))
 }
@@ -1231,17 +1310,60 @@ function readParentField(node: ExpressionNode): string | null {
   return feature?.kind === 'call' && feature.name === '@parent' && field?.kind === 'text' && field.value ? field.value : null
 }
 
-/** The two fields an `aggregate` filter by a key compares, `"field" = attribute(@parent, 'parentField')` either way round, or null for any other filter. */
-function readParentKeyFilter(node: ExpressionNode): { field: string, parentField: string } | null {
+/**
+ * Each pair of fields an `aggregate` filter by a key compares, in its order:
+ * `"field" = attribute(@parent, 'parentField')`, either way round, or two or
+ * more of them joined by `AND`. Null for a filter that holds anything else.
+ */
+function readParentKeys(node: ExpressionNode): KeyPair[] | null {
+  if (node.kind === 'logic' && node.op === 'and') {
+    const pairs = node.args.map(readParentKeys)
+    return pairs.every((pair) => pair !== null) ? pairs.flat() : null
+  }
   if (node.kind !== 'compare' || node.op !== '=') return null
   const [own, parent] = node.left.kind === 'field' ? [node.left, node.right] : [node.right, node.left]
   const parentField = readParentField(parent)
-  return own.kind === 'field' && parentField !== null ? { field: own.name, parentField } : null
+  return own.kind === 'field' && parentField !== null ? [{ field: own.name, parentField }] : null
+}
+
+/** The pairs of an `aggregate` with a filter by a key, or null for any other call. */
+function readKeyFilter(call: CallNode): KeyPair[] | null {
+  return call.name === 'aggregate' ? readParentKeys(lookupArguments(call).filter!) : null
 }
 
 /** Whether a call is an `aggregate` with a filter by a key: `KeyAggregate`. */
 function isKeyAggregate(call: CallNode): boolean {
-  return call.name === 'aggregate' && readParentKeyFilter(lookupArguments(call).filter!) !== null
+  return readKeyFilter(call) !== null
+}
+
+/** A coordinate system's code, an authority and a name such as `EPSG:7899`. QGIS knows none with a space around it. */
+const CRS_CODE = /^[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_.]+$/
+
+/**
+ * The coordinate system a distance from the other layer's feature to the
+ * record is measured in: C of
+ * `distance(transform($geometry, 'A', 'C'), transform(geometry(@parent), 'B', 'C'))`,
+ * either argument first. Null for any other node, one whose two shapes are
+ * taken to systems written differently among them.
+ */
+function readParentDistance(node: ExpressionNode): string | null {
+  if (node.kind !== 'call' || node.name !== 'distance') return null
+  const systems = node.args.map((arg) => {
+    if (arg.kind !== 'call' || arg.name !== 'transform') return null
+    const [, from, to] = arg.args
+    return from?.kind === 'text' && CRS_CODE.test(from.value) && to?.kind === 'text' && CRS_CODE.test(to.value) ? to.value : null
+  })
+  const [first, second] = node.args.map((arg) => (arg.kind === 'call' ? arg.args[0] : undefined))
+  if (!(isRecordShape(first) && isParentShape(second)) && !(isParentShape(first) && isRecordShape(second))) return null
+  return systems[0] === systems[1] ? systems[0]! : null
+}
+
+/** The `distance` a `count`, `min` or `max` with a filter by a key works out, where `readParentDistance` reads it, or null. */
+function readMeasuredDistance(call: CallNode): ExpressionNode | null {
+  const { aggregate, expression } = lookupArguments(call)
+  if (!isKeyAggregate(call) || readParentDistance(expression!) === null) return null
+  // QGIS 3.34.4 gives an error for `concatenate` of a distance.
+  return aggregate!.kind === 'text' && aggregate!.value.toLowerCase() !== 'concatenate' ? expression! : null
 }
 
 function isReadableLookup(call: ExpressionNode & { kind: 'call' }): boolean {
@@ -1254,7 +1376,7 @@ function isReadableLookup(call: ExpressionNode & { kind: 'call' }): boolean {
     const aggregate = args.aggregate!
     return aggregate.kind === 'text'
       && (LOOKUP_AGGREGATES as readonly string[]).includes(aggregate.value.toLowerCase())
-      && (isParentIntersectsFilter(args.filter!) || readParentKeyFilter(args.filter!) !== null)
+      && (isParentIntersectsFilter(args.filter!) || isKeyAggregate(call))
       && (args.concatenator!.kind === 'null' || args.concatenator!.kind === 'text')
       && args.order_by!.kind === 'null'
   }
@@ -1318,11 +1440,15 @@ export function readLayerLookups(node: ExpressionNode): LayerLookup[] {
 /** The `KeyAggregate` a readable `aggregate` with a filter by a key makes. */
 function toKeyAggregate(call: CallNode): KeyAggregate {
   const { layer, aggregate, expression, filter } = lookupArguments(call)
+  const keys = readParentKeys(filter!)!
+  const crs = readParentDistance(expression!)
   const lookup: Omit<KeyAggregate, 'key'> = {
     layer: layer!.kind === 'text' ? layer!.value.trim() : '',
-    ...readParentKeyFilter(filter!)!,
+    ...keys[0]!,
+    keys,
     aggregate: (aggregate!.kind === 'text' ? aggregate!.value.toLowerCase() : 'count') as KeyAggregate['aggregate'],
-    expression: expression!
+    expression: expression!,
+    ...(crs === null ? {} : { distance: { crs } })
   }
   return { key: JSON.stringify(lookup), ...lookup }
 }
@@ -1421,11 +1547,12 @@ export function readCurrentValueFields(node: ExpressionNode): string[] | null {
 
 /**
  * The fields an expression names, each once, in the order it first names
- * them. An `aggregate` with a filter by a key names the record's field it
- * looks up, and none of the other layer's.
+ * them. An `aggregate` with a filter by a key names each of the record's
+ * fields it looks up, and none of the other layer's.
  */
 export function readExpressionFields(node: ExpressionNode): string[] {
-  if (node.kind === 'call' && isKeyAggregate(node)) return [toKeyAggregate(node).parentField]
+  const keys = node.kind === 'call' ? readKeyFilter(node) : null
+  if (keys) return [...new Set(keys.map((pair) => pair.parentField))]
   const own = node.kind === 'field' ? [node.name] : []
   return [...new Set([...own, ...childNodes(node).flatMap(readExpressionFields)])]
 }

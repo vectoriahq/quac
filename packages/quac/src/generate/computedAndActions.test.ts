@@ -11,6 +11,7 @@ import { parseQgsXml } from '../parse/parseQgsXml.ts'
 import actionsXml from '../../spec/examples/actions/project.qgs?raw'
 import computedXml from '../../spec/examples/computed/project.qgs?raw'
 import computedPrecisionXml from '../../spec/examples/computed-precision/project.qgs?raw'
+import keyAggregateDistanceXml from '../../spec/examples/key-aggregate-distance/project.qgs?raw'
 import keyAggregateXml from '../../spec/examples/key-aggregate/project.qgs?raw'
 import keyLookupXml from '../../spec/examples/key-lookup/project.qgs?raw'
 
@@ -174,9 +175,28 @@ describe('a layer\'s virtual fields', () => {
       expect(grade['quac:computed'], expression).toEqual({ expression })
       expect(grade['quac:rules_left_out'], expression).toEqual([{ rule: 'computed', text: expression }])
     }
-    // Keeping key lookups for defaults and constraints does not make a computed column's readable.
-    const key = UNREADABLE_COMPUTED[3]!
-    expect(readCollectionFieldRulesLeftOut(collectionsOf(withGrade(key), { keyLookups: true })[0]!)).toEqual({ grade: [{ rule: 'computed', text: key }] })
+  })
+
+  it('do not list an expression that reads another layer by a key in a form the caller answers', () => {
+    const lookup = UNREADABLE_COMPUTED[3]!
+    const one = 'aggregate(\'Pits\', \'max\', "floor_level", "pit_no" = attribute(@parent, \'up_pit_no\'))'
+    const several = one.replace('))', ') AND "area" = attribute(@parent, \'area\'))')
+    const distance = one.replace('"floor_level"', 'distance(transform($geometry, \'EPSG:4326\', \'EPSG:7899\'), transform(geometry(@parent), \'EPSG:4326\', \'EPSG:7899\'))')
+    const listed = (options?: Parameters<typeof parseQgsXml>[1]) => [lookup, one, several, distance].filter((expression) => {
+      const grade = columnOf(collectionsOf(withGrade(expression), options)[0]!, 'grade')
+      expect(grade['quac:computed']).toEqual({ expression })
+      if (grade['quac:rules_left_out']) expect(grade['quac:rules_left_out']).toEqual([{ rule: 'computed', text: expression }])
+      return Boolean(grade['quac:rules_left_out'])
+    })
+    expect(listed()).toEqual([lookup, one, several, distance])
+    expect(listed({ keyLookups: true })).toEqual([one, several, distance])
+    expect(listed({ keyAggregates: true })).toEqual([lookup, several, distance])
+    expect(listed({ keyAggregates: { severalKeys: true } })).toEqual([lookup, distance])
+    expect(listed({ keyLookups: true, keyAggregates: { severalKeys: true, distance: true } })).toEqual([])
+    // Every other expression a computed column cannot use is listed as before.
+    for (const expression of UNREADABLE_COMPUTED.filter((entry) => entry !== lookup)) {
+      expect(columnOf(collectionsOf(withGrade(expression), { keyLookups: true, keyAggregates: { severalKeys: true, distance: true } })[0]!, 'grade')['quac:rules_left_out'], expression).toEqual([{ rule: 'computed', text: expression }])
+    }
   })
 
   it('list none for an expression a reader can read, with or without the geometry', () => {
@@ -363,6 +383,33 @@ describe('a default that works out an aggregate of the features found by a key',
     const column = servedColumn(change(keyAggregateXml))
     expect(column['quac:default']).toBeUndefined()
     expect(column['quac:rules_left_out']).toEqual([{ rule: 'default' }])
+  })
+})
+
+describe('a default that works out the distance to the features found by two keys', () => {
+  const forms = { severalKeys: true, distance: true }
+  const servedColumn = (xml: string) => columnOf(servedOf(xml, { keyAggregates: forms }).find((collection) => collection.id === 'Meters')!, 'lot_distance')
+  const inLots = (xml: string, change: (lots: string) => string) => {
+    const at = xml.indexOf('<id>lots_1</id>')
+    return xml.slice(0, at) + change(xml.slice(at))
+  }
+
+  it('is left out unless the caller asks for both forms', () => {
+    for (const keyAggregates of [undefined, true, { severalKeys: true }, { distance: true }]) {
+      const column = columnOf(collectionsOf(keyAggregateDistanceXml, { keyLookups: true, keyAggregates })[0]!, 'lot_distance')
+      expect(column['quac:default']).toBeUndefined()
+      expect(column['quac:rules_left_out']).toMatchObject([{ rule: 'default' }])
+    }
+    expect(columnOf(collectionsOf(keyAggregateDistanceXml, { keyAggregates: forms })[0]!, 'lot_distance')['quac:default']).toMatchObject({ kind: 'expression', on_update: true })
+  })
+
+  it('is left out of a QGIS Server catalogue where the other layer hides either key field', () => {
+    expect(servedColumn(keyAggregateDistanceXml)['quac:default']).toBeDefined()
+    for (const field of ['lot_no', 'area_code']) {
+      const column = servedColumn(inLots(keyAggregateDistanceXml, (lots) => hide(lots, field)))
+      expect(column['quac:default'], field).toBeUndefined()
+      expect(column['quac:rules_left_out'], field).toEqual([{ rule: 'default' }])
+    }
   })
 })
 

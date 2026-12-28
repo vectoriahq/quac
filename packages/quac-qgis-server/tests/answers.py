@@ -12,6 +12,8 @@ import json
 import math
 from typing import Any
 
+from quac_server.parse.qgis_expression import KeyAggregateForms
+
 from .declared import QUAC_PACKAGE
 
 ANSWERS = QUAC_PACKAGE / 'src' / 'tests' / 'answers'
@@ -25,6 +27,13 @@ def _number(text: str) -> Any:
 
 def load(module: str) -> Any:
     return json.loads((ANSWERS / f'{module}.json').read_text(encoding='utf-8'), parse_int=_number)
+
+
+def key_aggregates_of(option: Any) -> Any:
+    """The JavaScript's `keyAggregates` option as the Python's `key_aggregates`: an object of forms as `KeyAggregateForms`, and True or False as it is."""
+    if not isinstance(option, dict):
+        return option
+    return KeyAggregateForms(several_keys=option.get('severalKeys', False), distance=option.get('distance', False))
 
 
 def as_json(value: Any) -> Any:
