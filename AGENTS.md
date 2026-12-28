@@ -47,7 +47,14 @@ Then, from `packages/quac-qgis-server`, given a file name the check draws the QU
 mkdir -p /tmp/page && QT_QPA_PLATFORM=offscreen MAMBA_ROOT_PREFIX=/opt/mm/root /opt/mm/bin/micromamba run -n qgis python tests/desktop/check_desktop.py /tmp/page/settings-page.png
 ```
 
-Without `QUAC_S3_ENDPOINT` it skips the S3 upload, and without `libgdal-arrow-parquet` in the environment it copies vector data as FlatGeobuf rather than GeoParquet; the workflow's jobs run both.
+Without `QUAC_S3_ENDPOINT` it skips the S3 upload and the check that opens an uploaded catalogue in a viewer. Run them too before you push a change to exporting, uploading or the QUAC page: `start_s3_emulator.sh` starts an S3 emulator on ports 5055 and 5056, in the background until you stop it.
+
+```bash
+tests/desktop/start_s3_emulator.sh
+QUAC_S3_ENDPOINT=http://127.0.0.1:5055 QUAC_S3_REFUSING_ENDPOINT=http://127.0.0.1:5056 QT_QPA_PLATFORM=offscreen MAMBA_ROOT_PREFIX=/opt/mm/root /opt/mm/bin/micromamba run -n qgis python tests/desktop/check_desktop.py
+```
+
+Without `libgdal-arrow-parquet` in the environment the check copies vector data as FlatGeobuf rather than GeoParquet; one of the workflow's jobs runs it with GeoParquet.
 
 ## Releasing
 

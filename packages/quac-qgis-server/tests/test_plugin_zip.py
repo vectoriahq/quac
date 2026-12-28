@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import tempfile
 import unittest
@@ -97,6 +98,14 @@ class PluginZipTest(unittest.TestCase):
         changelog = metadata['changelog']
         self.assertLessEqual(len(re.findall(r'^\d+\.\d+\.\d+ \(', changelog, re.MULTILINE)), 3, 'the changelog holds the last three versions')
         self.assertTrue(changelog.rstrip().endswith('Earlier versions: https://github.com/vectoriahq/quac/releases'), 'the changelog ends with where the earlier versions are')
+
+    def test_every_python_file_parses(self) -> None:
+        # No other test here loads the files that import QGIS, such as desktop.py and algorithm.py.
+        with zipfile.ZipFile(self.archive) as zip_file:
+            for name in self.names:
+                if name.endswith('.py'):
+                    with self.subTest(name):
+                        ast.parse(zip_file.read(name), name)
 
     def test_holds_no_compiled_python(self) -> None:
         self.assertEqual([name for name in self.names if re.search(r'__pycache__|\.pyc$', name)], [])
