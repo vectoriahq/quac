@@ -9,6 +9,8 @@ from ..js_compat import js_trim
 
 GEOJSON_MEDIA_TYPE = 'application/geo+json'
 
+CSV_MEDIA_TYPE = 'text/csv'
+
 # QGIS layer style. QML has no registered media type, so this is an unregistered one.
 QML_STYLE_MEDIA_TYPE = 'application/x-qgis-qml+xml'
 
@@ -22,7 +24,7 @@ CATALOGUE_FILE_FORMATS: tuple[dict[str, object], ...] = (
     {'id': 'flatgeobuf', 'role': 'data', 'extensions': ('fgb',), 'media_type': 'application/vnd.flatgeobuf'},
     {'id': 'geopackage', 'role': 'data', 'extensions': ('gpkg',), 'media_type': 'application/geopackage+sqlite3'},
     {'id': 'cog', 'role': 'data', 'extensions': ('tif', 'tiff'), 'media_type': 'image/tiff; application=geotiff; profile=cloud-optimized'},
-    {'id': 'csv', 'role': 'table', 'extensions': ('csv',), 'media_type': 'text/csv'},
+    {'id': 'csv', 'role': 'table', 'extensions': ('csv',), 'media_type': CSV_MEDIA_TYPE},
     {'id': 'shapefile', 'role': 'data', 'extensions': ('shp',), 'media_type': 'application/x-esri-shape'},
     {'id': 'sld', 'role': 'style', 'extensions': ('sld',), 'media_type': 'application/vnd.ogc.sld+xml'},
     {'id': 'qml', 'role': 'style', 'extensions': ('qml',), 'media_type': QML_STYLE_MEDIA_TYPE},

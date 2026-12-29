@@ -70,7 +70,7 @@ export function readCollectionDataPath(collection: StacCollection): string | nul
 /**
  * Reads a Collection's `data` asset as an online file: an absolute `http` or
  * `https` address, such as a QGIS layer reading a file through GDAL's
- * `/vsicurl/` prefix publishes. `name` is the address's last path segment.
+ * `/vsicurl/` or `/vsicurl_streaming/` prefix publishes. `name` is the address's last path segment.
  * Null for any other href, a relative path in the folder included.
  */
 export function readCollectionOnlineFile(collection: StacCollection): { url: string, name: string } | null {

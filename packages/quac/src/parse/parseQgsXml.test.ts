@@ -223,6 +223,34 @@ describe('parseDataSource — direct unit tests', () => {
     expect(result.kind === 'file' && result.delimitedText).toBeUndefined()
   })
 
+  it.each([
+    ['/vsicurl/https://data.example.test/trails.geojson', 'https://data.example.test/trails.geojson', 'trails.geojson'],
+    ['/vsicurl_streaming/https://data.example.test/trails.geojson', 'https://data.example.test/trails.geojson', 'trails.geojson'],
+    ['https://data.example.test/trails.geojson', 'https://data.example.test/trails.geojson', 'trails.geojson']
+  ])('reads %s as an online file whose name gives its format', (raw, url, filename) => {
+    const result = parseDataSource(raw, 'ogr')
+    expect(result).toMatchObject({ kind: 'file', url, relPath: url, filename })
+    expect(result).not.toHaveProperty('fileFormat')
+  })
+
+  it.each([
+    ['CSV:/vsicurl_streaming/https://data.example.test/tables/export?format=csv&tab=0', 'https://data.example.test/tables/export?format=csv&tab=0', 'export'],
+    ['CSV:/vsicurl/https://data.example.test/kinds.txt', 'https://data.example.test/kinds.txt', 'kinds.txt'],
+    ['csv:https://data.example.test/kinds', 'https://data.example.test/kinds', 'kinds']
+  ])('reads %s as an online CSV, whatever its name ends in', (raw, url, filename) => {
+    expect(parseDataSource(raw, 'ogr')).toMatchObject({ kind: 'file', url, relPath: url, filename, fileFormat: 'csv' })
+  })
+
+  it('reads a file on disk after CSV: by its path, with its filter', () => {
+    const result = parseDataSource('CSV:.\\data\\kinds.txt|subset="kind" = \'Tree\'', 'ogr')
+    expect(result).toMatchObject({ kind: 'file', relPath: './data/kinds.txt', filename: 'kinds.txt', fileFormat: 'csv', featureFilter: { expression: '"kind" = \'Tree\'', dialect: 'ogr_sql' } })
+    expect(result).not.toHaveProperty('url')
+  })
+
+  it('reads no online address from one holding a user name or password', () => {
+    expect(parseDataSource('CSV:/vsicurl_streaming/https://editor:secret@data.example.test/export', 'ogr')).not.toHaveProperty('url')
+  })
+
   it('reads a Delimited Text source as its file and the options its query names', () => {
     const result = parseDataSource(
       'file:./data/asset%20types.csv?type=csv&delimiter=;&quote=\'&skipLines=2&useHeader=No&trimFields=Yes&detectTypes=yes&geomType=none&subsetIndex=no&watchFile=no',

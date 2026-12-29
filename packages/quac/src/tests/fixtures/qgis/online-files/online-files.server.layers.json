@@ -1,0 +1,49 @@
+{
+  "useLayerIds": false,
+  "children": [
+    {
+      "kind": "layer",
+      "id": "kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01",
+      "name": "Kinds",
+      "wmsName": "Kinds",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    },
+    {
+      "kind": "layer",
+      "id": "contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02",
+      "name": "Contacts",
+      "wmsName": "Contacts",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    },
+    {
+      "kind": "layer",
+      "id": "trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03",
+      "name": "Trails",
+      "wmsName": "Trails",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    },
+    {
+      "kind": "layer",
+      "id": "gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04",
+      "name": "Gates",
+      "wmsName": "Gates",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    }
+  ]
+}

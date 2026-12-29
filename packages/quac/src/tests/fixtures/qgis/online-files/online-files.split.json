@@ -1,0 +1,825 @@
+[
+  {
+    "options": {},
+    "documents": [
+      {
+        "path": "catalog.json",
+        "document": {
+          "type": "Catalog",
+          "stac_version": "1.1.0",
+          "id": "online-files",
+          "title": "Online files",
+          "description": "STAC catalogue generated from QGIS project \"Online files\".",
+          "links": [
+            {
+              "rel": "self",
+              "href": "./catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "./catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "child",
+              "href": "./collections/kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+              "type": "application/json",
+              "title": "Kinds"
+            },
+            {
+              "rel": "child",
+              "href": "./collections/contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+              "type": "application/json",
+              "title": "Contacts"
+            },
+            {
+              "rel": "child",
+              "href": "./collections/trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+              "type": "application/json",
+              "title": "Trails"
+            },
+            {
+              "rel": "child",
+              "href": "./collections/gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+              "type": "application/json",
+              "title": "Gates"
+            }
+          ],
+          "stac_extensions": [
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ]
+        }
+      },
+      {
+        "path": "collections/kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01",
+          "title": "Kinds",
+          "description": "Layer \"Kinds\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "No geometry"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/tables/export?format=csv&tab=0",
+              "type": "text/csv",
+              "title": "export",
+              "roles": [
+                "data"
+              ]
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "label",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "quac:qgis_server_wms_name": "Kinds",
+          "table:columns": [
+            {
+              "name": "kind"
+            },
+            {
+              "name": "label"
+            }
+          ]
+        }
+      },
+      {
+        "path": "collections/contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02",
+          "title": "Contacts",
+          "description": "Layer \"Contacts\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "No geometry"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "../data/contacts.txt",
+              "type": "text/csv",
+              "title": "contacts.txt",
+              "roles": [
+                "data"
+              ]
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "quac:qgis_server_wms_name": "Contacts",
+          "table:columns": [
+            {
+              "name": "contact_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      },
+      {
+        "path": "collections/trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03",
+          "title": "Trails",
+          "description": "Layer \"Trails\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "Line"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/trails.geojson",
+              "type": "application/geo+json",
+              "title": "trails.geojson",
+              "roles": [
+                "data"
+              ],
+              "proj:code": "EPSG:4326"
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
+            "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "vector:geometry_types": [
+            "LineString"
+          ],
+          "quac:qgis_server_wms_name": "Trails",
+          "table:columns": [
+            {
+              "name": "trail_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      },
+      {
+        "path": "collections/gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04",
+          "title": "Gates",
+          "description": "Layer \"Gates\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "Point"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/gates.geojson",
+              "type": "application/geo+json",
+              "title": "gates.geojson",
+              "roles": [
+                "data"
+              ],
+              "proj:code": "EPSG:4326"
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../catalog.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
+            "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "vector:geometry_types": [
+            "Point"
+          ],
+          "quac:qgis_server_wms_name": "Gates",
+          "table:columns": [
+            {
+              "name": "gate_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "rootFileName": "online-files.json",
+      "childrenFolder": "online-files"
+    },
+    "documents": [
+      {
+        "path": "online-files.json",
+        "document": {
+          "type": "Catalog",
+          "stac_version": "1.1.0",
+          "id": "online-files",
+          "title": "Online files",
+          "description": "STAC catalogue generated from QGIS project \"Online files\".",
+          "links": [
+            {
+              "rel": "self",
+              "href": "./online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "./online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "child",
+              "href": "./online-files/collections/kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+              "type": "application/json",
+              "title": "Kinds"
+            },
+            {
+              "rel": "child",
+              "href": "./online-files/collections/contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+              "type": "application/json",
+              "title": "Contacts"
+            },
+            {
+              "rel": "child",
+              "href": "./online-files/collections/trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+              "type": "application/json",
+              "title": "Trails"
+            },
+            {
+              "rel": "child",
+              "href": "./online-files/collections/gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+              "type": "application/json",
+              "title": "Gates"
+            }
+          ],
+          "stac_extensions": [
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ]
+        }
+      },
+      {
+        "path": "online-files/collections/kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01",
+          "title": "Kinds",
+          "description": "Layer \"Kinds\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "No geometry"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/tables/export?format=csv&tab=0",
+              "type": "text/csv",
+              "title": "export",
+              "roles": [
+                "data"
+              ]
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "label",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "quac:qgis_server_wms_name": "Kinds",
+          "table:columns": [
+            {
+              "name": "kind"
+            },
+            {
+              "name": "label"
+            }
+          ]
+        }
+      },
+      {
+        "path": "online-files/collections/contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02",
+          "title": "Contacts",
+          "description": "Layer \"Contacts\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "No geometry"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "../../data/contacts.txt",
+              "type": "text/csv",
+              "title": "contacts.txt",
+              "roles": [
+                "data"
+              ]
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "quac:qgis_server_wms_name": "Contacts",
+          "table:columns": [
+            {
+              "name": "contact_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      },
+      {
+        "path": "online-files/collections/trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03",
+          "title": "Trails",
+          "description": "Layer \"Trails\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "Line"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/trails.geojson",
+              "type": "application/geo+json",
+              "title": "trails.geojson",
+              "roles": [
+                "data"
+              ],
+              "proj:code": "EPSG:4326"
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
+            "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "vector:geometry_types": [
+            "LineString"
+          ],
+          "quac:qgis_server_wms_name": "Trails",
+          "table:columns": [
+            {
+              "name": "trail_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      },
+      {
+        "path": "online-files/collections/gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+        "document": {
+          "type": "Collection",
+          "stac_version": "1.1.0",
+          "id": "gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04",
+          "title": "Gates",
+          "description": "Layer \"Gates\" from the QGIS project.",
+          "license": "other",
+          "extent": {
+            "spatial": {
+              "bbox": [
+                [
+                  -180,
+                  -90,
+                  180,
+                  90
+                ]
+              ]
+            },
+            "temporal": {
+              "interval": [
+                [
+                  null,
+                  null
+                ]
+              ]
+            }
+          },
+          "summaries": {
+            "quac:geometry_type": [
+              "Point"
+            ]
+          },
+          "assets": {
+            "data": {
+              "href": "https://data.example.test/gates.geojson",
+              "type": "application/geo+json",
+              "title": "gates.geojson",
+              "roles": [
+                "data"
+              ],
+              "proj:code": "EPSG:4326"
+            }
+          },
+          "links": [
+            {
+              "rel": "self",
+              "href": "./gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "parent",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "root",
+              "href": "../../online-files.json",
+              "type": "application/json"
+            },
+            {
+              "rel": "related",
+              "href": "../../online-files.qgs",
+              "title": "QGIS project"
+            }
+          ],
+          "quac:display_field": "name",
+          "quac:visibility_checked": true,
+          "quac:editable": true,
+          "quac:identifiable": true,
+          "quac:opacity": 1,
+          "stac_extensions": [
+            "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+            "https://stac-extensions.github.io/vector/v0.1.0/schema.json",
+            "https://stac-extensions.github.io/projection/v2.0.0/schema.json",
+            "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+          ],
+          "vector:geometry_types": [
+            "Point"
+          ],
+          "quac:qgis_server_wms_name": "Gates",
+          "table:columns": [
+            {
+              "name": "gate_id"
+            },
+            {
+              "name": "name"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

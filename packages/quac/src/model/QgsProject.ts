@@ -1054,10 +1054,13 @@ export interface FileDataSource {
   layerName: string | null
   /**
    * The address of an online file: a path QGIS reads through GDAL's
-   * `/vsicurl/` prefix, or an `http`/`https` path. Absent for a file on disk.
-   * `filename` is the address's last segment, and `relPath` the address.
+   * `/vsicurl/` or `/vsicurl_streaming/` prefix, or an `http`/`https` path.
+   * Absent for a file on disk. `filename` is the address's last segment, and
+   * `relPath` the address.
    */
   url?: string
+  /** The format the source names with GDAL's `CSV:` prefix, whatever `filename` ends in; absent where the name's extension gives it. */
+  fileFormat?: 'csv'
   /**
    * The one shape of feature the layer shows, from the source's
    * `|geometrytype=` option, as QGIS splits a file holding several shapes into
