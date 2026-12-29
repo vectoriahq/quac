@@ -31,6 +31,7 @@ export type LayerFileFormatId =
   | 'flatgeobuf'
   | 'cog'
   | 'csv'
+  | 'xlsx'
   | 'geopackage'
   | 'shapefile'
   | 'sld'
@@ -74,6 +75,9 @@ export const GEOPACKAGE_MEDIA_TYPE = 'application/geopackage+sqlite3'
 /** CSV, as IANA registers it (RFC 4180). Portolan's registry names no CSV. */
 export const CSV_MEDIA_TYPE = 'text/csv'
 
+/** An Excel workbook, as IANA registers it (`iana.org/assignments/media-types/application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, read 2026-12-29). */
+export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 /** QGIS layer style. QML has no registered media type, so this is an unregistered one. */
 export const QML_STYLE_MEDIA_TYPE = 'application/x-qgis-qml+xml'
 
@@ -85,6 +89,7 @@ export const CATALOGUE_FILE_FORMATS: readonly CatalogueFileFormat[] = [
   { id: 'geopackage', role: 'data', extensions: ['gpkg'], mediaType: GEOPACKAGE_MEDIA_TYPE },
   { id: 'cog', role: 'data', extensions: ['tif', 'tiff'], mediaType: COG_MEDIA_TYPE },
   { id: 'csv', role: 'table', extensions: ['csv'], mediaType: CSV_MEDIA_TYPE },
+  { id: 'xlsx', role: 'table', extensions: ['xlsx'], mediaType: XLSX_MEDIA_TYPE },
   { id: 'shapefile', role: 'data', extensions: ['shp'], mediaType: 'application/x-esri-shape' },
   { id: 'sld', role: 'style', extensions: ['sld'], mediaType: 'application/vnd.ogc.sld+xml' },
   { id: 'qml', role: 'style', extensions: ['qml'], mediaType: QML_STYLE_MEDIA_TYPE },
@@ -101,6 +106,11 @@ function findCatalogueFileFormatByName(nameOrPath: string, role?: RoleFilter): C
 /** Whether a file name is in the given format, whatever route it came by. */
 export function isLayerFileOfFormat(nameOrPath: string, id: LayerFileFormatId): boolean {
   return findCatalogueFileFormatByName(nameOrPath)?.id === id
+}
+
+/** Whether a file is in a format that holds several tables, so a project names the one a layer reads: a GeoPackage's table or an Excel workbook's sheet. */
+export function holdsNamedTables(nameOrPath: string): boolean {
+  return isLayerFileOfFormat(nameOrPath, 'geopackage') || isLayerFileOfFormat(nameOrPath, 'xlsx')
 }
 
 /** The media type a file is declared as in a catalogue, or `application/octet-stream`. */

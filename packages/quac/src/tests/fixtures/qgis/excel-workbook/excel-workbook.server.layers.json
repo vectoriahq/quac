@@ -1,0 +1,38 @@
+{
+  "useLayerIds": false,
+  "children": [
+    {
+      "kind": "layer",
+      "id": "inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05",
+      "name": "Inspections",
+      "wmsName": "Inspections",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    },
+    {
+      "kind": "layer",
+      "id": "kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06",
+      "name": "Kinds",
+      "wmsName": "Kinds",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    },
+    {
+      "kind": "layer",
+      "id": "species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07",
+      "name": "Species",
+      "wmsName": "Species",
+      "wfsTypeName": null,
+      "hiddenFields": {
+        "wms": [],
+        "wfs": []
+      }
+    }
+  ]
+}

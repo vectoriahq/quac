@@ -11,6 +11,8 @@ GEOJSON_MEDIA_TYPE = 'application/geo+json'
 
 CSV_MEDIA_TYPE = 'text/csv'
 
+XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 # QGIS layer style. QML has no registered media type, so this is an unregistered one.
 QML_STYLE_MEDIA_TYPE = 'application/x-qgis-qml+xml'
 
@@ -25,6 +27,7 @@ CATALOGUE_FILE_FORMATS: tuple[dict[str, object], ...] = (
     {'id': 'geopackage', 'role': 'data', 'extensions': ('gpkg',), 'media_type': 'application/geopackage+sqlite3'},
     {'id': 'cog', 'role': 'data', 'extensions': ('tif', 'tiff'), 'media_type': 'image/tiff; application=geotiff; profile=cloud-optimized'},
     {'id': 'csv', 'role': 'table', 'extensions': ('csv',), 'media_type': CSV_MEDIA_TYPE},
+    {'id': 'xlsx', 'role': 'table', 'extensions': ('xlsx',), 'media_type': XLSX_MEDIA_TYPE},
     {'id': 'shapefile', 'role': 'data', 'extensions': ('shp',), 'media_type': 'application/x-esri-shape'},
     {'id': 'sld', 'role': 'style', 'extensions': ('sld',), 'media_type': 'application/vnd.ogc.sld+xml'},
     {'id': 'qml', 'role': 'style', 'extensions': ('qml',), 'media_type': QML_STYLE_MEDIA_TYPE},
@@ -54,6 +57,11 @@ def is_layer_file_of_format(name_or_path: str, format_id: str) -> bool:
     extension = _lower_case_extension(name_or_path)
     found = next((format_ for format_ in CATALOGUE_FILE_FORMATS if extension in format_['extensions']), None) if extension else None  # type: ignore[operator]
     return found is not None and found['id'] == format_id
+
+
+def holds_named_tables(name_or_path: str) -> bool:
+    """Whether a file is in a format that holds several tables, so a project names the one a layer reads: a GeoPackage's table or an Excel workbook's sheet."""
+    return is_layer_file_of_format(name_or_path, 'geopackage') or is_layer_file_of_format(name_or_path, 'xlsx')
 
 
 def declared_media_type_for_file(filename: str, role: RoleFilter) -> str:

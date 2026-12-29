@@ -666,7 +666,9 @@ Written by: QGIS project. Stable. Example: `{"delimiter": ";", "quote": "\"", "e
 
 ### `quac:layer_name`
 
-On a data asset that is a GeoPackage: the table the Collection reads, such as `sites`. Absent, a GeoPackage holding one table is read whole. From a QGIS file source's `|layername=` option, for a GeoPackage only, since QGIS writes the option for a single-layer GeoJSON file too; and for each table of a GeoPackage read with no project.
+On a data asset that is a GeoPackage or an Excel workbook (`.xlsx`): the table, or the sheet, the Collection reads, such as `sites`. Absent, a GeoPackage holding one table is read whole, and a workbook's first sheet is read. From a QGIS file source's `|layername=` option, for these two formats only, since QGIS writes the option for a single-layer GeoJSON file too; and for each table of a GeoPackage read with no project.
+
+A sheet does not say whether its first row holds the column names. QGIS takes GDAL's answer: the first row holds them where every cell of it is text and the second row has a value that is not, or where the source has the option `|option:HEADERS=FORCE` (`OGRXLSXDataSource::DetectHeaderLine`, `ogr/ogrsf_frmts/xlsx/ogrxlsxdatasource.cpp`, `OSGeo/gdal@v3.13.3`). Otherwise the fields are `Field1`, `Field2` and so on, and the first row is a record. The Collection's `table:columns` gives the names QGIS had when the project was saved, so a reader compares them with the first row: where they hold its texts, that row holds the names. In runs of QGIS 3.44.14 with GDAL 3.13.3, `HEADERS=FORCE` changed the first sheet of a workbook only.
 
 Written by: QGIS project, a single data file. Stable. Example: `"parks"`.
 

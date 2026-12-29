@@ -59,7 +59,7 @@ from ..parse.geometry_siblings import find_geometry_siblings, read_sibling_shape
 from ..parse.parse_brand_colour import brand_color_of
 from ..parse.project_notes import find_relation_reference_relation, find_value_relation_lookup, is_filter_in_project, is_relation_in_project
 from ..util.spdx_license_ids import SPDX_LICENSE_IDS
-from ..util.catalogue_file_formats import CSV_MEDIA_TYPE, PROJECT_DATA_ROLES, declared_media_type_for_file, is_layer_file_of_format
+from ..util.catalogue_file_formats import CSV_MEDIA_TYPE, PROJECT_DATA_ROLES, declared_media_type_for_file, holds_named_tables
 from .arcgis_stac_catalogue import arcgis_query_asset
 from .normalized_project import (
     QUAC_MEASUREMENT_FIELD,
@@ -660,8 +660,8 @@ def _build_assets(layer: LayerEntry, geometry_filter: Optional[list[str]]) -> di
         }
         if geometry_filter:
             asset[QUAC_GEOMETRY_FILTER] = geometry_filter
-        # Only a GeoPackage's: QGIS also writes `|layername=` for a GeoJSON file, which holds one layer.
-        if source.layer_name and is_layer_file_of_format(filename, 'geopackage'):
+        # QGIS also writes `|layername=` for a GeoJSON file, which holds one layer.
+        if source.layer_name and holds_named_tables(filename):
             asset[QUAC_LAYER_NAME] = source.layer_name
         if source.delimited_text:
             asset[QUAC_DELIMITED_TEXT] = dict(source.delimited_text)

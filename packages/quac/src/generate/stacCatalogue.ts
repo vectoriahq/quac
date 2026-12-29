@@ -28,7 +28,7 @@ import { brandColorOf } from '../parse/parseBrandColour.ts'
 import { safeName } from './splitCatalogue.ts'
 import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '../parse/geometrySiblings.ts'
 import { findRelationReferenceRelation, findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
-import { CSV_MEDIA_TYPE, declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
+import { CSV_MEDIA_TYPE, declaredMediaTypeForFile, holdsNamedTables, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
@@ -207,8 +207,8 @@ export function readCollectionGeometryFilter(collection: StacCollection): Geomet
 }
 
 /**
- * The key a data asset takes for the table of a GeoPackage its Collection
- * reads, from a QGIS file source's `|layername=`.
+ * The key a data asset takes for the table of a GeoPackage, or the sheet of an
+ * Excel workbook, that its Collection reads, from a QGIS file source's `|layername=`.
  */
 export const QUAC_LAYER_NAME = 'quac:layer_name'
 
@@ -1074,9 +1074,8 @@ function buildAssets(layer: LayerEntry, geometryFilter: GeometryFilterShape[] | 
         title: ds.filename,
         roles: ['data'],
         ...(geometryFilter ? { [QUAC_GEOMETRY_FILTER]: geometryFilter } : {}),
-        // Only a GeoPackage's: QGIS also writes `|layername=` for a GeoJSON
-        // file, which holds one layer.
-        ...(ds.layerName && isLayerFileOfFormat(ds.filename, 'geopackage') ? { [QUAC_LAYER_NAME]: ds.layerName } : {}),
+        // QGIS also writes `|layername=` for a GeoJSON file, which holds one layer.
+        ...(ds.layerName && holdsNamedTables(ds.filename) ? { [QUAC_LAYER_NAME]: ds.layerName } : {}),
         ...(ds.delimitedText ? { [QUAC_DELIMITED_TEXT]: delimitedTextField(ds.delimitedText) } : {}),
         ...(ds.featureFilter ? { [QUAC_FEATURE_FILTER]: featureFilterField(ds.featureFilter) } : {}),
         ...layerCrsField(layer)
