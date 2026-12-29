@@ -600,7 +600,7 @@
           "additionalProperties": false
         },
         "quac:layer_name": {
-          "description": "The table of the asset's GeoPackage that the Collection reads, where the file holds several. Written from a QGIS layer's layername= option, for a GeoPackage only, and for each table of a GeoPackage dropped onto the map with no project.",
+          "description": "The table of the asset's GeoPackage, or the sheet of its Excel workbook, that the Collection reads, where the file holds several. Written from a QGIS layer's layername= option, for a GeoPackage or an Excel workbook only, and for each table of a GeoPackage dropped onto the map with no project.",
           "type": "string",
           "minLength": 1
         },

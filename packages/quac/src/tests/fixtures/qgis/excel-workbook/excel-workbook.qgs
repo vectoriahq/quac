@@ -1,0 +1,69 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Excel workbook" version="3.44.14-Solothurn">
+  <homePath path=""/>
+  <title>Excel workbook</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+      <description>WGS 84</description>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer checked="Qt::Checked" source="./workbook.xlsx|layername=Inspections" expanded="1" name="Inspections" providerKey="ogr" id="inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05"/>
+    <layer-tree-layer checked="Qt::Checked" source="./workbook.xlsx|layername=Kinds" expanded="1" name="Kinds" providerKey="ogr" id="kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06"/>
+    <layer-tree-layer checked="Qt::Checked" source="./data/Species.XLSX|option:HEADERS=FORCE" expanded="1" name="Species" providerKey="ogr" id="species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07"/>
+  </layer-tree-group>
+  <relations>
+  </relations>
+  <projectlayers>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="NoGeometry" geometry="No geometry" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05</id>
+      <datasource>./workbook.xlsx|layername=Inspections</datasource>
+      <layername>Inspections</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="id"/>
+        <field configurationFlags="NoFlag" name="tree_id"/>
+        <field configurationFlags="NoFlag" name="inspected"/>
+        <field configurationFlags="NoFlag" name="cost"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="id" index="0" name=""/>
+        <alias field="tree_id" index="1" name=""/>
+        <alias field="inspected" index="2" name=""/>
+        <alias field="cost" index="3" name=""/>
+      </aliases>
+      <previewExpression>"tree_id"</previewExpression>
+    </maplayer>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="NoGeometry" geometry="No geometry" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06</id>
+      <datasource>./workbook.xlsx|layername=Kinds</datasource>
+      <layername>Kinds</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="Field1"/>
+        <field configurationFlags="NoFlag" name="Field2"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="Field1" index="0" name=""/>
+        <alias field="Field2" index="1" name=""/>
+      </aliases>
+      <previewExpression>"Field2"</previewExpression>
+    </maplayer>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="NoGeometry" geometry="No geometry" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07</id>
+      <datasource>./data/Species.XLSX|option:HEADERS=FORCE</datasource>
+      <layername>Species</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="code"/>
+        <field configurationFlags="NoFlag" name="label"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="code" index="0" name=""/>
+        <alias field="label" index="1" name=""/>
+      </aliases>
+      <previewExpression>"label"</previewExpression>
+    </maplayer>
+  </projectlayers>
+</qgis>

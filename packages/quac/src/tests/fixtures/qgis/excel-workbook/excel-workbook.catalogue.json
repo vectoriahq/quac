@@ -1,0 +1,299 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.1.0",
+  "id": "excel-workbook",
+  "title": "Excel workbook",
+  "description": "STAC catalogue generated from QGIS project \"Excel workbook\".",
+  "links": [
+    {
+      "rel": "self",
+      "href": "./catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "root",
+      "href": "./catalog.json",
+      "type": "application/json"
+    },
+    {
+      "rel": "child",
+      "href": "./collections/inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05.json",
+      "type": "application/json",
+      "title": "Inspections"
+    },
+    {
+      "rel": "child",
+      "href": "./collections/kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06.json",
+      "type": "application/json",
+      "title": "Kinds"
+    },
+    {
+      "rel": "child",
+      "href": "./collections/species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07.json",
+      "type": "application/json",
+      "title": "Species"
+    }
+  ],
+  "collections": [
+    {
+      "type": "Collection",
+      "stac_version": "1.1.0",
+      "id": "inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05",
+      "title": "Inspections",
+      "description": "Layer \"Inspections\" from the QGIS project.",
+      "license": "other",
+      "extent": {
+        "spatial": {
+          "bbox": [
+            [
+              -180,
+              -90,
+              180,
+              90
+            ]
+          ]
+        },
+        "temporal": {
+          "interval": [
+            [
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      },
+      "assets": {
+        "data": {
+          "href": "./workbook.xlsx",
+          "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "title": "workbook.xlsx",
+          "roles": [
+            "data"
+          ],
+          "quac:layer_name": "Inspections"
+        }
+      },
+      "links": [
+        {
+          "rel": "self",
+          "href": "./collections/inspections_e5f6a7b8_5c6d_4e7f_8a8b_9c0d1e2f3a05.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "parent",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "root",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "related",
+          "href": "./excel-workbook.qgs",
+          "title": "QGIS project"
+        }
+      ],
+      "quac:display_field": "tree_id",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "stac_extensions": [
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+        "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+      ],
+      "quac:qgis_server_wms_name": "Inspections",
+      "table:columns": [
+        {
+          "name": "id"
+        },
+        {
+          "name": "tree_id"
+        },
+        {
+          "name": "inspected"
+        },
+        {
+          "name": "cost"
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "stac_version": "1.1.0",
+      "id": "kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06",
+      "title": "Kinds",
+      "description": "Layer \"Kinds\" from the QGIS project.",
+      "license": "other",
+      "extent": {
+        "spatial": {
+          "bbox": [
+            [
+              -180,
+              -90,
+              180,
+              90
+            ]
+          ]
+        },
+        "temporal": {
+          "interval": [
+            [
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      },
+      "assets": {
+        "data": {
+          "href": "./workbook.xlsx",
+          "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "title": "workbook.xlsx",
+          "roles": [
+            "data"
+          ],
+          "quac:layer_name": "Kinds"
+        }
+      },
+      "links": [
+        {
+          "rel": "self",
+          "href": "./collections/kinds_f6a7b8c9_6d7e_4f8a_9b9c_0d1e2f3a4b06.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "parent",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "root",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "related",
+          "href": "./excel-workbook.qgs",
+          "title": "QGIS project"
+        }
+      ],
+      "quac:display_field": "Field2",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "stac_extensions": [
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+        "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+      ],
+      "quac:qgis_server_wms_name": "Kinds",
+      "table:columns": [
+        {
+          "name": "Field1"
+        },
+        {
+          "name": "Field2"
+        }
+      ]
+    },
+    {
+      "type": "Collection",
+      "stac_version": "1.1.0",
+      "id": "species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07",
+      "title": "Species",
+      "description": "Layer \"Species\" from the QGIS project.",
+      "license": "other",
+      "extent": {
+        "spatial": {
+          "bbox": [
+            [
+              -180,
+              -90,
+              180,
+              90
+            ]
+          ]
+        },
+        "temporal": {
+          "interval": [
+            [
+              null,
+              null
+            ]
+          ]
+        }
+      },
+      "summaries": {
+        "quac:geometry_type": [
+          "No geometry"
+        ]
+      },
+      "assets": {
+        "data": {
+          "href": "./data/Species.XLSX",
+          "type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "title": "Species.XLSX",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "self",
+          "href": "./collections/species_a7b8c9d0_7e8f_4a9b_8c0d_1e2f3a4b5c07.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "parent",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "root",
+          "href": "./catalog.json",
+          "type": "application/json"
+        },
+        {
+          "rel": "related",
+          "href": "./excel-workbook.qgs",
+          "title": "QGIS project"
+        }
+      ],
+      "quac:display_field": "label",
+      "quac:visibility_checked": true,
+      "quac:editable": true,
+      "quac:identifiable": true,
+      "quac:opacity": 1,
+      "stac_extensions": [
+        "https://stac-extensions.github.io/table/v1.4.0/schema.json",
+        "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+      ],
+      "quac:qgis_server_wms_name": "Species",
+      "table:columns": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "label"
+        }
+      ]
+    }
+  ],
+  "stac_extensions": [
+    "https://vectoriahq.github.io/quac/v0.3.0/schema.json"
+  ]
+}
