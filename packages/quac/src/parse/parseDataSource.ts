@@ -15,6 +15,7 @@ import type { DataSource, FileDataSource } from '../model/QgsProject.ts'
  *      "./graffiti.json|layername=WA_Municipal_Graffiti_Vandalism_Register"
  *      "../data/roads.shp"
  *      "/abs/path/buildings.gpkg|layername=parcels"
+ *      "CSV:/vsicurl_streaming/https://data.example.test/export?format=csv"
  *
  *    The basename is stored as `filename` for drag-drop companion matching.
  *    The full normalised relative path is stored as `relPath` for cloud
@@ -233,8 +234,9 @@ function looksLikeFilePath(raw: string): boolean {
 function parseFileDataSource(raw: string, trimmed: string): DataSource {
   const { source, subset } = splitOffSubset(trimmed)
   const [pathPart = '', ...optionParts] = source.split('|')
-  const url = readOnlineFileUrl(pathPart.trim())
-  const normalisedPath = url ?? pathPart.trim().replace(/\\/g, '/')
+  const { path, isCsv } = splitOffCsvPrefix(pathPart.trim())
+  const url = readOnlineFileUrl(path)
+  const normalisedPath = url ?? path.replace(/\\/g, '/')
   const filename = url ? basename(new URL(url).pathname) : basename(normalisedPath)
   // Retain the full relative path for cloud loaders that need to resolve
   // files inside a folder share. Falls back to filename when no directory.
@@ -250,6 +252,7 @@ function parseFileDataSource(raw: string, trimmed: string): DataSource {
   return {
     kind: 'file', filename, relPath, layerName,
     ...(url ? { url } : {}),
+    ...(isCsv ? { fileFormat: 'csv' as const } : {}),
     geometryTypeFilter: readGeometryTypeFilter(optionParts),
     ...(subset ? { featureFilter: { expression: subset, dialect: 'ogr_sql' as const } } : {}),
     raw
@@ -257,13 +260,23 @@ function parseFileDataSource(raw: string, trimmed: string): DataSource {
 }
 
 /**
+ * A path without the `CSV:` before it, in any case, which has GDAL read the
+ * file as a CSV whatever its name ends in (`OGRCSVDriverIdentify`,
+ * `ogr/ogrsf_frmts/csv/ogrcsvdriver.cpp`, `OSGeo/gdal@v3.13.3`).
+ */
+function splitOffCsvPrefix(path: string): { path: string, isCsv: boolean } {
+  const isCsv = /^csv:/i.test(path)
+  return { path: isCsv ? path.slice('CSV:'.length) : path, isCsv }
+}
+
+/**
  * The address of an online file: the path after GDAL's `/vsicurl/` prefix,
- * which QGIS writes for a file it reads over HTTP, or a path that is itself an
- * `http`/`https` address. Null for a file on disk, and for an address with
- * credentials in it.
+ * which QGIS writes for a file it reads over HTTP, or its
+ * `/vsicurl_streaming/` prefix, or a path that is itself an `http`/`https`
+ * address. Null for a file on disk, and for an address with credentials in it.
  */
 function readOnlineFileUrl(path: string): string | null {
-  const address = path.replace(/^\/vsicurl\//i, '')
+  const address = path.replace(/^\/vsicurl(?:_streaming)?\//i, '')
   if (!/^https?:\/\//i.test(address)) return null
   try {
     const parsed = new URL(address)

@@ -28,7 +28,7 @@ import { brandColorOf } from '../parse/parseBrandColour.ts'
 import { safeName } from './splitCatalogue.ts'
 import { findGeometrySiblings, readSiblingShapes, siblingCollectionId } from '../parse/geometrySiblings.ts'
 import { findRelationReferenceRelation, findValueRelationLookup, isFilterInProject, isRelationInProject } from '../parse/projectNotes.ts'
-import { declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
+import { CSV_MEDIA_TYPE, declaredMediaTypeForFile, isLayerFileOfFormat, PROJECT_DATA_ROLES, QML_STYLE_MEDIA_TYPE } from '../util/catalogueFileFormats.ts'
 import { nameRecord } from '../util/nameRecord.ts'
 import { stacLicense } from '../util/stacLicense.ts'
 
@@ -1070,7 +1070,7 @@ function buildAssets(layer: LayerEntry, geometryFilter: GeometryFilterShape[] | 
         // the folder it was published from.
         // An online file's own address; it is not beside the project.
         href: ds.url ?? `./${encodeAssetPath(ds.relPath)}`,
-        type: declaredMediaTypeForFile(ds.filename, PROJECT_DATA_ROLES),
+        type: ds.fileFormat === 'csv' ? CSV_MEDIA_TYPE : declaredMediaTypeForFile(ds.filename, PROJECT_DATA_ROLES),
         title: ds.filename,
         roles: ['data'],
         ...(geometryFilter ? { [QUAC_GEOMETRY_FILTER]: geometryFilter } : {}),

@@ -429,9 +429,11 @@ class DataSource:
     filename: Optional[str] = None
     # A file's path as the project writes it, each backslash made `/`, or an online file's address.
     rel_path: Optional[str] = None
-    # An online file's address, read through GDAL's `/vsicurl/` or given as `http` or `https`; a WFS service's; an ArcGIS service layer's;
+    # An online file's address, read through GDAL's `/vsicurl/` or `/vsicurl_streaming/` or given as `http` or `https`; a WFS service's; an ArcGIS service layer's;
     # a WMS service's as the source gives it; a WMTS service's less its request parameters; an XYZ layer's tile template.
     url: Optional[str] = None
+    # `csv` where a file source names the format with GDAL's `CSV:` prefix, whatever its name ends in.
+    file_format: Optional[str] = None
     layer_name: Optional[str] = None
     # `{'expression': ..., 'dialect': ...}`, as `quac:feature_filter` writes it.
     feature_filter: Optional[dict[str, str]] = None

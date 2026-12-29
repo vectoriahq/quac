@@ -1,6 +1,6 @@
 {
   "name": "@vectoriahq/quac",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Writes and reads QUAC, which adds map layer settings to STAC catalogues.",

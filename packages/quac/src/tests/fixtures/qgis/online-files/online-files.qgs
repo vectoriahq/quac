@@ -1,0 +1,93 @@
+<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
+<qgis projectname="Online files" version="3.44.8-Solothurn">
+  <homePath path=""/>
+  <title>Online files</title>
+  <projectCrs>
+    <spatialrefsys nativeFormat="Wkt">
+      <authid>EPSG:4326</authid>
+      <description>WGS 84</description>
+    </spatialrefsys>
+  </projectCrs>
+  <layer-tree-group>
+    <layer-tree-layer checked="Qt::Checked" source="CSV:/vsicurl_streaming/https://data.example.test/tables/export?format=csv&amp;tab=0" expanded="1" name="Kinds" providerKey="ogr" id="kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01"/>
+    <layer-tree-layer checked="Qt::Checked" source="CSV:./data/contacts.txt" expanded="1" name="Contacts" providerKey="ogr" id="contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02"/>
+    <layer-tree-layer checked="Qt::Checked" source="/vsicurl_streaming/https://data.example.test/trails.geojson" expanded="1" name="Trails" providerKey="ogr" id="trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03"/>
+    <layer-tree-layer checked="Qt::Checked" source="/vsicurl/https://data.example.test/gates.geojson" expanded="1" name="Gates" providerKey="ogr" id="gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04"/>
+  </layer-tree-group>
+  <relations>
+  </relations>
+  <projectlayers>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="NoGeometry" geometry="No geometry" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>kinds_a1b2c3d4_1e2f_4a3b_8c4d_5e6f7a8b9c01</id>
+      <datasource>CSV:/vsicurl_streaming/https://data.example.test/tables/export?format=csv&amp;tab=0</datasource>
+      <layername>Kinds</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="kind"/>
+        <field configurationFlags="NoFlag" name="label"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="kind" index="0" name=""/>
+        <alias field="label" index="1" name=""/>
+      </aliases>
+      <previewExpression>"label"</previewExpression>
+    </maplayer>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="NoGeometry" geometry="No geometry" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>contacts_b2c3d4e5_2f3a_4b4c_9d5e_6f7a8b9c0d02</id>
+      <datasource>CSV:./data/contacts.txt</datasource>
+      <layername>Contacts</layername>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="contact_id"/>
+        <field configurationFlags="NoFlag" name="name"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="contact_id" index="0" name=""/>
+        <alias field="name" index="1" name=""/>
+      </aliases>
+      <previewExpression>"name"</previewExpression>
+    </maplayer>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="LineString" geometry="Line" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>trails_c3d4e5f6_3a4b_4c5d_8e6f_7a8b9c0d1e03</id>
+      <datasource>/vsicurl_streaming/https://data.example.test/trails.geojson</datasource>
+      <layername>Trails</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+          <description>WGS 84</description>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="trail_id"/>
+        <field configurationFlags="NoFlag" name="name"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="trail_id" index="0" name=""/>
+        <alias field="name" index="1" name=""/>
+      </aliases>
+      <previewExpression>"name"</previewExpression>
+    </maplayer>
+    <maplayer maxScale="0" minScale="100000000" hasScaleBasedVisibilityFlag="0" labelsEnabled="0" wkbType="Point" geometry="Point" type="vector" readOnly="0" styleCategories="AllStyleCategories">
+      <id>gates_d4e5f6a7_4b5c_4d6e_9f7a_8b9c0d1e2f04</id>
+      <datasource>/vsicurl/https://data.example.test/gates.geojson</datasource>
+      <layername>Gates</layername>
+      <srs>
+        <spatialrefsys nativeFormat="Wkt">
+          <authid>EPSG:4326</authid>
+          <description>WGS 84</description>
+        </spatialrefsys>
+      </srs>
+      <provider encoding="UTF-8">ogr</provider>
+      <fieldConfiguration>
+        <field configurationFlags="NoFlag" name="gate_id"/>
+        <field configurationFlags="NoFlag" name="name"/>
+      </fieldConfiguration>
+      <aliases>
+        <alias field="gate_id" index="0" name=""/>
+        <alias field="name" index="1" name=""/>
+      </aliases>
+      <previewExpression>"name"</previewExpression>
+    </maplayer>
+  </projectlayers>
+</qgis>

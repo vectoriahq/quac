@@ -225,8 +225,9 @@ def _looks_like_file_path(raw: str) -> bool:
 def _parse_file_data_source(raw: str, trimmed: str) -> DataSource:
     source, subset = _split_off_subset(trimmed)
     path_part, *option_parts = source.split('|')
-    url = _read_online_file_url(js_trim(path_part))
-    normalised_path = url if url is not None else js_trim(path_part).replace('\\', '/')
+    path, is_csv = _split_off_csv_prefix(js_trim(path_part))
+    url = _read_online_file_url(path)
+    normalised_path = url if url is not None else path.replace('\\', '/')
     filename = _basename(_url_pathname(url)) if url is not None else _basename(normalised_path)
     layer_name: Optional[str] = None
     for option in option_parts:
@@ -241,6 +242,7 @@ def _parse_file_data_source(raw: str, trimmed: str) -> DataSource:
         filename=filename,
         rel_path=normalised_path or filename,
         url=url,
+        file_format='csv' if is_csv else None,
         layer_name=layer_name,
         feature_filter={'expression': subset, 'dialect': 'ogr_sql'} if subset else None,
     )
@@ -254,13 +256,19 @@ def _basename(path_like: str) -> str:
     return re.split(r'[\\/]', path_like)[-1]
 
 
+def _split_off_csv_prefix(path: str) -> tuple[str, bool]:
+    """A path without the `CSV:` before it, in any case, which has GDAL read the file as a CSV whatever its name ends in, and whether it had one."""
+    is_csv = path[:4].lower() == 'csv:'
+    return (path[4:] if is_csv else path), is_csv
+
+
 def _read_online_file_url(path: str) -> Optional[str]:
     """
-    The address of an online file: the path after GDAL's `/vsicurl/` prefix, or
-    a path that is itself an `http` or `https` address. None for a file on
-    disk, and for an address with credentials in it.
+    The address of an online file: the path after GDAL's `/vsicurl/` or
+    `/vsicurl_streaming/` prefix, or a path that is itself an `http` or `https`
+    address. None for a file on disk, and for an address with credentials in it.
     """
-    address = re.sub(r'^/vsicurl/', '', path, count=1, flags=re.IGNORECASE)
+    address = re.sub(r'^/vsicurl(?:_streaming)?/', '', path, count=1, flags=re.IGNORECASE)
     if not re.match(r'^https?://', address, re.IGNORECASE):
         return None
     return _url_href(address)

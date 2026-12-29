@@ -432,7 +432,7 @@ class FolderRules(unittest.TestCase):
         publication = plan(parks_project(trails=layer_xml('trails_3', 'Trails', open_wfs, provider='WFS')))
         self.assertEqual(publication.left_out, [])
         self.assertTrue(collection(publication, 'trails_3')[1]['assets']['data']['href'].startswith('https://maps.example.test/wfs?'))
-        for source, provider in ((locked_wfs, 'WFS'), (query_wfs, 'WFS'), (login_wfs, 'WFS'), (user_wfs, 'WFS'), (online, 'ogr')):
+        for source, provider in ((locked_wfs, 'WFS'), (query_wfs, 'WFS'), (login_wfs, 'WFS'), (user_wfs, 'WFS'), (online, 'ogr'), (f'CSV:/vsicurl_streaming/{online}', 'ogr')):
             with self.subTest(source=source):
                 publication = plan(parks_project(trails=layer_xml('trails_3', 'Trails', source, provider=provider)))
                 self.assertEqual(publication.left_out, [publish.LeftOutLayer('Trails', publish.HOLDS_CREDENTIALS)])
@@ -484,6 +484,12 @@ class FolderRules(unittest.TestCase):
     def test_keeps_an_online_file_by_its_address(self) -> None:
         publication = plan(parks_project(trails=layer_xml('trails_3', 'Trails', '/vsicurl/https://data.example.test/trails.geojson')))
         self.assertEqual(collection(publication, 'trails_3')[1]['assets']['data']['href'], 'https://data.example.test/trails.geojson')
+
+    def test_keeps_an_online_csv_by_its_address(self) -> None:
+        publication = plan(parks_project(trails=layer_xml('trails_3', 'Trails', 'CSV:/vsicurl_streaming/https://data.example.test/export?format=csv&tab=0')))
+        self.assertEqual(publication.left_out, [])
+        data = collection(publication, 'trails_3')[1]['assets']['data']
+        self.assertEqual((data['href'], data['type']), ('https://data.example.test/export?format=csv&tab=0', 'text/csv'))
 
     def test_leaves_out_a_layer_qgis_could_not_open(self) -> None:
         publication = publish.plan_publication('Parks.qgs', parks_project(trails=layer_xml('trails_3', 'Trails', './publish/vector/trails.geojson')), {}, {}, PROJECT_FOLDER, PUBLISH_FOLDER, {}, {}.get, posixpath, {'parks_1', 'playgrounds_2', 'trails_3'})
