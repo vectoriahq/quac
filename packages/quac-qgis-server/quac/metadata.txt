@@ -12,7 +12,12 @@ about=Publish your QGIS project to the web as a catalogue of data files that peo
     The catalogue follows STAC, an open standard for describing map data, so you can open it in STAC Browser and other STAC software. Exports are laid out to follow Portolan, a specification for publishing map data as files.
 
     As a bonus, the catalogue includes each layer's style, edit form and field rules. Apps that read QUAC (Quite Useful Additions for Catalogs) can use them to show and edit your layers. Other software ignores them.
-changelog=0.17.0 (28 Dec 2026)
+changelog=0.18.0 (31 Dec 2026)
+    - Apps can now read one feature's related records from a very large table without downloading the whole file. An export sorts the table's GeoParquet copy by the field that joins it to its parent. Your next export copies these tables again.
+    - Keep rules that read another layer by a key now keeps more rules. A rule can count the matching features of another layer, measure the distance to the nearest one, or check that one feature is inside another.
+    - Apps can now read a sheet of an Excel workbook that your project links to, such as a list of choices.
+    - Apps can now read an online CSV that your project links to, even where its address has no file extension.
+    0.17.0 (28 Dec 2026)
     - A project that you haven't set up in QUAC now exports a copy of every layer. To link its data instead, choose Link the data where it is on the QUAC page. Projects with saved QUAC settings don't change.
     - An export can now make its copies of imagery and elevation smaller. For imagery, choose lossless WebP, or WebP with some loss. For elevation, set the largest error you accept for each layer. Until you choose, QUAC keeps every value as before.
     - Apps can now show each section of a form in its background colour from the Drag and Drop Designer.
@@ -24,13 +29,8 @@ changelog=0.17.0 (28 Dec 2026)
     - QUAC takes field names and aliases from the layer's current settings, not from a saved style that isn't in use.
     - QUAC now writes a layer's primary key as table:primary_key, in place of quac:primary_key. An app that reads the old key needs updating.
     - An export now gives a layer's date column as table:primary_datetime.
-    0.15.0 (8 Dec 2026)
-    - Apps can now show text, pictures, spacers, related records and action buttons in their places on the form.
-    - The catalogue holds more of each field's setup: Value Relation groups and descriptions, Unique Values and Classification choices, Relation Reference filters, Date/Time display formats and Reuse last value.
-    - The catalogue holds each layer's Digitizing settings and quac_ variables, and whether its form opens after you add a feature. QGIS Server now serves the variables too.
-    - The catalogue holds the external storage settings of Attachment fields. QUAC never writes passwords or keys.
     Earlier versions: https://github.com/vectoriahq/quac/releases
-version=0.17.0
+version=0.18.0
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 author=Vectoria
