@@ -11,12 +11,12 @@ catalogue records of it.
   space and compressed with zstd where GDAL offers them; where it cannot,
   FlatGeobuf is written in its place. The first format is the layer's data.
 - The GeoParquet copy of a table with no geometry that is a relation's
-  child holds its rows in the order of their parent features in the
-  parent's copy, in row groups of `TABLE_ROW_GROUP_SIZE` rows
-  (`_in_parent_order`), so the records of parent features near one another
-  sit in the same few row groups. Its other copies keep the table's order,
-  as a GeoPackage lists its records by their ids. A parent is copied before
-  the tables that follow it.
+  child holds its rows sorted by the field that joins them to their parent,
+  in row groups of `TABLE_ROW_GROUP_SIZE` rows (`_sorted_by_fields`), so the
+  records of one parent sit together, in one or two row groups unless there
+  are thousands of them. The lowest and highest value the file gives for each
+  row group then say which, and an application reads those groups alone. Its other copies keep the table's order, as a
+  GeoPackage lists its records by their ids.
 - The FlatGeobuf copy of a table with no geometry has no spatial index, as
   GDAL refuses a feature with no geometry in a file with one.
 - PMTiles is written by tippecanoe where it is installed, which thins the
@@ -89,8 +89,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QMetaType, QProcess, Qt, QVariant
 
 from .file_fields import file_checksum
-from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, ParentOrder, copy_layer_name, copy_path, read_data_file
-from .qgis_inputs import NO_GEOMETRY
+from .publish import COPY_CRS, GEOPARQUET_GEOMETRY_COLUMN, PMTILES_CRS, CopiedData, copy_layer_name, copy_path, read_data_file
 from .raster_copies import FLOATING_POINT, LOSSLESS_OPTIONS, Compression, RasterShape
 
 
@@ -112,13 +111,14 @@ COG_EXTENSION = 'tif'
 
 # The version of how this plugin makes a copy, written as each copy's `processing:version` (`copy_processing`).
 # Raise it with any change that changes what a copy of the same data holds, such as a format's GDAL creation
-# options, the CSV's columns, the PMTiles zooms or tippecanoe's options, or the COG's options; a change of the
-# plugin's version alone does not. An export copies again each layer whose copies give another (`publish.unchanged_copies`).
+# options, the CSV's columns, the PMTiles zooms or tippecanoe's options, or the COG's options, unless the copy's
+# lineage says it, as a table's sorting does (`sort_lineage`), which copies again only the layers it changes; a change
+# of the plugin's version alone does not. An export copies again each layer whose copies give another (`publish.unchanged_copies`).
 COPY_FORMAT_VERSION = '1'
 
-# The rows in each row group of a GeoParquet copy of a table that follows its parent's order (`_in_parent_order`), where
-# GDAL's default is 65,536: small enough that one map view's parents have their records in a few row groups, and large
-# enough that the file is not much larger than in the table's order.
+# The rows in each row group of a GeoParquet copy of a table sorted by its join fields (`_sorted_by_fields`), where
+# GDAL's default is 65,536: small enough that reading one parent's records downloads little else, and large enough that
+# the file's footer, which gives every column's lowest and highest value in each, stays small.
 TABLE_ROW_GROUP_SIZE = 8_192
 
 
@@ -139,10 +139,10 @@ class LayerSource:
     them, and the fields its copy leaves out; whether it is a raster layer;
     when its source's data last changed, where known (`source_last_edit`);
     the checksum of each earlier copy, by its path from the chosen folder;
-    how its copies are made (`copy_processing`); and, for a table with no
-    geometry that is a relation's child, the relation whose parent's order
-    its rows follow (`parent_order`); and, for a raster layer, how its copy
-    is compressed (`raster_copies.raster_compression`).
+    how its copies are made (`copy_processing`); for a table with no
+    geometry that is a relation's child, the fields its rows are sorted by
+    (`sort_fields`); and, for a raster layer, how its copy is compressed
+    (`raster_copies.raster_compression`).
     """
 
     layer_id: str
@@ -154,7 +154,7 @@ class LayerSource:
     last_edit: Optional[str] = None
     previous: dict[str, str] = field(default_factory=dict)
     processing: Optional[dict[str, Any]] = None
-    parent_order: Optional[ParentOrder] = None
+    sort_fields: tuple[str, ...] = ()
     compression: Optional[Compression] = None
 
 
@@ -252,35 +252,23 @@ def copy_layers(
     the earlier file where the copy is identical to it. Stops between copies
     where `feedback` is cancelled, and removes what it made then.
 
-    A layer with a `parent_order` is copied after its parent, its GeoParquet
-    copy in the order of the parent's data copy: the one just made, or, for a
-    parent not copied again, the one already in `folder`. Where there is none
-    to read, as where the parent's copy failed, it keeps its own order and
-    its copies' lineage does not say otherwise.
+    A layer with `sort_fields` has its GeoParquet copy sorted by them. One
+    that cannot be sorted keeps its own order, and its copies' lineage does
+    not say otherwise.
     """
     copies = Copies()
     context = transform_context or QgsCoordinateTransformContext()
-    sources = _parents_first(sources)
-    copied_ids = {source.layer_id for source in sources}
-    data_format = next((format_ for format_ in formats if format_.id in DATA_FORMAT_IDS), None)
-    # Each layer's data copy made by this export, by layer id: its temporary file, or the earlier file where that was kept.
-    data_copies: dict[str, str] = {}
     for index, source in enumerate(sources):
         made: list[tuple[str, CopiedData]] = []
         ordered: Optional[QgsVectorLayer] = None
         processing = source.processing
-        if source.parent_order is not None and not source.raster and any(format_.id == GEOPARQUET for format_ in formats):
-            parent = source.parent_order.parent_id
-            parent_copy = data_copies.get(parent)
-            if parent_copy is None and parent not in copied_ids and parent in layer_folders and data_format is not None:
-                earlier = os.path.join(folder, *copy_path(layer_folders[parent], parent, data_format.extension).split('/'))
-                parent_copy = earlier if os.path.isfile(earlier) else None
+        if source.sort_fields and not source.raster and any(format_.id == GEOPARQUET for format_ in formats):
             try:
-                ordered = _in_parent_order(source, source.parent_order, parent_copy) if parent_copy is not None else None
-            except Exception:  # noqa: BLE001 - a table that cannot follow its parent's order is copied in its own
+                ordered = _sorted_by_fields(source)
+            except Exception:  # noqa: BLE001 - a table that cannot be sorted is copied in its own order
                 ordered = None
             if ordered is None:
-                processing = _without_parent_order(processing, source.parent_order)
+                processing = _without_sort_lineage(processing, source.sort_fields)
         for format_ in (_COG_FORMAT,) if source.raster else formats:
             if feedback is not None and feedback.isCanceled():
                 copies.cancelled = True
@@ -309,14 +297,9 @@ def copy_layers(
             if earlier is not None and os.path.isfile(target) and (earlier == digest or (format_.id in (FLATGEOBUF, GEOPACKAGE) and _same_data(target, temporary))):
                 _remove(temporary)
                 made.append(('', CopiedData(relative, os.path.getsize(target), earlier, source.last_edit, processing)))
-                if format_ is data_format:
-                    data_copies[source.layer_id] = target
                 continue
             made.append((temporary, CopiedData(relative, os.path.getsize(temporary), digest, source.last_edit, processing)))
-            if format_ is data_format:
-                data_copies[source.layer_id] = temporary
         if source.layer_id in copies.failed or copies.cancelled:
-            data_copies.pop(source.layer_id, None)
             for temporary, _copied in made:
                 _remove(temporary)
             if copies.cancelled:
@@ -349,8 +332,8 @@ def _copy_one(source: LayerSource, target: str, format_: CopyFormat, context: Qg
     """
     Writes one layer's copy to a temporary file beside `target`, in WGS84,
     and returns its path, or None where `feedback` was cancelled during it.
-    `ordered`, given for a GeoParquet copy, is the layer's rows in its
-    parent's order (`_in_parent_order`), written in their place in row groups
+    `ordered`, given for a GeoParquet copy, is the layer's rows sorted by its
+    join fields (`_sorted_by_fields`), written in their place in row groups
     of `TABLE_ROW_GROUP_SIZE` rows.
     """
     layer = ordered if ordered is not None else _open(source)
@@ -366,48 +349,22 @@ def _copy_one(source: LayerSource, target: str, format_: CopyFormat, context: Qg
     return _write(layer, source, temporary, format_.driver, layer_options, [], COPY_CRS, context, feedback, copy_layer_name(source.layer_id))
 
 
-def _parents_first(sources: list[LayerSource]) -> list[LayerSource]:
-    """The sources in their order, except that a layer with a `parent_order` comes after its parent, and its parent's parent."""
-    by_id = {source.layer_id: source for source in sources}
-    placed: list[LayerSource] = []
-    done: set[str] = set()
-
-    def place(source: LayerSource, seen: frozenset[str]) -> None:
-        if source.layer_id in done:
-            return
-        parent = by_id.get(source.parent_order.parent_id) if source.parent_order is not None else None
-        if parent is not None and parent.layer_id not in seen:
-            place(parent, seen | {source.layer_id})
-        if source.layer_id not in done:
-            done.add(source.layer_id)
-            placed.append(source)
-
-    for source in sources:
-        place(source, frozenset())
-    return placed
-
-
-def _in_parent_order(source: LayerSource, parent_order: ParentOrder, parent_copy: str) -> Optional[QgsVectorLayer]:
+def _sorted_by_fields(source: LayerSource) -> Optional[QgsVectorLayer]:
     """
-    A table with no geometry as a memory layer with its rows in the order of
-    their parent features in `parent_copy`, the parent's data copy, joined by
-    `parent_order`'s fields: the records of the parent's first feature
-    first, each parent's records in the table's order, and the records with
-    no parent in the copy last, in the table's order. None for a layer with
-    geometry, which its GeoParquet copy sorts in space, and where the parent's
-    copy cannot be read or lacks one of the fields.
+    A table with no geometry as a memory layer with its rows sorted by
+    `source.sort_fields`, the first of them first, as Parquet orders values:
+    numbers by size and text by its characters' code points. Rows that share
+    their values keep the table's order, and those with a NULL come last.
+    None for a layer with geometry, which its GeoParquet copy sorts in space,
+    and for one that lacks one of the fields.
     """
     layer = _open(source)
     if layer.isSpatial():
         return None
-    positions = _parent_positions(parent_copy, [parent for _child, parent in parent_order.fields])
-    if positions is None:
-        return None
-    indexes = [layer.fields().indexOf(child) for child, _parent in parent_order.fields]
+    indexes = [layer.fields().indexOf(name) for name in source.sort_fields]
     if any(index < 0 for index in indexes):
         return None
-    unmatched = len(positions)
-    features = sorted(layer.getFeatures(QgsFeatureRequest()), key=lambda feature: positions.get(_join_key([feature.attribute(index) for index in indexes]), unmatched))
+    features = sorted(layer.getFeatures(QgsFeatureRequest()), key=lambda feature: [_sort_value(feature.attribute(index)) for index in indexes])
     ordered = QgsVectorLayer('None', layer.name(), 'memory')
     provider = ordered.dataProvider()
     if not provider.addAttributes(layer.fields().toList()):
@@ -418,63 +375,29 @@ def _in_parent_order(source: LayerSource, parent_order: ParentOrder, parent_copy
     return ordered
 
 
-def _parent_positions(parent_copy: str, fields: list[str]) -> Optional[dict[tuple[Any, ...], int]]:
-    """Each join key in the parent's data copy, by the position of its first feature; None where the copy cannot be opened or lacks one of `fields`."""
-    parent = QgsVectorLayer(parent_copy, 'parent', 'ogr')
-    if not parent.isValid():
-        return None
-    indexes = [parent.fields().indexOf(name) for name in fields]
-    if any(index < 0 for index in indexes):
-        return None
-    request = QgsFeatureRequest()
-    request.setFlags(NO_GEOMETRY)
-    request.setSubsetOfAttributes(indexes)
-    positions: dict[tuple[Any, ...], int] = {}
-    for position, feature in enumerate(parent.getFeatures(request)):
-        key = _join_key([feature.attribute(index) for index in indexes])
-        if key is not None:
-            positions.setdefault(key, position)
-    return positions
+def _sort_value(value: Any) -> tuple[int, Any]:
+    """A field's value to sort rows by: a date or time as ISO 8601, any other as it is, and NULL, or a number that is no number, after them all."""
+    if value is None or (hasattr(value, 'isNull') and value.isNull()) or value != value:
+        return (1, 0)
+    if hasattr(value, 'toString') and hasattr(value, 'isValid'):
+        return (0, value.toString(Qt.DateFormat.ISODateWithMs))
+    return (0, value)
 
 
-def _join_key(values: list[Any]) -> Optional[tuple[Any, ...]]:
-    """
-    The values a feature joins by, as a key a parent's copy and a child's
-    source give alike: a whole number as an integer, whether it was read as
-    one or as a decimal, a date or time in ISO 8601, and anything else as its
-    text. None where one is NULL, as a relation joins no feature by NULL.
-    """
-    key = []
-    for value in values:
-        if value is None or (hasattr(value, 'isNull') and value.isNull()):
-            return None
-        if isinstance(value, bool):
-            key.append(str(value))
-        elif isinstance(value, float) and value.is_integer():
-            key.append(int(value))
-        elif isinstance(value, (int, float)):
-            key.append(value)
-        elif hasattr(value, 'toString') and hasattr(value, 'isValid'):
-            key.append(value.toString(Qt.DateFormat.ISODate))
-        else:
-            key.append(str(value))
-    return tuple(key)
-
-
-def _without_parent_order(processing: Optional[dict[str, Any]], parent_order: ParentOrder) -> Optional[dict[str, Any]]:
-    """How a copy was made, for a table that was to follow its parent's order and keeps its own: its lineage without saying so."""
+def _without_sort_lineage(processing: Optional[dict[str, Any]], sort_fields: tuple[str, ...]) -> Optional[dict[str, Any]]:
+    """How a copy was made, for a table that was to be sorted and keeps its own order: its lineage without saying so."""
     if processing is None:
         return None
     lineage = processing.get('processing:lineage')
-    clause = parent_order_lineage(parent_order)
+    clause = sort_lineage(sort_fields)
     if not isinstance(lineage, str) or clause not in lineage:
         return processing
     return {**processing, 'processing:lineage': lineage.replace(clause, '')}
 
 
-def parent_order_lineage(parent_order: ParentOrder) -> str:
-    """What a table's lineage adds where its GeoParquet copy's rows follow its parent's order (`copy_processing`)."""
-    return f', its GeoParquet rows in the order of their parent features in {parent_order.parent_title}'
+def sort_lineage(sort_fields: tuple[str, ...]) -> str:
+    """What a table's lineage adds where its GeoParquet copy's rows are sorted (`copy_processing`)."""
+    return f", its GeoParquet rows sorted by {', '.join(f'`{name}`' for name in sort_fields)}"
 
 
 def is_point_layer(layer: QgsVectorLayer) -> bool:
@@ -879,7 +802,7 @@ def _stamp_geopackage(path: str, when: str) -> None:
         connection.close()
 
 
-def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Optional[ParentOrder] = None, compression: Optional[Compression] = None) -> dict[str, Any]:
+def copy_processing(layer: Any, hidden_fields: frozenset[str], sort_fields: tuple[str, ...] = (), compression: Optional[Compression] = None) -> dict[str, Any]:
     """
     The Processing extension's fields for a layer's copies: the software that
     made them, the plugin's, QGIS's and GDAL's versions, as
@@ -888,10 +811,9 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Opt
     layer, how its copy is compressed, `compression`, where it keeps less
     than every value; for a vector
     layer, the fields copied, the layer's filter, and, for a table with no
-    geometry with a `parent_order`, that its GeoParquet rows follow its
-    parent's order (`_in_parent_order`), so an export copies such a table
-    again where that changes. `parent_order` is given only where a
-    GeoParquet copy is made. An export keeps a
+    geometry with `sort_fields`, that its GeoParquet rows are sorted by them
+    (`_sorted_by_fields`), so an export copies such a table again where that
+    changes. `sort_fields` is given only where a GeoParquet copy is made. An export keeps a
     layer's copies where the copy format version, the lineage and GDAL's
     feature release are unchanged (`publish.unchanged_copies`).
     """
@@ -906,8 +828,8 @@ def copy_processing(layer: Any, hidden_fields: frozenset[str], parent_order: Opt
         lineage = f"Copied from the layer's data by the QUAC plugin for QGIS, with the fields {', '.join(f'`{name}`' for name in names)}"
         if layer.subsetString():
             lineage += f', filtered by `{layer.subsetString()}`'
-        if parent_order is not None and not layer.isSpatial():
-            lineage += parent_order_lineage(parent_order)
+        if sort_fields and not layer.isSpatial():
+            lineage += sort_lineage(sort_fields)
         lineage += '.'
     return {'processing:software': software, 'processing:version': COPY_FORMAT_VERSION, 'processing:lineage': lineage}
 

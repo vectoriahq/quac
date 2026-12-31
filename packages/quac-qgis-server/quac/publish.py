@@ -284,31 +284,18 @@ class DroppedForHiddenField:
 
 
 @dataclass(frozen=True)
-class ParentOrder:
-    """
-    The relation whose parent a copied table's rows follow: the parent
-    layer's id and title, and each pair of the table's field and the
-    parent's field it joins by.
-    """
-
-    parent_id: str
-    parent_title: str
-    fields: tuple[tuple[str, str], ...]
-
-
-@dataclass(frozen=True)
 class CopyRequest:
     """
     A layer whose data an export copies: its id and title, the fields QGIS
     Server excludes, which the copy leaves out, and, for a layer that is a
-    relation's child, the first of its relations whose parent is also copied
-    (`parent_order`).
+    relation's child, the fields its first relation joins it by
+    (`sort_fields`).
     """
 
     layer_id: str
     title: str
     hidden_fields: frozenset[str] = frozenset()
-    parent_order: Optional[ParentOrder] = None
+    sort_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -634,7 +621,7 @@ def plan_publication(
         if reason is not None:
             left_out_ids.add(collection['id'])
             publication.left_out.append(LeftOutLayer(collection.get('title', collection['id']), reason, collection['id']))
-    publication.to_copy = _with_parent_orders(publication.to_copy, catalogue)
+    publication.to_copy = _with_sort_fields(publication.to_copy, catalogue)
     _leave_out(catalogue, left_out_ids)
     if catalogue.get('quac:active_collection') in left_out_ids:
         del catalogue['quac:active_collection']
@@ -1379,28 +1366,27 @@ def _format_id(file_path: str) -> str:
     return next((str(format_['id']) for format_ in CATALOGUE_FILE_FORMATS if extension in format_['extensions']), extension)
 
 
-def _with_parent_orders(requests: list[CopyRequest], catalogue: dict[str, Any]) -> list[CopyRequest]:
+def _with_sort_fields(requests: list[CopyRequest], catalogue: dict[str, Any]) -> list[CopyRequest]:
     """
-    Each copy request, with the first relation of its layer whose parent is
-    also copied and whose fields the copies hold, as `parent_order`.
+    Each copy request, with the layer's own fields that its first relation
+    joins it to a parent by, as `sort_fields`, whether or not that parent is
+    copied. A relation that uses a field a copy leaves out is passed over, as
+    the export leaves it out too.
     """
-    copied = {request.layer_id: request for request in requests}
+    hidden_of = {request.layer_id: set(request.hidden_fields) for request in requests}
     relations_of = {collection['id']: collection.get('quac:related_to') for collection in _collections(catalogue)}
-    ordered = []
-    for request in requests:
-        found = None
-        relations = relations_of.get(request.layer_id)
+
+    def sort_fields(layer_id: str) -> tuple[str, ...]:
+        relations = relations_of.get(layer_id)
         for relation in relations if isinstance(relations, list) else []:
-            parent = copied.get(relation.get('parent_collection_id')) if isinstance(relation, dict) else None
-            pairs = tuple((pair.get('child'), pair.get('parent')) for pair in relation.get('fields') or [] if isinstance(pair, dict)) if parent is not None else ()
-            if parent is None or parent.layer_id == request.layer_id or not pairs or not all(isinstance(child, str) and isinstance(parent_field, str) for child, parent_field in pairs):
+            if not isinstance(relation, dict) or _relation_uses_hidden(relation, hidden_of[layer_id], hidden_of.get(relation.get('parent_collection_id'), set())):
                 continue
-            if _relation_uses_hidden(relation, set(request.hidden_fields), set(parent.hidden_fields)):
-                continue
-            found = ParentOrder(parent.layer_id, parent.title, pairs)
-            break
-        ordered.append(CopyRequest(request.layer_id, request.title, request.hidden_fields, found) if found else request)
-    return ordered
+            fields = tuple(pair.get('child') if isinstance(pair, dict) else None for pair in relation.get('fields') or [])
+            if fields and all(isinstance(name, str) for name in fields):
+                return fields
+        return ()
+
+    return [CopyRequest(request.layer_id, request.title, request.hidden_fields, sort_fields(request.layer_id)) for request in requests]
 
 
 def _relation_uses_hidden(relation: Any, child_hidden: set[str], parent_hidden: set[str]) -> bool:

@@ -1193,7 +1193,7 @@ def check_key_lookups(home: Path, processing: Any, iface: Any, screenshot: Any) 
     project.clear()
 
 
-def check_parent_order(home: Path, processing: Any) -> None:
+def check_sorted_table(home: Path, processing: Any) -> None:
     """
     Exports a made-up project of 600 Sites, points whose ids do not follow
     their place, and Visits, a GeoPackage table with no geometry of 20,000
@@ -1201,9 +1201,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
     in every format: every copy of Visits holds its 20,000 records and keeps
     its fields as they are, its FlatGeobuf copy among them, which GDAL
     refuses for a table with a spatial index. Where this QGIS writes
-    GeoParquet, the GeoParquet copy of Visits holds its records in the order
-    of their sites in the Sites copy, those with no site last, in row groups
-    of `TABLE_ROW_GROUP_SIZE` rows, and its lineage says so; its other copies
+    GeoParquet, the GeoParquet copy of Visits holds its records sorted by
+    their site's id, those of one site in the table's order and those with
+    none last, in row groups of `TABLE_ROW_GROUP_SIZE` rows whose statistics
+    place every site in one or two, and its lineage says so; its other copies
     keep the table's order, and the GeoParquet copy of Sites alone declares
     its geometry column, as `table:primary_geometry`, the one its `geo`
     metadata names. Exported again with nothing changed, both are kept as
@@ -1225,9 +1226,9 @@ def check_parent_order(home: Path, processing: Any) -> None:
         {'type': 'Feature', 'properties': {'id': site, 'name': f'Site {site}'}, 'geometry': {'type': 'Point', 'coordinates': [115.8 + shuffle.random() / 10, -32 + shuffle.random() / 10]}}
         for site in ids
     ]}))
-    visits = [(ids[index % len(ids)], f'2025-{index % 12 + 1:02d}-01', f'Visit {index}') for index in range(20_000 - 2)] + [(0, '2025-01-01', 'No site'), (0, '2025-02-01', 'No site either')]
+    visits = [(ids[index % len(ids)], f'2025-{index % 12 + 1:02d}-01', f'Visit {index}') for index in range(20_000 - 2)] + [(None, '2025-01-01', 'No site'), (None, '2025-02-01', 'No site either')]
     shuffle.shuffle(visits)
-    without_site = [note for site, _visited, note in visits if site == 0]
+    without_site = [note for site, _visited, note in visits if site is None]
     visits_file = publish / 'visits.gpkg'
     dataset = ogr.GetDriverByName('GPKG').CreateDataSource(str(visits_file))
     table = dataset.CreateLayer('visits', geom_type=ogr.wkbNone)
@@ -1236,7 +1237,8 @@ def check_parent_order(home: Path, processing: Any) -> None:
     table.StartTransaction()
     for site, visited, note in visits:
         row = ogr.Feature(table.GetLayerDefn())
-        row.SetField('site_id', site)
+        if site is not None:
+            row.SetField('site_id', site)
         row.SetField('visited', visited)
         row.SetField('note', note)
         table.CreateFeature(row)
@@ -1297,24 +1299,29 @@ def check_parent_order(home: Path, processing: Any) -> None:
     check(copies_of('Visits')[0].suffix == ('.parquet' if geoparquet else '.fgb') and any(copy_file.suffix == '.fgb' for copy_file in copies_of('Visits')), f"Visits has a FlatGeobuf copy: {[copy_file.name for copy_file in copies_of('Visits')]}")
     lineage = documents['Visits'][1]['assets']['data'].get('processing:lineage', '')
     if geoparquet:
-        check('its GeoParquet rows in the order of their parent features in Sites' in lineage, f"Visits's lineage says its rows follow Sites: {lineage}")
+        check('its GeoParquet rows sorted by `site_id`' in lineage, f"Visits's lineage says what its rows are sorted by: {lineage}")
     else:
-        check('in the order of' not in lineage, f"with no GeoParquet copy, Visits's lineage says nothing of an order: {lineage}")
-    check('in the order of' not in documents['Sites'][1]['assets']['data'].get('processing:lineage', ''), "Sites's lineage says nothing of an order")
-    sites_copy = copies_of('Sites')[0]
-    order = {}
-    for feature in QgsVectorLayer(str(sites_copy), 'sites copy', 'ogr').getFeatures():
-        order.setdefault(int(feature['id']), len(order))
+        check('sorted by' not in lineage, f"with no GeoParquet copy, Visits's lineage says nothing of an order: {lineage}")
+    check('sorted by' not in documents['Sites'][1]['assets']['data'].get('processing:lineage', ''), "Sites's lineage says nothing of an order")
+
+    def rows_of(copy_file: Path) -> list[tuple[Any, str]]:
+        def site_of(value: Any) -> Any:
+            text = '' if value is None or (hasattr(value, 'isNull') and value.isNull()) else str(value)
+            return int(float(text)) if text else None
+        return [(site_of(feature['site_id']), str(feature['note'])) for feature in QgsVectorLayer(str(copy_file), 'visits copy', 'ogr').getFeatures()]
+
+    def as_sorted(rows: list[tuple[Any, str]]) -> list[tuple[Any, str]]:
+        return sorted(rows, key=lambda row: (row[0] is None, row[0] or 0))
+
+    in_table_order = [(site, note) for site, _visited, note in visits]
     source_fields = [(field_.name(), field_.typeName().lower()) for field_ in visits_layer.fields() if field_.name() != 'fid']
     for copy_file in copies_of('Visits'):
         copied = QgsVectorLayer(str(copy_file), 'visits copy', 'ogr')
-        rows = [(int(float(str(feature['site_id']))), str(feature['note'])) for feature in copied.getFeatures()]
+        rows = rows_of(copy_file)
         if copy_file.suffix == '.parquet':
-            positions = [order.get(site, len(order)) for site, _note in rows]
-            behind = sum(1 for index in range(1, len(positions)) if positions[index] < positions[index - 1])
-            check(len(rows) == 20_000 and behind == 0 and [note for _site, note in rows[-2:]] == without_site, f'{copy_file.name}: the records follow their sites in the Sites copy, those with no site last, in the table\'s order: {len(rows)} records, {behind} behind the one before, the last {rows[-2:]}')
+            check(rows == as_sorted(in_table_order) and [note for _site, note in rows[-2:]] == without_site, f"{copy_file.name}: the records are sorted by their site, those of one site in the table's order and those with none last: {len(rows)} records, the last {rows[-2:]}")
         else:
-            check(rows == [(site, note) for site, _visited, note in visits], f'{copy_file.name}: the records keep the table\'s order')
+            check(rows == in_table_order, f'{copy_file.name}: the records keep the table\'s order')
         names = [field_.name() for field_ in copied.fields() if field_.name() != 'fid']
         check(names == [name for name, _kind in source_fields], f'{copy_file.name}: holds the fields of Visits: {names}')
         if copy_file.suffix in ('.parquet', '.gpkg'):
@@ -1339,6 +1346,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
         metadata = parquet.ParquetFile(str(copies_of('Visits')[0])).metadata
         sizes = [metadata.row_group(group).num_rows for group in range(metadata.num_row_groups)]
         check(len(sizes) == 3 and max(sizes) == TABLE_ROW_GROUP_SIZE, f'the GeoParquet copy of Visits is in row groups of {TABLE_ROW_GROUP_SIZE} rows: {sizes}')
+        column = [metadata.schema.column(index).name for index in range(metadata.num_columns)].index('site_id')
+        spans = [(statistics.min, statistics.max) for statistics in (metadata.row_group(group).column(column).statistics for group in range(metadata.num_row_groups))]
+        most = max(sum(1 for low, high in spans if low <= site <= high) for site in ids)
+        check(most <= 2, f"its statistics place each site's records in one or two row groups: {spans}")
 
     def files() -> dict[str, int]:
         return {path.name: path.stat().st_mtime_ns for path in export_copies(publish / 'Sites.stac')}
@@ -1357,11 +1368,10 @@ def check_parent_order(home: Path, processing: Any) -> None:
     os.utime(visits_file, (later, later))
     result = processing.run('quac:writequaccatalogue', {'PROJECT': str(home / 'Sites.qgz')}, feedback=Feedback())
     changed = sorted(name for name, when in files().items() if before.get(name) != when)
-    rows = [(int(float(str(feature['site_id']))), str(feature['note'])) for feature in QgsVectorLayer(str(copies_of('Visits')[0]), 'visits copy', 'ogr').getFeatures()]
-    positions = [order.get(site, len(order)) for site, _note in rows]
+    rows = rows_of(copies_of('Visits')[0])
     check(
-        result['LAYERS_COPIED'] == 1 and all(name.startswith('Visits') for name in changed) and positions == sorted(positions) and ('Visit again' in [note for _site, note in rows]),
-        f'after Visits changes, Visits alone is copied again, in the order of the Sites copy the earlier export made: {result}, changed {changed}',
+        result['LAYERS_COPIED'] == 1 and all(name.startswith('Visits') for name in changed) and rows == as_sorted(rows) and ('Visit again' in [note for _site, note in rows]),
+        f'after Visits changes, Visits alone is copied again, sorted as before: {result}, changed {changed}',
     )
     project.clear()
 
@@ -2321,7 +2331,7 @@ def main() -> int:
         # 8. A project that copies the data of a layer outside its folder.
         check_export(work / 'Export Project', processing, iface, plugin, write_now)
         check(project.read(str(project_file)), 'the Parks project reads again after the export')
-        check_parent_order(work / 'Visits Project', processing)
+        check_sorted_table(work / 'Visits Project', processing)
         check(project.read(str(project_file)), 'the Parks project reads again after the Visits export')
         check_publish_author(work / 'Author Project', processing, iface, screenshot)
         check(project.read(str(project_file)), 'the Parks project reads again after the author export')
