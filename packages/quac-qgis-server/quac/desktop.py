@@ -348,10 +348,10 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             if primary_datetime is not None:
                 job.primary_datetimes[request.layer_id] = primary_datetime
         last_edit = source_last_edit(layer)
-        # A table follows its parent's order in its GeoParquet copy alone (`copy_data._in_parent_order`).
-        parent_order = request.parent_order if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else None
+        # A table is sorted by its join fields in its GeoParquet copy alone (`copy_data._sorted_by_fields`).
+        sort_fields = request.sort_fields if isinstance(layer, QgsVectorLayer) and not layer.isSpatial() and any(format_.id == GEOPARQUET for format_ in formats) else ()
         compression = layer_compression(layer, imagery_quality) if raster else None
-        processing = copy_processing(layer, request.hidden_fields, parent_order, compression)
+        processing = copy_processing(layer, request.hidden_fields, sort_fields, compression)
         earlier = previous.get(request.layer_id, {})
         extensions = [COG_EXTENSION] if raster else [format_.extension for format_ in formats if format_.id != PMTILES or layer.isSpatial()]
         expected = [copy_path(job.layer_folders[request.layer_id], request.layer_id, extension) for extension in extensions]
@@ -364,7 +364,7 @@ def prepare_export(project: Any, folder: Optional[str] = None) -> ExportJob:
             last_edit=last_edit,
             previous={path: asset['file:checksum'] for path, asset in earlier.items() if isinstance(asset.get('file:checksum'), str)},
             processing=processing,
-            parent_order=parent_order,
+            sort_fields=sort_fields,
             compression=compression,
         ))
     return job

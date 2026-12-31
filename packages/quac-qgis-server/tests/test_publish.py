@@ -1148,20 +1148,30 @@ class AnExport(unittest.TestCase):
         self.assertIn('The relation Sales of Sales was left out, because it uses a field QGIS Server excludes, which the copy leaves out.', publication.warnings())
         self.assertNotIn('example-secret', json.dumps(documents(publication)))
 
-    def test_gives_a_child_layer_the_first_relation_whose_parent_is_copied_to_follow(self) -> None:
+    def test_gives_a_child_layer_the_fields_of_its_first_relation_to_be_sorted_by(self) -> None:
         owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'NoFlag'})
         sales = database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'})
         project = with_parts(
             project_xml({}, [TRAILS, owners, sales], top=(('trails_3', 'Trails'), ('owners_5', 'Owners'), ('sales_7', 'Sales'))),
-            f'<relations>{relation_xml("trail_sales", "Trail sales", "trails_3", "sales_7")}{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}</relations>',
+            f'<relations>{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}{relation_xml("trail_sales", "Trail sales", "trails_3", "sales_7")}</relations>',
         )
-        publication = copy_plan(project, copies={}, opened={'owners_5', 'sales_7'})
+        # The parent of the first is not copied, and the table is sorted by its own field all the same.
+        publication = copy_plan(project, copies={}, opened={'sales_7'})
         requests = {request.layer_id: request for request in publication.to_copy}
-        self.assertEqual(sorted(requests), ['owners_5', 'sales_7'])
-        self.assertEqual(requests['sales_7'].parent_order, publish.ParentOrder('owners_5', 'Owners', (('owner', 'owner'),)))
-        self.assertIsNone(requests['owners_5'].parent_order)
+        self.assertEqual(sorted(requests), ['sales_7'])
+        self.assertEqual(requests['sales_7'].sort_fields, ('owner',))
 
-    def test_gives_no_relation_to_follow_where_it_uses_an_excluded_field(self) -> None:
+    def test_gives_a_parent_no_fields_to_be_sorted_by(self) -> None:
+        owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'NoFlag'})
+        sales = database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'})
+        project = with_parts(
+            project_xml({}, [owners, sales], top=(('owners_5', 'Owners'), ('sales_7', 'Sales'))),
+            f'<relations>{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}</relations>',
+        )
+        publication = copy_plan(project, copies={})
+        self.assertEqual({request.layer_id: request.sort_fields for request in publication.to_copy}, {'owners_5': (), 'sales_7': ('owner',)})
+
+    def test_gives_no_fields_to_be_sorted_by_where_the_relation_uses_an_excluded_one(self) -> None:
         owners = database_layer('owners_5', 'Owners', {'id': 'NoFlag', 'owner': 'HideFromWfs'})
         sales = database_layer('sales_7', 'Sales', {'id': 'NoFlag', 'owner': 'NoFlag'})
         project = with_parts(
@@ -1169,7 +1179,7 @@ class AnExport(unittest.TestCase):
             f'<relations>{relation_xml("owner_sales", "Sales", "owners_5", "sales_7", "owner")}</relations>',
         )
         publication = copy_plan(project, copies={})
-        self.assertEqual([request.parent_order for request in publication.to_copy], [None, None])
+        self.assertEqual([request.sort_fields for request in publication.to_copy], [(), ()])
 
     def test_leaves_a_display_expression_that_uses_an_excluded_field_out_of_a_copy(self) -> None:
         def with_expression(layer_xml: str) -> str:
